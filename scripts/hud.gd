@@ -54,6 +54,7 @@ const IDLE_RESET_MS := 10000
 @onready var menu_b: Button = %MenuButton
 @onready var title_screen = %TitleScreen
 @onready var library_window = %LibraryWindow
+@onready var upgrade_window = %UpgradeWindow
 @onready var fly_layer: Control = %FlyLayer
 @onready var modal_layer: Control = %ModalLayer
 @onready var dim: ColorRect = %Dim
@@ -109,6 +110,7 @@ func _ready() -> void:
 	title_screen.settings_pressed.connect(open_settings)
 	title_screen.library_pressed.connect(open_library)
 	library_window.closed.connect(_sync_modal)
+	upgrade_window.closed.connect(_sync_modal)
 	settings_window.changed.connect(_on_settings_changed)
 	for w in [settings_window, stack_window, inventory_window]:
 		w.closed.connect(_sync_modal)
@@ -435,6 +437,13 @@ func hide_title() -> void:
 	title_screen.visible = false
 
 
+## Show which dominoes (or weapons) were just upgraded and wait for OK.
+func show_upgrades(items: Array) -> void:
+	upgrade_window.open(_game, items)
+	_sync_modal()
+	await upgrade_window.closed
+
+
 func open_library() -> void:
 	library_window.open(_game)
 	_sync_modal()
@@ -504,7 +513,7 @@ func intermission(game) -> void:
 ## The modal layer is only there (and only blocks the game under it) while a window is open.
 func _sync_modal() -> void:
 	var any: bool = settings_window.visible or stack_window.visible or inventory_window.visible \
-			or intermission_window.visible or victory_window.visible or shop_window.visible or library_window.visible
+			or intermission_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible
 	modal_layer.visible = any
 	dim.visible = not intermission_window.visible
 

@@ -209,9 +209,13 @@ func start_battle() -> void:
 	history.clear()
 	history.add("battle_started")
 	stack.clear()
-	for d in collection:
-		stack.append(d.copy())
 	var top := []
+	for d in collection:
+		var c = d.copy()
+		if c.data.top:
+			top.append(c)            # a domino with "top": true starts the battle on top of the stack
+		else:
+			stack.append(c)
 	var bottom := []
 	for w in _weapon_dominoes("battle"):
 		match w.pos:
@@ -538,7 +542,7 @@ func snapshot_turn() -> void:
 func _states(pile: Array) -> Array:
 	var out := []
 	for d in pile:
-		out.append({"d": d, "a": d.a, "b": d.b, "rolled": d.rolled, "ang": d.ang} if d != null else null)
+		out.append({"d": d, "a": d.a, "b": d.b, "rolled": d.rolled, "ang": d.ang, "lv": d.level()} if d != null else null)
 	return out
 
 
@@ -553,6 +557,7 @@ func _restore_pile(states: Array) -> Array:
 		d.b = st.b
 		d.rolled = st.rolled
 		d.ang = st.ang
+		d.set_level(st.lv)          # an upgrade made during the turn is undone too
 		out.append(d)
 	return out
 
@@ -663,6 +668,7 @@ func _buy_upgrade(mode: String, target) -> void:
 		var before_w: String = target.display_name()
 		target.upgrade()
 		shop_note = "Upgraded: %s is now %s (and so are the dominoes it adds)" % [before_w, target.display_name()]
+		ui.show_upgrades([{"d": target, "before": before_w}])
 		return
 	if mode == "pick":
 		chosen = [target]
@@ -671,11 +677,14 @@ func _buy_upgrade(mode: String, target) -> void:
 		rshuffle(pool)
 		chosen = pool.slice(0, 1 if mode == "random" else 2)
 	var lines := []
+	var shown := []
 	for d in chosen:
 		var before: String = d.display_name()
 		d.upgrade()
 		lines.append("%s is now %s" % [before, d.display_name()])
+		shown.append({"d": d, "before": before})
 	shop_note = "Upgraded: " + ", ".join(lines)
+	ui.show_upgrades(shown)          # which dominoes went up (a window; the shop stays behind it)
 
 
 ## The upgrade in every shop is one of these, chosen at random.

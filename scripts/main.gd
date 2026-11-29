@@ -149,6 +149,11 @@ func fresh(_index: int) -> void:
 	pass
 
 
+## Which dominoes were upgraded (a boon, a random upgrade from the shop): a window with each of them, and OK.
+func show_upgrades(items: Array) -> void:
+	await hud.show_upgrades(items)
+
+
 ## The start of a turn, or the end of the run: write the save (and the library numbers) if a run is going.
 func autosave_point() -> void:
 	if run_active:

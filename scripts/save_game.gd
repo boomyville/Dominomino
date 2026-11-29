@@ -47,7 +47,7 @@ static func write(g) -> bool:
 			if st == null:
 				out.append(null)
 			else:
-				out.append({"i": reg.call(st.d), "a": st.a, "b": st.b, "rolled": st.rolled, "ang": st.ang})
+				out.append({"i": reg.call(st.d), "a": st.a, "b": st.b, "rolled": st.rolled, "ang": st.ang, "lv": st.lv})
 		piles[name] = out
 	var doms := []
 	for d in objs:
@@ -151,6 +151,7 @@ static func _pile(objs: Array, saved: Array) -> Array:
 		d.b = st.b
 		d.rolled = st.rolled
 		d.ang = st.ang
+		d.set_level(st.lv)
 		out.append(d)
 	return out
 

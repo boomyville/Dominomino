@@ -1,5 +1,5 @@
 extends RefCounted
-## The domino catalogue: 125 dominoes plus Garbage (the last entry). The first 80 come from the web build.
+## The domino catalogue: 126 dominoes plus Garbage (the last entry). The first 80 come from the web build.
 ## Ported from the web build (index.html). Edit the numbers here to rebalance.
 ## build() turns this table into DominoData objects (with Effect and Condition objects inside).
 ##
@@ -29,6 +29,7 @@ extends RefCounted
 ##   dominoes from your hand again and discard them)  typedmg ("ty": damage per attack/skill in your hand)
 ##   playeddmg (damage per attack/skill played this turn)  scrap (discard all of a type, shield per domino)
 ##   drawattack (draw attack dominoes from the stack)  berserk (a status: only attacks can be played this turn)
+##   upgradeall ("w": hand or hand+stack: upgrade the other dominoes there for the battle)  "top": true on a row or a level = starts on top of the stack
 ##   gain (gain energy)  breakshield (remove all of the enemy's shield)  dmgdbl (damage, doubled if the enemy has no shield)
 ##   uptick (+1 to both pips of a domino in your hand, max 6, until the battle ends)
 ##   fury  impS (impair yourself)  impE (impair the enemy)  selfdmg (lose HP)  gen (add random dominoes to stack)  life
@@ -168,11 +169,12 @@ const TY := [
 	{"n": "Machete Chop", "r": "w", "tier": "c", "c": "", "p": [2, 2], "fx": [{"k": "dmgdbl", "m": "S", "a": 1, "b": 1}]},
 	{"n": "Swift Strike", "r": "w", "tier": "c", "c": "turn1", "p": [2, 2], "fx": [{"k": "dmg", "m": "S", "a": 2, "b": 2}, {"k": "draw", "m": "K", "a": 0, "b": 3}, {"k": "discR", "m": "K", "a": 0, "b": 3}]},
 	{"n": "Beginner's Luck", "r": "l", "c": "", "e": true, "p": [0, 0], "fx": [{"k": "gain", "m": "K", "a": 0, "b": 6}], "levels": {"0": {"fx": [{"k": "gain", "m": "K", "a": 0, "b": 3}]}}},
+	{"n": "Self Improvement", "r": "u", "c": "", "p": [2, 2], "fx": [{"k": "upgradeall", "w": "hand"}], "levels": {"2": {"top": true}, "3": {"top": true, "fx": [{"k": "upgradeall", "w": "hand+stack"}]}}},
 	{"n": "Garbage", "r": "g", "c": "never", "p": [0, 0], "fx": []},
 ]
 
 ## Index of Garbage: always the last row of TY.
-const GARBAGE := 125
+const GARBAGE := 126
 
 const DominoData = preload("res://scripts/domino_data.gd")
 const PipSpec = preload("res://scripts/pip_spec.gd")
@@ -196,6 +198,7 @@ static func make_data(i: int, row: Dictionary):
 	d.title = row.n
 	d.rarity = row.r
 	d.tier = row.get("tier", row.r)
+	d.top = row.get("top", false)
 	d.condition = ConditionFactory.make(row.c)
 	d.ephemeral = row.get("e", false)
 	var p: Array = row.get("p", [0, 0])

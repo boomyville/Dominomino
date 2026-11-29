@@ -41,12 +41,13 @@ static func apply(g, boon: Dictionary) -> void:
 		"upgrade3":
 			var pool: Array = g.upgradable_dominoes()
 			g.rshuffle(pool)
-			var done := []
+			var shown := []
 			for d in pool.slice(0, 3):
 				var before: String = d.display_name()
 				d.upgrade()
-				done.append("%s to %s" % [before, d.display_name()])
-			g.reward_note = "Upgraded: " + ", ".join(done)
+				shown.append({"d": d, "before": before})
+			if not shown.is_empty():
+				await g.ui.show_upgrades(shown)        # a window with the dominoes that went up
 		"remove2":
 			for i in 2:
 				if g.collection.size() <= 1:

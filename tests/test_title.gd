@@ -479,6 +479,8 @@ func test_title_ui() -> void:
 		guard += 1
 		if hud.pick_window.visible:
 			hud.pick_window._choose(0)
+		if hud.upgrade_window.visible:      # the Upgrade 3 dominoes boon shows what it upgraded
+			hud.upgrade_window.ok_b.pressed.emit()
 	expect(main.run_active and not hud.title_screen.visible, "New game: the boon and the starting rewards, then the battle (%d frames)" % guard)
 	await create_timer(0.3).timeout
 	expect(g.history.turn == 1 and g.hand.size() > 0 and not g.turn_snap.is_empty(), "the first battle has started")

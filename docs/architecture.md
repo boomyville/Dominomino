@@ -176,6 +176,18 @@ report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_va
   no shield) and Swift Sword (Swift Strike goes on top of the stack, only on turn 1, hits hard, draws 3 and discards 3). The old uncommon Rapier is now the Duelist's Blade.
 - **A second before the victory screen:** `Game.battle_won` pauses for 1 second (scaled by the animation speed) so the last animations can play.
 
+## Showing upgrades, Self Improvement, the library tools
+- **Which dominoes were upgraded:** `Boons` (Upgrade 3 dominoes) and the shop's upgrades call `ui.show_upgrades([{d, before}])`. The real UI (`main.gd` -> `hud.show_upgrades`,
+  `upgrade_window.gd`) shows each upgraded domino or weapon as it is now with "Slash to Slash+" beside it and waits for OK. In a battle (Self Improvement) the game
+  shows a toast with the names instead, because the `+` tags on the hand already show the change.
+- **Self Improvement** (uncommon skill, 2|2): level 1 upgrades every other domino in your hand (`upgradeall` with `"w": "hand"`), level 2 also starts every battle on top of
+  the stack (`"top": true`, `DominoData.top`; collection dominoes with it are drawn first), level 3 upgrades your hand and your stack (`"w": "hand+stack"`).
+  These upgrades last for the battle (a battle uses copies); restarting a turn puts the levels back (`_states` keeps `lv`).
+- **Library tools** (`library_window.gd`): Sort (dominoes: name, type, energy cost, highest pip, lowest pip; artifacts and weapons: name, rarity) with an ascending /
+  descending button, filters for type and rarity, and a search. The search needs every word to match the name, type, rarity or "ephemeral" of an entry:
+  "attack" shows the attack dominoes, "iron" every domino with iron in its name, "rare attack" the rare attacks. Rows are built once per tab and shown, hidden and
+  reordered, so typing is quick.
+
 ## The screen
 Everything except the board is a scene made of containers, styled by one theme (`themes/main_theme.tres`):
 
@@ -250,6 +262,7 @@ godot --headless -s tests/test_weapons.gd        # weapon levels, weapon upgrade
 godot --headless -s tests/test_balance.gd        # every domino near its target strength, every level plays
 godot --headless -s tests/test_equipment.gd      # weapon tiers, equipment tag, types, counters, Berserk, type dominoes
 godot --headless -s tests/test_title.gd          # title screen, library numbers, saving and loading, boons, new run, new weapons
+godot --headless -s tests/test_improve.gd        # Self Improvement, the upgrade window, library sort / filter / search
 ```
 
 ## Rewards, healing and the screen between battles

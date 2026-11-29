@@ -38,7 +38,7 @@ static func score(d) -> float:
 
 
 static func _score_at(d, a: int, b: int) -> float:
-	var total := 0.0
+	var total := 1.0 if d.data.top else 0.0          # starting on top of the stack is worth a little
 	for e in d.data.effects:
 		total += effect_score(e, d, a, b)
 	return total
@@ -50,6 +50,8 @@ static func effect_score(e, d, a: int, b: int) -> float:
 		"pipdmg":
 			var own: int =  (1 if a == e.pip else 0) + (1 if b == e.pip else 0)
 			return e.value(s) * (own + 2)
+		"upgradeall":
+			return 16.0 if e.scope == "hand+stack" else 8.0               # about 4 hand dominoes (and the stack) each a bit better
 		"dmgdbl":
 			return e.value(s) * 1.5                                       # doubled about half of the time
 		"breakshield":

@@ -62,6 +62,14 @@ func fresh(_index: int) -> void:
 	pass
 
 
+var shown_upgrades: Array = []      # every list of upgraded dominoes the game asked to show
+
+
+## The upgraded dominoes of a boon or a random shop upgrade, as [{d, before}]. The real UI shows a window and waits for OK.
+func show_upgrades(items: Array) -> void:
+	shown_upgrades.append(items)
+
+
 ## The game is at a point worth saving (the start of a turn, or the end of the run). The real UI writes the save file.
 func autosave_point() -> void:
 	pass

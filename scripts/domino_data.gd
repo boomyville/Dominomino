@@ -10,6 +10,7 @@ var effects := []          # Effect objects, played in order
 var ephemeral := false     # if it is still in your hand when you end the turn, it goes to the discard pile
 var pips := []             # [PipSpec, PipSpec]: the core pips of each half (stable, unstable or volatile)
 var row := {}              # the catalogue row this was built from
+var top := false           # starts every battle on top of the stack (a level of Self Improvement does this)
 var tier := ""             # c, u or r: the class that sets the highest level and the balance. Same as rarity, except for
                            # weapon dominoes (rarity w), which take the tier of their weapon
 var level := 1             # upgrade level: 1 is the normal domino, 0 is downgraded, more is upgraded

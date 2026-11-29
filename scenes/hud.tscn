@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://scenes/shop_window.tscn" id="shop"]
 [ext_resource type="PackedScene" path="res://scenes/title_screen.tscn" id="title"]
 [ext_resource type="PackedScene" path="res://scenes/library_window.tscn" id="library"]
+[ext_resource type="PackedScene" path="res://scenes/upgrade_window.tscn" id="upgrade"]
 
 [sub_resource type="StyleBoxFlat" id="tray_style"]
 bg_color = Color(1, 1, 1, 1)
@@ -356,6 +357,9 @@ unique_name_in_owner = true
 unique_name_in_owner = true
 
 [node name="ShopWindow" parent="ModalLayer/Centered" instance=ExtResource("shop")]
+unique_name_in_owner = true
+
+[node name="UpgradeWindow" parent="ModalLayer/Centered" instance=ExtResource("upgrade")]
 unique_name_in_owner = true
 
 [node name="FlashRect" type="ColorRect" parent="."]
