@@ -389,11 +389,12 @@ func _drop() -> void:
 func _input(event: InputEvent) -> void:
 	if not OS.has_feature("web"):
 		return
+
 	if event is InputEventMouseButton \
 			and event.button_index == MOUSE_BUTTON_LEFT \
 			and not event.pressed \
 			and drag != null:
-		_on_drag_released(null, event.global_position)
+		_drop()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if game.ended or game.busy != 0:
