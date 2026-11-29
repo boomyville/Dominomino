@@ -1,0 +1,16 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://dbyg0d4wmvtcf"
+path="res://.godot/imported/MicroWhite.fnt-b4ad18f6b70b672d600693a393004e38.fontdata"
+
+[deps]
+
+source_file="res://fonts/MicroWhite.fnt"
+dest_files=["res://.godot/imported/MicroWhite.fnt-b4ad18f6b70b672d600693a393004e38.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true

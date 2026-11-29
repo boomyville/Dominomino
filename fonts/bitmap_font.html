@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Bitmap Font (.fnt) Tester</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #181a1f;
+    color: #e6e6e6;
+    margin: 0;
+    padding: 20px;
+    line-height: 1.4;
+  }
+  h1, h2 { margin: 0 0 12px; font-weight: 600; }
+  h1 { font-size: 1.25rem; }
+  h2 { font-size: 1rem; color: #9ecbff; margin-top: 24px; }
+
+  .panel {
+    background: #22252c;
+    border: 1px solid #333842;
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: center;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.85rem;
+    color: #b0b8c4;
+  }
+  input[type="file"], select, textarea, input[type="color"] {
+    background: #14161a;
+    color: #fff;
+    border: 1px solid #3c424d;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 0.9rem;
+  }
+  textarea {
+    width: 100%;
+    min-height: 72px;
+    font-family: monospace;
+    resize: vertical;
+  }
+  .drop-zone {
+    border: 2px dashed #3c424d;
+    border-radius: 6px;
+    padding: 14px;
+    text-align: center;
+    color: #9ba3af;
+    margin-bottom: 14px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .drop-zone.dragover {
+    border-color: #58a6ff;
+    background: #1c2430;
+    color: #fff;
+  }
+  .canvas-wrap {
+    margin-top: 12px;
+    padding: 16px;
+    border-radius: 4px;
+    overflow-x: auto;
+    border: 1px solid #333842;
+  }
+  canvas {
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* Alignment Diff Grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .cell {
+    background: #14161a;
+    border: 1px solid #333842;
+    border-radius: 4px;
+    padding: 6px 4px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .cell.missing {
+    border-color: #d9534f;
+    background: #2b1618;
+  }
+  .cell .ref-char {
+    font-family: Arial, sans-serif;
+    font-size: 16px;
+    font-weight: bold;
+    color: #ffd580;
+    height: 22px;
+    line-height: 22px;
+  }
+  .cell .ascii-id {
+    font-size: 10px;
+    color: #7d8590;
+  }
+  .cell .glyph-box {
+    min-height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    border-radius: 3px;
+  }
+  .status {
+    font-size: 0.85rem;
+    color: #8b949e;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+  <h1>Bitmap Font (.fnt) Preview &amp; Alignment Checker</h1>
+
+  <div class="panel">
+    <div class="drop-zone" id="dropZone">
+      Drag &amp; drop your <strong>.fnt</strong> + <strong>.png</strong> files (or whole font folder) here, or use the pickers below.
+    </div>
+
+    <div class="controls">
+      <label>
+        Select .fnt + .png (Multi-select)
+        <input type="file" id="multiInput" accept=".fnt,.txt,image/png" multiple>
+      </label>
+      <label>
+        Or Load Entire Folder
+        <input type="file" id="folderInput" webkitdirectory directory multiple>
+      </label>
+      <label>
+        Active .fnt File
+        <select id="fntSelect" disabled>
+          <option value="">(None loaded)</option>
+        </select>
+      </label>
+      <label>
+        Zoom Scale
+        <select id="scaleSelect">
+          <option value="1">1x</option>
+          <option value="2">2x</option>
+          <option value="3" selected>3x</option>
+          <option value="4">4x</option>
+          <option value="6">6x</option>
+          <option value="8">8x</option>
+        </select>
+      </label>
+      <label>
+        Preview Background
+        <input type="color" id="bgColor" value="#2a2e37">
+      </label>
+      <label>
+        Show Glyph Boxes
+        <input type="checkbox" id="debugBoxes">
+      </label>
+    </div>
+    <div class="status" id="statusText">Load a .fnt and .png pair to begin.</div>
+  </div>
+
+  <div class="panel">
+    <h2>Live Text Preview</h2>
+    <textarea id="previewText">The quick brown fox jumps over the lazy dog.
+THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG!
+0123456789 {}[]()&lt;&gt;$*-+=/#_%^@\&amp;|~?'"`!,.;:</textarea>
+    <div class="canvas-wrap" id="previewWrap">
+      <canvas id="previewCanvas" width="300" height="40"></canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>DEFAULT_CHARS Alignment Diff (Top: Arial Reference | Bottom: Parsed .fnt Glyph)</h2>
+    <div class="status">Verify that each rendered sprite matches the Arial character directly above it.</div>
+    <div class="grid" id="diffGrid"></div>
+  </div>
+
+<script>
+const DEFAULT_CHARS =
+  '{}[]()<>$*-+=/#_%^@\\&|~?\'"`!,.;:1234567890' +
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz ';
+
+// Store loaded files in memory keyed by lowercase filename
+const fntFiles = new Map(); // filename -> { name, text, parsed }
+const pngImages = new Map(); // filename -> HTMLImageElement
+
+let activeFont = null;
+let activeImage = null;
+
+const dropZone = document.getElementById('dropZone');
+const multiInput = document.getElementById('multiInput');
+const folderInput = document.getElementById('folderInput');
+const fntSelect = document.getElementById('fntSelect');
+const scaleSelect = document.getElementById('scaleSelect');
+const bgColor = document.getElementById('bgColor');
+const debugBoxes = document.getElementById('debugBoxes');
+const previewText = document.getElementById('previewText');
+const previewCanvas = document.getElementById('previewCanvas');
+const previewWrap = document.getElementById('previewWrap');
+const diffGrid = document.getElementById('diffGrid');
+const statusText = document.getElementById('statusText');
+
+function parseFnt(text) {
+  const data = {
+    face: '',
+    pageFile: '',
+    lineHeight: 15,
+    chars: new Map()
+  };
+
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (line.startsWith('info ')) {
+      const m = line.match(/face="([^"]*)"/);
+      if (m) data.face = m[1];
+    } else if (line.startsWith('common ')) {
+      const m = line.match(/lineHeight=(\d+)/);
+      if (m) data.lineHeight = parseInt(m[1], 10);
+    } else if (line.startsWith('page ')) {
+      const m = line.match(/file="([^"]*)"/);
+      if (m) data.pageFile = m[1];
+    } else if (line.startsWith('char ')) {
+      const props = {};
+      const regex = /(\w+)=(-?\d+)/g;
+      let match;
+      while ((match = regex.exec(line)) !== null) {
+        props[match[1]] = parseInt(match[2], 10);
+      }
+      if (props.id !== undefined) {
+        data.chars.set(props.id, props);
+      }
+    }
+  }
+  return data;
+}
+
+async function ingestFiles(fileList) {
+  const files = Array.from(fileList);
+  let lastAddedFntKey = null;
+
+  for (const file of files) {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.fnt') || lower.endsWith('.txt')) {
+      const text = await file.text();
+      const parsed = parseFnt(text);
+      fntFiles.set(lower, { name: file.name, parsed });
+      lastAddedFntKey = lower;
+    } else if (lower.endsWith('.png')) {
+      const img = await loadImageFile(file);
+      pngImages.set(lower, img);
+    }
+  }
+
+  refreshFntDropdown(lastAddedFntKey);
+}
+
+function loadImageFile(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.src = url;
+  });
+}
+
+function refreshFntDropdown(preferredKey = null) {
+  const previousKey = fntSelect.value;
+  fntSelect.innerHTML = '';
+
+  if (fntFiles.size === 0) {
+    fntSelect.disabled = true;
+    fntSelect.innerHTML = '<option value="">(None loaded)</option>';
+    return;
+  }
+
+  fntSelect.disabled = false;
+  for (const [key, entry] of fntFiles.entries()) {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = entry.name;
+    fntSelect.appendChild(opt);
+  }
+
+  const targetKey = preferredKey || (fntFiles.has(previousKey) ? previousKey : fntSelect.options[0].value);
+  fntSelect.value = targetKey;
+  activateFont(targetKey);
+}
+
+function activateFont(fntKey) {
+  const entry = fntFiles.get(fntKey);
+  if (!entry) return;
+
+  activeFont = entry.parsed;
+
+  // 1. Try exact page file referenced inside the .fnt (e.g., file="Nano.png")
+  const pageKey = activeFont.pageFile ? activeFont.pageFile.split(/[\\/]/).pop().toLowerCase() : '';
+  // 2. Fallback to same base name as the .fnt file (e.g., nano.fnt -> nano.png)
+  const stemKey = fntKey.replace(/\.(fnt|txt)$/i, '.png');
+
+  if (pageKey && pngImages.has(pageKey)) {
+    activeImage = pngImages.get(pageKey);
+  } else if (pngImages.has(stemKey)) {
+    activeImage = pngImages.get(stemKey);
+  } else if (pngImages.size === 1) {
+    // If only one PNG was dropped alongside the FNT, use it
+    activeImage = pngImages.values().next().value;
+  } else {
+    activeImage = null;
+  }
+
+  updateStatus(entry.name, pageKey || stemKey);
+  renderAll();
+}
+
+function updateStatus(fntName, expectedPng) {
+  if (!activeFont) {
+    statusText.textContent = 'Load a .fnt and .png pair to begin.';
+    return;
+  }
+  const imgInfo = activeImage
+    ? `Auto-matched PNG (${activeImage.width}x${activeImage.height})`
+    : `Missing matching PNG ("${expectedPng}") — drop or select it alongside the .fnt`;
+  statusText.textContent = `${fntName} (${activeFont.chars.size} glyphs, lineHeight=${activeFont.lineHeight})  |  ${imgInfo}`;
+}
+
+// Input listeners
+multiInput.addEventListener('change', (e) => ingestFiles(e.target.files));
+folderInput.addEventListener('change', (e) => ingestFiles(e.target.files));
+fntSelect.addEventListener('change', (e) => activateFont(e.target.value));
+[scaleSelect, bgColor, debugBoxes, previewText].forEach((el) => {
+  el.addEventListener('input', renderAll);
+});
+
+// Drag and drop support
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files?.length) {
+    ingestFiles(e.dataTransfer.files);
+  }
+});
+
+/**
+ * Configures a canvas for true 1:1 nearest-neighbor pixel rendering without
+ * subpixel smoothing or blurry fractional CSS scaling.
+ */
+function configurePixelCanvas(canvas, logicalW, logicalH, zoom) {
+  canvas.width = logicalW;
+  canvas.height = logicalH;
+  canvas.style.width = `${logicalW * zoom}px`;
+  canvas.style.height = `${logicalH * zoom}px`;
+
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.webkitImageSmoothingEnabled = false;
+  ctx.mozImageSmoothingEnabled = false;
+  return ctx;
+}
+
+function renderAll() {
+  previewWrap.style.backgroundColor = bgColor.value;
+  if (!activeFont || !activeImage) return;
+
+  renderPreview();
+  renderDiffGrid();
+}
+
+function renderPreview() {
+  const zoom = parseInt(scaleSelect.value, 10);
+  const lines = previewText.value.split('\n');
+  const lineHeight = activeFont.lineHeight;
+  const showBoxes = debugBoxes.checked;
+  const pad = 4;
+
+  let maxWidth = 64;
+  for (const line of lines) {
+    let cursorX = 0;
+    for (const ch of line) {
+      const g = activeFont.chars.get(ch.charCodeAt(0));
+      cursorX += g ? g.xadvance : 6;
+    }
+    maxWidth = Math.max(maxWidth, cursorX + pad * 2);
+  }
+
+  const lineSpacing = 2;
+  const totalHeight = Math.max(
+    lineHeight + pad * 2,
+    lines.length * (lineHeight + lineSpacing) - lineSpacing + pad * 2
+  );
+
+  // Render at exact 1:1 native pixel grid and scale via CSS pixelated
+  const ctx = configurePixelCanvas(previewCanvas, maxWidth, totalHeight, zoom);
+  ctx.clearRect(0, 0, maxWidth, totalHeight);
+
+  let cursorY = pad;
+  for (const line of lines) {
+    let cursorX = pad;
+    for (const ch of line) {
+      const code = ch.charCodeAt(0);
+      const g = activeFont.chars.get(code);
+
+      if (!g) {
+        ctx.fillStyle = 'rgba(255, 80, 80, 0.35)';
+        ctx.fillRect(cursorX, cursorY, 5, lineHeight);
+        cursorX += 6;
+        continue;
+      }
+
+      const dx = Math.round(cursorX + (g.xoffset || 0));
+      const dy = Math.round(cursorY + (g.yoffset || 0));
+
+      if (g.width > 0 && g.height > 0) {
+        ctx.drawImage(
+          activeImage,
+          g.x, g.y, g.width, g.height,
+          dx, dy, g.width, g.height
+        );
+      }
+
+      if (showBoxes) {
+        ctx.fillStyle = 'rgba(0, 255, 180, 0.18)';
+        ctx.fillRect(dx, dy, g.width, g.height);
+      }
+
+      cursorX += g.xadvance;
+    }
+    cursorY += lineHeight + lineSpacing;
+  }
+}
+
+function renderDiffGrid() {
+  diffGrid.innerHTML = '';
+  const zoom = Math.min(3, parseInt(scaleSelect.value, 10));
+
+  for (let i = 0; i < DEFAULT_CHARS.length; i++) {
+    const ch = DEFAULT_CHARS[i];
+    const code = ch.charCodeAt(0);
+    const g = activeFont.chars.get(code);
+
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (g ? '' : ' missing');
+
+    const ref = document.createElement('div');
+    ref.className = 'ref-char';
+    ref.textContent = ch === ' ' ? '␣' : ch;
+
+    const glyphBox = document.createElement('div');
+    glyphBox.className = 'glyph-box';
+    glyphBox.style.backgroundColor = bgColor.value;
+
+    if (g && g.width > 0 && g.height > 0) {
+      const c = document.createElement('canvas');
+      const ctx = configurePixelCanvas(c, g.width, g.height, zoom);
+      ctx.drawImage(
+        activeImage,
+        g.x, g.y, g.width, g.height,
+        0, 0, g.width, g.height
+      );
+      glyphBox.appendChild(c);
+    } else {
+      glyphBox.textContent = '?';
+      glyphBox.style.color = '#ff6b6b';
+    }
+
+    const info = document.createElement('div');
+    info.className = 'ascii-id';
+    info.textContent = `#${i} (${code})`;
+
+    cell.appendChild(ref);
+    cell.appendChild(glyphBox);
+    cell.appendChild(info);
+    diffGrid.appendChild(cell);
+  }
+}
+</script>
+</body>
+</html>

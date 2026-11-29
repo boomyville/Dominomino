@@ -1,0 +1,16 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://c6fet1uf7jlyk"
+path="res://.godot/imported/Nano.fnt-0d70e8b80f4ebae53766916a7c37a872.fontdata"
+
+[deps]
+
+source_file="res://fonts/Nano.fnt"
+dest_files=["res://.godot/imported/Nano.fnt-0d70e8b80f4ebae53766916a7c37a872.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true

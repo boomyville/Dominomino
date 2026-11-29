@@ -1,0 +1,16 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://c1tj7k1eqi6tj"
+path="res://.godot/imported/White.fnt-f9ca6d8960aa75f91f7d8d817b12a549.fontdata"
+
+[deps]
+
+source_file="res://fonts/White.fnt"
+dest_files=["res://.godot/imported/White.fnt-f9ca6d8960aa75f91f7d8d817b12a549.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
