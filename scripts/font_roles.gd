@@ -8,7 +8,8 @@ func _enter_tree() -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	call_deferred("_apply_font_role", node)
+	if node is Control and not (node as Control).theme_type_variation.is_empty():
+		call_deferred("_apply_font_role", node)
 
 
 func _apply_font_role(node: Node) -> void:

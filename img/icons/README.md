@@ -8,39 +8,41 @@ Run `godot --headless -s tools/export_icon_templates.gd` to write every built-in
 
 ## Effect, status, intent and element icons
 
-- `attack.png`
-- `attack_life.png`
-- `block.png`
-- `boost.png`
-- `damage.png`
-- `darkness.png`
-- `discard.png`
-- `discard_random.png`
-- `draw.png`
-- `earth.png`
-- `end_turn.png`
-- `energy.png`
-- `fire.png`
-- `fury.png`
-- `garbage.png`
-- `generate.png`
-- `heal.png`
-- `impair.png`
-- `life.png`
-- `light.png`
-- `lightning.png`
-- `lose_life.png`
-- `max_shield.png`
-- `mill.png`
-- `multi_hit.png`
-- `power.png`
-- `reroll.png`
-- `reroll_all.png`
-- `self_damage.png`
-- `shield.png`
-- `tutor.png`
-- `uptick.png`
-- `water.png`
+- `attack.png` — Enemy attacks you for the shown damage.
+- `attack_life.png` — Enemy attack; lose a life if any damage gets through.
+- `block.png` — Enemy gains the shown block.
+- `boost.png` — Boosts your next attack, then is consumed; also marks replay effects.
+- `damage.png` — Damage dealt to the enemy.
+- `darkness.png` — Element for a 6 pip.
+- `discard.png` — Discard a chosen domino; also used when an enemy forces a hand discard.
+- `discard_random.png` — Discard random dominoes from your hand.
+- `draw.png` — Draw or add dominoes to your hand.
+- `earth.png` — Element for a 2 pip.
+- `end_turn.png` — Ends your turn.
+- `energy.png` — Gain or lose energy.
+- `fire.png` — Element for a 4 pip.
+- `fury.png` — Fury increases your attack damage and decreases after attacks; also marks Berserk.
+- `garbage.png` — Garbage domino added or shuffled into your stack.
+- `generate.png` — Add random dominoes to your stack.
+- `heal.png` — Restore HP; also marks Regenerative.
+- `impair.png` — Impair lowers attack damage; can be applied to you or the enemy.
+- `life.png` — Lives, which are separate from HP.
+- `light.png` — Element for a 1 pip.
+- `lightning.png` — Element for a 5 pip.
+- `lose_life.png` — Lose one or more lives.
+- `max_shield.png` — Increase your maximum carried shield.
+- `mill.png` — Enemy discards the top domino from your stack and adds Garbage.
+- `multi_hit.png` — Attack repeatedly for the shown damage per hit.
+- `power.png` — Increases your attack damage for the rest of the battle.
+- `reroll.png` — Reroll a domino of your choice.
+- `reroll_all.png` — Reroll every domino in your hand.
+- `self_damage.png` — Lose your own HP.
+- `shield.png` — Gain shield, which absorbs damage; also marks defensive statuses and effects.
+- `tutor.png` — Find a domino in your stack and add it to your hand.
+- `uptick.png` — Improve dominoes: raise pip values or upgrade cards.
+- `water.png` — Element for a 3 pip (also called water/ice).
+
+Element icons identify pip values: 1 light, 2 earth, 3 water, 4 fire, 5 lightning, 6 darkness.
 
 Kind -> name (what the code uses inside): `dmg`=`damage`, `hit`=`multi_hit`, `shield`=`shield`, `maxs`=`max_shield`, `draw`=`draw`, `discR`=`discard_random`, `discP`=`discard`, `tutor`=`tutor`, `power`=`power`, `boost`=`boost`, `heal`=`heal`, `rerollA`=`reroll_all`, `rerollP`=`reroll`, `fury`=`fury`, `impS`=`impair`, `impE`=`impair`, `selfdmg`=`self_damage`, `gen`=`generate`, `life`=`life`, `paylife`=`lose_life`, `atk`=`attack`, `lifeatk`=`attack_life`, `blk`=`block`, `discH`=`discard`, `junk`=`garbage`
 
