@@ -234,9 +234,16 @@ godot --headless -s tests/test_rules.gd
 numbers match it.
 
 ## Icons
-Every icon has a name (`Max Shield` -> `max_shield`). Put `res://img/icons/<name>.png` in the project and it
-replaces the built-in icon. `Icons.NAME` maps effect/intent kinds to names; full list in `img/icons/README.md`.
-In any RichTextLabel text, `:fury:` shows that icon (`DominoText.append_rich`). `Icons.SIZE` sets the draw size.
+Helper icons (a fixed set: damage, shield, heal, first ...) have a name (`Max Shield` -> `max_shield`). Put
+`res://img/icons/<n>.png` (16x16) in the project and it replaces the built-in icon. `Icons.NAME` maps effect/intent
+kinds to names; full list in `img/icons/README.md`. In any RichTextLabel text, `:fury:` shows that icon
+(`DominoText.append_rich`). `Icons.SIZE` (16) sets the draw size. Artifact and weapon icons are `res://img/relics/<relic name>.png`
+(32x32, `Icons.RELIC_SIZE`); img/icons/ is still searched for old files (`tools/migrate_relic_icons.gd` moves them).
+
+Each domino can write its own text in `dominoes.gd`: `"s"` is the short text drawn under a hand domino (`"{0}{damage}"`:
+the calculated damage of effect 0 and a sword; `{first}` marks a first-play-only domino) and `"d"` is the long text in the
+domino info (`"Deal {0} damage."`; `{v0}` is the base number before Fury / Power). A domino that cannot be played shows one
+red X in place of its effects (markers stay). Without `"s"` / `"d"` the text is built from the effects. See `desc_text.gd`.
 
 ## Relics
 `relics/relics.gd` is a table. Each row: when (`on`: battle, turn, turn_end, play, victory, passive), an optional
@@ -253,6 +260,7 @@ Both feed the tags in `hud.update_tags`. A new effect that changes damage should
 ## More tests
 ```
 godot --headless -s tests/test_features.gd   # relics, new dominoes, previews, icons
+godot --headless -s tests/test_descriptions.gd   # short / long domino text templates
 godot --headless -s tests/test_ui.gd         # tags, previews on the bars, relic bar and cards
 godot --headless -s tests/test_architecture.gd   # hook order, damage passes, history, commands, no direct writes
 godot --headless -s tests/test_animation.gd      # flying dominoes and locks, discard pile, speed setting

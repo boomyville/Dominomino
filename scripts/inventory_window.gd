@@ -72,7 +72,7 @@ func _row(r, mode: String) -> void:
 	h.add_theme_constant_override("separation", 8)
 	var icon := TextureRect.new()
 	icon.texture = Icons.relic_texture(r)
-	icon.custom_minimum_size = Vector2(Icons.RELIC_SIZE * 2, Icons.RELIC_SIZE * 2)
+	icon.custom_minimum_size = Vector2(Icons.RELIC_SIZE, Icons.RELIC_SIZE)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	h.add_child(icon)

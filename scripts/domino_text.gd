@@ -4,6 +4,7 @@ extends RefCounted
 
 const Icons = preload("res://scripts/icons.gd")
 const Glossary = preload("res://scripts/glossary.gd")
+const DescText = preload("res://scripts/desc_text.gd")
 
 
 ## Set a RichTextLabel up the way every domino text uses it.
@@ -63,8 +64,16 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1) -> void:
 		rt.append_text("[i]Volatile pips: rolled again at the start of every turn until played.[/i]\n")
 	elif d.has_ranged():
 		rt.append_text("[i]Unstable pips: rolled at the start of each battle.[/i]\n")
-	for entry in game.fx_entries(d):
-		icon_line(rt, entry.k, entry.text + ".")
+	if def.long != "":
+		# the domino's own long text; an effect it does not name (an upgrade added it) still gets its line
+		DescText.append_long(rt, game, d, def.long)
+		var named := DescText.used(def.long)
+		for i in def.effects.size():
+			if not named.has(i):
+				icon_line(rt, def.effects[i].icon(), def.effects[i].shown_text(game, d) + ".")
+	else:
+		for entry in game.fx_entries(d):
+			icon_line(rt, entry.k, entry.text + ".")
 	if def.condition != null:
 		if def.condition.id == "never":
 			rt.append_text("[i]Cannot be played.[/i]\n")

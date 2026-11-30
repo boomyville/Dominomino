@@ -11,12 +11,14 @@ extends RefCounted
 ## icon("fire") works too. Icons can also be written inside any text shown in a RichTextLabel as
 ## :name: (for example "Gain 2 :fury:"), see DominoText.append_rich().
 ##
-## SIZE is the one knob for how big icons are drawn (in game pixels). Custom PNGs of any size are
-## scaled to SIZE x SIZE, so a 16x16 or 32x32 PNG works fine (set SIZE to 16 to draw them bigger).
+## SIZE and RELIC_SIZE are the knobs for how big pictures are drawn (in game pixels). Custom PNGs of any
+## size are scaled to fit, so paint helper icons at 16x16 (or 12x12 with SIZE = 12) and relics at 32x32.
 
-const SIZE := 8
-const RELIC_SIZE := 16
+const SIZE := 16
+const RELIC_SIZE := 32
+const BITMAP := 8            # the built-in pictures are 8x8 and are scaled up to SIZE / RELIC_SIZE
 const DIR := "res://img/icons/"
+const RELIC_DIR := "res://img/relics/"
 
 const SWORD := ["......##", ".....###", "....###.", ".#.###..", "..###...", "..##....", ".#.#....", "#......."]
 const SHIELD := ["########", "########", "########", "########", ".######.", "..####..", "...##...", "........"]
@@ -42,6 +44,7 @@ const GEM := ["........", "...##...", "..####..", ".######.", "..####..", "...##
 const GEM_OUTLINE := ["........", "...##...", "..#..#..", ".#....#.", "..#..#..", "...##...", "........", "........"]
 const STOP := [".######.", "########", "########", "########", "########", "########", "########", ".######."]
 const UP := ["...##...", "..####..", ".######.", "########", "...##...", "...##...", "...##...", "........"]
+const FIRST := ["...##...", "..###...", ".####...", "...##...", "...##...", "...##...", ".######.", "........"]
 const GEM_RARE := ["...##...", "..####..", ".######.", "########", ".######.", "..####..", "...##...", "........"]
 
 ## icon name -> built-in bitmap (used when there is no PNG for that name)
@@ -49,7 +52,7 @@ const PIXEL := {
 	"damage": SWORD, "multi_hit": SWORD, "shield": SHIELD, "max_shield": MAX_SHIELD, "draw": CARD,
 	"discard_random": TRASH, "discard": TRASH, "tutor": LENS, "power": POWER, "boost": BOLT, "heal": HEART,
 	"reroll_all": DIE, "reroll": DIE, "fury": FLAME, "impair": DOWN, "self_damage": DROP, "generate": PLUS,
-	"life": HEART_LINE, "lose_life": CRACKED, "energy": ENERGY, "uptick": UP, "end_turn": STOP,
+	"life": HEART_LINE, "lose_life": CRACKED, "energy": ENERGY, "uptick": UP, "end_turn": STOP, "first": FIRST,
 	# enemy intents
 	"attack": SWORD, "attack_life": SWORD, "block": SHIELD, "mill": CARD, "garbage": TRASH,
 	# pip elements
@@ -87,6 +90,7 @@ static func name_of(kind: String) -> String:
 ## Every icon name the game knows about (the files img/icons/<name>.png can replace).
 static func all_names() -> Array:
 	var out := PIXEL.keys()
+	out.append("x")           # the red X shown on a domino that cannot be played
 	out.sort()
 	return out
 
@@ -97,11 +101,22 @@ static func clear_cache() -> void:
 	_custom.clear()
 
 
-## The PNG for this name, or null when there is none.
+## The helper icon PNG for this name, or null when there is none.
 static func custom_texture(icon_name: String) -> Texture2D:
-	if _custom.has(icon_name):
-		return _custom[icon_name]
-	var path := "%s%s.png" % [DIR, icon_name]
+	return _png(DIR + icon_name + ".png")
+
+
+## The artifact / weapon PNG for this relic name: img/relics first, then img/icons (where they used to live).
+static func relic_png(icon_name: String) -> Texture2D:
+	var tex := _png(RELIC_DIR + icon_name + ".png")
+	if tex == null:
+		tex = _png(DIR + icon_name + ".png")
+	return tex
+
+
+static func _png(path: String) -> Texture2D:
+	if _custom.has(path):
+		return _custom[path]
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		var res = load(path)
@@ -112,7 +127,7 @@ static func custom_texture(icon_name: String) -> Texture2D:
 		var img := Image.load_from_file(path)
 		if img != null and not img.is_empty():
 			tex = ImageTexture.create_from_image(img)
-	_custom[icon_name] = tex
+	_custom[path] = tex
 	return tex
 
 
@@ -127,20 +142,20 @@ static func exists(kind: String) -> bool:
 ## The icon as a texture for Controls and RichTextLabel. A PNG wins over the built-in 8x8 icon
 ## (the built-in one is black unless color says otherwise). Kind "x" is the red X.
 static func texture(kind: String, color: Color = Color.BLACK) -> Texture2D:
-	if kind == "x":
-		return _pixel_texture("x", [], color)
 	var n := name_of(kind)
-	var tex := custom_texture(n)
+	var tex := custom_texture(n)       # img/icons/x.png replaces the red X too
 	if tex != null:
 		return tex
+	if kind == "x":
+		return _pixel_texture("x", [], color)
 	return _pixel_texture(n, PIXEL.get(n, []), color)
 
 
-static func _pixel_texture(key_name: String, rows: Array, color: Color) -> Texture2D:
-	var key := "%s%s" % [key_name, color.to_html()]
+static func _pixel_texture(key_name: String, rows: Array, color: Color, px: int = SIZE) -> Texture2D:
+	var key := "%s%s%d" % [key_name, color.to_html(), px]
 	if _cache.has(key):
 		return _cache[key]
-	var img := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	var img := Image.create(BITMAP, BITMAP, false, Image.FORMAT_RGBA8)
 	if key_name == "x":
 		var red := Color(0.85, 0.0, 0.0)
 		for i in range(1, 7):
@@ -153,25 +168,26 @@ static func _pixel_texture(key_name: String, rows: Array, color: Color) -> Textu
 			for x in row.length():
 				if row[x] == "#":
 					img.set_pixel(x, y, color)
+	if px != BITMAP:
+		img.resize(px, px, Image.INTERPOLATE_NEAREST)
 	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex
 	return tex
 
 
-## A relic's picture: img/icons/<relic name>.png, or a little gem whose shape shows its rarity.
+## A relic's picture: img/relics/<relic name>.png (RELIC_SIZE), or a little gem whose shape shows its rarity.
 static func relic_texture(relic) -> Texture2D:
-	var n := slug(relic.title)
-	var tex := custom_texture(n)
+	var tex := relic_png(slug(relic.title))
 	if tex != null:
 		return tex
 	var rows: Array = GEM_OUTLINE
 	if relic.weapon:
-		return _pixel_texture("weapon", SWORD, Color.BLACK)
+		return _pixel_texture("weapon", SWORD, Color.BLACK, RELIC_SIZE)
 	if relic.rarity == "u":
 		rows = GEM
 	elif relic.rarity == "r":
 		rows = GEM_RARE
-	return _pixel_texture("gem_" + relic.rarity, rows, Color.BLACK)
+	return _pixel_texture("gem_" + relic.rarity, rows, Color.BLACK, RELIC_SIZE)
 
 
 ## Draw the icon for a kind at pos (top-left), SIZE x SIZE.

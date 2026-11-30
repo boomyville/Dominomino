@@ -78,6 +78,14 @@ func shown_text(game, domino) -> String:
 	return t + PipMetric.note(src)
 
 
+## The base number of the effect (damage per hit or per pip ...) before Fury, Power and Boost, as text.
+func shown_value(domino) -> String:
+	if domino.unsettled():
+		var span := size_span(domino)
+		return merge_range(str(value(span.x)), str(value(span.y)))
+	return str(value(size_for(domino)))
+
+
 ## The number under a hand domino (a range while the pips are a range).
 func shown_caption(game, domino) -> String:
 	if domino.unsettled():

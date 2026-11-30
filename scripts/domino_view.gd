@@ -36,7 +36,7 @@ var _press_pos := Vector2.ZERO
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(56, 96)
+	custom_minimum_size = Vector2(56, 106)   # room for two rows of caps under the domino
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_process(false)
 
@@ -106,15 +106,24 @@ func _draw() -> void:
 	_draw_caps(Vector2(c.x, c.y + 36))
 
 
-## Effect icons with numbers, centred under the domino. A red X means it cannot be played.
+## The short text under the domino: number, then its icon ("6 sword"), a marker such as "first" on its own.
+## A red X means it cannot be played. Rows are as tall as a helper icon.
 func _draw_caps(top_center: Vector2) -> void:
 	var font: Font = get_theme_font("font", "CounterText")
+	var color: Color = get_theme_color("font_color", "CounterText")
+	var text_w := []
 	var widths := []
 	for ch in chips:
 		var tw := 0.0
 		if ch.num != "":
-			tw = font.get_string_size(ch.num, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE).x + 2
-		widths.append(Icons.SIZE + 1 + tw)
+			tw = font.get_string_size(ch.num, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE).x
+		text_w.append(tw)
+		var w := tw
+		if ch.k != "":
+			w += (1.0 if ch.num != "" else 0.0) + Icons.SIZE
+		widths.append(w)
+	var row_h := Icons.SIZE + 1
+	var base := (Icons.SIZE + font.get_ascent(CAP_FONT_SIZE) - font.get_descent(CAP_FONT_SIZE)) / 2.0
 	var row_y := top_center.y
 	var i := 0
 	while i < chips.size():
@@ -126,10 +135,13 @@ func _draw_caps(top_center: Vector2) -> void:
 			j += 1
 		var x := top_center.x - rw / 2.0
 		for k in range(i, j):
-			Icons.draw(self, chips[k].k, Vector2(round(x), round(row_y)))
+			var cx: float = round(x)
 			if chips[k].num != "":
-				draw_string(font, Vector2(round(x) + Icons.SIZE + 1, round(row_y) + 8), chips[k].num,
-						HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE, get_theme_color("font_color", "CounterText"))
+				draw_string(font, Vector2(cx, round(row_y + base)), chips[k].num,
+						HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE, color)
+			if chips[k].k != "":
+				var ix: float = cx + (text_w[k] + 1.0 if chips[k].num != "" else 0.0)
+				Icons.draw(self, chips[k].k, Vector2(round(ix), round(row_y)), color)
 			x += widths[k] + 4
-		row_y += 11
+		row_y += row_h
 		i = j

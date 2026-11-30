@@ -19,6 +19,7 @@ const Foe = preload("res://scripts/foe.gd")
 const NullUI = preload("res://scripts/null_ui.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Library = preload("res://scripts/library.gd")
+const DescText = preload("res://scripts/desc_text.gd")
 const Boons = preload("res://scripts/boons.gd")
 const AbstractModel = preload("res://scripts/model.gd")
 const CombatLog = preload("res://scripts/combat_log.gd")
@@ -1085,18 +1086,14 @@ func fx_entries(d) -> Array:
 	return out
 
 
-## Icon + number chips shown under a hand domino. A red X ("x") replaces the icon when the
-## play condition is not met, and for Garbage.
+## Icon + number chips shown under a hand domino, from its short text (desc_text.gd): [{k, num, fx}].
+## When it cannot be played the effects turn into one red X ("x") and marker icons such as "first" stay.
+## Garbage is only an X.
 func caps(i: int) -> Array:
 	var d = hand[i]
 	if d.data.is_garbage():
 		return [{"k": "x", "num": ""}]
-	var chips := []
-	for e in d.data.effects:
-		chips.append({"k": e.icon(), "num": e.shown_caption(self, d)})
-	if not cond_ok(i):
-		return [{"k": "x", "num": chips[0].num if chips.size() > 0 else ""}]
-	return chips
+	return DescText.short_chips(self, d, cond_ok(i))
 
 
 func intent_text(it: Dictionary) -> String:

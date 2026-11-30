@@ -254,7 +254,7 @@ func _tests() -> void:
 		expect(blocked and g.cond_ok(0), "%s: blocked, then playable (%s)" % [c[0], c[3]])
 	var single := [
 		["Second Skin", "pl.sh", 4, 0], ["Flawless Blow", "bat", 1, 0], ["Cheap Shot", "turn", 1, 0],
-		["Veteran\u2019s Edge", "played", 8, 9], ["Last Stand", "hp", 40, 25], ["Shatter", "fsh", 0, 5],
+		["Veteran's Edge", "played", 8, 9], ["Last Stand", "hp", 40, 25], ["Shatter", "fsh", 0, 5],
 	]
 	for c in single:
 		g = fresh()
@@ -295,9 +295,9 @@ func _tests() -> void:
 	g.hand = [dom("Second Skin", 3, 3), garb(), dom("Slash", 3, 4)]
 	g.pl.shield = 5
 	var cp = [g.caps(0), g.caps(1), g.caps(2)]
-	expect(cp[0][0].k == "x" and cp[0][0].num == "13", "caption: unmet condition shows an X and keeps the number")
+	expect(cp[0].size() == 1 and cp[0][0].k == "x" and cp[0][0].num == "", "caption: unmet condition shows only a red X")
 	expect(cp[1][0].k == "x" and cp[1][0].num == "", "caption: Garbage shows only an X")
-	expect(cp[2][0].k == "dmg" and cp[2][0].num == "9", "caption: Slash 3|4 shows damage 9")
+	expect(cp[2][0].k == "damage" and cp[2][0].num == "9", "caption: Slash 3|4 shows damage 9")
 	g.pl.shield = 0
 	expect(g.caps(0)[0].k == "shield", "caption: the icon returns once the condition is met")
 

@@ -16,6 +16,8 @@ extends RefCounted
 ## played). The pips are also what the domino costs in energy, so the stronger a domino is, the higher its pips.
 ## See pip_spec.gd. "src" picks the number an effect starts from: "sum" (the default: both pips added), "max"
 ## (the higher pip), "min" (the lower pip), "diff" (their difference) or "prod" (their product), see pip_metric.gd.
+## "s" / "d": the SHORT text (under a hand domino) and LONG text (domino info) as templates, see desc_text.gd:
+## "s": "{0}{damage}" shows the calculated damage and a sword, "d": "Deal {0} damage." says it in words. Optional.
 ## "e": true makes a domino ephemeral. (pipdmg also has "p": which pip counts and "w": "board" or "hand")
 ## The effect size comes from the pip total s (0 to 12), so bigger pips mean bigger effects:
 ##   S = s*a + b      C = ceil(s/a) + b      F = floor(s/a) + b
@@ -36,7 +38,7 @@ extends RefCounted
 ##   playedpips (damage = pips of every domino you played)  paylife (lose a life, pair with condition "lives2")  pipdmg (damage per pip of one number on the board / in hand)
 
 const TY := [
-	{"n": "Slash", "r": "c", "c": "", "p": [1, 4], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 2}]},
+	{"n": "Slash", "s": "{0}{damage}", "d": "Deal {0} damage.", "r": "c", "c": "", "p": [1, 4], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 2}]},
 	{"n": "Twin Fang", "r": "c", "c": "", "p": [3, 1], "fx": [{"k": "hit", "m": "C", "a": 2, "b": 1, "t": 2}]},
 	{"n": "Triple Thorn", "r": "u", "c": "", "p": [1, 2], "fx": [{"k": "hit", "m": "F", "a": 3, "b": 1, "t": 3}]},
 	{"n": "Iron Guard", "r": "c", "c": "", "p": [3, 3], "fx": [{"k": "shield", "m": "S", "a": 1, "b": 3}]},
@@ -60,8 +62,8 @@ const TY := [
 	{"n": "Sting", "r": "c", "c": "", "p": [1, 2], "fx": [{"k": "impE", "m": "L", "a": 0.5, "b": 1}]},
 	{"n": "Blood Ward", "r": "c", "c": "", "p": [1, 5], "fx": [{"k": "shield", "m": "L", "a": 1.2, "b": 4}, {"k": "selfdmg", "m": "L", "a": 0, "b": 2}]},
 	{"n": "Blood Rage", "r": "c", "c": "", "p": [2, 2], "fx": [{"k": "fury", "m": "L", "a": 0.6, "b": 2}, {"k": "selfdmg", "m": "L", "a": 0, "b": 2}]},
-	{"n": "Cheap Shot", "r": "c", "c": "first", "p": [2, 4], "fx": [{"k": "dmg", "m": "L", "a": 1.2, "b": 4}]},
-	{"n": "Opening Guard", "r": "c", "c": "first", "p": [3, 3], "fx": [{"k": "shield", "m": "L", "a": 1.4, "b": 4}]},
+	{"n": "Cheap Shot", "s": "{0}{damage} {first}", "d": "Deal {0} damage.", "r": "c", "c": "first", "p": [2, 4], "fx": [{"k": "dmg", "m": "L", "a": 1.2, "b": 4}]},
+	{"n": "Opening Guard", "s": "{0}{shield} {first}", "d": "Gain {0} shield.", "r": "c", "c": "first", "p": [3, 3], "fx": [{"k": "shield", "m": "L", "a": 1.4, "b": 4}]},
 	{"n": "Desperate Swing", "r": "c", "c": "lowHp", "p": [4, 1], "fx": [{"k": "dmg", "m": "L", "a": 1.25, "b": 2}]},
 	{"n": "Second Skin", "r": "c", "c": "noShield", "p": [4, 2], "fx": [{"k": "shield", "m": "L", "a": 1.4, "b": 5}]},
 	{"n": "Light Hands", "r": "c", "c": "handLe3", "p": [3, 1], "fx": [{"k": "draw", "m": "L", "a": 0, "b": 3}]},
@@ -78,7 +80,7 @@ const TY := [
 	{"n": "Pile Driver", "r": "c", "c": "", "p": [1, 4], "fx": [{"k": "hit", "m": "L", "a": 0.5, "b": 1, "t": 2}]},
 	{"n": "Reset", "r": "c", "c": "", "p": [2, 1], "fx": [{"k": "rerollA"}, {"k": "draw", "m": "L", "a": 0, "b": 2}]},
 	{"n": "Fury Guard", "r": "c", "c": "", "p": [3, 2], "fx": [{"k": "shield", "m": "L", "a": 0.5, "b": 1}, {"k": "fury", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Sharp Eyes", "r": "c", "c": "first", "p": [2, 1], "fx": [{"k": "boost", "m": "L", "a": 1, "b": 2}]},
+	{"n": "Sharp Eyes", "s": "{0}{boost} {first}", "d": "Your next attack deals {0} more damage.", "r": "c", "c": "first", "p": [2, 1], "fx": [{"k": "boost", "m": "L", "a": 1, "b": 2}]},
 	{"n": "Jab", "r": "c", "c": "", "p": [3, 3], "fx": [{"k": "dmg", "m": "L", "a": 0.9, "b": 2}, {"k": "draw", "m": "L", "a": 0, "b": 1}]},
 	{"n": "Berserker", "r": "u", "c": "", "p": [3, 5], "fx": [{"k": "fury", "m": "L", "a": 0.5, "b": 2}, {"k": "dmg", "m": "L", "a": 0.5, "b": 2}]},
 	{"n": "Crippling Blow", "r": "u", "c": "", "p": [4, 3], "fx": [{"k": "dmg", "m": "L", "a": 0.75, "b": 2}, {"k": "impE", "m": "L", "a": 0.5, "b": 1}]},
@@ -97,7 +99,7 @@ const TY := [
 	{"n": "Overclock", "r": "u", "c": "", "p": [5, 1], "fx": [{"k": "power", "m": "L", "a": 0.5, "b": 1}, {"k": "selfdmg", "m": "L", "a": 0, "b": 2}]},
 	{"n": "Mulligan", "r": "u", "c": "hand6", "p": [1, 2], "fx": [{"k": "rerollA"}, {"k": "draw", "m": "L", "a": 0, "b": 3}]},
 	{"n": "Shatter", "r": "u", "c": "enShield", "p": [5, 3], "fx": [{"k": "dmg", "m": "L", "a": 1.5, "b": 4}, {"k": "impE", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Patient Strike", "r": "u", "c": "first", "p": [4, 4], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 4}]},
+	{"n": "Patient Strike", "s": "{0}{damage} {first}", "d": "Deal {0} damage.", "r": "u", "c": "first", "p": [4, 4], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 4}]},
 	{"n": "Second Chance", "r": "r", "c": "", "p": [6, 2], "fx": [{"k": "life", "m": "L", "a": 0, "b": 2}, {"k": "gen", "m": "L", "a": 0, "b": 2}]},
 	{"n": "Rampage", "r": "r", "c": "", "p": [5, 4], "fx": [{"k": "hit", "m": "L", "a": 0.6, "b": 2, "t": 3}, {"k": "fury", "m": "L", "a": 0.6, "b": 2}]},
 	{"n": "Annihilate", "r": "r", "c": "", "p": [4, 5], "fx": [{"k": "dmg", "m": "L", "a": 1.5, "b": 4}, {"k": "impE", "m": "L", "a": 0.5, "b": 1}]},
@@ -117,13 +119,13 @@ const TY := [
 	{"n": "Overwhelm", "r": "r", "c": "", "p": [3, 4], "fx": [{"k": "impE", "m": "L", "a": 1, "b": 2}, {"k": "boost", "m": "L", "a": 0.75, "b": 3}]},
 	{"n": "Ascension", "r": "r", "c": "", "p": [3, 3], "fx": [{"k": "fury", "m": "L", "a": 0.5, "b": 2}, {"k": "power", "m": "L", "a": 0.25, "b": 0}, {"k": "maxs", "m": "L", "a": 0, "b": 0}]},
 	# ---- elements: damage for every pip of one number (1 light, 2 earth, 3 water, 4 fire, 5 lightning, 6 darkness)
-	{"n": "Sunburst", "r": "c", "c": "", "p": [1, 3], "fx": [{"k": "pipdmg", "p": 1, "w": "board", "m": "K", "a": 0, "b": 2}]},
-	{"n": "Landslide", "r": "c", "c": "", "p": [2, 3], "fx": [{"k": "pipdmg", "p": 2, "w": "board", "m": "K", "a": 0, "b": 2}]},
-	{"n": "Tidal Crash", "r": "u", "c": "", "p": [3, 3], "fx": [{"k": "pipdmg", "p": 3, "w": "board", "m": "K", "a": 0, "b": 3}]},
-	{"n": "Inferno", "r": "u", "c": "", "p": [4, 2], "fx": [{"k": "pipdmg", "p": 4, "w": "board", "m": "K", "a": 0, "b": 3}]},
-	{"n": "Fireball", "r": "r", "c": "", "p": [4, 4], "fx": [{"k": "pipdmg", "p": 4, "w": "board", "m": "K", "a": 0, "b": 6}]},
-	{"n": "Thunderclap", "r": "u", "c": "", "p": [5, 1], "fx": [{"k": "pipdmg", "p": 5, "w": "hand", "m": "K", "a": 0, "b": 4}]},
-	{"n": "Eclipse", "r": "u", "c": "", "p": [6, 1], "fx": [{"k": "pipdmg", "p": 6, "w": "hand", "m": "K", "a": 0, "b": 4}]},
+	{"n": "Sunburst", "s": "{0}{damage}", "d": "Deal {v0} damage for each {light} pip on the board: {0} now.", "r": "c", "c": "", "p": [1, 3], "fx": [{"k": "pipdmg", "p": 1, "w": "board", "m": "K", "a": 0, "b": 2}]},
+	{"n": "Landslide", "s": "{0}{damage}", "d": "Deal {v0} damage for each {earth} pip on the board: {0} now.", "r": "c", "c": "", "p": [2, 3], "fx": [{"k": "pipdmg", "p": 2, "w": "board", "m": "K", "a": 0, "b": 2}]},
+	{"n": "Tidal Crash", "s": "{0}{damage}", "d": "Deal {v0} damage for each {water} pip on the board: {0} now.", "r": "u", "c": "", "p": [3, 3], "fx": [{"k": "pipdmg", "p": 3, "w": "board", "m": "K", "a": 0, "b": 3}]},
+	{"n": "Inferno", "s": "{0}{damage}", "d": "Deal {v0} damage for each {fire} pip on the board: {0} now.", "r": "u", "c": "", "p": [4, 2], "fx": [{"k": "pipdmg", "p": 4, "w": "board", "m": "K", "a": 0, "b": 3}]},
+	{"n": "Fireball", "s": "{0}{damage}", "d": "Deal {v0} damage for each {fire} pip on the board: {0} now.", "r": "r", "c": "", "p": [4, 4], "fx": [{"k": "pipdmg", "p": 4, "w": "board", "m": "K", "a": 0, "b": 6}]},
+	{"n": "Thunderclap", "s": "{0}{damage}", "d": "Deal {v0} damage for each {lightning} pip in your hand: {0} now.", "r": "u", "c": "", "p": [5, 1], "fx": [{"k": "pipdmg", "p": 5, "w": "hand", "m": "K", "a": 0, "b": 4}]},
+	{"n": "Eclipse", "s": "{0}{damage}", "d": "Deal {v0} damage for each {darkness} pip in your hand: {0} now.", "r": "u", "c": "", "p": [6, 1], "fx": [{"k": "pipdmg", "p": 6, "w": "hand", "m": "K", "a": 0, "b": 4}]},
 	# ---- paid for with a life (cannot be played when you have only 1 life)
 	{"n": "Blood Pact", "r": "u", "c": "lives2", "p": [3, 5], "fx": [{"k": "paylife", "m": "K", "a": 0, "b": 1}, {"k": "dmg", "m": "L", "a": 2.4, "b": 7}]},
 	{"n": "Soul Tithe", "r": "u", "c": "lives2", "p": [2, 2], "fx": [{"k": "paylife", "m": "K", "a": 0, "b": 1}, {"k": "draw", "m": "L", "a": 0.25, "b": 3}]},
@@ -137,7 +139,7 @@ const TY := [
 	{"n": "Quick Draw", "r": "u", "c": "", "e": true, "p": [3, 3], "fx": [{"k": "draw", "m": "L", "a": 0.5, "b": 5}]},
 	{"n": "Overpower", "r": "r", "c": "", "e": true, "p": [3, 2], "fx": [{"k": "dmg", "m": "L", "a": 3.0, "b": 9}]},
 	# ---- weapon dominoes (rarity w): only a weapon adds them, they are never offered as rewards
-	{"n": "Quick Strike", "r": "w", "tier": "c", "c": "first", "e": true, "p": [1, 1], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 1}]},
+	{"n": "Quick Strike", "s": "{0}{damage} {first}", "d": "Deal {0} damage.", "r": "w", "tier": "c", "c": "first", "e": true, "p": [1, 1], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 1}]},
 	{"n": "Heavy Blade", "r": "w", "tier": "u", "c": "", "p": [4, 3], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 5}]},
 	{"n": "En Garde", "r": "w", "tier": "u", "c": "", "e": true, "p": [2, 2], "fx": [{"k": "shield", "m": "L", "a": 1.0, "b": 4}, {"k": "dmg", "m": "L", "a": 1.2, "b": 3}]},
 	{"n": "Rip and Shred", "r": "w", "tier": "u", "c": "", "p": [3, 2], "fx": [{"k": "playedpips", "m": "K", "a": 0, "b": 1}]},
@@ -199,6 +201,8 @@ static func make_data(i: int, row: Dictionary):
 	d.rarity = row.r
 	d.tier = row.get("tier", row.r)
 	d.top = row.get("top", false)
+	d.short = row.get("s", "")
+	d.long = row.get("d", "")
 	d.condition = ConditionFactory.make(row.c)
 	d.ephemeral = row.get("e", false)
 	var p: Array = row.get("p", [0, 0])
