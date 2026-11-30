@@ -45,10 +45,11 @@ func _ready() -> void:
 	box.add_child(head)
 	var title := Label.new()
 	title.text = "LIBRARY"
-	title.add_theme_font_size_override("font_size", 18)
+	title.theme_type_variation = &"HeadingText"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	count_l = Label.new()
+	count_l.theme_type_variation = &"CounterText"
 	head.add_child(count_l)
 	close_b = Button.new()
 	close_b.text = "Close"

@@ -50,7 +50,7 @@ static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, in
 		var n := a if i == 0 else b
 		var half: Dictionary = halves[i] if halves.size() == 2 else {"label": "", "mark": ""}
 		if half.label != "":
-			var font := ThemeDB.fallback_font
+			var font: Font = ci.get_theme_font("font", "CounterText")
 			ci.draw_string(font, Vector2(x0, 4), half.label, HORIZONTAL_ALIGNMENT_CENTER, 24, 11, ink)
 		else:
 			_pips(ci, x0, n, inverted, dot_tex)
@@ -58,7 +58,7 @@ static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, in
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var tag: String = look.get("tag", "")
 	if tag != "":
-		var font := ThemeDB.fallback_font
+		var font: Font = ci.get_theme_font("font", "CounterText")
 		var half_size := Vector2(12, 24) if posmod(roundi(ang / 90.0), 2) == 1 else Vector2(24, 12)
 		var w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		ci.draw_string(font, Vector2(c.x + half_size.x - w, c.y - half_size.y - 5), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,

@@ -108,7 +108,7 @@ func _draw() -> void:
 
 ## Effect icons with numbers, centred under the domino. A red X means it cannot be played.
 func _draw_caps(top_center: Vector2) -> void:
-	var font := get_theme_default_font()
+	var font: Font = get_theme_font("font", "CounterText")
 	var widths := []
 	for ch in chips:
 		var tw := 0.0
@@ -129,7 +129,7 @@ func _draw_caps(top_center: Vector2) -> void:
 			Icons.draw(self, chips[k].k, Vector2(round(x), round(row_y)))
 			if chips[k].num != "":
 				draw_string(font, Vector2(round(x) + Icons.SIZE + 1, round(row_y) + 8), chips[k].num,
-						HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE, Color.BLACK)
+						HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE, get_theme_color("font_color", "CounterText"))
 			x += widths[k] + 4
 		row_y += 11
 		i = j

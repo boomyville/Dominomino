@@ -23,7 +23,7 @@ func _ready() -> void:
 	title_l = Label.new()
 	title_l.text = "UPGRADED"
 	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title_l.add_theme_font_size_override("font_size", 18)
+	title_l.theme_type_variation = &"HeadingText"
 	box.add_child(title_l)
 	list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 6)

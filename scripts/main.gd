@@ -48,12 +48,10 @@ var last_full := -100000
 func _ready() -> void:
 	randomize()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	RenderingServer.set_default_clear_color(Color.WHITE)
 	tile_tex = _tex("res://images/isometric_tile.png")
 	player_tex = _tex("res://images/player.png")
 	enemy_tex = _tex("res://images/enemy.png")
 	dot_tex = _tex("res://images/domino_dot.png")
-	font = ThemeDB.fallback_font
 	game = Game.new()
 	game.ui = self
 	var layer := CanvasLayer.new()
@@ -61,6 +59,7 @@ func _ready() -> void:
 	hud = HudScene.instantiate()
 	hud.dot_tex = dot_tex
 	layer.add_child(hud)
+	font = hud.get_theme_font("font", "CounterText")
 	hud.ok_pressed.connect(_commit_pending)
 	hud.cancel_pressed.connect(_on_cancel_pressed)
 	hud.end_turn_pressed.connect(_on_end_pressed)

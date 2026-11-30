@@ -69,14 +69,14 @@ func _entry(e: Dictionary) -> Button:
 	b.custom_minimum_size = Vector2(172, 36)
 	b.modulate.a = OPACITY[e.state]
 	var plain := StyleBoxFlat.new()
-	plain.bg_color = Color.WHITE
+	plain.bg_color = Color(0.24, 0.25, 0.28, 1)
 	plain.content_margin_left = 4.0
 	plain.content_margin_right = 4.0
 	var framed := plain.duplicate()
 	framed.set_border_width_all(2)
-	framed.border_color = Color.BLACK
+	framed.border_color = Color(0.62, 0.66, 0.72, 1)
 	var hover := plain.duplicate()
-	hover.bg_color = Color(0.9, 0.9, 0.9)
+	hover.bg_color = Color(0.32, 0.34, 0.38, 1)
 	b.add_theme_stylebox_override("normal", framed if e.state == "hand" else plain)
 	b.add_theme_stylebox_override("hover", hover)
 	b.add_theme_stylebox_override("pressed", hover)

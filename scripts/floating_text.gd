@@ -4,6 +4,7 @@ extends Label
 
 func start(txt: String, pos: Vector2) -> void:
 	text = txt
+	theme_type_variation = &"CounterText"
 	add_theme_color_override("font_outline_color", Color.WHITE)
 	add_theme_constant_override("outline_size", 4)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

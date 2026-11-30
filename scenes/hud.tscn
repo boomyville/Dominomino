@@ -18,9 +18,9 @@
 [ext_resource type="PackedScene" path="res://scenes/upgrade_window.tscn" id="upgrade"]
 
 [sub_resource type="StyleBoxFlat" id="tray_style"]
-bg_color = Color(1, 1, 1, 1)
+bg_color = Color(0.24, 0.25, 0.28, 1)
 border_width_top = 2
-border_color = Color(0, 0, 0, 1)
+border_color = Color(0.62, 0.66, 0.72, 1)
 
 [node name="Hud" type="Control"]
 layout_mode = 3
@@ -85,18 +85,21 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
+theme_type_variation = &"CounterText"
 horizontal_alignment = 2
 
 [node name="LivesLabel" type="Label" parent="Layout/TopMargin/TopBar/Right"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
+theme_type_variation = &"CounterText"
 horizontal_alignment = 2
 
 [node name="GemsLabel" type="Label" parent="Layout/TopMargin/TopBar/Right"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
+theme_type_variation = &"CounterText"
 horizontal_alignment = 2
 
 [node name="RelicBar" type="HFlowContainer" parent="Layout/TopMargin/TopBar/Right"]

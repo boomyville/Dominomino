@@ -16,7 +16,7 @@ var achievements_b: Button
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color.WHITE
+	bg.color = Color(0.18, 0.19, 0.21, 1)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
@@ -28,11 +28,13 @@ func _ready() -> void:
 	center.add_child(box)
 	var title := Label.new()
 	title.text = "DOMINO DOMINION"
-	title.add_theme_font_size_override("font_size", 40)
+	title.theme_type_variation = &"DisplayHeading"
+	title.add_theme_color_override("font_color", Color(0.58, 0.81, 0.94, 1))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var sub := Label.new()
 	sub.text = "a domino deckbuilder"
+	sub.add_theme_color_override("font_color", Color(0.82, 0.85, 0.89, 1))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	var gap := Control.new()

@@ -1,16 +1,20 @@
-[gd_resource type="Theme" load_steps=9 format=3 uid="uid://doodhwlx2jpbo"]
+[gd_resource type="Theme" load_steps=12 format=3 uid="uid://doodhwlx2jpbo"]
+
+[ext_resource type="FontFile" uid="uid://dbyg0d4wmvtcf" path="res://fonts/MicroWhite.fnt" id="font_body"]
+[ext_resource type="FontFile" uid="uid://c1tj7k1eqi6tj" path="res://fonts/White.fnt" id="font_display"]
+[ext_resource type="FontFile" uid="uid://c6fet1uf7jlyk" path="res://fonts/Nano.fnt" id="font_nano"]
 
 [sub_resource type="StyleBoxFlat" id="btn_disabled"]
 content_margin_left = 6.0
 content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
-bg_color = Color(0.93, 0.93, 0.93, 1)
+bg_color = Color(0.2, 0.21, 0.23, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.6, 0.6, 0.6, 1)
+border_color = Color(0.48, 0.5, 0.54, 1)
 
 [sub_resource type="StyleBoxEmpty" id="btn_focus"]
 
@@ -19,74 +23,108 @@ content_margin_left = 6.0
 content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
-bg_color = Color(0.9, 0.9, 0.9, 1)
+bg_color = Color(0.29, 0.32, 0.37, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0, 0, 0, 1)
+border_color = Color(0.62, 0.66, 0.72, 1)
 
 [sub_resource type="StyleBoxFlat" id="btn_normal"]
 content_margin_left = 6.0
 content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
-bg_color = Color(1, 1, 1, 1)
+bg_color = Color(0.23, 0.24, 0.27, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0, 0, 0, 1)
+border_color = Color(0.62, 0.66, 0.72, 1)
 
 [sub_resource type="StyleBoxFlat" id="btn_pressed"]
 content_margin_left = 6.0
 content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
-bg_color = Color(0, 0, 0, 1)
+bg_color = Color(0.14, 0.3, 0.4, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0, 0, 0, 1)
+border_color = Color(0.22, 0.43, 0.54, 1)
 
 [sub_resource type="StyleBoxFlat" id="panel"]
 content_margin_left = 6.0
 content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
-bg_color = Color(1, 1, 1, 1)
+bg_color = Color(0.24, 0.25, 0.28, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0, 0, 0, 1)
+border_color = Color(0.62, 0.66, 0.72, 1)
 
 [sub_resource type="StyleBoxFlat" id="bar_bg"]
-bg_color = Color(1, 1, 1, 1)
+bg_color = Color(0.19, 0.2, 0.22, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0, 0, 0, 1)
+border_color = Color(0.55, 0.59, 0.64, 1)
 
 [sub_resource type="StyleBoxFlat" id="bar_fill"]
+bg_color = Color(0.2, 0.55, 0.72, 1)
 
 [resource]
-default_font_size = 14
-Button/colors/font_color = Color(0, 0, 0, 1)
+default_font = ExtResource("font_body")
+default_font_size = 15
+Button/colors/font_color = Color(0.84, 0.88, 0.92, 1)
 Button/colors/font_disabled_color = Color(0.55, 0.55, 0.55, 1)
-Button/colors/font_hover_color = Color(0, 0, 0, 1)
+Button/colors/font_hover_color = Color(0.55, 0.84, 0.9, 1)
 Button/colors/font_pressed_color = Color(1, 1, 1, 1)
+Button/fonts/font = ExtResource("font_body")
 Button/styles/disabled = SubResource("btn_disabled")
 Button/styles/focus = SubResource("btn_focus")
 Button/styles/hover = SubResource("btn_hover")
 Button/styles/normal = SubResource("btn_normal")
 Button/styles/pressed = SubResource("btn_pressed")
-Label/colors/font_color = Color(0, 0, 0, 1)
+CheckBox/fonts/font = ExtResource("font_body")
+CheckButton/fonts/font = ExtResource("font_body")
+CounterText/base_type = &"Label"
+CounterText/colors/font_color = Color(0.39, 0.84, 0.73, 1)
+CounterText/font_sizes/font_size = 11
+CounterText/fonts/font = ExtResource("font_nano")
+DisplayHeading/base_type = &"Label"
+DisplayHeading/colors/font_color = Color(0.58, 0.81, 0.94, 1)
+DisplayHeading/font_sizes/font_size = 40
+DisplayHeading/fonts/font = ExtResource("font_display")
+HeadingText/base_type = &"Label"
+HeadingText/colors/font_color = Color(0.58, 0.76, 0.92, 1)
+HeadingText/font_sizes/font_size = 20
+HeadingText/fonts/font = ExtResource("font_display")
+ItemList/fonts/font = ExtResource("font_body")
+Label/colors/font_color = Color(0.86, 0.89, 0.93, 1)
+Label/fonts/font = ExtResource("font_body")
+LineEdit/fonts/font = ExtResource("font_body")
+OptionButton/fonts/font = ExtResource("font_body")
 Panel/styles/panel = SubResource("panel")
 PanelContainer/styles/panel = SubResource("panel")
-ProgressBar/colors/font_color = Color(0, 0, 0, 1)
+PopupMenu/fonts/font = ExtResource("font_body")
+ProgressBar/colors/font_color = Color(0.86, 0.89, 0.93, 1)
+ProgressBar/fonts/font = ExtResource("font_body")
 ProgressBar/styles/background = SubResource("bar_bg")
 ProgressBar/styles/fill = SubResource("bar_fill")
-RichTextLabel/colors/default_color = Color(0, 0, 0, 1)
+RichTextLabel/colors/default_color = Color(0.72, 0.78, 0.85, 1)
+RichTextLabel/fonts/bold_font = ExtResource("font_body")
+RichTextLabel/fonts/bold_italics_font = ExtResource("font_body")
+RichTextLabel/fonts/italics_font = ExtResource("font_body")
+RichTextLabel/fonts/normal_font = ExtResource("font_body")
+SmallHeadingText/base_type = &"Label"
+SmallHeadingText/colors/font_color = Color(0.65, 0.82, 0.92, 1)
+SmallHeadingText/font_sizes/font_size = 12
+SmallHeadingText/fonts/font = ExtResource("font_display")
+TabBar/fonts/font = ExtResource("font_body")
+TextEdit/fonts/font = ExtResource("font_body")
+Tree/fonts/font = ExtResource("font_body")

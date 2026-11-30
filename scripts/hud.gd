@@ -332,8 +332,7 @@ func _sync_relics(game) -> void:
 func _counter_badge(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 11)
-	l.add_theme_color_override("font_color", Color.BLACK)
+	l.theme_type_variation = &"CounterText"
 	l.add_theme_color_override("font_outline_color", Color.WHITE)
 	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
