@@ -1,5 +1,5 @@
 extends PanelContainer
-## Shows what was upgraded: each domino (or weapon) as it is now, with "Slash to Slash+" beside it, and an OK button.
+## Shows what was upgraded (or downgraded, see the heading): each domino (or weapon) as it is now, with "Slash to Slash+" beside it, and an OK button.
 ## open(game, items) takes a list of {d: the domino or weapon after the upgrade, before: its old name}.
 
 signal closed
@@ -36,11 +36,11 @@ func _ready() -> void:
 	box.add_child(ok_b)
 
 
-func open(game, items: Array) -> void:
+func open(game, items: Array, heading: String = "UPGRADED") -> void:
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
-	title_l.text = "UPGRADED (%d)" % items.size()
+	title_l.text = "%s (%d)" % [heading, items.size()]
 	for it in items:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)

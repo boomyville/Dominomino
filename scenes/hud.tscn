@@ -1,10 +1,11 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Theme" path="res://themes/main_theme.tres" id="theme"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="hud"]
 [ext_resource type="PackedScene" path="res://scenes/combatant_tag.tscn" id="tag"]
 [ext_resource type="PackedScene" path="res://scenes/flat_domino.tscn" id="flat"]
 [ext_resource type="PackedScene" path="res://scenes/pick_window.tscn" id="pick"]
+[ext_resource type="PackedScene" path="res://scenes/reward_window.tscn" id="reward"]
 [ext_resource type="PackedScene" path="res://scenes/game_over_window.tscn" id="over"]
 [ext_resource type="PackedScene" path="res://scenes/domino_info.tscn" id="info"]
 [ext_resource type="PackedScene" path="res://scenes/settings_window.tscn" id="settings"]
@@ -303,6 +304,9 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="PickWindow" parent="Windows" instance=ExtResource("pick")]
+unique_name_in_owner = true
+
+[node name="RewardWindow" parent="Windows" instance=ExtResource("reward")]
 unique_name_in_owner = true
 
 [node name="GameOver" parent="Windows" instance=ExtResource("over")]

@@ -74,6 +74,7 @@ var counter_every := 0           # up counters: the number it counts up to befor
 var counter_event := "play"      # up counters: attack, skill or play
 var counter_reset := ""          # up counters: "turn" resets it at the start of every turn
 var counter_scales := false      # down counters: the amount is v times the counter
+var wtype := ""           # weapons only: sword, spear, axe, bow or wand (a row without "wtype" is a sword)
 var level := 1            # weapons only: 1 is normal, 0 downgraded, up to 4 / 3 / 2 for common / uncommon / rare
 
 const RARITY_NAMES := {"c": "Common", "u": "Uncommon", "r": "Rare"}
@@ -89,6 +90,7 @@ func setup(row: Dictionary, icons) -> void:
 	pip = int(row.get("pip", -1))
 	once = bool(row.get("once", false))
 	weapon = bool(row.get("weapon", false))
+	wtype = str(row.get("wtype", "sword")) if weapon else ""
 	starter = bool(row.get("starter", false))
 	adds = row.get("adds", [])
 	hook = row.get("on", "")

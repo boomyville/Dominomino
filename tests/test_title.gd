@@ -530,6 +530,8 @@ func test_title_ui() -> void:
 		guard += 1
 		if hud.pick_window.visible:
 			hud.pick_window._choose(0)
+		if hud.reward_window.visible:       # the boon (the REWARD window)
+			hud.reward_window._choose(0)
 		if hud.upgrade_window.visible:      # the Upgrade 3 dominoes boon shows what it upgraded
 			hud.upgrade_window.ok_b.pressed.emit()
 	expect(main.run_active and not hud.title_screen.visible, "New game: the boon and the starting rewards, then the battle (%d frames)" % guard)

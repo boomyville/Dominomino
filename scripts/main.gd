@@ -108,6 +108,12 @@ func pick(title: String, sub: String, list: Array, skip: String = "") -> int:
 	return r
 
 
+## The REWARD window (see rewards.gd): the slots as cards, the player takes one. Returns its index, or -1 for skip.
+func reward(title: String, sub: String, list: Array, skip: String = "") -> int:
+	var r: int = await hud.reward(game, title, sub, list, skip)
+	return r
+
+
 ## The victory screen after a battle. Waits for Continue.
 func victory(game_ref, summary: Dictionary) -> void:
 	await hud.victory(game_ref, summary)
@@ -149,8 +155,8 @@ func fresh(_index: int) -> void:
 
 
 ## Which dominoes were upgraded (a boon, a random upgrade from the shop): a window with each of them, and OK.
-func show_upgrades(items: Array) -> void:
-	await hud.show_upgrades(items)
+func show_upgrades(items: Array, heading: String = "UPGRADED") -> void:
+	await hud.show_upgrades(items, heading)
 
 
 ## The start of a turn, or the end of the run: write the save (and the library numbers) if a run is going.

@@ -75,6 +75,7 @@ const IDLE_RESET_MS := 10000
 @onready var floats: Control = %Floats
 @onready var toast_l: Label = %Toast
 @onready var pick_window = %PickWindow
+@onready var reward_window = %RewardWindow
 @onready var game_over = %GameOver
 @onready var flash_rect: ColorRect = %FlashRect
 @onready var ghost = %Ghost
@@ -424,6 +425,12 @@ func pick(game, title: String, sub: String, list: Array, skip: String = "") -> i
 	return r
 
 
+## The REWARD window: one card per slot (see rewards.gd). Returns the slot taken, or -1 for Skip.
+func reward(game, title: String, sub: String, list: Array, skip: String = "") -> int:
+	var r: int = await reward_window.ask(game, title, sub, list, skip)
+	return r
+
+
 ## ---- modal windows ------------------------------------------------------
 
 ## The title screen covers everything until a run starts. has_save enables Load game.
@@ -437,8 +444,8 @@ func hide_title() -> void:
 
 
 ## Show which dominoes (or weapons) were just upgraded and wait for OK.
-func show_upgrades(items: Array) -> void:
-	upgrade_window.open(_game, items)
+func show_upgrades(items: Array, heading: String = "UPGRADED") -> void:
+	upgrade_window.open(_game, items, heading)
 	_sync_modal()
 	await upgrade_window.closed
 

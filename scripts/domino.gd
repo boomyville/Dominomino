@@ -67,6 +67,12 @@ func type() -> String:
 	return data.type() if data != null else "skill"
 
 
+## One of YOUR dominoes: in your collection from the start, not made by a weapon, an artifact or another domino.
+## Only these can be upgraded, downgraded or removed by a reward.
+func is_innate() -> bool:
+	return origin == "collection" and data != null and data.rarity != "w"
+
+
 ## Made by a weapon or an artifact (it is removed at the end of the battle with the rest of its equipment).
 func is_equipment() -> bool:
 	return origin == "equipment"

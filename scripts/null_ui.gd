@@ -28,6 +28,14 @@ func pick(title: String, _sub: String, _list: Array, _skip: String = "") -> int:
 	return 0
 
 
+## The REWARD window: list holds one card per slot (see rewards.gd). Returns the slot taken, or -1 for skip. A window
+## with a single slot is taken at once, so the choices a test queues in `picks` are the ones of the screens that follow.
+func reward(title: String, sub: String, list: Array, skip: String = "") -> int:
+	if list.size() <= 1:
+		return 0
+	return pick(title, sub, list, skip)
+
+
 ## The victory screen (damage dealt, HP lost, gems). Here it is skipped at once.
 func victory(_game, _summary: Dictionary) -> void:
 	log.append("victory")
@@ -66,7 +74,7 @@ var shown_upgrades: Array = []      # every list of upgraded dominoes the game a
 
 
 ## The upgraded dominoes of a boon or a random shop upgrade, as [{d, before}]. The real UI shows a window and waits for OK.
-func show_upgrades(items: Array) -> void:
+func show_upgrades(items: Array, _heading: String = "UPGRADED") -> void:
 	shown_upgrades.append(items)
 
 

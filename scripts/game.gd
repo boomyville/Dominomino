@@ -21,6 +21,7 @@ const Relics = preload("res://scripts/relics/relics.gd")
 const Library = preload("res://scripts/library.gd")
 const DescText = preload("res://scripts/desc_text.gd")
 const Boons = preload("res://scripts/boons.gd")
+const Rewards = preload("res://scripts/rewards.gd")
 const AbstractModel = preload("res://scripts/model.gd")
 const CombatLog = preload("res://scripts/combat_log.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
@@ -138,21 +139,14 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 ## dominoes, then the first battle begins.
 func run_intro() -> void:
 	var boons: Array = Boons.pick(rng, 3)
-	var cards := []
+	var slots := []
 	for b in boons:
-		cards.append(Boons.card(b))
-	var c := -1
-	while c < 0 or c >= boons.size():        # there is no skip here: a cancel asks again, it never picks boon 0
-		c = await ui.pick("Choose a boon", "Pick one boon to start your run.", cards)
-	await Boons.apply(self, boons[c])
-	var taken := []
+		slots.append(Boons.slot_of(b))
+	await Rewards.offer(self, "Choose a boon", "Pick one boon to start your run, or skip.", slots)
+	var taken := []        # the three starting rewards never offer the same domino twice
 	for round in 3:
-		var opts := []
-		for i in 3:
-			var d = make_domino(Dominoes.rand_type_of("c", rng, taken))
-			taken.append(d.data.id)
-			opts.append(d)
-		await Boons.offer_dominoes(self, "Starting reward %d of 3" % (round + 1), "Choose a common domino to add to your stack, or skip.", opts)
+		await Rewards.offer(self, "Starting reward %d of 3" % (round + 1), "", [{"k": "domino", "n": 1, "of": 3, "rarity": "c", "taken": taken,
+				"title": "Starting reward %d of 3" % (round + 1), "sub": "Choose a common domino to add to your stack, or skip."}])
 	start_battle()
 	ui.refresh()
 
@@ -788,6 +782,11 @@ func buy(i: int, target = null) -> bool:
 ## The dominoes in your collection that can still go up a level (weapon dominoes take their weapon's level).
 func upgradable_dominoes() -> Array:
 	return collection.filter(func(d): return d.can_upgrade() and d.data.rarity != "w")
+
+
+## Your own dominoes that can still go down a level.
+func downgradable_dominoes() -> Array:
+	return collection.filter(func(d): return d.is_innate() and d.can_downgrade())
 
 
 ## The weapons (the equipped one and the ones in your inventory) that can still go up a level.
@@ -1611,31 +1610,21 @@ func _reset_counters() -> void:
 		r.reset_up_counter()
 
 
-## The reward. Usually: pick a domino (or skip). With RELIC_CHANCE it is a choice first: a domino
-## (pick 1 of 3) or a random artifact.
+## The reward of a victory is a REWARD window (see rewards.gd): a slot with the new dominoes (pick 1 of them, or skip)
+## and, with RELIC_CHANCE, a slot with an artifact. You take one. With only the dominoes the window is not shown: you
+## just pick a domino.
 func _reward_step(opts: Array) -> void:
-	if not artifact_offered:
-		_take_domino(await ui.pick("Victory!", "Choose a domino to add to your stack, or skip.", opts, "Skip"), opts)
-		return
-	var which: int = await ui.pick("Victory!", "Choose your reward.", _reward_cards(opts.size()), "Skip")
-	await _after_choice(which, opts)
+	await Rewards.offer(self, "Victory!", "Choose your reward.", victory_slots(opts))
 
 
-func _after_choice(which: int, opts: Array) -> void:
-	if which == 1:
-		_give_random_relic()
-	elif which == 0:
-		_take_domino(await ui.pick("Victory!", "Choose a domino to add to your stack, or skip.", opts, "Skip"), opts)
-	else:
-		reward_note = "You skipped the reward."
-
-
-## The two cards of the "domino or artifact" choice (plain dictionaries with a bbcode text).
-func _reward_cards(n: int) -> Array:
-	return [
-		{"text": "[b]A domino[/b]\nChoose 1 of %d new dominoes." % n},
-		{"text": "[b]An artifact[/b]\nGain a random artifact. It is equipped if a slot is free."},
-	]
+## The slots of a victory. opts: the dominoes already rolled for it (see _begin_reward).
+func victory_slots(opts: Array) -> Array:
+	var slots := [{"k": "domino", "n": 1, "of": opts.size(), "opts": opts, "title": "Victory!",
+			"sub": "Choose a domino to add to your stack, or skip."}]
+	if artifact_offered:
+		slots.append({"k": "relic", "n": 1, "of": 1, "title": "Victory!", "sub": "Take this artifact. It is equipped if a slot is free, or skip.",
+				"text": "Gain a random artifact. It is equipped if a slot is free."})
+	return slots
 
 
 func _begin_reward() -> Array:
@@ -1674,16 +1663,6 @@ func _take_domino(c: int, opts: Array) -> void:
 		reward_note = "New domino: %s %s" % [d.display_name(), d.pips_text()]
 	else:
 		reward_note = "You skipped the reward."
-
-
-func _give_random_relic() -> void:
-	var got: Array = Relics.roll(relic_ids(), 1, rng)
-	if got.is_empty():
-		reward_note = "No artifacts left to find."
-		return
-	Library.offer("artifact", got[0].id, "reward")
-	var equipped := add_relic(got[0])
-	reward_note = "New artifact: %s (%s)" % [got[0].title, "equipped" if equipped else "unequipped, no free slot"]
 
 
 func _start_next_battle() -> void:
