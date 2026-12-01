@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 """Inject a mobile landscape/fullscreen control into Godot's exported HTML."""
 
@@ -22,13 +23,14 @@ BUTTON_AND_STYLES = r"""
     cursor: pointer;
     touch-action: manipulation;
   }
+
   #dominomin-landscape-message {
     position: fixed;
     left: 50%;
     bottom: max(18px, env(safe-area-inset-bottom));
     z-index: 2147483647;
     display: none;
-    width: min( calc(100vw - 32px), 420px );
+    width: min(calc(100vw - 32px), 420px);
     box-sizing: border-box;
     transform: translateX(-50%);
     padding: 12px 16px;
@@ -40,11 +42,14 @@ BUTTON_AND_STYLES = r"""
     box-shadow: 0 2px 12px rgba(0,0,0,.4);
   }
 </style>
+
 <button id="dominomin-landscape-button" type="button"
         aria-label="Enter fullscreen and request landscape orientation">
   ⛶ Landscape
 </button>
+
 <div id="dominomin-landscape-message" role="status" aria-live="polite"></div>
+
 <script>
 (() => {
   const button = document.getElementById("dominomin-landscape-button");
@@ -54,6 +59,7 @@ BUTTON_AND_STYLES = r"""
   function showMessage(text) {
     message.textContent = text;
     message.style.display = "block";
+
     window.clearTimeout(messageTimer);
     messageTimer = window.setTimeout(() => {
       message.style.display = "none";
@@ -61,44 +67,88 @@ BUTTON_AND_STYLES = r"""
   }
 
   function updateButton() {
-    const isLandscape = window.matchMedia("(orientation: landscape)").matches;
+    const isLandscape =
+      window.matchMedia("(orientation: landscape)").matches;
+
     button.textContent = isLandscape ? "⛶ Fullscreen" : "⛶ Landscape";
   }
 
   button.addEventListener("click", async () => {
     let fullscreen = !!document.fullscreenElement;
 
-    // Both operations must be initiated by this user gesture. Most browsers
-    // require fullscreen before they will accept an orientation lock.
+    // Fullscreen is generally required before orientation locking is allowed.
     if (!fullscreen && document.documentElement.requestFullscreen) {
       try {
         await document.documentElement.requestFullscreen();
         fullscreen = true;
       } catch (error) {
-        // Continue to try the orientation lock; otherwise show the fallback.
+        // Continue and try the orientation lock.
       }
     }
 
     let locked = false;
+
     if (screen.orientation && screen.orientation.lock) {
       try {
         await screen.orientation.lock("landscape");
         locked = true;
       } catch (error) {
-        // iOS Safari and some browser/device combinations reject this.
+        // Some browsers, including iOS Safari, do not support this.
       }
     }
 
     if (locked) {
-      showMessage("Landscape mode enabled. Rotate your phone if it hasn't turned automatically.");
+      showMessage(
+        "Landscape mode enabled. Rotate your phone if it hasn't turned automatically."
+      );
     } else {
-      showMessage("This browser can't rotate the page automatically. Turn on your phone's rotation lock, then rotate your phone sideways.");
+      showMessage(
+        "This browser can't rotate the page automatically. Turn off your phone's rotation lock, then rotate your phone sideways."
+      );
     }
+
     updateButton();
   });
 
   document.addEventListener("fullscreenchange", updateButton);
   window.addEventListener("orientationchange", updateButton);
   window.addEventListener("resize", updateButton);
+
   updateButton();
 })();
+</script>
+"""
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit(
+            "Usage: patch_web_export.py path/to/index.html"
+        )
+
+    html_path = Path(sys.argv[1])
+
+    if not html_path.is_file():
+        raise SystemExit(f"HTML file not found: {html_path}")
+
+    html = html_path.read_text(encoding="utf-8")
+
+    if "dominomin-landscape-button" in html:
+        print("Landscape control already present; leaving export unchanged.")
+        return
+
+    if "</body>" not in html:
+        raise SystemExit(f"Could not find </body> in {html_path}")
+
+    html = html.replace(
+        "</body>",
+        BUTTON_AND_STYLES + "\n</body>",
+        1
+    )
+
+    html_path.write_text(html, encoding="utf-8")
+    print(f"Added mobile landscape control to {html_path}")
+
+
+if __name__ == "__main__":
+    main()
