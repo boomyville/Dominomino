@@ -68,6 +68,8 @@ func _initialize() -> void:
 	Library.reset_memory()
 	test_library()
 	test_save()
+	test_bad_saves()
+	await test_cancelled_choices()
 	await test_boons()
 	await test_intro()
 	await test_new_dominoes()
@@ -183,6 +185,55 @@ func find_spot(g: Game, a: int, b: int):
 					return {"x": x, "y": y, "rot": r}
 	return null
 
+
+## A broken save is refused and leaves the game as it was.
+func test_bad_saves() -> void:
+	SaveGame.delete()
+	var g := Game.new()
+	g.snapshot_turn()
+	expect(SaveGame.write(g), "bad saves: a good save is written first")
+	var good = str_to_var(FileAccess.get_file_as_string(SaveGame.path))
+	var cases := {
+		"not a dictionary": func(d): return [1, 2],
+		"a field missing": func(d): d.erase("relics"); return d,
+		"collection points nowhere": func(d): d.collection.append(9999); return d,
+		"negative index": func(d): d.collection[0] = -1; return d,
+		"unknown domino kind": func(d): d.doms[0].id = 99999; return d,
+		"bad pip spec": func(d): d.doms[0].specs = [[1]]; return d,
+		"unknown artifact": func(d): d.relics = [{"id": "no_such_relic", "level": 1, "counter": 0}]; return d,
+		"relics not a list": func(d): d.relics = 5; return d,
+		"pile points nowhere": func(d): d.snap.hand = [{"i": 9999, "a": 1, "b": 1, "rolled": false, "ang": 0, "lv": 1}]; return d,
+		"fighter broken": func(d): d.snap.pl = {"hp": 5}; return d,
+		"unknown status": func(d): d.snap.pl.statuses = {"nope": {"value": 1}}; return d,
+	}
+	for label in cases:
+		var bad = cases[label].call(good.duplicate(true))
+		var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+		f.store_string(var_to_str(bad))
+		f.close()
+		var h := Game.new()
+		var gems_before := h.gems
+		var coll_before := h.collection.size()
+		var weapon_before = h.weapon
+		expect(not SaveGame.read_into(h), "bad save refused: " + label)
+		expect(h.gems == gems_before and h.collection.size() == coll_before and h.weapon == weapon_before and h.hand.is_empty(), "and the game is untouched: " + label)
+	SaveGame.delete()
+
+
+## A cancelled choice (-1) does nothing: it never falls back to the first domino.
+func test_cancelled_choices() -> void:
+	var g := fresh()
+	g.hand = [make(g, "Slash"), make(g, "Slash"), make(g, "Slash")]
+	var before: Array = g.hand.duplicate()
+	g.discard_hand_card(-1)
+	g.reroll_card(-1)
+	g.uptick_card(-1)
+	expect(g.hand == before and g.discard.is_empty(), "cancelled discard, reroll and uptick leave the hand alone")
+	g.discard_hand_card(99)
+	expect(g.hand == before, "an index past the end does nothing")
+	g.stack = [make(g, "Slash"), make(g, "Slash")]
+	await g.tutor_take(g.stack_order_by_title(), -1)
+	expect(g.stack.size() == 2 and g.hand == before, "a cancelled find leaves the stack and hand alone")
 
 func test_save() -> void:
 	expect(not SaveGame.exists(), "there is no save at first")

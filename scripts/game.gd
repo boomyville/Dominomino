@@ -141,8 +141,10 @@ func run_intro() -> void:
 	var cards := []
 	for b in boons:
 		cards.append(Boons.card(b))
-	var c: int = await ui.pick("Choose a boon", "Pick one boon to start your run.", cards)
-	await Boons.apply(self, boons[clampi(c, 0, boons.size() - 1)])
+	var c := -1
+	while c < 0 or c >= boons.size():        # there is no skip here: a cancel asks again, it never picks boon 0
+		c = await ui.pick("Choose a boon", "Pick one boon to start your run.", cards)
+	await Boons.apply(self, boons[c])
 	var taken := []
 	for round in 3:
 		var opts := []
@@ -408,7 +410,9 @@ func discard_random_from_hand() -> bool:
 
 
 func discard_hand_card(index: int) -> void:
-	var d = hand.pop_at(maxi(index, 0))
+	if index < 0 or index >= hand.size():      # -1 is a cancelled choice: do nothing
+		return
+	var d = hand.pop_at(index)
 	discard.append(d)
 	history.add("card_discarded", {"title": d.data.title})
 	_cache.clear()
@@ -426,7 +430,9 @@ func reroll_hand() -> void:
 
 
 func reroll_card(index: int) -> void:
-	var d = hand[maxi(index, 0)]
+	if index < 0 or index >= hand.size():
+		return
+	var d = hand[index]
 	d.reroll(rng)
 	stats.rerolls += 1
 	_cache.clear()
@@ -434,7 +440,9 @@ func reroll_card(index: int) -> void:
 
 ## Uptick: both current pips of a domino in hand go up by 1 (max 6) until the battle ends.
 func uptick_card(index: int) -> void:
-	hand[maxi(index, 0)].uptick()
+	if index < 0 or index >= hand.size():
+		return
+	hand[index].uptick()
 	_cache.clear()
 	ui.float_text("p", "Uptick")
 
@@ -455,7 +463,9 @@ func stack_order_by_title() -> Array:
 
 ## Move the chosen domino (position c in the sorted list) from the stack into the hand.
 func tutor_take(order: Array, c: int) -> void:
-	var got = stack.pop_at(order[maxi(c, 0)])
+	if c < 0 or c >= order.size() or order[c] >= stack.size():
+		return
+	var got = stack.pop_at(order[c])
 	_enter_hand(got, "stack")
 	announce_new_card()
 	ui.refresh()
@@ -599,6 +609,7 @@ func capture_battle_state() -> Dictionary:
 	var relic_states := []
 	for r in relics:
 		relic_states.append(r.get_state())
+	var weapon_state: Dictionary = weapon.get_state() if weapon != null else {}
 	var pool := []
 	var indices := {}
 	var register = func(d):
@@ -634,7 +645,10 @@ func capture_battle_state() -> Dictionary:
 		"history": history.save(),
 		"rng": rng.state,
 		"relics": relic_states,
+		"weapon": weapon_state,
 		"end_turn_after_play": end_turn_after_play,
+		"ended": ended,
+		"reason": reason,
 	}
 
 
@@ -706,9 +720,17 @@ func restore_battle_state(state: Dictionary) -> void:
 			restored_relics.append(r)
 	relics = restored_relics
 
+	var weapon_state = state.get("weapon", {})
+	weapon = null
+	if weapon_state is Dictionary and not weapon_state.is_empty():
+		var restored_weapon = Relics.by_id(str(weapon_state.get("id", "")))
+		if restored_weapon != null:
+			restored_weapon.set_state(weapon_state)
+			weapon = restored_weapon
+
 	end_turn_after_play = bool(state.get("end_turn_after_play", false))
-	ended = false
-	reason = ""
+	ended = bool(state.get("ended", false))
+	reason = str(state.get("reason", ""))
 	busy = 0
 	_cache.clear()
 

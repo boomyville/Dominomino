@@ -107,6 +107,13 @@ func _stack_titles(g: Game) -> Array:
 	return out
 
 
+func _pile_titles(pile: Array) -> Array:
+	var out := []
+	for d in pile:
+		out.append("%s %d|%d" % [d.data.title, d.a, d.b])
+	return out
+
+
 func DominoText_has_ephemeral(g: Game, d) -> bool:
 	var rt := RichTextLabel.new()
 	rt.bbcode_enabled = true
@@ -664,29 +671,61 @@ func _tests() -> void:
 	g.rng.randi()
 	g.new_intent()
 	expect(g.foe.intent == turn5, "the enemy plan of a turn does not depend on what random numbers were used before")
-	g.start_battle()
 	var counter_relic = Relics.by_id("spiked_buckler")
 	g.relics.append(counter_relic)
 	counter_relic.counter = 2
-	g.battle_snap = g.capture_battle_state()
+	g.weapon = Relics.by_id("short_sword")
+	g.weapon.level = 1
+	g.start_battle()
+
+	expect(not g.hand.is_empty(), "Restart battle test starts with a hand")
+	var saved_hand_pips := []
+	var saved_hand_level := 1
+	var saved_hand := _hand_titles(g)
+	var saved_stack := _stack_titles(g)
+	var saved_discard := _pile_titles(g.discard)
+	var saved_rng := g.rng.state
+	if not g.hand.is_empty():
+		saved_hand_pips = [g.hand[0].a, g.hand[0].b]
+		saved_hand_level = g.hand[0].level()
+
 	g.hand.pop_front()
+	if not g.hand.is_empty():
+		g.hand[0].a = 6
+		g.hand[0].b = 6
+		g.hand[0].upgrade()
+	g.stack.reverse()
+	g.discard.append(dom("Slash", 1, 1))
 	g.energy = 3
 	g.pl.shield = 4
 	g.pl.add("power", 3)
 	g.foe.hp = 41
 	g.foe.shield = 7
 	g.foe.add("fury", 2)
+	g.weapon.upgrade()
+	g.rng.randi()
 	g.placed = [{"x": 2, "y": 3, "rot": 0, "a": 1, "b": 2, "owner": "p"}]
 	g.occ[Vector2(2, 3)] = {"id": 123, "owner": "p", "pip": 1}
 	counter_relic.counter = 1
+
 	g.restart_battle()
-	expect(_hand_titles(g) == h1 and g.energy == 10 and g.pl.shield == 0 and g.foe.intent == intents1, "Restart battle: same hand again, fresh energy and shield")
+	expect(_hand_titles(g) == saved_hand and g.energy == 10 and g.pl.shield == 0 and g.foe.intent == intents1,
+			"Restart battle restores hand, energy, shield and enemy intents")
+	if not g.hand.is_empty():
+		expect([g.hand[0].a, g.hand[0].b] == saved_hand_pips and g.hand[0].level() == saved_hand_level,
+				"Restart battle restores domino pip values and upgrade levels")
+	expect(_stack_titles(g) == saved_stack, "Restart battle restores stack ordering")
+	expect(_pile_titles(g.discard) == saved_discard, "Restart battle restores discard ordering")
+	expect(g.rng.state == saved_rng, "Restart battle restores RNG state")
 	expect(g.pl.value("power") == 0 and g.foe.value("fury") == 0 and g.foe.hp == g.battle_snap.foe.hp and g.foe.shield == 0,
 			"Restart battle restores player and foe combatant state")
 	expect(g.placed.is_empty() and g.occ.is_empty() and g.uid == g.battle_snap.uid,
 			"Restart battle restores board and uid state")
-	expect(g.relics.filter(func(r): return r.id == "spiked_buckler")[0].counter == 2,
+	var relic_matches := g.relics.filter(func(r): return r.id == "spiked_buckler")
+	expect(relic_matches.size() == 1 and relic_matches[0].counter == 2,
 			"Restart battle relic counters are restored")
+	expect(g.weapon != null and g.weapon.id == "short_sword" and g.weapon.level == 1,
+			"Restart battle restores the equipped weapon and its original level")
 
 	# ---------- ephemeral dominoes ----------
 	g = fresh()
