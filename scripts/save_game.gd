@@ -8,6 +8,7 @@ extends RefCounted
 const PipSpec = preload("res://scripts/pip_spec.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Foe = preload("res://scripts/foe.gd")
+const Combatant = preload("res://scripts/combatant.gd")
 
 static var path := "user://save.dat"
 const VERSION := 1
@@ -76,36 +77,160 @@ static func write(g) -> bool:
 
 
 ## Put the saved run into g (a Game) and start from the beginning of the saved turn. False if there is no usable save.
+## The save is checked and rebuilt into temporary objects first (_parse); g is only touched once all of it is good, so a
+## broken or outdated save leaves the game exactly as it was.
 static func read_into(g) -> bool:
 	if not exists():
 		return false
-	var data = str_to_var(FileAccess.get_file_as_string(path))
-	if not (data is Dictionary) or data.get("version", 0) != VERSION:
+	var run := _parse(g, str_to_var(FileAccess.get_file_as_string(path)))
+	if run.is_empty():
 		return false
+	_apply(g, run)
+	return true
+
+
+static func _bad(why: String) -> Dictionary:
+	push_warning("save.dat ignored: " + why)
+	return {}
+
+
+static func _is_int(v) -> bool:
+	return typeof(v) == TYPE_INT
+
+
+static func _is_num(v) -> bool:
+	return typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT
+
+
+static func _has_all(d, keys: Array) -> bool:
+	if not (d is Dictionary):
+		return false
+	for k in keys:
+		if not d.has(k):
+			return false
+	return true
+
+
+## A saved fighter: the numbers, and only statuses that exist (a status is a {value} dictionary, or a plain number in old saves).
+static func _fighter_ok(f, foe: bool) -> bool:
+	if not _has_all(f, ["hp", "max_hp", "shield", "max_shield", "statuses"]):
+		return false
+	for k in ["hp", "max_hp", "shield", "max_shield"]:
+		if not _is_int(f[k]):
+			return false
+	if not (f.statuses is Dictionary):
+		return false
+	for id in f.statuses:
+		if not (id is String) or not (id in Combatant.STATUS_ORDER) or not (f.statuses[id] is Dictionary or _is_int(f.statuses[id])):
+			return false
+	if foe and f.has("intent") and not (f.intent is Array):
+		return false
+	return true
+
+
+## Check the whole save and rebuild it. Returns the new things (nothing of g is changed), or {} if anything is wrong.
+static func _parse(g, data) -> Dictionary:
+	if not (data is Dictionary) or data.get("version", 0) != VERSION:
+		return {}
+	if not _has_all(data, ["seed", "battle_no", "gems", "uid", "max_hp_bonus", "relic_chance", "foe_lv", "doms", "collection",
+			"weapon", "stored_weapons", "relics", "stored_relics", "battle_snap", "snap"]):
+		return _bad("a field is missing")
+	for k in ["seed", "battle_no", "gems", "uid", "max_hp_bonus", "foe_lv"]:
+		if not _is_int(data[k]):
+			return _bad("%s is not a whole number" % k)
+	if data.foe_lv < 1 or not _is_num(data.relic_chance):
+		return _bad("bad foe level or relic chance")
+	for k in ["doms", "collection", "stored_weapons", "relics", "stored_relics"]:
+		if not (data[k] is Array):
+			return _bad("%s is not a list" % k)
+	if not (data.battle_snap is Dictionary) or not (data.snap is Dictionary):
+		return _bad("battle data is not a dictionary")
+	var s: Dictionary = data.snap
+	if not _has_all(s, ["deck", "hand", "stack", "discard", "occ", "placed", "pl", "foe", "energy", "lives", "played", "bat",
+			"history", "stats", "rng"]):
+		return _bad("the turn data is missing a field")
+	for k in ["deck", "hand", "stack", "discard", "placed"]:
+		if not (s[k] is Array):
+			return _bad("snap.%s is not a list" % k)
+	if not (s.occ is Dictionary) or not (s.bat is Dictionary) or not (s.stats is Dictionary):
+		return _bad("snap has a field of the wrong kind")
+	for cell in s.occ:
+		if typeof(cell) != TYPE_VECTOR2 or not (s.occ[cell] is Dictionary):
+			return _bad("a board cell is broken")
+	for pd in s.placed:
+		if not (pd is Dictionary):
+			return _bad("a placed domino is broken")
+	if not _is_int(s.energy) or not _is_int(s.lives) or typeof(s.played) != TYPE_BOOL or not _is_int(s.rng):
+		return _bad("energy, lives, played or rng is broken")
+	if not _fighter_ok(s.pl, false) or not _fighter_ok(s.foe, true):
+		return _bad("a fighter is broken")
+	if not _has_all(s.history, ["turn", "events"]) or not _is_int(s.history.turn) or not (s.history.events is Array):
+		return _bad("the history is broken")
+
+	var objs := []
+	for d in data.doms:
+		var made = _make_dom(g, d)
+		if made == null:
+			return _bad("a domino is broken")
+		objs.append(made)
+	var collection := []
+	for i in data.collection:
+		if not _is_int(i) or i < 0 or i >= objs.size():
+			return _bad("the collection points at a domino that is not there")
+		collection.append(objs[i])
+	var deck := []
+	for i in s.deck:
+		if not _is_int(i) or i < 0 or i >= objs.size():
+			return _bad("the deck points at a domino that is not there")
+		deck.append(objs[i])
+	var piles := {}
+	for name in ["hand", "stack", "discard"]:
+		var pile = _pile(objs, s[name])
+		if pile == null:
+			return _bad("the %s is broken" % name)
+		piles[name] = pile
+
+	var weapon = null
+	if data.weapon != null:
+		weapon = _make_relic(data.weapon)
+		if weapon == null:
+			return _bad("the weapon is broken")
+	var lists := {}
+	for k in ["stored_weapons", "relics", "stored_relics"]:
+		var out := []
+		for r in data[k]:
+			var made = _make_relic(r)
+			if made == null:
+				return _bad("an item in %s is broken" % k)
+			out.append(made)
+		lists[k] = out
+
+	var stats: Dictionary = g.new_stats()      # an older save may lack counters that were added later
+	stats.merge(s.stats.duplicate(true), true)
+	return {"data": data, "snap": s, "collection": collection, "deck": deck, "piles": piles, "weapon": weapon,
+			"lists": lists, "stats": stats}
+
+
+## Put a parsed save (see _parse) into g.
+static func _apply(g, run: Dictionary) -> void:
+	var data: Dictionary = run.data
+	var s: Dictionary = run.snap
 	g.seed_value = data.seed
 	g.battle_no = data.battle_no
 	g.gems = data.gems
 	g.uid = data.uid
 	g.max_hp_bonus = data.max_hp_bonus
 	g.relic_chance = data.relic_chance
-	var objs := []
-	for d in data.doms:
-		objs.append(_make_dom(g, d))
-	g.collection = []
-	for i in data.collection:
-		g.collection.append(objs[i])
-	g.weapon = _make_relic(data.weapon) if data.weapon != null else null
-	g.stored_weapons = data.stored_weapons.map(func(r): return _make_relic(r))
-	g.relics = data.relics.map(func(r): return _make_relic(r))
-	g.stored_relics = data.stored_relics.map(func(r): return _make_relic(r))
+	g.collection = run.collection
+	g.weapon = run.weapon
+	g.stored_weapons = run.lists.stored_weapons
+	g.relics = run.lists.relics
+	g.stored_relics = run.lists.stored_relics
 	g.battle_snap = data.battle_snap
-	var s: Dictionary = data.snap
-	g.battle_deck = []
-	for i in s.deck:
-		g.battle_deck.append(objs[i])
-	g.hand = _pile(objs, s.hand)
-	g.stack = _pile(objs, s.stack)
-	g.discard = _pile(objs, s.discard)
+	g.battle_deck = run.deck
+	g.hand = run.piles.hand
+	g.stack = run.piles.stack
+	g.discard = run.piles.discard
 	g.occ = s.occ.duplicate(true)
 	g.placed = s.placed.duplicate(true)
 	g.chars.clear()
@@ -122,7 +247,7 @@ static func read_into(g) -> bool:
 	g.played_this_turn = s.played
 	g.bat = s.bat.duplicate(true)
 	g.history.load_saved(s.history)
-	g.stats = s.stats.duplicate(true)
+	g.stats = run.stats
 	g.rng.seed = hash("battle:%d:%d" % [g.seed_value, g.battle_no])
 	g.rng.state = s.rng
 	g.shop = []
@@ -137,15 +262,19 @@ static func read_into(g) -> bool:
 	g._cache.clear()
 	g._reset_counters()          # you are at the start of a turn: counters that count a turn start from 0
 	g.snapshot_turn()
-	return true
 
 
-static func _pile(objs: Array, saved: Array) -> Array:
+## The dominoes of a saved pile (the same objects as in objs, with the pips they had). null if the pile is broken.
+static func _pile(objs: Array, saved: Array):
 	var out := []
 	for st in saved:
 		if st == null:
 			out.append(null)
 			continue
+		if not _has_all(st, ["i", "a", "b", "rolled", "ang", "lv"]) or not _is_int(st.i) or st.i < 0 or st.i >= objs.size():
+			return null
+		if not _is_int(st.a) or not _is_int(st.b) or typeof(st.rolled) != TYPE_BOOL or not _is_num(st.ang) or not _is_int(st.lv):
+			return null
 		var d = objs[st.i]
 		d.a = st.a
 		d.b = st.b
@@ -164,7 +293,21 @@ static func _dom(d) -> Dictionary:
 			"ang": d.ang, "origin": d.origin, "ht": d.hand_turn}
 
 
-static func _make_dom(g, st: Dictionary):
+## A domino from its saved form, or null if the save says something that cannot be (a kind that does not exist, bad pips).
+static func _make_dom(g, st):
+	if not _has_all(st, ["id", "lv", "specs", "a", "b", "rolled", "ang", "origin", "ht"]):
+		return null
+	if not _is_int(st.id) or st.id < 0 or st.id >= g.data.size() or g.data[st.id] == null:
+		return null
+	if not _is_int(st.lv) or not _is_int(st.a) or not _is_int(st.b) or typeof(st.rolled) != TYPE_BOOL or not _is_num(st.ang):
+		return null
+	if not (st.origin is String) or not _is_int(st.ht) or not (st.specs is Array) or st.specs.size() != 2:
+		return null
+	for sp in st.specs:
+		if not (sp is Array) or sp.size() != 3 or not _is_int(sp[0]) or not _is_int(sp[1]):
+			return null
+		if not (sp[2] is String) or not (sp[2] in [PipSpec.STABLE, PipSpec.UNSTABLE, PipSpec.VOLATILE]):
+			return null
 	var d = g.make_domino(st.id)
 	d.set_level(st.lv)
 	for i in 2:
@@ -182,8 +325,13 @@ static func _relic(r) -> Dictionary:
 	return {"id": r.id, "level": r.level, "counter": r.counter}
 
 
-static func _make_relic(st: Dictionary):
+## An artifact or weapon from its saved form, or null if it is not in the catalogue any more or the numbers are wrong.
+static func _make_relic(st):
+	if not _has_all(st, ["id", "level", "counter"]) or not (st.id is String) or not _is_int(st.level) or not _is_int(st.counter):
+		return null
 	var r = Relics.by_id(st.id)
+	if r == null:
+		return null
 	r.level = st.level
 	r.counter = st.counter
 	return r

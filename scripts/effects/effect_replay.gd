@@ -37,7 +37,9 @@ func apply(game, _domino, _s: int) -> void:
 	var chosen := []
 	if pick == "equipment":
 		var c: int = await game.ui.pick("Choose a weapon domino", "It is played %d times for free, then discarded." % times, pool)
-		chosen = [pool[clampi(c, 0, pool.size() - 1)]]
+		if c < 0 or c >= pool.size():       # cancelled: play nothing
+			return
+		chosen = [pool[c]]
 	else:
 		game.rshuffle(pool)
 		chosen = pool.slice(0, count)

@@ -52,8 +52,10 @@ static func apply(g, boon: Dictionary) -> void:
 			for i in 2:
 				if g.collection.size() <= 1:
 					break
-				var c: int = await g.ui.pick("Remove a domino (%d of 2)" % (i + 1), "Choose a domino to take out of your collection.", g.collection.duplicate())
-				g.collection.remove_at(clampi(c, 0, g.collection.size() - 1))
+				var c := -1
+				while c < 0 or c >= g.collection.size():     # no skip: a cancel asks again, it never removes domino 0
+					c = await g.ui.pick("Remove a domino (%d of 2)" % (i + 1), "Choose a domino to take out of your collection.", g.collection.duplicate())
+				g.collection.remove_at(c)
 		"maxhp":
 			g.max_hp_bonus += 20
 			g.pl = g.fresh_player()
