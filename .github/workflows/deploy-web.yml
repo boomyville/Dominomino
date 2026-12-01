@@ -77,6 +77,10 @@ jobs:
           curl -L https://raw.githubusercontent.com/gzuidhof/coi-serviceworker/master/coi-serviceworker.js -o coi-serviceworker.js
           sed -i 's|<head>|<head><script src="coi-serviceworker.js"></script>|' index.html
 
+      - name: Add mobile landscape control
+        run: |
+          python3 scripts/patch_web_export.py build/web/index.html
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
