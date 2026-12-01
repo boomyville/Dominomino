@@ -195,7 +195,6 @@ func starter_collection() -> Array:
 func start_battle() -> void:
 	_strip_temporary_dominoes()
 	rng.seed = hash("battle:%d:%d" % [seed_value, battle_no])    # the same stack and plans every time
-	battle_snap = {"hp": pl.hp, "lives": lives, "stats": stats.duplicate(true)}
 	occ.clear()
 	chars.clear()
 	placed.clear()
@@ -242,6 +241,7 @@ func start_battle() -> void:
 	_weapon_turn()
 	emit("turn_started", "on_turn_start")
 	draw(bat.extra_draw)
+	battle_snap = capture_battle_state()
 	busy = 0
 	snapshot_turn()
 
@@ -592,19 +592,134 @@ func restart_turn() -> bool:
 	return true
 
 
-## Start this battle over: same stack order, same enemy plans, and your HP, lives and stats as they were
-## when it began. (Works after a defeat too.)
+## Capture one complete battle at the point it becomes playable. Stateful classes expose get_state/set_state;
+## this function coordinates them, so new battle systems should only add their own state methods and register
+## themselves here instead of changing Restart Battle call by call.
+func capture_battle_state() -> Dictionary:
+	var relic_states := []
+	for r in relics:
+		relic_states.append(r.get_state())
+	var pool := []
+	var indices := {}
+	var register = func(d):
+		if d == null:
+			return -1
+		if not indices.has(d):
+			indices[d] = pool.size()
+			pool.append(d.get_state())
+		return indices[d]
+	var snapshot_pile = func(pile: Array):
+		var out := []
+		for d in pile:
+			out.append(-1 if d == null else register.call(d))
+		return out
+	return {
+		"hp": pl.hp,
+		"lives": lives,
+		"stats": stats.duplicate(true),
+		"pl": pl.get_state(),
+		"foe": foe.get_state(),
+		"dominoes": pool,
+		"hand": snapshot_pile.call(hand),
+		"stack": snapshot_pile.call(stack),
+		"discard": snapshot_pile.call(discard),
+		"deck": snapshot_pile.call(battle_deck),
+		"occ": occ.duplicate(true),
+		"placed": placed.duplicate(true),
+		"chars": chars.duplicate(true),
+		"uid": uid,
+		"energy": energy,
+		"played_this_turn": played_this_turn,
+		"bat": bat.duplicate(true),
+		"history": history.save(),
+		"rng": rng.state,
+		"relics": relic_states,
+		"end_turn_after_play": end_turn_after_play,
+	}
+
+
+func snapshot_domino_pile(pile: Array) -> Array:
+	var out := []
+	for d in pile:
+		out.append(d.get_state() if d != null else null)
+	return out
+
+
+func restore_domino_pile(saved: Array, pool: Array) -> Array:
+	var out := []
+	for i in saved:
+		if i < 0:
+			out.append(null)
+			continue
+		out.append(pool[i])
+	return out
+
+
+func restore_battle_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	# Legacy snapshots created before the full-state format retain enough to restart the battle old-style.
+	if not state.has("pl"):
+		lives = int(state.get("lives", lives))
+		stats = state.get("stats", stats).duplicate(true)
+		pl.hp = int(state.get("hp", pl.hp))
+		pl = fresh_player()
+		foe = Foe.new(battle_no)
+		ended = false
+		reason = ""
+		start_battle()
+		return
+
+	var pl_state: Dictionary = state.pl
+	pl = Combatant.new(int(pl_state.max_hp))
+	pl.set_state(pl_state)
+	var foe_state: Dictionary = state.foe
+	foe = Foe.new(int(foe_state.get("lv", battle_no)))
+	foe.set_state(foe_state)
+
+	var domino_pool := []
+	for st in state.dominoes:
+		var d = make_domino(int(st.id))
+		d.set_state(st)
+		domino_pool.append(d)
+	hand = restore_domino_pile(state.hand, domino_pool)
+	stack = restore_domino_pile(state.stack, domino_pool)
+	discard = restore_domino_pile(state.discard, domino_pool)
+	battle_deck = restore_domino_pile(state.deck, domino_pool)
+	occ = state.occ.duplicate(true)
+	placed = state.placed.duplicate(true)
+	chars = state.get("chars", {}).duplicate(true)
+	uid = int(state.get("uid", 0))
+	energy = int(state.energy)
+	played_this_turn = bool(state.played_this_turn)
+	bat = state.bat.duplicate(true)
+	history.load_saved(state.history)
+	stats = state.stats.duplicate(true)
+	lives = int(state.lives)
+	rng.state = int(state.rng)
+
+	var restored_relics := []
+	for st in state.get("relics", []):
+		var r = Relics.by_id(str(st.id))
+		if r != null:
+			r.set_state(st)
+			restored_relics.append(r)
+	relics = restored_relics
+
+	end_turn_after_play = bool(state.get("end_turn_after_play", false))
+	ended = false
+	reason = ""
+	busy = 0
+	_cache.clear()
+
+
+## Start this battle over: restore the independent snapshot captured after the initial battle setup.
 func restart_battle() -> bool:
 	if battle_snap.is_empty() or (busy != 0 and not ended):
 		return false
-	lives = battle_snap.lives
-	stats = battle_snap.stats.duplicate(true)
-	pl.hp = battle_snap.hp
-	pl = fresh_player()
-	foe = Foe.new(battle_no)
-	ended = false
-	reason = ""
-	start_battle()
+	restore_battle_state(battle_snap)
+	turn_snap = {}
+	snapshot_turn()
 	ui.refresh()
 	return true
 

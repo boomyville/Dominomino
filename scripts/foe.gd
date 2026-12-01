@@ -17,10 +17,14 @@ func _init(level: int = 1) -> void:
 
 func get_state() -> Dictionary:
 	var st := super()
+	st["lv"] = lv
+	st["title"] = title
 	st["intent"] = intent.duplicate(true)
 	return st
 
 
 func set_state(s: Dictionary) -> void:
 	super(s)
-	intent = s.intent.duplicate(true)
+	lv = int(s.get("lv", lv))
+	title = str(s.get("title", title))
+	intent = s.get("intent", []).duplicate(true)

@@ -206,7 +206,36 @@ func reset_to_core() -> void:
 	rolled = false
 
 
-## A fresh copy: same kind, core pips and current pips (not turned).
+func get_state() -> Dictionary:
+	var saved_specs := []
+	for sp in self.specs:
+		saved_specs.append({"lo": sp.lo, "hi": sp.hi, "stability": sp.stability})
+	return {
+		"id": data.id if data != null else -1,
+		"lv": level(), "a": a, "b": b, "rolled": rolled,
+		"origin": origin, "ht": hand_turn, "ang": ang,
+		"specs": saved_specs,
+	}
+
+
+## Restore all mutable battle state. The definition is reconstructed from the catalogue by the owning Game.
+func set_state(s: Dictionary) -> void:
+	if data != null and s.has("lv"):
+		data = data.at_level(clampi(int(s.lv), 0, data.max_level()))
+	if s.has("specs"):
+		specs.clear()
+		for sp in s.specs:
+			specs.append(PipSpec.new(int(sp.lo), int(sp.hi), str(sp.stability)))
+	if s.has("a"):
+		a = clampi(int(s.a), 0, PipSpec.MAX_PIP)
+	if s.has("b"):
+		b = clampi(int(s.b), 0, PipSpec.MAX_PIP)
+	rolled = bool(s.get("rolled", false))
+	origin = str(s.get("origin", origin))
+	hand_turn = int(s.get("ht", hand_turn))
+	ang = int(s.get("ang", ang))
+
+
 func copy():
 	var c = get_script().new(data)
 	for i in 2:
@@ -216,4 +245,5 @@ func copy():
 	c.rolled = rolled
 	c.origin = origin
 	c.hand_turn = hand_turn
+	c.ang = ang
 	return c

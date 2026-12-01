@@ -29,3 +29,14 @@ func label() -> String:
 
 func number() -> String:
 	return ""
+
+
+func get_state() -> Dictionary:
+	return {"value": value}
+
+
+func set_state(s) -> void:
+	if s is Dictionary:
+		value = int(s.get("value", 0))
+	else:
+		value = int(s)

@@ -127,7 +127,7 @@ func status_entries() -> Array:
 func get_state() -> Dictionary:
 	var st := {}
 	for id in statuses:
-		st[id] = statuses[id].value
+		st[id] = statuses[id].get_state()
 	return {"hp": hp, "max_hp": max_hp, "shield": shield, "max_shield": max_shield, "statuses": st}
 
 
@@ -138,7 +138,8 @@ func set_state(s: Dictionary) -> void:
 	max_shield = s.max_shield
 	statuses.clear()
 	for id in s.statuses:
-		add(id, s.statuses[id])
+		var restored_status = status(id)
+		restored_status.set_state(s.statuses[id])
 
 
 ## A plain Combatant with the same HP, shield and statuses, for working out "what would happen"

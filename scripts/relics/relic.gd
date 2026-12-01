@@ -348,3 +348,14 @@ func _do(game) -> void:
 			CreatureCmd.heal(game, game.pl, ceili(game.pl.max_hp / 2.0))
 		_:
 			push_error("unknown relic action: " + act)
+
+
+func get_state() -> Dictionary:
+	return {"id": id, "level": level, "counter": counter}
+
+
+func set_state(s: Dictionary) -> void:
+	if s.has("level"):
+		level = clampi(int(s.level), 0, max_level())
+	if s.has("counter"):
+		counter = int(s.counter)

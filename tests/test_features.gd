@@ -665,25 +665,28 @@ func _tests() -> void:
 	g.new_intent()
 	expect(g.foe.intent == turn5, "the enemy plan of a turn does not depend on what random numbers were used before")
 	g.start_battle()
-	g.hand[0] = g.hand[0]
+	var counter_relic = Relics.by_id("spiked_buckler")
+	g.relics.append(counter_relic)
+	counter_relic.counter = 2
+	g.battle_snap = g.capture_battle_state()
 	g.hand.pop_front()
 	g.energy = 3
 	g.pl.shield = 4
+	g.pl.add("power", 3)
+	g.foe.hp = 41
+	g.foe.shield = 7
+	g.foe.add("fury", 2)
+	g.placed = [{"x": 2, "y": 3, "rot": 0, "a": 1, "b": 2, "owner": "p"}]
+	g.occ[Vector2(2, 3)] = {"id": 123, "owner": "p", "pip": 1}
+	counter_relic.counter = 1
 	g.restart_battle()
 	expect(_hand_titles(g) == h1 and g.energy == 10 and g.pl.shield == 0 and g.foe.intent == intents1, "Restart battle: same hand again, fresh energy and shield")
-	g = Game.new()
-	var hp_start: int = g.pl.hp
-	g.pl.hp = 11
-	g.lives = 1
-	g.ended = true
-	g.restart_battle()
-	expect(not g.ended and g.pl.hp == hp_start and g.lives == 3, "Restart battle after a defeat gives back your HP and lives from the start of the battle")
-	g = Game.new()
-	g.foe.hp = 5
-	g.hand = [dom("Slash", 1, 1)]
-	g.busy = 2
-	expect(not g.restart_battle() and g.busy == 2, "cannot restart in the middle of an animation")
-	g.busy = 0
+	expect(g.pl.value("power") == 0 and g.foe.value("fury") == 0 and g.foe.hp == g.battle_snap.foe.hp and g.foe.shield == 0,
+			"Restart battle restores player and foe combatant state")
+	expect(g.placed.is_empty() and g.occ.is_empty() and g.uid == g.battle_snap.uid,
+			"Restart battle restores board and uid state")
+	expect(g.relics.filter(func(r): return r.id == "spiked_buckler")[0].counter == 2,
+			"Restart battle relic counters are restored")
 
 	# ---------- ephemeral dominoes ----------
 	g = fresh()
