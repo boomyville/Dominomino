@@ -29,12 +29,10 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "DOMINO DOMINION"
 	title.theme_type_variation = &"DisplayHeading"
-	title.add_theme_color_override("font_color", Color(0.58, 0.81, 0.94, 1))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var sub := Label.new()
 	sub.text = "a domino deckbuilder"
-	sub.add_theme_color_override("font_color", Color(0.82, 0.85, 0.89, 1))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sub)
 	var gap := Control.new()

@@ -37,28 +37,26 @@ func _initialize() -> void:
 			"counter role uses Nano")
 	expect(theme.get_font("font", "HeadingText").resource_path == "res://fonts/White.fnt",
 			"heading role uses White")
-	expect(theme.get_color("font_color", "Label").get_luminance() > 0.6,
-			"regular text is light enough for dark surfaces")
-	expect(theme.get_color("font_color", "Button").get_luminance() > 0.6,
-			"button text is light enough for dark surfaces")
-	expect(theme.get_color("font_color", "ProgressBar").get_luminance() > 0.6,
-			"progress text is light enough for dark surfaces")
-	expect(theme.get_color("default_color", "RichTextLabel").get_luminance() > 0.5,
-			"descriptions are light enough for dark surfaces")
-	expect(theme.get_color("font_color", "CounterText").get_luminance() > 0.45,
-			"counter text is light enough for dark surfaces")
-	expect(theme.get_color("font_color", "HeadingText").get_luminance() > 0.45,
-			"heading text is light enough for dark surfaces")
-	expect(theme.get_color("font_color", "DisplayHeading").get_luminance() > 0.45,
-			"display headings are light enough for dark surfaces")
-	expect(theme.get_color("font_color", "SmallHeadingText").get_luminance() > 0.5,
-			"small headings are light enough for dark surfaces")
-	expect(theme.get_color("font_color", "CounterText") != theme.get_color("font_color", "Label"),
-			"counters use a distinct color")
-	expect(theme.get_color("font_color", "HeadingText") != theme.get_color("font_color", "Label"),
-			"headings use a distinct color")
-	expect(theme.get_color("font_color", "DisplayHeading") != theme.get_color("font_color", "HeadingText"),
-			"display headings use a distinct color")
+	expect(theme.get_color("font_color", "Label") == Color.WHITE,
+			"regular text is white")
+	expect(theme.get_color("font_color", "Button") == Color.WHITE,
+			"button text is white")
+	expect(theme.get_color("font_disabled_color", "Button") == Color.WHITE,
+			"disabled button text is white")
+	expect(theme.get_color("font_hover_color", "Button") == Color.WHITE,
+			"hovered button text is white")
+	expect(theme.get_color("font_color", "ProgressBar") == Color.WHITE,
+			"progress text is white")
+	expect(theme.get_color("default_color", "RichTextLabel") == Color.WHITE,
+			"descriptions are white")
+	expect(theme.get_color("font_color", "CounterText") == Color.WHITE,
+			"counter text is white")
+	expect(theme.get_color("font_color", "HeadingText") == Color.WHITE,
+			"heading text is white")
+	expect(theme.get_color("font_color", "DisplayHeading") == Color.WHITE,
+			"display headings are white")
+	expect(theme.get_color("font_color", "SmallHeadingText") == Color.WHITE,
+			"small headings are white")
 
 	var font_roles: Node = root.get_node("FontRoles")
 	var counter := Label.new()
