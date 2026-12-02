@@ -11,7 +11,7 @@ const LIST := [
 	{"id": "remove2", "name": "Remove 2 dominoes", "text": "Choose 2 dominoes to take out of your collection. You may skip.",
 		"slot": {"k": "remove_pick", "n": 2}},
 	{"id": "maxhp", "name": "+20 max HP", "text": "Your maximum HP goes up by 20 for the whole run.",
-		"slot": {"k": "maxhp", "lo": 20, "hi": 20}},
+		"slot": {"k": "maxhp", "tiers": [10, 20, 30], "lv": 2}},
 	{"id": "rare3", "name": "A rare domino", "text": "A reward screen with 3 rare dominoes. You may skip it.",
 		"slot": {"k": "domino", "n": 1, "of": 3, "rarity": "r"}},
 	{"id": "weapon2", "name": "A common weapon", "text": "A reward screen with 2 common weapons (not the one you have). The one you pick is equipped.",
@@ -39,18 +39,15 @@ static func pick(rng: RandomNumberGenerator, n: int) -> Array:
 	return out
 
 
-## The boon as a card for the pick window.
-static func card(boon: Dictionary) -> Dictionary:
-	return {"text": "[b]%s[/b]\n%s" % [boon.name, boon.text]}
-
-
-## The reward slot of a boon (looked up by its id), with the boon's own name and words on its card.
+## The reward slot of a boon (looked up by its id), with the boon's own name and words on its card. HP boons write their
+## own words (the amount depends on your artifacts and your max HP), so they keep the slot's.
 static func slot_of(boon: Dictionary) -> Dictionary:
 	for row in LIST:
 		if row.id == boon.id:
 			var s: Dictionary = row.slot.duplicate()
-			s["name"] = row.name
-			s["text"] = row.text
+			if not (s.k in Rewards.VITALS):
+				s["name"] = row.name
+				s["text"] = row.text
 			return s
 	return {}
 

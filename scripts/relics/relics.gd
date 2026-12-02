@@ -91,6 +91,11 @@ const TABLE := [
 		"text": "Gain 1 more gem after every battle."},
 	{"n": "Haggler's Tongue", "r": "u", "on": "passive", "do": "shop_discount", "v": 1,
 		"text": "Everything in the shop costs 1 gem less (never below 1)."},
+	# ---- boons (heal / max HP rewards and the bad events: see rewards.gd "tiers")
+	{"n": "Fortune Idol", "r": "u", "on": "passive", "do": "boon_up", "v": 1,
+		"text": "Boons that heal you or give max HP are one level stronger."},
+	{"n": "Devil's Bargain", "r": "r", "on": "passive", "do": "bargain", "v": 1,
+		"text": "Boons are one level stronger, and so are the bad things that happen to you (lost HP, lost max HP)."},
 	# ---- rule benders and doubled turns
 	{"n": "Loose Grip", "r": "u", "on": "passive", "do": "ignore_hand", "v": 1,
 		"text": "Ignore every \"you must hold N dominoes\" condition on your dominoes."},

@@ -39,7 +39,8 @@ extends "res://scripts/model.gd"
 ##                                  "reset": "turn" sets it back to 0 at the start of every turn. It never breaks.
 ## A row with "breaks": true crumbles after it has done its action once (it leaves your inventory for good).
 ## Passive keys: ignore_hand (every "you must hold N dominoes" condition on your dominoes is ignored), max_energy (energy you get each turn), max_hp (more max HP), rewards (extra dominoes offered
-## after a battle), gems (extra gems after a battle), shop_discount (gems off every shop price) and rewind
+## after a battle), gems (extra gems after a battle), shop_discount (gems off every shop price), boon_up (the heal and max HP
+## rewards that have "tiers" are one level stronger), bargain (the same, and the lost HP and max HP are one level worse) and rewind
 ## (the Time Pendant: shows the Rewind turn button).
 ##
 ## A WEAPON also has a LEVEL, like a domino: it can go up to level 4 (common), 3 (uncommon) or 2 (rare), or down to 0.

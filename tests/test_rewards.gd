@@ -210,7 +210,7 @@ func test_users() -> void:
 	# the boons are slots
 	var ok := true
 	for b in Boons.LIST:
-		ok = ok and not Boons.slot_of(b).is_empty() and Boons.slot_of(b).name == b.name
+		ok = ok and not Boons.slot_of(b).is_empty() and Boons.slot_of(b).get("name", b.name) == b.name
 	expect(ok, "every boon is a reward slot")
 	# the start of a run: a window of 3 boons that you may skip
 	var g := Game.new()

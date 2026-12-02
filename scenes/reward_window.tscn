@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/pick_window.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/choice_window.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/reward_window.gd" id="2"]
 
 [node name="RewardWindow" instance=ExtResource("1")]

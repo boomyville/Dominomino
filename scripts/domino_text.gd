@@ -185,6 +185,24 @@ static func pip_lines(d) -> String:
 	return out
 
 
+## The text of a relic. The names of the dominoes a weapon adds become links ("domino:Name:level") that the info panel
+## answers with a popup of that domino's card (hover on a mouse, a click on a touch screen).
+static func linked_text(relic) -> String:
+	var out: String = relic.text
+	if not relic.weapon:
+		return out
+	var names := []
+	for a in relic.adds:
+		if not names.has(a.t):
+			names.append(a.t)
+	names.sort_custom(func(x, y): return x.length() > y.length())     # "Sword Slash" before "Slash"
+	for i in names.size():
+		out = out.replace(names[i], "{%d}" % i)
+	for i in names.size():
+		out = out.replace("{%d}" % i, "[url=domino:%s:%d][color=#8fd3ff][u]%s[/u][/color][/url]" % [names[i], relic.level, names[i]])
+	return out
+
+
 ## A relic: its picture and name, rarity, then what it does.
 static func fill_relic(rt: RichTextLabel, relic) -> void:
 	rt.clear()
@@ -193,7 +211,7 @@ static func fill_relic(rt: RichTextLabel, relic) -> void:
 	rt.append_text("  " + relic.display_name())
 	rt.pop()
 	rt.append_text("\n%s %s\n" % [relic.rarity_name(), relic.kind_name()])
-	append_rich(rt, relic.text)
+	append_rich(rt, linked_text(relic))
 	if relic.weapon:
 		rt.append_text("\n[i]%s[/i]" % relic.level_line())
 	if relic.counter_text() != "":

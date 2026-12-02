@@ -147,8 +147,8 @@ func _tests() -> void:
 	for r in all:
 		rc[r.rarity] += 1
 		ids[r.id] = true
-	expect(all.size() == 48 and ids.size() == 48, "48 artifacts (43 + 5 new) with unique ids")
-	expect(rc == {"c": 18, "u": 22, "r": 8}, "artifact rarities 18 common / 22 uncommon / 8 rare %s" % rc)
+	expect(all.size() == 50 and ids.size() == 50, "50 artifacts (43 + 5 new + 2 for boons) with unique ids")
+	expect(rc == {"c": 18, "u": 23, "r": 9}, "artifact rarities 18 common / 23 uncommon / 9 rare %s" % rc)
 	expect(Relics.by_id("gamblers_purse") != null and Relics.by_id("gamblers_purse").title == "Gambler's Purse", "ids drop apostrophes and spaces")
 	var owned := ids.keys().slice(2)
 	var left := Relics.roll(owned, 3)

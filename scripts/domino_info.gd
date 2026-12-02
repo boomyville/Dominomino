@@ -12,6 +12,12 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Glossary = preload("res://scripts/glossary.gd")
 const Settings = preload("res://scripts/settings.gd")
+const Popup = preload("res://scripts/domino_popup.gd")
+
+## Names of dominoes in the text (a weapon's) are links to a popup card. Off inside the popup itself.
+var links_open_popup := true
+var touch := DisplayServer.is_touchscreen_available()      # a touch screen: names open their popup on a click, not on hover
+var _game = null
 
 @onready var title: Label = %Title
 @onready var pic_box: CenterContainer = %PicBox
@@ -23,12 +29,42 @@ const Settings = preload("res://scripts/settings.gd")
 
 func _ready() -> void:
 	DominoText.setup(text)
+	text.mouse_filter = Control.MOUSE_FILTER_PASS      # so the links can be hovered and clicked
+	text.meta_hover_started.connect(_link_hover)
+	text.meta_hover_ended.connect(_link_unhover)
+	text.meta_clicked.connect(_link_clicked)
+
+
+## On a mouse the popup follows the pointer over a name; on a touch screen a click on a name opens it.
+func _link_hover(meta) -> void:
+	if links_open_popup and not touch and _game != null:
+		Popup.of(get_tree()).open(_game, str(meta), get_viewport().get_mouse_position(), true)
+
+
+func _link_unhover(_meta) -> void:
+	if links_open_popup and not touch:
+		Popup.of(get_tree()).close()
+
+
+## A tap on a name (touch screens): opens its popup, or closes it when it is already open for that name.
+func _link_clicked(meta) -> void:
+	if not links_open_popup or not touch or _game == null:
+		return
+	var p = Popup.of(get_tree())
+	var link := str(meta)
+	if p.visible and p.key == link:
+		p.close()
+	elif link == p.closed_key and Time.get_ticks_msec() - p.closed_at < 250:
+		return       # this very tap just closed it (a tap anywhere outside the popup does)
+	else:
+		p.open(_game, link, get_viewport().get_mouse_position(), false)
 
 
 ## index is the hand position of d (so "not met" can show), or -1 when d is not in the hand.
 ## compare is the same domino before a level change: what is different on d is tinted (green for a level up, red for down).
 ## cost >= 0 adds a line "Cost: N gems" (the shop).
 func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> void:
+	_game = game
 	title.visible = true
 	title.text = d.display_name()
 	title.remove_theme_color_override("font_color")
@@ -43,6 +79,7 @@ func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> vo
 
 ## A domino, an artifact or weapon, or a {text} dictionary.
 func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> void:
+	_game = game
 	if not (item is Dictionary) and "specs" in item:
 		show_domino(game, item, index, compare, cost)
 		return

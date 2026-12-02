@@ -5,6 +5,7 @@ extends SceneTree
 const Game = preload("res://scripts/game.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
+const Rewards = preload("res://scripts/rewards.gd")
 
 var fails := 0
 var checks := 0
@@ -25,6 +26,8 @@ func _initialize() -> void:
 	test_pip_lines(g)
 	await test_card(g)
 	await test_compare(g)
+	await test_links(g)
+	test_vitals(g)
 	await test_choice(g)
 	print("CHECKS: ", checks, "  FAILURES: ", fails)
 	quit(fails)
@@ -106,6 +109,73 @@ func test_compare(g: Game) -> void:
 	info.show_domino(g, down, -1, up)
 	expect(info.title.get_theme_color("font_color") == DominoText.DOWN_TINT, "a downgrade is tinted red")
 	info.queue_free()
+
+
+## The dominoes a weapon adds are links; a click on one opens a popup with that domino's card.
+func test_links(g: Game) -> void:
+	var w = Relics.by_id("short_sword")
+	var linked: String = DominoText.linked_text(w)
+	expect(linked.contains("[url=domino:Sword Slash:1]") and linked.contains("[url=domino:Quick Strike:1]"), "the weapon text links the dominoes it adds")
+	expect(not DominoText.linked_text(Relics.by_id("iron_cloak")).contains("[url"), "an artifact has no links")
+	var info = load("res://scenes/domino_info.tscn").instantiate()
+	info.touch = true
+	root.add_child(info)
+	await process_frame
+	info.show_item(g, w)
+	expect(info.text.get_parsed_text().contains("Sword Slash"), "the name is still written in the text")
+	var pop = load("res://scripts/domino_popup.gd").of(self)
+	info._link_clicked("domino:Sword Slash:1")
+	expect(pop.visible and pop.info.title.text == "Sword Slash", "a click opens the popup with that domino's card")
+	info._link_clicked("domino:Sword Slash:1")
+	expect(not pop.visible, "a second click on the same name closes it")
+	info._link_clicked("domino:Quick Strike:2")
+	expect(pop.visible and pop.info.title.text == "Quick Strike+", "the level of the weapon is the level of the domino")
+	var ev := InputEventMouseButton.new()
+	ev.pressed = true
+	ev.position = Vector2(-500, -500)
+	pop._input(ev)
+	expect(not pop.visible, "a click anywhere else closes it")
+	info._link_clicked("domino:Quick Strike:2")
+	expect(not pop.visible, "(the tap that closed it does not open it again)")
+	var pop_info = pop.info
+	expect(not pop_info.links_open_popup, "no popups inside the popup")
+	info.queue_free()
+	pop.queue_free()
+
+
+func test_vitals(g: Game) -> void:
+	g.pl.hp = 10
+	g.pl.max_hp = 50
+	claim_vital(g, {"k": "heal", "lo": 25, "hi": 25, "pct": true})
+	expect(g.pl.hp == 23, "heal 25% of 50 max HP = 13 (rounded up)")
+	g.pl.max_hp = 33
+	g.pl.hp = 1
+	claim_vital(g, {"k": "heal", "lo": 10, "hi": 10, "pct": true})
+	expect(g.pl.hp == 5, "10% of 33 = 3.3 rounds up to 4")
+	var tiers := {"k": "heal", "tiers": [10, 20, 30], "lv": 2}
+	expect(Rewards.prepare(g, tiers).v == 20 and Rewards.prepare(g, {"k": "heal", "tiers": [10, 20, 30], "lv": 9}).v == 30 and Rewards.prepare(g, {"k": "heal", "tiers": [10, 20, 30]}).v == 10, "the amount of each level (the level is kept inside the tiers)")
+	expect(Rewards.card({"k": "heal", "lo": 25, "hi": 25, "pct": true}).text.contains("25% of max HP"), "an unprepared percent card says the percent")
+	g.pl.max_hp = 50
+	g.pl.hp = 5
+	var pct := Rewards.prepare(g, {"k": "heal", "lo": 25, "hi": 25, "pct": true})
+	var words: String = Rewards.card(pct).text
+	expect(pct.hp == 13 and words.contains("Heal 13 HP") and words.contains("25% of your max HP = 13 HP"), "the card shows how much the percent really is for you")
+	# artifacts move the tiers
+	var h := Game.new()
+	h.new_game(-1, false)
+	var heal := {"k": "heal", "tiers": [10, 20, 30], "lv": 2}
+	var hurt := {"k": "hurt", "tiers": [5, 10, 15], "lv": 2}
+	expect(Rewards.prepare(h, heal).v == 20 and Rewards.prepare(h, hurt).v == 10, "normal: the middle tier")
+	h.add_relic(Relics.by_id("fortune_idol"))
+	expect(Rewards.prepare(h, heal).v == 30 and Rewards.prepare(h, hurt).v == 10, "Fortune Idol: boons one level stronger, bad events unchanged")
+	h.add_relic(Relics.by_id("devils_bargain"))
+	expect(Rewards.prepare(h, heal).v == 30 and Rewards.prepare(h, hurt).v == 15, "Devil's Bargain: bad events one level worse (tiers stop at the last one)")
+	expect(Rewards.card(Rewards.prepare(h, hurt)).text.contains("Lose 15 HP"), "and the card says it")
+
+
+## Claim a slot that does not wait for the player (the vitals).
+func claim_vital(g: Game, slot: Dictionary) -> void:
+	Rewards._vital(g, Rewards.prepare(g, slot))
 
 
 func test_choice(g: Game) -> void:

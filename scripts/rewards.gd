@@ -6,6 +6,10 @@ extends RefCounted
 ##   {"k": "upgrade_pick", "n": 2}                    you choose n dominoes to go up (all of them if there are n or fewer)
 ##   {"k": "downgrade_random"/"downgrade_pick", "n"}  the same, down a level
 ##   {"k": "heal"/"maxhp"/"hurt"/"maxhp_loss", "lo": 5, "hi": 10}   an amount from lo to hi (rolled when the slot is shown)
+##       "pct": true makes the amount a percent of your max HP, rounded up (heal 25% of 50 = 13)
+##       "tiers": [10, 20, 30], "lv": 2   the amount of each level: [weaker, normal, stronger]. lv is the normal one
+##       (default 1). The artifacts Fortune Idol and Devil's Bargain move it up a level for heal / maxhp (and Devil's Bargain
+##       for hurt / maxhp_loss too, which are then worse). The card shows the HP you really get (25% of 50 = 13).
 ##   {"k": "domino", "n": 1, "of": 3, "rarity": "u", "type": "attack"}   n screens, each: pick 1 of "of" new dominoes
 ##   {"k": "remove_random", "n": 1} / {"k": "remove_pick", "n": 2}      dominoes leave your collection for good
 ##   {"k": "equip", "n": 1, "of": 2, "rarity": "c", "wtype": "sword"}   weapons (rarity and weapon type are optional)
@@ -65,11 +69,37 @@ static func skippable(slot: Dictionary) -> bool:
 ## A copy of the slot with its random amount rolled (so the card can say "Heal 7 HP").
 static func prepare(g, slot: Dictionary) -> Dictionary:
 	var s := slot.duplicate()
+	if s.has("tiers") and not s.has("v"):
+		var tiers: Array = s.tiers
+		var lv := int(s.get("lv", 1)) + level_shift(g, s)
+		s["v"] = int(tiers[clampi(lv - 1, 0, tiers.size() - 1)])
 	if s.has("lo") and not s.has("v"):
 		var lo := int(s.lo)
 		var hi := int(s.get("hi", lo))
 		s["v"] = lo if hi <= lo else g.rng.randi_range(lo, hi)
+	if s.has("v") and s.k in VITALS and g.pl != null:
+		s["hp"] = _hp_now(g, s)          # what it really is for you, so the card can say it
 	return s
+
+
+const VITALS := ["heal", "maxhp", "hurt", "maxhp_loss"]
+
+
+## How many levels your artifacts move a slot's tiers: the boons up, and (Devil's Bargain) the bad events too (worse).
+static func level_shift(g, slot: Dictionary) -> int:
+	if slot.k in ["heal", "maxhp"]:
+		return g.relic_sum("boon_up") + g.relic_sum("bargain")
+	if slot.k in ["hurt", "maxhp_loss"]:
+		return g.relic_sum("bargain")
+	return 0
+
+
+## The HP of a vital slot for this player: its amount, or that percent of your max HP rounded up (at least 1).
+static func _hp_now(g, slot: Dictionary) -> int:
+	var v := int(slot.get("v", 0))
+	if bool(slot.get("pct", false)):
+		v = ceili(g.pl.max_hp * v / 100.0)
+	return maxi(v, 1)
 
 
 ## Can this slot do anything right now?
@@ -104,7 +134,7 @@ static func available(g, slot: Dictionary) -> bool:
 
 ## Carry out one slot (this is what the player gets for taking it).
 static func claim(g, slot: Dictionary) -> void:
-	if slot.has("lo") and not slot.has("v"):
+	if (slot.has("lo") or slot.has("tiers")) and not slot.has("v"):
 		slot = prepare(g, slot)
 	match slot.k:
 		"upgrade_random":
@@ -158,18 +188,29 @@ static func _words(slot: Dictionary) -> String:
 	return out
 
 
+## "10 HP", or "25% of max HP" for a percent.
+static func _hp_text(v: int, pct: bool) -> String:
+	return "%d%% of max HP" % v if pct else "%d HP" % v
+
+
+## The HP a vital slot is worth now (a prepared slot already knows).
+static func _amount(g, slot: Dictionary) -> int:
+	return int(slot.hp) if slot.has("hp") else _hp_now(g, slot)
+
+
 static func _name(slot: Dictionary) -> String:
 	var n := int(slot.get("n", 1))
 	var v := int(slot.get("v", slot.get("lo", 0)))
+	var pct := bool(slot.get("pct", false))
 	match slot.k:
 		"upgrade_random": return "Upgrade %d random domino%s" % [n, _s(n)]
 		"upgrade_pick": return "Upgrade %d domino%s" % [n, _s(n)]
 		"downgrade_random": return "Downgrade %d random domino%s" % [n, _s(n)]
 		"downgrade_pick": return "Downgrade %d domino%s" % [n, _s(n)]
-		"heal": return "Heal %d HP" % v
-		"maxhp": return "+%d max HP" % v
-		"hurt": return "Lose %d HP" % v
-		"maxhp_loss": return "-%d max HP" % v
+		"heal": return "Heal %s" % (_hp_text(v, pct) if not slot.has("hp") else "%d HP" % int(slot.hp))
+		"maxhp": return "+%s max HP" % (("%d%%" % v if pct else str(v)) if not slot.has("hp") else str(int(slot.hp)))
+		"hurt": return "Lose %s" % (_hp_text(v, pct) if not slot.has("hp") else "%d HP" % int(slot.hp))
+		"maxhp_loss": return "-%s max HP" % (("%d%%" % v if pct else str(v)) if not slot.has("hp") else str(int(slot.hp)))
 		"domino": return "A %sdomino" % _words(slot) if n == 1 else "%d %sdominoes" % [n, _words(slot)]
 		"remove_random": return "Lose %d random domino%s" % [n, _s(n)]
 		"remove_pick": return "Remove %d domino%s" % [n, _s(n)]
@@ -182,21 +223,38 @@ static func _name(slot: Dictionary) -> String:
 	return str(slot.k)
 
 
+## "13 HP" or, for a percent, "25% of your max HP = 13 HP (rounded up)".
+static func _vital_words(slot: Dictionary, v: int, pct: bool) -> String:
+	if not pct:
+		return "%d HP" % int(slot.get("hp", v))
+	if slot.has("hp"):
+		return "%d%% of your max HP = %d HP (rounded up)" % [v, int(slot.hp)]
+	return "%d%% of your max HP (rounded up)" % v
+
+
 static func _text(slot: Dictionary) -> String:
+	var t := _text_core(slot)
+	if slot.has("tiers") and int(slot.get("lv", 1)) > 1:
+		t += " (level %d)" % int(slot.lv)
+	return t
+
+
+static func _text_core(slot: Dictionary) -> String:
 	var n := int(slot.get("n", 1))
 	var of := int(slot.get("of", 3))
 	var v := int(slot.get("v", slot.get("lo", 0)))
 	var pick := "Choose 1 of %d" % of if of > 1 else "Gain"
 	var times := "" if n == 1 else " (%d times)" % n
+	var pct := bool(slot.get("pct", false))
 	match slot.k:
 		"upgrade_random": return "Random dominoes in your stack go up a level."
 		"upgrade_pick": return "Choose which dominoes in your stack go up a level."
 		"downgrade_random": return "Random dominoes in your stack go down a level."
 		"downgrade_pick": return "Choose which dominoes in your stack go down a level."
-		"heal": return "Restore %d HP (up to your maximum)." % v
-		"maxhp": return "Your maximum HP goes up by %d for the whole run." % v
-		"hurt": return "You lose %d HP (never your last one)." % v
-		"maxhp_loss": return "Your maximum HP goes down by %d for the whole run." % v
+		"heal": return "Restore %s (up to your maximum)." % _vital_words(slot, v, pct)
+		"maxhp": return "Your maximum HP goes up by %s for the whole run." % _vital_words(slot, v, pct)
+		"hurt": return "You lose %s (never your last HP)." % _vital_words(slot, v, pct)
+		"maxhp_loss": return "Your maximum HP goes down by %s for the whole run." % _vital_words(slot, v, pct)
 		"domino": return "%s new %sdomino%s to add to your stack%s." % [pick, _words(slot), _s(of), times]
 		"remove_random": return "Random dominoes leave your collection for good."
 		"remove_pick": return "Choose dominoes to take out of your collection for good."
@@ -286,7 +344,7 @@ static func _show_changes(g, shown: Array, up: bool) -> void:
 # ---- HP ----------------------------------------------------------------------------------------------------------
 
 static func _vital(g, slot: Dictionary) -> void:
-	var v := int(slot.get("v", 0))
+	var v := _amount(g, slot)
 	var text := ""
 	match slot.k:
 		"heal":

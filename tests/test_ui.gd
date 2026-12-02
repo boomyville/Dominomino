@@ -191,8 +191,8 @@ func _initialize() -> void:
 	g.artifact_offered = true
 	hud.reward_window.ask(g, "Victory!", "x", Rewards.cards(g.victory_slots([g.new_domino(), g.new_domino(), g.new_domino()])), "Skip")
 	await process_frame
-	expect(hud.reward_window.grid.get_child_count() == 2 and hud.reward_window.grid.get_child(1).body.get_parsed_text().contains("artifact"), "the reward window shows a domino card and an artifact card")
-	hud.reward_window.grid.get_child(1).pressed.emit()
+	expect(hud.reward_window.list.get_child_count() == 2 and hud.reward_window.list.get_child(1).get_child(0).get_child(0).text.contains("artifact"), "the reward window lists a domino slot and an artifact slot")
+	hud.reward_window.list.get_child(1).pressed.emit()
 	await process_frame
 	# ---- seed, restart battle, rewind turn
 	main._clear_input()
