@@ -12,7 +12,6 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Glossary = preload("res://scripts/glossary.gd")
 const Settings = preload("res://scripts/settings.gd")
-const InfoPopup = preload("res://scripts/domino_popup.gd")
 
 ## Names of dominoes in the text (a weapon's) are links to a popup card. Off inside the popup itself.
 var links_open_popup := true
@@ -35,27 +34,32 @@ func _ready() -> void:
 	text.meta_clicked.connect(_link_clicked)
 
 
-## On a mouse the popup follows the pointer over a name; on a touch screen a click on a name opens it.
+func _popup():
+	var popup_script = load("res://scripts/domino_popup.gd")
+	return popup_script.of(get_tree())
+
+
 func _link_hover(meta) -> void:
 	if links_open_popup and not touch and _game != null:
-		InfoPopup.of(get_tree()).open(_game, str(meta), get_viewport().get_mouse_position(), true)
+		_popup().open(_game, str(meta), get_viewport().get_mouse_position(), true)
 
 
 func _link_unhover(_meta) -> void:
 	if links_open_popup and not touch:
-		InfoPopup.of(get_tree()).close()
+		_popup().close()
 
 
-## A tap on a name (touch screens): opens its popup, or closes it when it is already open for that name.
 func _link_clicked(meta) -> void:
 	if not links_open_popup or not touch or _game == null:
 		return
-	var p = InfoPopup.of(get_tree())
+
+	var p = _popup()
 	var link := str(meta)
+
 	if p.visible and p.key == link:
 		p.close()
 	elif link == p.closed_key and Time.get_ticks_msec() - p.closed_at < 250:
-		return       # this very tap just closed it (a tap anywhere outside the popup does)
+		return
 	else:
 		p.open(_game, link, get_viewport().get_mouse_position(), false)
 

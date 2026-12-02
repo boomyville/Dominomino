@@ -3,8 +3,6 @@ extends PanelContainer
 ## it when the pointer is over the name of the domino (a mouse) or when the name is clicked (a touch screen: a second
 ## click on the same name, or a click anywhere else, closes it). One popup lives in the root of the scene tree.
 
-const InfoScene = preload("res://scenes/domino_info.tscn")
-
 var info = null
 var key := ""                 # the link it was opened for ("domino:Name:level")
 var closed_key := ""          # the link a click outside closed, and when (msec): the tap that closes it must not open it again
@@ -17,7 +15,7 @@ func _ready() -> void:
 	z_index = 200
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	info = InfoScene.instantiate()
+	info = load("res://scenes/domino_info.tscn").instantiate()
 	info.links_open_popup = false          # no popups inside the popup
 	add_child(info)
 
