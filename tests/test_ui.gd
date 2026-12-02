@@ -251,14 +251,15 @@ func _initialize() -> void:
 	await process_frame
 	var sh = hud.shop_window
 	expect(sh.visible and sh.grid.get_child_count() >= 9 and sh.gems_l.text == "Gems: 50", "the shop shows 9 things and your gems")
-	var buy_b = sh.grid.get_child(0).get_child(1)
-	expect(buy_b.text.contains("buy for") and not buy_b.disabled, "each card has a buy button with its price")
+	var buy_b = sh.buy_b
+	expect(buy_b.text.contains("buy for") and not buy_b.disabled, "the selected thing has a buy button with its price")
 	var dom_n: int = g.collection.size()
 	buy_b.pressed.emit()
-	expect(g.collection.size() == dom_n + 1 and sh.grid.get_child(0).get_child(1).text == "Sold" and g.gems < 50, "buying takes gems and the card shows Sold")
+	expect(g.collection.size() == dom_n + 1 and sh.buy_b.text == "Sold" and g.gems < 50, "buying takes gems and the thing shows Sold")
 	g.gems = 0
 	sh._rebuild()
-	expect(sh.grid.get_child(1).get_child(1).disabled, "too expensive: the button is disabled")
+	sh.select(1)
+	expect(sh.buy_b.disabled, "too expensive: the button is disabled")
 	sh.leave_b.pressed.emit()
 	await process_frame
 	expect(not g.shop_pending and hud.intermission_window.next_b.text == "NEXT BATTLE" and not ndone[0], "after the shop the button says NEXT BATTLE")

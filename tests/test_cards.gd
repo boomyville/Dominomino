@@ -24,6 +24,7 @@ func _initialize() -> void:
 	g.new_game(-1, false)
 	test_pip_lines(g)
 	await test_card(g)
+	await test_compare(g)
 	await test_choice(g)
 	print("CHECKS: ", checks, "  FAILURES: ", fails)
 	quit(fails)
@@ -75,6 +76,35 @@ func test_card(g: Game) -> void:
 	expect(info.text.get_parsed_text().begins_with("Heal 5 HP") and not info.pic_box.visible, "a reward slot shows its text")
 	info.show_item(g, d)
 	expect(info.pic_box.visible and info.title.text == d.display_name(), "and back to a domino")
+	info.queue_free()
+
+
+## An upgrade shown next to the old card: the changes are tinted, the text itself does not change.
+func test_compare(g: Game) -> void:
+	var old = g.make_named("Slash")
+	var up = old.copy()
+	up.upgrade()
+	var changed: Dictionary = DominoText._changed_effects(g, up, old)
+	expect(not changed.is_empty(), "an upgraded Slash has an effect that says something different")
+	expect(DominoText._changed_effects(g, old, old.copy()).is_empty(), "the same domino has no changed effect")
+	var rt := RichTextLabel.new()
+	DominoText.setup(rt)
+	DominoText.fill(rt, g, up, -1, false, true)
+	var plain: String = rt.get_parsed_text()
+	DominoText.fill(rt, g, up, -1, false, true, old)
+	expect(rt.get_parsed_text() == plain, "tinting the changes does not change the words")
+	rt.free()
+	var info = load("res://scenes/domino_info.tscn").instantiate()
+	root.add_child(info)
+	await process_frame
+	info.show_domino(g, up, -1, old, 4)
+	expect(info.title.has_theme_color_override("font_color") and info.cost_l.visible and info.cost_l.text == "Cost: 4 gems", "the new name is tinted and the cost line shows")
+	info.show_domino(g, up)
+	expect(not info.title.has_theme_color_override("font_color") and not info.cost_l.visible, "without a compare there is no tint and no cost")
+	var down = up.copy()
+	down.downgrade()
+	info.show_domino(g, down, -1, up)
+	expect(info.title.get_theme_color("font_color") == DominoText.DOWN_TINT, "a downgrade is tinted red")
 	info.queue_free()
 
 

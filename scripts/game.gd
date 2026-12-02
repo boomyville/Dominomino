@@ -817,9 +817,10 @@ func _buy_upgrade(mode: String, target) -> void:
 	var shown := []
 	for d in chosen:
 		var before: String = d.display_name()
+		var was = d.copy()
 		d.upgrade()
 		lines.append("%s is now %s" % [before, d.display_name()])
-		shown.append({"d": d, "before": before})
+		shown.append({"d": d, "before": before, "was": was})
 	shop_note = "Upgraded: " + ", ".join(lines)
 	ui.show_upgrades(shown)          # which dominoes went up (a window; the shop stays behind it)
 

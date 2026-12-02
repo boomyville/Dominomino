@@ -369,32 +369,34 @@ func test_ui() -> void:
 	g.gems = 12
 	hud.shop_window.open(g)
 	var sw = hud.shop_window
-	var b = sw.grid.get_child(0).get_child(1)
+	var b = sw.buy_b
 	expect(sw.visible and b.text == "Upgrade: choose, 5" and not b.disabled, "the shop has an upgrade button with its price")
+	expect(sw.info.cost_l.visible and sw.info.cost_l.text == "Cost: 5 gems", "the card shows its cost")
 	b.pressed.emit()
 	expect(sw.grid.get_child_count() == 2 and sw.leave_b.text == "Back" and g.gems == 12, "choosing shows the two dominoes you can upgrade (not the weapon) and costs nothing yet")
 	sw.leave_b.pressed.emit()
 	expect(sw.visible and sw.grid.get_child_count() == 1 and g.gems == 12 and sw.leave_b.text == "Leave shop", "Back returns to the shop")
-	sw.grid.get_child(0).get_child(1).pressed.emit()
-	var card = sw.grid.get_child(1).get_child(0)
-	card.pressed.emit()
-	expect(g.gems == 7 and g.collection[1].level() == 2 and sw.grid.get_child(0).get_child(1).text == "Sold", "picking a domino upgrades it and the upgrade shows Sold")
+	sw.buy_b.pressed.emit()
+	sw.select(1)
+	expect(sw.info.text.get_parsed_text().contains("level 2/"), "the picked domino's card shows it as it would be after the upgrade")
+	sw.buy_b.pressed.emit()
+	expect(g.gems == 7 and g.collection[1].level() == 2 and sw.buy_b.text == "Sold", "picking a domino upgrades it and the upgrade shows Sold")
 	expect(sw._note_l.visible and sw._note_l.text.contains("Parry"), "the shop tells you what was upgraded")
 	sw.leave_b.pressed.emit()
 	# random buttons
 	g.shop = [upgrade_item("random")]
 	g.gems = 3
 	hud.shop_window.open(g)
-	b = sw.grid.get_child(0).get_child(1)
+	b = sw.buy_b
 	expect(b.text == "Upgrade: buy for 3", "the random upgrade button says buy for 3")
 	b.pressed.emit()
-	expect(g.gems == 0 and sw.grid.get_child(0).get_child(1).text == "Sold", "buying a random upgrade")
+	expect(g.gems == 0 and sw.buy_b.text == "Sold", "buying a random upgrade")
 	sw.leave_b.pressed.emit()
 	g.collection = [make(g, "Quick Strike")]
 	g.shop = [upgrade_item("random")]
 	g.gems = 9
 	hud.shop_window.open(g)
-	expect(sw.grid.get_child(0).get_child(1).text == "Nothing to upgrade" and sw.grid.get_child(0).get_child(1).disabled, "the button says when there is nothing to upgrade")
+	expect(sw.buy_b.text == "Nothing to upgrade" and sw.buy_b.disabled, "the button says when there is nothing to upgrade")
 	sw.leave_b.pressed.emit()
 	# clicking outside the hand deselects
 	g.hand = [make(g, "Slash"), make(g, "Slash"), make(g, "Slash")]

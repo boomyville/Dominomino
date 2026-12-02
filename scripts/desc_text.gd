@@ -152,16 +152,25 @@ static func _chips(game, d, tpl: String) -> Array:
 	return out
 
 
+static func _tinted(rt: RichTextLabel, text: String, on: bool, tint: Color) -> void:
+	if on:
+		rt.push_color(tint)
+	rt.append_text(text)
+	if on:
+		rt.pop()
+
+
 ## Write a long text template into a RichTextLabel: icons as pictures, numbers worked out.
-static func append_long(rt: RichTextLabel, game, d, tpl: String) -> void:
+## changed (effect index -> true) tints the numbers of those effects with the colour tint (an upgrade shown next to the old card).
+static func append_long(rt: RichTextLabel, game, d, tpl: String, changed: Dictionary = {}, tint: Color = Color.WHITE) -> void:
 	for t in tokens(tpl):
 		match t.t:
 			"text":
 				rt.append_text(t.s)
 			"num":
-				rt.append_text(_num(game, d, t.i))
+				_tinted(rt, _num(game, d, t.i), changed.has(t.i), tint)
 			"val":
-				rt.append_text(_val(d, t.i))
+				_tinted(rt, _val(d, t.i), changed.has(t.i), tint)
 			"icon":
 				if Icons.exists(t.s):
 					rt.add_image(Icons.texture(t.s), Icons.SIZE, Icons.SIZE)

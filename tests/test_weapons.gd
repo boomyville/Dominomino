@@ -352,12 +352,13 @@ func test_ui() -> void:
 	g.gems = 12
 	hud.shop_window.open(g)
 	var sw = hud.shop_window
-	var b = sw.grid.get_child(0).get_child(1)
+	var b = sw.buy_b
 	expect(b.text == "Upgrade: choose, 6" and not b.disabled, "the weapon upgrade has a button with its price")
 	b.pressed.emit()
 	expect(sw.grid.get_child_count() == 2 and sw.gems_l.text.begins_with("Choose a weapon"), "choosing shows your two weapons")
-	sw.grid.get_child(1).get_child(0).pressed.emit()
-	expect(g.gems == 6 and g.stored_weapons[0].level == 2 and sw.grid.get_child(0).get_child(1).text == "Sold", "picking one upgrades it")
+	sw.select(1)
+	sw.buy_b.pressed.emit()
+	expect(g.gems == 6 and g.stored_weapons[0].level == 2 and sw.buy_b.text == "Sold", "picking one upgrades it")
 	sw.leave_b.pressed.emit()
 	# weapon cards show the level
 	var rt := RichTextLabel.new()

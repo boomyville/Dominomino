@@ -165,10 +165,15 @@ func test_reports() -> void:
 	a.upgrade()
 	var b = gg.make_domino(Dominoes.index_of("Parry"))
 	b.upgrade()
-	hud.show_upgrades([{"d": a, "before": "Slash"}, {"d": b, "before": "Parry"}])
+	var was_a = a.copy()
+	was_a.downgrade()
+	hud.show_upgrades([{"d": a, "before": "Slash", "was": was_a}, {"d": b, "before": "Parry"}])
 	var uw = hud.upgrade_window
-	expect(uw.visible and uw.list.get_child_count() == 2 and hud.modal_layer.visible, "the window shows each upgraded domino")
-	expect(uw.list.get_child(0).get_child(1).text == "Slash\nto\nSlash+", "with its old and new name: %s" % uw.list.get_child(0).get_child(1).text.replace("\n", " "))
+	expect(uw.visible and uw.list.get_child_count() == 2 and hud.modal_layer.visible, "the window lists each upgraded domino")
+	expect(uw.list.get_child(0).get_child(0).get_child(1).text == "Slash to Slash+", "with its old and new name")
+	expect(uw.before_box.visible and uw.before_panel.title.text == "Slash" and uw.after_panel.title.text == "Slash+", "the old card and the new card are side by side")
+	uw._show(1)
+	expect(not uw.before_box.visible and uw.after_panel.title.text == "Parry+", "an entry without an old card shows only the new one")
 	uw.ok_b.pressed.emit()
 	await process_frame
 	expect(not uw.visible and not hud.modal_layer.visible, "OK closes it")

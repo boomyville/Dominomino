@@ -240,11 +240,12 @@ static func _eligible(g, up: bool) -> Array:
 
 static func _change(d, up: bool) -> Dictionary:
 	var before: String = d.display_name()
+	var was = d.copy()                     # the old card, for the window that shows both
 	if up:
 		d.upgrade()
 	else:
 		d.downgrade()
-	return {"d": d, "before": before}
+	return {"d": d, "before": before, "was": was}
 
 
 static func _change_random(g, slot: Dictionary, up: bool) -> void:

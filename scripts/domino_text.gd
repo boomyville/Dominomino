@@ -41,17 +41,85 @@ static func append_rich(rt: RichTextLabel, text: String) -> void:
 
 
 ## Add a line: an icon, then text (the text may hold :name: icons too).
-static func icon_line(rt: RichTextLabel, kind: String, text: String) -> void:
+static func icon_line(rt: RichTextLabel, kind: String, text: String, tint: Color = Color.WHITE, changed: bool = false) -> void:
 	add_icon(rt, kind)
-	append_rich(rt, " " + text + "\n")
+	if changed:
+		rt.push_color(tint)
+	append_rich(rt, " " + text)
+	if changed:
+		rt.pop()
+	rt.append_text("\n")
+
+
+## What an upgrade (or downgrade) shown next to the old card is tinted with: green for a level up, red for a level down.
+const UP_TINT := Color(0.45, 0.95, 0.45)
+const DOWN_TINT := Color(1.0, 0.5, 0.45)
+
+
+static func _rarity_line(d) -> String:
+	var span: Vector2i = d.total_span()
+	var level_text := ", level %d/%d" % [d.level(), d.max_level()] if d.max_level() > 1 else ""
+	return "%s %s, pip total %s%s" % [d.data.rarity_name(), d.type(), str(span.x) if span.x == span.y else "%d-%d" % [span.x, span.y], level_text]
+
+
+static func _cond_line(d, met: bool) -> String:
+	var cond = d.data.condition
+	if cond == null:
+		return ""
+	if cond.id == "never":
+		return "Cannot be played."
+	return "Only if %s%s." % [cond.text, "" if met else " (not met)"]
+
+
+## The lines of a domino that a compared domino is checked against (so a changed line can be tinted).
+static func _compare_lines(d) -> PackedStringArray:
+	var out := PackedStringArray([_rarity_line(d), _cond_line(d, true)])
+	out.append_array(pip_lines(d).split("\n", false))
+	if d.data.ephemeral:
+		out.append("Ephemeral")
+	return out
+
+
+## A line of text, tinted when compare lines are given and this is not one of them.
+static func _emit(rt: RichTextLabel, line: String, old: PackedStringArray, tint: Color, italic: bool = false) -> void:
+	var changed := old.size() > 0 and not old.has(line)
+	if changed:
+		rt.push_color(tint)
+	if italic:
+		rt.push_italics()
+	rt.append_text(line)
+	if italic:
+		rt.pop()
+	if changed:
+		rt.pop()
+	rt.append_text("\n")
+
+
+## Which effects (by index) say something different on d than on the compared domino.
+static func _changed_effects(game, d, compare) -> Dictionary:
+	var out := {}
+	var mine: Array = d.data.effects
+	var theirs: Array = compare.data.effects
+	for i in mine.size():
+		if i >= theirs.size() or mine[i].shown_text(game, d) != theirs[i].shown_text(game, compare):
+			out[i] = true
+	return out
 
 
 ## index is the position in the hand (so "not met" can be shown), or -1 when the domino is not in hand.
 ## header false leaves out the name line (the info panel has its own title above the picture);
 ## panel true is the info panel's text: centred, with a line for each pip ("Left pip: Dynamic (1-6)").
-static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = true, panel: bool = false) -> void:
+static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = true, panel: bool = false, compare = null) -> void:
 	var def = d.data
 	rt.clear()
+	# compare: the same domino before a level change. Whatever is different on d is tinted (green up, red down).
+	var old := PackedStringArray()
+	var tint := UP_TINT
+	var changed := {}
+	if compare != null:
+		old = _compare_lines(compare)
+		tint = UP_TINT if d.level() >= compare.level() else DOWN_TINT
+		changed = _changed_effects(game, d, compare)
 	if panel:
 		rt.push_paragraph(HORIZONTAL_ALIGNMENT_CENTER)
 	if header:
@@ -59,11 +127,10 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 		rt.append_text("%s  [%s]" % [d.display_name(), d.pips_text()])
 		rt.pop()
 		rt.append_text("\n")
-	var span: Vector2i = d.total_span()
-	var level_text := ", level %d/%d" % [d.level(), d.max_level()] if d.max_level() > 1 else ""
-	rt.append_text("%s %s, pip total %s%s\n" % [def.rarity_name(), d.type(), str(span.x) if span.x == span.y else "%d-%d" % [span.x, span.y], level_text])
+	_emit(rt, _rarity_line(d), old, tint)
 	if panel:
-		rt.append_text(pip_lines(d))
+		for line in pip_lines(d).split("\n", false):
+			_emit(rt, line, old, tint)
 	if d.origin == "equipment":
 		rt.append_text("[i]Made by your equipment: it is gone when the battle ends.[/i]\n")
 	elif d.origin == "created":
@@ -74,22 +141,24 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 		rt.append_text("[i]Unstable pips: rolled at the start of each battle.[/i]\n")
 	if def.long != "":
 		# the domino's own long text; an effect it does not name (an upgrade added it) still gets its line
-		DescText.append_long(rt, game, d, def.long)
+		DescText.append_long(rt, game, d, def.long, changed, tint)
 		var named := DescText.used(def.long)
 		for i in def.effects.size():
 			if not named.has(i):
-				icon_line(rt, def.effects[i].icon(), def.effects[i].shown_text(game, d) + ".")
+				icon_line(rt, def.effects[i].icon(), def.effects[i].shown_text(game, d) + ".", tint, changed.has(i))
 	else:
+		var old_texts := []
+		if compare != null:
+			for entry in game.fx_entries(compare):
+				old_texts.append(entry.text)
 		for entry in game.fx_entries(d):
-			icon_line(rt, entry.k, entry.text + ".")
+			icon_line(rt, entry.k, entry.text + ".", tint, compare != null and not old_texts.has(entry.text))
 	if def.condition != null:
-		if def.condition.id == "never":
-			rt.append_text("[i]Cannot be played.[/i]\n")
-		else:
-			var met: bool = index < 0 or game.cond_ok(index)
-			rt.append_text("[i]Only if %s%s.[/i]\n" % [def.condition.text, "" if met else " (not met)"])
+		var met: bool = index < 0 or game.cond_ok(index)
+		_emit(rt, _cond_line(d, met), old, tint, true)
 	if def.ephemeral:
-		rt.append_text("[i]Ephemeral: discarded at the end of the turn if you do not play it.[/i]\n")
+		var line := "Ephemeral: discarded at the end of the turn if you do not play it."
+		_emit(rt, line, PackedStringArray(), tint, true)
 	var mods: Array = game.pl.status_lines()
 	if index >= 0 and def.has_attack() and mods.size() > 0:
 		rt.append_text("Includes " + ", ".join(mods))

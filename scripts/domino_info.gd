@@ -18,6 +18,7 @@ const Settings = preload("res://scripts/settings.gd")
 @onready var flat = %Flat
 @onready var text: RichTextLabel = %InfoText
 @onready var cards: VBoxContainer = %Cards
+@onready var cost_l: Label = %Cost
 
 
 func _ready() -> void:
@@ -25,20 +26,27 @@ func _ready() -> void:
 
 
 ## index is the hand position of d (so "not met" can show), or -1 when d is not in the hand.
-func show_domino(game, d, index: int = -1) -> void:
+## compare is the same domino before a level change: what is different on d is tinted (green for a level up, red for down).
+## cost >= 0 adds a line "Cost: N gems" (the shop).
+func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> void:
 	title.visible = true
 	title.text = d.display_name()
+	title.remove_theme_color_override("font_color")
+	if compare != null and compare.display_name() != d.display_name():
+		title.add_theme_color_override("font_color", DominoText.UP_TINT if d.level() >= compare.level() else DominoText.DOWN_TINT)
 	pic_box.visible = true
 	flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))
-	DominoText.fill(text, game, d, index, false, true)
+	DominoText.fill(text, game, d, index, false, true, compare)
+	_cost(cost)
 	_status_cards(Glossary.for_domino(d))
 
 
 ## A domino, an artifact or weapon, or a {text} dictionary.
-func show_item(game, item, index: int = -1) -> void:
+func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> void:
 	if not (item is Dictionary) and "specs" in item:
-		show_domino(game, item, index)
+		show_domino(game, item, index, compare, cost)
 		return
+	_cost(cost)
 	title.visible = false
 	pic_box.visible = false
 	if item is Dictionary:
@@ -47,6 +55,11 @@ func show_item(game, item, index: int = -1) -> void:
 	else:
 		DominoText.fill_relic(text, item)
 	_status_cards([])
+
+
+func _cost(cost: int) -> void:
+	cost_l.visible = cost >= 0
+	cost_l.text = "Cost: %d gem%s" % [cost, "" if cost == 1 else "s"]
 
 
 func _status_cards(ids: Array) -> void:
