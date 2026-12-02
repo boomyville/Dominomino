@@ -60,9 +60,9 @@ func _initialize() -> void:
 	hud.pick_window.chosen.connect(func(i): got[0] = i)
 	hud.pick_window.ask(g, "Choose a relic", "x", Relics.roll([], 3), "Skip")
 	await process_frame
-	var grid = hud.pick_window.grid
-	expect(grid.get_child_count() == 3 and not grid.get_child(0).picture.visible, "relic cards show text only")
-	expect(grid.get_child(0).body.get_parsed_text().contains("artifact"), "relic card text has the rarity line")
+	var grid = hud.pick_window.list
+	expect(grid.get_child_count() == 3 and not hud.pick_window.info.pic_box.visible, "relic choices: a row each, no domino picture")
+	expect(hud.pick_window.info.text.get_parsed_text().contains("artifact"), "the highlighted relic's info panel has the rarity line")
 	grid.get_child(1).pressed.emit()
 	await process_frame
 	expect(got[0] == 1, "choosing a relic card answers its index")

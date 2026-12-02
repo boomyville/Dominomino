@@ -37,9 +37,10 @@ static func sides(d) -> Dictionary:
 ## A flat 48 x 24 domino centred on c and turned by ang degrees.
 ## inverted = black body with white pips (selected / being dragged).
 ## look comes from sides(): a range written instead of pips, the unstable / volatile marks and the level tag.
-static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, inverted: bool, dot_tex: Texture2D = null, look: Dictionary = {}) -> void:
+## zoom draws it bigger (the info panel uses 2.5): 48 x 24 becomes 48 * zoom x 24 * zoom.
+static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, inverted: bool, dot_tex: Texture2D = null, look: Dictionary = {}, zoom: float = 1.0) -> void:
 	var halves: Array = look.get("halves", [])
-	ci.draw_set_transform(c, deg_to_rad(ang), Vector2.ONE)
+	ci.draw_set_transform(c, deg_to_rad(ang), Vector2(zoom, zoom))
 	var body := Color.BLACK if inverted else Color.WHITE
 	var ink := Color.WHITE if inverted else Color.BLACK
 	ci.draw_rect(Rect2(-24, -12, 48, 24), body)
@@ -59,9 +60,10 @@ static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, in
 	var tag: String = look.get("tag", "")
 	if tag != "":
 		var font: Font = ci.get_theme_font("font", "CounterText")
-		var half_size := Vector2(12, 24) if posmod(roundi(ang / 90.0), 2) == 1 else Vector2(24, 12)
-		var w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		ci.draw_string(font, Vector2(c.x + half_size.x - w, c.y - half_size.y - 5), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
+		var half_size := (Vector2(12, 24) if posmod(roundi(ang / 90.0), 2) == 1 else Vector2(24, 12)) * zoom
+		var fs := roundi(11 * zoom)
+		var w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		ci.draw_string(font, Vector2(c.x + half_size.x - w, c.y - half_size.y - 5 * zoom), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 				Color(0.7, 0.0, 0.0) if tag == "-" else Color.BLACK)
 
 

@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/domino_info.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/flat_domino.tscn" id="2"]
 
 [node name="DominoInfo" type="VBoxContainer"]
 mouse_filter = 2
@@ -11,11 +12,34 @@ script = ExtResource("1")
 layout_mode = 2
 mouse_filter = 2
 
-[node name="InfoText" type="RichTextLabel" parent="Card"]
+[node name="Box" type="VBoxContainer" parent="Card"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Card/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-custom_minimum_size = Vector2(228, 0)
+theme_type_variation = &"HeadingText"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="PicBox" type="CenterContainer" parent="Card/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Flat" parent="Card/Box/PicBox" instance=ExtResource("2")]
+unique_name_in_owner = true
+layout_mode = 2
+zoom = 2.5
+
+[node name="InfoText" type="RichTextLabel" parent="Card/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+custom_minimum_size = Vector2(250, 0)
 bbcode_enabled = true
 fit_content = true
 scroll_active = false

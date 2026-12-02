@@ -9,10 +9,16 @@ var ang := 0.0
 var inverted := false
 var dot_tex: Texture2D = null
 var look: Dictionary = {}   # DominoArt.sides(): ranges, unstable / volatile marks and the level tag
+## How big it is drawn (1 = the 48 x 24 of the hand, 2.5 = the picture of the info panel).
+@export var zoom := 1.0:
+	set(v):
+		zoom = v
+		custom_minimum_size = Vector2(60, 42) * zoom
+		queue_redraw()
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(60, 42)     # room above the domino for the level tag
+	custom_minimum_size = Vector2(60, 42) * zoom     # room above the domino for the level tag
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -26,4 +32,4 @@ func set_domino(pips_a: int, pips_b: int, turn: float = 0.0, black: bool = false
 
 
 func _draw() -> void:
-	DominoArt.draw_flat(self, size / 2.0 + Vector2(0, 8), ang, a, b, inverted, dot_tex, look)
+	DominoArt.draw_flat(self, size / 2.0 + Vector2(0, 8) * zoom, ang, a, b, inverted, dot_tex, look, zoom)

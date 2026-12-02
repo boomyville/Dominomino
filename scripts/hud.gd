@@ -75,6 +75,7 @@ const IDLE_RESET_MS := 10000
 @onready var floats: Control = %Floats
 @onready var toast_l: Label = %Toast
 @onready var pick_window = %PickWindow
+var _hover := -1        # the hand tile the pointer is over (-1 = none)
 @onready var reward_window = %RewardWindow
 @onready var game_over = %GameOver
 @onready var flash_rect: ColorRect = %FlashRect
@@ -157,16 +158,34 @@ func refresh(game, st: Dictionary) -> void:
 		hint_l.text = "Tap to rotate. Drag onto the board."
 	else:
 		hint_l.text = "Select a domino"
-	# the info window is the selected domino (at 30% opacity, set in the scene)
-	var show_info: bool = st.sel >= 0 and st.sel < game.hand.size() and not game.ended and game.busy == 0
-	info_window.visible = show_info
-	if show_info:
-		info_window.show_domino(game, game.hand[st.sel], st.sel)
+	_sync_info(game, st)
 	actions.visible = st.pending
 	end_b.disabled = game.busy != 0 or game.ended or st.pending
 	_sync_tray(game, st)
 	_sync_relics(game)
 	update_tags(game, st)
+
+
+## The info panel shows the domino the pointer is over, else the selected one.
+func _sync_info(game, st: Dictionary) -> void:
+	var idx: int = _hover if _hover >= 0 and st.drag_index < 0 else st.sel
+	var show_info: bool = idx >= 0 and idx < game.hand.size() and not game.ended and game.busy == 0
+	info_window.visible = show_info
+	if show_info:
+		info_window.show_domino(game, game.hand[idx], idx)
+
+
+func _hover_view(v) -> void:
+	_hover = views.find(v)
+	if _game != null:
+		_sync_info(_game, _last_st)
+
+
+func _unhover_view(v) -> void:
+	if views.find(v) == _hover:
+		_hover = -1
+		if _game != null:
+			_sync_info(_game, _last_st)
 
 
 func _sync_tray(game, st: Dictionary) -> void:
@@ -179,6 +198,8 @@ func _sync_tray(game, st: Dictionary) -> void:
 		v.drag_moved.connect(func(view, pos): domino_drag_moved.emit(view, pos))
 		v.drag_released.connect(func(view, pos): domino_drag_released.emit(view, pos))
 		v.rotate_requested.connect(func(view): domino_rotate_requested.emit(view))
+		v.mouse_entered.connect(_hover_view.bind(v))
+		v.mouse_exited.connect(_unhover_view.bind(v))
 		views.append(v)
 	while views.size() > game.hand.size():
 		var gone = views.pop_back()

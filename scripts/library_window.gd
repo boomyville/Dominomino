@@ -9,7 +9,10 @@ extends PanelContainer
 
 signal closed
 
-const CardScene = preload("res://scenes/domino_card.tscn")
+const FlatScene = preload("res://scenes/flat_domino.tscn")
+const InfoScene = preload("res://scenes/domino_info.tscn")
+const DominoArt = preload("res://scripts/domino_art.gd")
+const Icons = preload("res://scripts/icons.gd")
 const Library = preload("res://scripts/library.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 
@@ -26,6 +29,8 @@ var type_b: OptionButton
 var rarity_b: OptionButton
 var search_e: LineEdit
 var count_l: Label
+var panel = null              # the info panel (domino_info.gd) of the highlighted entry
+var stats_l: Label
 var kind := "domino"
 var descending := false
 var _game = null
@@ -101,14 +106,34 @@ func _ready() -> void:
 	search_e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search_e.text_changed.connect(func(_t): _apply())
 	tools.add_child(search_e)
+	# the entries by name on the left, the info panel of the highlighted one (and how it has gone for you) on the right
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	box.add_child(body)
 	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(420, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
+	body.add_child(scroll)
 	list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6)
+	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
+	var side := ScrollContainer.new()
+	side.custom_minimum_size = Vector2(320, 0)
+	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(side)
+	var side_box := VBoxContainer.new()
+	side_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_box.add_theme_constant_override("separation", 8)
+	side.add_child(side_box)
+	panel = InfoScene.instantiate()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_box.add_child(panel)
+	stats_l = Label.new()
+	stats_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side_box.add_child(stats_l)
 
 
 func _label(text: String) -> Label:
@@ -190,25 +215,51 @@ func shown_names() -> Array:
 
 
 func _add_row(item, which: String, id: String, info: Dictionary) -> void:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 44)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	list.add_child(row)
-	var card = CardScene.instantiate()
-	card.custom_minimum_size = Vector2(380, 130)
-	row.add_child(card)
-	card.focus_mode = Control.FOCUS_NONE
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if which == "domino":
-		card.show_domino(_game, item)
-	else:
-		card.show_item(_game, item)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.add_theme_constant_override("separation", 8)
+	b.add_child(row)
 	var l := Label.new()
-	l.text = stats_text(which, id)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if which == "domino":
+		var flat = FlatScene.instantiate()
+		row.add_child(flat)
+		flat.set_domino(item.a, item.b, 0.0, false, DominoArt.sides(item))
+		l.text = "%s  %s" % [item.display_name(), item.pips_text()]
+	else:
+		var icon := TextureRect.new()
+		icon.texture = Icons.relic_texture(item)
+		icon.custom_minimum_size = Vector2(32, 32)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+		l.text = item.display_name()
 	row.add_child(l)
-	info["node"] = row
+	list.add_child(b)
+	b.pressed.connect(_highlight.bind(info))
+	if not DisplayServer.is_touchscreen_available():
+		b.mouse_entered.connect(_highlight.bind(info))
+	b.focus_entered.connect(_highlight.bind(info))
+	info["node"] = b
+	info["item"] = item
+	info["which"] = which
+	info["id"] = id
 	_rows.append(info)
+
+
+## Show the info panel and the numbers of an entry (a row of _rows).
+func _highlight(r: Dictionary) -> void:
+	for x in _rows:
+		x.node.self_modulate = Color(1.25, 1.25, 1.4) if x == r else Color.WHITE
+	panel.visible = true
+	panel.show_item(_game, r.item)
+	stats_l.text = stats_text(r.which, r.id)
 
 
 ## Filter, search and sort the rows (they are built once per tab; this shows and orders them).
@@ -237,6 +288,11 @@ func _apply() -> void:
 	for i in keep.size():
 		list.move_child(keep[i].node, i)
 	count_l.text = "%d shown" % keep.size()
+	if keep.is_empty():
+		panel.visible = false
+		stats_l.text = ""
+	else:
+		_highlight(keep[0])
 
 
 ## The order of two rows for one sort (ties go by name).

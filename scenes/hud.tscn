@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/hud.gd" id="hud"]
 [ext_resource type="PackedScene" path="res://scenes/combatant_tag.tscn" id="tag"]
 [ext_resource type="PackedScene" path="res://scenes/flat_domino.tscn" id="flat"]
-[ext_resource type="PackedScene" path="res://scenes/pick_window.tscn" id="pick"]
+[ext_resource type="PackedScene" path="res://scenes/choice_window.tscn" id="pick"]
 [ext_resource type="PackedScene" path="res://scenes/reward_window.tscn" id="reward"]
 [ext_resource type="PackedScene" path="res://scenes/game_over_window.tscn" id="over"]
 [ext_resource type="PackedScene" path="res://scenes/domino_info.tscn" id="info"]
@@ -70,7 +70,7 @@ mouse_filter = 2
 [node name="InfoWindow" parent="Layout/TopMargin/TopBar/Left" instance=ExtResource("info")]
 unique_name_in_owner = true
 layout_mode = 2
-modulate = Color(1, 1, 1, 0.3)
+modulate = Color(1, 1, 1, 0.92)
 visible = false
 
 [node name="Spacer" type="Control" parent="Layout/TopMargin/TopBar"]

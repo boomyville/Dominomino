@@ -94,6 +94,8 @@ func _entry(e: Dictionary) -> Button:
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(l)
 	b.pressed.connect(_show_info.bind(d))
+	if not DisplayServer.is_touchscreen_available():
+		b.mouse_entered.connect(_show_info.bind(d))     # hover shows the info panel too
 	return b
 
 
