@@ -32,6 +32,35 @@ func _initialize() -> void:
 	await process_frame
 	var g = main.game
 	var hud = main.hud
+	# the board is zoomed and can be dragged
+	expect(main.scale == Vector2(main.ZOOM, main.ZOOM), "the board is drawn twice as big")
+	expect((main.to_local(main.to_global(Vector2(5, 7))) - Vector2(5, 7)).length() < 0.01, "board and screen positions convert both ways")
+	var home: Vector2 = main.position
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = Vector2(500, 300)
+	main.sel = -1
+	main._unhandled_input(ev)
+	var mv := InputEventMouseMotion.new()
+	mv.position = Vector2(540, 320)
+	main._unhandled_input(mv)
+	expect(main.pan == Vector2(40, 20) and main.position == home + Vector2(40, 20), "dragging an empty part of the screen moves the board")
+	mv.position = Vector2(2000, 2000)
+	main._unhandled_input(mv)
+	expect(main.pan == main.PAN_LIMIT, "but only a little")
+	ev.pressed = false
+	main._unhandled_input(ev)
+	expect(main.panning == null, "letting go ends it")
+	main.pan = Vector2.ZERO
+	main._place_board()
+	main.sel = 0
+	ev.pressed = true
+	main._unhandled_input(ev)
+	expect(main.panning == null, "with a domino selected a drag does not move the board")
+	ev.pressed = false
+	main._unhandled_input(ev)
+	main.sel = -1
 	g.foe.intent = [{"k": "atk", "v": 8}]
 	g.pl.shield = 3
 	g.hand[0] = g.make_domino(0, 3, 4)        # Slash 3|4 = 9 damage

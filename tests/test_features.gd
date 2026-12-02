@@ -204,7 +204,7 @@ func _tests() -> void:
 	expect(g.lives == 2 and g.ui.flashes == 1 and 200 - g.foe.hp == 21, "paying a life: lives 3 -> 2, damage 2.4 x 6 + 7 = 21")
 	g.lives = 1
 	expect(not g.cond_ok(0) and not g.can_play(0), "cannot be played with only 1 life")
-	expect(g.check_p({"x": 12, "y": 8, "rot": 0, "a": 3, "b": 3, "i": 0}).why == "Needs: you have more than 1 life", "the message says why")
+	expect(g.check_p({"x": 9, "y": 9, "rot": 0, "a": 3, "b": 3, "i": 0}).why == "Needs: you have more than 1 life", "the message says why")
 	expect(g.caps(0)[0].k == "x", "the caption shows the red X")
 	for n in ["Soul Tithe", "Hex of Ruin", "Crimson Ritual", "Sacrificial Blade"]:
 		g = fresh()

@@ -6,6 +6,7 @@ const Game = preload("res://scripts/game.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Rewards = preload("res://scripts/rewards.gd")
+const DominoArt = preload("res://scripts/domino_art.gd")
 
 var fails := 0
 var checks := 0
@@ -23,7 +24,10 @@ func expect(cond: bool, label: String) -> void:
 func _initialize() -> void:
 	var g := Game.new()
 	g.new_game(-1, false)
-	test_pip_lines(g)
+	test_panel_text(g)
+	await test_borders(g)
+	await test_fixed_height(g)
+	test_board()
 	await test_card(g)
 	await test_compare(g)
 	await test_links(g)
@@ -33,35 +37,77 @@ func _initialize() -> void:
 	quit(fails)
 
 
-## A domino with a range on one half, and one with only stable pips.
-func find_ranged(g):
+func first_of(g: Game, rarity: String):
 	for base in g.data:
-		var d = g.make_domino(base.id)
-		if d.specs[0].ranged() and d.unsettled():
-			return d
+		if base.rarity == rarity and base.id != null:
+			return g.make_domino(base.id)
 	return null
 
 
-func test_pip_lines(g: Game) -> void:
-	var d = find_ranged(g)
-	expect(d != null, "the catalogue has a domino with a pip range")
-	if d == null:
-		return
-	var lines: String = DominoText.pip_lines(d)
-	expect(lines.contains("Left pip: Dynamic (%s)" % d.specs[0].text()) or lines.contains("Left pip: Volatile (%s)" % d.specs[0].text()), "an unrolled range is written: Left pip: Dynamic (1-6)")
-	d.roll_all(g.rng)
-	lines = DominoText.pip_lines(d)
-	expect(lines.contains("Left pip: %d (" % d.a), "a rolled range shows its value and the range")
+func test_panel_text(g: Game) -> void:
 	var stable = g.make_named("Slash")
-	expect(DominoText.pip_lines(stable).contains("Left pip: %d\n" % stable.a) and DominoText.pip_lines(stable).contains("Right pip: %d" % stable.b), "stable pips: just the numbers")
 	var rt := RichTextLabel.new()
 	DominoText.setup(rt)
 	DominoText.fill(rt, g, stable, -1, false, true)
 	var plain := rt.get_parsed_text()
-	expect(plain.contains("Left pip:") and not plain.begins_with(stable.display_name() + "  ["), "the panel text has the pip lines and no name header (the title is above the picture)")
+	expect(not plain.contains("pip total") and not plain.contains("level") and not plain.contains("Left pip") and not plain.contains("Right pip") and not plain.contains("attack") and not plain.contains("skill"), "the card text has no pip total, level, pip lines or type: the picture, the name and the border say them")
+	expect(plain.contains("Deal"), "it still says what the domino does")
 	DominoText.fill(rt, g, stable)
-	expect(rt.get_parsed_text().begins_with(stable.display_name()) and not rt.get_parsed_text().contains("Left pip:"), "the small card text keeps its header and has no pip lines")
+	expect(rt.get_parsed_text().begins_with(stable.display_name()), "the plain text keeps its name header")
 	rt.free()
+	var up = stable.copy()
+	up.upgrade()
+	expect(up.display_name() == "Slash+" and DominoArt.sides(up).tag == "+", "an upgraded domino is shown with + in its name and on its picture")
+
+
+func test_borders(g: Game) -> void:
+	var c = first_of(g, "c")
+	var u = first_of(g, "u")
+	var r = first_of(g, "r")
+	expect(DominoArt.sides(c).border == Color.BLACK and DominoArt.sides(u).border == DominoArt.BORDER_UNCOMMON and DominoArt.sides(r).border == DominoArt.BORDER_RARE, "the outline of a domino is black (common), royal blue (uncommon) or gold (rare)")
+	var info = load("res://scenes/domino_info.tscn").instantiate()
+	root.add_child(info)
+	await process_frame
+	var attack = g.make_named("Slash")
+	var skill = g.make_named("Parry")
+	info.show_domino(g, attack)
+	expect(info.card.get_theme_stylebox("panel").border_color == info.TYPE_BORDER.attack, "an attack card has a red border")
+	info.show_domino(g, skill)
+	expect(info.card.get_theme_stylebox("panel").border_color == info.TYPE_BORDER.skill, "a skill card has a green border")
+	var junk = first_of(g, "g")
+	if junk != null:
+		info.show_domino(g, junk)
+		expect(info.card.get_theme_stylebox("panel").border_color == info.TYPE_BORDER.none, "a domino that does nothing has a grey border")
+	info.show_item(g, Relics.by_id("iron_cloak"))
+	expect(not info.card.has_theme_stylebox_override("panel"), "an artifact card has the theme's own border")
+	info.queue_free()
+
+
+## The card keeps its size whichever domino it shows (it must not jump when the pointer moves over the hand).
+func test_fixed_height(g: Game) -> void:
+	var info = load("res://scenes/domino_info.tscn").instantiate()
+	root.add_child(info)
+	await process_frame
+	var heights := {}
+	for d in [g.make_named("Slash"), g.make_named("Parry"), g.make_named("Quick Strike"), g.make_named("War Cry")]:
+		info.show_domino(g, d)
+		heights[info.card.get_combined_minimum_size().y] = true
+		var up = d.copy()
+		up.upgrade()
+		info.show_domino(g, up)
+		heights[info.card.get_combined_minimum_size().y] = true
+	expect(heights.size() == 1, "the card is the same height for every domino, upgraded or not (%s)" % str(heights.keys()))
+	expect(info.flat.custom_minimum_size == Vector2(56, 30) * info.flat.zoom, "the picture has no empty room above it")
+	info.queue_free()
+
+
+func test_board() -> void:
+	var p: Vector2 = Game.CH["p"]
+	var c: Vector2 = Game.CH["c"]
+	expect(Game.N == 12, "the board is 12 x 12")
+	expect(p.x >= 0 and p.y >= 0 and p.x + 3 <= Game.N and p.y + 3 <= Game.N and c.x >= 0 and c.y >= 0 and c.x + 3 <= Game.N and c.y + 3 <= Game.N, "both characters stand on the board")
+	expect(p.x + 3 <= c.x or c.x + 3 <= p.x or p.y + 3 <= c.y or c.y + 3 <= p.y, "and do not overlap")
+	expect(c.x == Game.N - p.x - 3 and c.y == Game.N - p.y - 3, "they mirror each other through the centre")
 
 
 func test_card(g: Game) -> void:

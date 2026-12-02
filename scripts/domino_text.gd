@@ -74,7 +74,6 @@ static func _cond_line(d, met: bool) -> String:
 ## The lines of a domino that a compared domino is checked against (so a changed line can be tinted).
 static func _compare_lines(d) -> PackedStringArray:
 	var out := PackedStringArray([_rarity_line(d), _cond_line(d, true)])
-	out.append_array(pip_lines(d).split("\n", false))
 	if d.data.ephemeral:
 		out.append("Ephemeral")
 	return out
@@ -108,7 +107,8 @@ static func _changed_effects(game, d, compare) -> Dictionary:
 
 ## index is the position in the hand (so "not met" can be shown), or -1 when the domino is not in hand.
 ## header false leaves out the name line (the info panel has its own title above the picture);
-## panel true is the info panel's text: centred, with a line for each pip ("Left pip: Dynamic (1-6)").
+## panel true is the info panel's text: centred, and without the rarity / type / pip total / level line (the border
+## colours say rarity and type, the name says the level, the picture says the pips).
 static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = true, panel: bool = false, compare = null) -> void:
 	var def = d.data
 	rt.clear()
@@ -127,10 +127,8 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 		rt.append_text("%s  [%s]" % [d.display_name(), d.pips_text()])
 		rt.pop()
 		rt.append_text("\n")
-	_emit(rt, _rarity_line(d), old, tint)
-	if panel:
-		for line in pip_lines(d).split("\n", false):
-			_emit(rt, line, old, tint)
+	if not panel:             # the panel has no such line: the border says the rarity, the name the level (+ / -)
+		_emit(rt, _rarity_line(d), old, tint)
 	if d.origin == "equipment":
 		rt.append_text("[i]Made by your equipment: it is gone when the battle ends.[/i]\n")
 	elif d.origin == "created":
@@ -165,24 +163,6 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 	if panel:
 		rt.pop()
 
-
-## One line per half: "Left pip: 3", "Left pip: Dynamic (1-6)" while a range has no value yet, and
-## "Left pip: 4 (dynamic 1-6)" once it was rolled (volatile pips say "volatile").
-static func pip_lines(d) -> String:
-	var out := ""
-	for i in 2:
-		var spec = d.specs[i]
-		var side := "Left" if i == 0 else "Right"
-		var value: int = d.a if i == 0 else d.b
-		if not spec.ranged():
-			out += "%s pip: %d\n" % [side, value]
-			continue
-		var kind := "volatile" if spec.is_volatile() else "dynamic"
-		if d.unsettled():
-			out += "%s pip: %s (%s)\n" % [side, kind.capitalize(), spec.text()]
-		else:
-			out += "%s pip: %d (%s %s)\n" % [side, value, kind, spec.text()]
-	return out
 
 
 ## The text of a relic. The names of the dominoes a weapon adds become links ("domino:Name:level") that the info panel

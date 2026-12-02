@@ -14,12 +14,27 @@ static func dot(ci: CanvasItem, pos: Vector2, white: bool, dot_tex: Texture2D = 
 		ci.draw_texture(dot_tex, pos)
 
 
-## How a domino should be marked, for draw_flat: {halves: [{label, mark}, {label, mark}], tag}.
+## The outline of a domino shows its rarity: black for common, royal blue for uncommon, gold for rare (and legendary).
+const BORDER_UNCOMMON := Color(0.16, 0.32, 0.88)
+const BORDER_RARE := Color(0.92, 0.72, 0.1)
+
+
+static func border_of(d) -> Color:
+	match d.data.rarity:
+		"u":
+			return BORDER_UNCOMMON
+		"r", "l":
+			return BORDER_RARE
+	return Color.BLACK
+
+
+## How a domino should be marked, for draw_flat: {halves: [{label, mark}, {label, mark}], tag, border}.
 ##   label  "1-6": the half has a range and no value yet (shop, rewards, your collection): the range is
 ##          written instead of pips. "" when the half shows pips.
 ##   mark   "u" for an unstable half (a small square in its corner) and "v" for a volatile half (a small
 ##          lightning bolt), "" for a stable half.
 ##   tag    the upgrade level above the top-right corner: "+", "++", "+++" (upgraded) or "-" (downgraded)
+##   border the colour of the outline (border_of: the rarity)
 static func sides(d) -> Dictionary:
 	var out := []
 	for i in 2:
@@ -31,7 +46,7 @@ static func sides(d) -> Dictionary:
 			if d.unsettled():
 				label = spec.text()
 		out.append({"label": label, "mark": mark})
-	return {"halves": out, "tag": d.level_tag()}
+	return {"halves": out, "tag": d.level_tag(), "border": border_of(d)}
 
 
 ## A flat 48 x 24 domino centred on c and turned by ang degrees.
@@ -44,7 +59,8 @@ static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, in
 	var body := Color.BLACK if inverted else Color.WHITE
 	var ink := Color.WHITE if inverted else Color.BLACK
 	ci.draw_rect(Rect2(-24, -12, 48, 24), body)
-	ci.draw_rect(Rect2(-24, -12, 48, 24), Color.BLACK, false, 1.0)
+	var edge: Color = look.get("border", Color.BLACK)
+	ci.draw_rect(Rect2(-24, -12, 48, 24), edge, false, 1.0 if edge == Color.BLACK else 2.0)
 	ci.draw_line(Vector2(0, -12), Vector2(0, 12), ink, 1.0)
 	for i in 2:
 		var x0 := -24.0 + 24.0 * i
@@ -58,7 +74,19 @@ static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, in
 		_mark(ci, x0, half.mark, ink)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var tag: String = look.get("tag", "")
-	if tag != "":
+	if tag != "" and zoom > 1.0:
+		# the big picture: a small white badge on the bottom-right corner (it needs no room above the domino)
+		var font: Font = ci.get_theme_font("font", "CounterText")
+		var fs := roundi(8 * zoom)
+		var w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 6.0 * zoom
+		var h := fs + 4.0 * zoom
+		var half := (Vector2(12, 24) if posmod(roundi(ang / 90.0), 2) == 1 else Vector2(24, 12)) * zoom
+		var r := Rect2(Vector2(c.x + half.x - w + 3.0 * zoom, c.y + half.y - h + 3.0 * zoom), Vector2(w, h))
+		ci.draw_rect(r, Color.WHITE)
+		ci.draw_rect(r, edge, false, 1.0)
+		ci.draw_string(font, Vector2(r.position.x + 3.0 * zoom, r.position.y + h - 3.0 * zoom), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+				Color(0.7, 0.0, 0.0) if tag == "-" else Color.BLACK)
+	elif tag != "":
 		var font: Font = ci.get_theme_font("font", "CounterText")
 		var half_size := (Vector2(12, 24) if posmod(roundi(ang / 90.0), 2) == 1 else Vector2(24, 12)) * zoom
 		var fs := roundi(11 * zoom)

@@ -27,7 +27,7 @@ const CombatLog = preload("res://scripts/combat_log.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 
-const N := 20
+const N := 12
 const MAXE := 10            # energy per turn
 const MAXH := 12            # most dominoes your hand can hold
 const START_LIVES := 3
@@ -40,7 +40,7 @@ const START_HAND := 6
 const DRAW_PER_TURN := 4
 const DIRS := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 ## Top-left cell of each 3x3 character footprint. They mirror each other through the board centre.
-const CH := {"p": Vector2(14, 8), "c": Vector2(3, 9)}
+const CH := {"p": Vector2(7, 4), "c": Vector2(2, 5)}
 
 var ui = NullUI.new()
 ## Every random choice in the game goes through rng, so a run is repeatable from its seed: the stack

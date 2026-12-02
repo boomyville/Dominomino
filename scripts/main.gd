@@ -16,7 +16,13 @@ const SaveGame = preload("res://scripts/save_game.gd")
 const Library = preload("res://scripts/library.gd")
 
 const VIEW := Vector2(960, 540)
-const ORIGIN := Vector2(480, 56)   # top vertex of the board diamond
+## The board is drawn in its own coordinates (tiles 32 x 16) and this node is scaled by ZOOM, so every tile is 64 x 32 on
+## screen. The board is moved by `position`: BOARD_CENTRE is where the middle of the board sits and BOARD_TOP the screen y
+## of its top vertex. Dragging an empty part of the screen moves it up to PAN_LIMIT pixels (screen) away.
+const ZOOM := 2.0
+const BOARD_CENTRE := Vector2(430.0, 36.0)
+const PAN_LIMIT := Vector2(140.0, 80.0)
+const ORIGIN := Vector2(192.0, 0.0)   # top vertex of the board diamond, in board coordinates (12 tiles * 16 = 192)
 const HW := 16.0                   # half tile width  (tile is 32x16)
 const HH := 8.0                    # half tile height
 const THICK := 5.0                 # thickness of the domino being placed
@@ -43,10 +49,14 @@ var pending = null         # dropped on the board, waiting for OK / Cancel
 var pdrag = null           # pointer is down on the pending domino
 var swing_fx = null        # {who, t0}
 var last_full := -100000
+var pan := Vector2.ZERO          # how far the board was dragged from its place (screen px)
+var panning = null               # {start, pan0} while an empty part of the screen is dragged
 
 
 func _ready() -> void:
 	randomize()
+	scale = Vector2(ZOOM, ZOOM)
+	_place_board()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	tile_tex = _tex("res://images/isometric_tile.png")
 	player_tex = _tex("res://images/player.png")
@@ -77,6 +87,11 @@ func _ready() -> void:
 	hud.menu_pressed.connect(_open_menu)
 	_refresh_ui()
 	hud.show_title(SaveGame.exists())      # the game starts at the title screen (the run begins with New game or Load game)
+
+
+## Put the board at its place plus whatever it was dragged.
+func _place_board() -> void:
+	position = Vector2(BOARD_CENTRE.x - ORIGIN.x * ZOOM, BOARD_CENTRE.y - ORIGIN.y * ZOOM) + pan
 
 
 func _tex(path: String) -> Texture2D:
@@ -359,7 +374,7 @@ func _on_rotate_requested(_view) -> void:
 func _update_drag(pos: Vector2) -> void:
 	drag.on = pos.y < hud.tray_top()
 	if drag.on:
-		var g := _to_grid(Vector2(pos.x, pos.y - FINGER))
+		var g := _to_grid(to_local(Vector2(pos.x, pos.y - FINGER)))
 		var d := Game.dims(drag.rot)
 		drag.x = int(round(g.x - d.x / 2.0))
 		drag.y = int(round(g.y - d.y / 2.0))
@@ -406,10 +421,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
+			var nothing_selected: bool = sel < 0 and drag == null and pending == null
 			_press(event.position)
+			if nothing_selected:
+				panning = {"start": event.position, "pan0": pan}      # nothing selected: dragging moves the board
 		else:
+			panning = null
 			_release()
 	elif event is InputEventMouseMotion:
+		if panning != null:
+			pan = (panning.pan0 + event.position - panning.start).clamp(-PAN_LIMIT, PAN_LIMIT)
+			_place_board()
 		_motion(event.position)
 	elif event is InputEventScreenTouch:
 		if event.pressed and event.index >= 1 and drag != null:
@@ -429,10 +451,10 @@ func _P(gx: float, gy: float, z := 0.0) -> Vector2:
 	return Vector2(round(ORIGIN.x + (gx - gy) * HW), round(ORIGIN.y + (gx + gy) * HH - z))
 
 
-func _hit_pending(pos: Vector2) -> bool:
+func _hit_pending(pos: Vector2) -> bool:         # pos: where the pointer is on the screen
 	var d := Game.dims(pending.rot)
 	for z in [0.0, PEND_LIFT + THICK]:
-		var g := _to_grid(pos + Vector2(0, z))
+		var g := _to_grid(to_local(pos) + Vector2(0, z))
 		if g.x >= pending.x and g.x < pending.x + d.x and g.y >= pending.y and g.y < pending.y + d.y:
 			return true
 	return false
@@ -440,7 +462,7 @@ func _hit_pending(pos: Vector2) -> bool:
 
 func _press(pos: Vector2) -> void:
 	if pending != null and _hit_pending(pos):
-		pdrag = {"start": pos, "g0": _to_grid(pos), "x": pending.x, "y": pending.y, "moved": false}
+		pdrag = {"start": pos, "g0": _to_grid(to_local(pos)), "x": pending.x, "y": pending.y, "moved": false}
 	elif sel >= 0 and not hud.tray.get_global_rect().has_point(pos):
 		sel = -1                  # a click anywhere but the hand deselects
 		_refresh_ui()
@@ -451,7 +473,7 @@ func _motion(pos: Vector2) -> void:
 		if pos.distance_to(pdrag.start) > 6:
 			pdrag.moved = true
 		if pdrag.moved:
-			var g := _to_grid(pos)
+			var g := _to_grid(to_local(pos))
 			pending.x = pdrag.x + int(round(g.x - pdrag.g0.x))
 			pending.y = pdrag.y + int(round(g.y - pdrag.g0.y))
 			Game.clamp_m(pending)
@@ -473,7 +495,7 @@ func _process(_delta: float) -> void:
 	for who in ["c", "p"]:
 		var c := _char_center(who)
 		anchors[who] = Vector2(c.x, c.y - _char_height(who) - 6)
-	hud.place_tags(anchors.c, anchors.p)
+	hud.place_tags(to_global(anchors.c), to_global(anchors.p))
 	queue_redraw()
 
 

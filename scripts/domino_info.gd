@@ -24,6 +24,10 @@ var _game = null
 @onready var text: RichTextLabel = %InfoText
 @onready var cards: VBoxContainer = %Cards
 @onready var cost_l: Label = %Cost
+@onready var card: PanelContainer = $Card
+
+## The card's border: red for an attack, green for a skill, grey for a domino that does nothing (garbage).
+const TYPE_BORDER := {"attack": Color(0.9, 0.3, 0.3), "skill": Color(0.35, 0.8, 0.4), "none": Color(0.6, 0.6, 0.66)}
 
 
 func _ready() -> void:
@@ -75,6 +79,7 @@ func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> vo
 	if compare != null and compare.display_name() != d.display_name():
 		title.add_theme_color_override("font_color", DominoText.UP_TINT if d.level() >= compare.level() else DominoText.DOWN_TINT)
 	pic_box.visible = true
+	_border("attack" if d.type() == "attack" else ("skill" if not d.data.effects.is_empty() else "none"))
 	flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))
 	DominoText.fill(text, game, d, index, false, true, compare)
 	_cost(cost)
@@ -88,6 +93,7 @@ func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> v
 		show_domino(game, item, index, compare, cost)
 		return
 	_cost(cost)
+	_border("")
 	title.visible = false
 	pic_box.visible = false
 	if item is Dictionary:
@@ -96,6 +102,20 @@ func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> v
 	else:
 		DominoText.fill_relic(text, item)
 	_status_cards([])
+
+
+## Colour the card's border ("" = the theme's own).
+func _border(kind: String) -> void:
+	if kind == "":
+		card.remove_theme_stylebox_override("panel")
+		return
+	var base = card.get_theme_stylebox("panel")
+	var sb: StyleBoxFlat = base.duplicate() if base is StyleBoxFlat else StyleBoxFlat.new()
+	if not (base is StyleBoxFlat):
+		sb.bg_color = Color(0.2, 0.22, 0.26)
+	sb.set_border_width_all(3)
+	sb.border_color = TYPE_BORDER[kind]
+	card.add_theme_stylebox_override("panel", sb)
 
 
 func _cost(cost: int) -> void:
