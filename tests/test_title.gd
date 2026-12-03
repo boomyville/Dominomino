@@ -215,8 +215,10 @@ func test_bad_saves() -> void:
 		var gems_before := h.gems
 		var coll_before := h.collection.size()
 		var weapon_before = h.weapon
+		var hand_before: Array = h.hand.duplicate()
+		var log_before: int = h.battle_log.size()
 		expect(not SaveGame.read_into(h), "bad save refused: " + label)
-		expect(h.gems == gems_before and h.collection.size() == coll_before and h.weapon == weapon_before and h.hand.is_empty(), "and the game is untouched: " + label)
+		expect(h.gems == gems_before and h.collection.size() == coll_before and h.weapon == weapon_before and h.hand == hand_before and h.battle_log.size() == log_before, "and the game is untouched: " + label)
 	SaveGame.delete()
 
 
@@ -548,7 +550,8 @@ func test_title_ui() -> void:
 	for d in g.hand:
 		hand_titles.append(d.data.title)
 	g.busy = 0
-	hud.menu_b.pressed.emit()
+	hud.open_settings()
+	hud.settings_window.menu_b.pressed.emit()
 	expect(hud.title_screen.visible and not hud.title_screen.load_b.disabled, "the Menu button goes back to the title screen with a save to load")
 	g.hand = []
 	hud.title_screen.load_game_pressed.emit()

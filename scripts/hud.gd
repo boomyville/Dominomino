@@ -18,6 +18,7 @@ signal title_new_game_pressed
 signal title_load_game_pressed
 signal quit_pressed
 signal menu_pressed
+signal recentre_pressed
 signal restart_battle_pressed
 signal rewind_turn_pressed
 signal domino_tapped(view)
@@ -36,22 +37,23 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const FLIGHT_SEC := 0.5        # one flight at medium speed (the setting scales it)
 const STAGGER_SEC := 0.08      # dominoes that arrive together leave this far apart
 const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
-const IDLE_RESET_MS := 10000
+const ACTION_MS := 2600        # a line of the battle log stays at the top this long (the animation speed scales it)
 
 @onready var hint_l: Label = %HintLabel
 @onready var energy_l: Label = %EnergyLabel
 @onready var lives_l: Label = %LivesLabel
 @onready var gems_l: Label = %GemsLabel
-@onready var restart_b: Button = %RestartButton
-@onready var rewind_b: Button = %RewindButton
+@onready var restart_b = %RestartButton
+@onready var rewind_b = %RewindButton
 @onready var victory_window = %VictoryWindow
 @onready var shop_window = %ShopWindow
 @onready var stats_l: Label = %StatsLabel
 @onready var info_window = %InfoWindow
-@onready var settings_b: Button = %SettingsButton
-@onready var stack_b: Button = %StackButton
-@onready var discard_b: Button = %DiscardButton
-@onready var menu_b: Button = %MenuButton
+@onready var settings_b = %SettingsButton
+@onready var stack_b = %StackButton
+@onready var discard_b = %DiscardButton
+@onready var recentre_b = %RecentreButton
+@onready var log_window = %BattleLogWindow
 @onready var title_screen = %TitleScreen
 @onready var library_window = %LibraryWindow
 @onready var upgrade_window = %UpgradeWindow
@@ -66,7 +68,6 @@ const IDLE_RESET_MS := 10000
 @onready var cancel_b: Button = %CancelButton
 @onready var ok_b: Button = %OkButton
 @onready var end_b: Button = %EndTurnButton
-@onready var reset_b: Button = %ResetButton
 @onready var tray: PanelContainer = %Tray
 @onready var hand_box: HBoxContainer = %Hand
 @onready var enemy_tag = %EnemyTag
@@ -86,6 +87,9 @@ var views: Array = []                # the DominoViews in the tray, in hand orde
 var last_play := 0
 var toast_until := 0
 var toast_blink_until := 0
+var _action_text := ""            # the newest line of the battle log, while it is shown in place of the hint
+var _action_until := 0
+var _hint := ""                   # what the hint line says when no action is shown
 var flash_t0 := -100000
 var _game = null
 var _pending := false
@@ -105,7 +109,15 @@ func _ready() -> void:
 	intermission_window.shop_pressed.connect(func(): open_shop(_game))
 	stack_b.pressed.connect(func(): open_stack(_game, true))
 	discard_b.pressed.connect(func(): open_discard(_game))
-	menu_b.pressed.connect(func(): menu_pressed.emit())
+	recentre_b.pressed.connect(func(): recentre_pressed.emit())
+	settings_window.log_pressed.connect(open_battle_log)
+	settings_window.reset_pressed.connect(func():
+		settings_window.close()
+		new_game_pressed.emit())
+	settings_window.menu_pressed.connect(func():
+		settings_window.close()
+		menu_pressed.emit())
+	log_window.closed.connect(_sync_modal)
 	title_screen.new_game_pressed.connect(func(): title_new_game_pressed.emit())
 	title_screen.load_game_pressed.connect(func(): title_load_game_pressed.emit())
 	title_screen.quit_pressed.connect(func(): quit_pressed.emit())
@@ -121,7 +133,6 @@ func _ready() -> void:
 	cancel_b.pressed.connect(func(): cancel_pressed.emit())
 	ok_b.pressed.connect(func(): ok_pressed.emit())
 	end_b.pressed.connect(func(): end_turn_pressed.emit())
-	reset_b.pressed.connect(func(): new_game_pressed.emit())
 	game_over.new_game_pressed.connect(func(): new_game_pressed.emit())
 	toast_l.visible = false
 	ghost.visible = false
@@ -143,21 +154,26 @@ func refresh(game, st: Dictionary) -> void:
 	stats_l.text = "Played %d\nEnergy wasted %d\nBattle %d, turn %d" % [
 			s.played, s.wasted, game.battle_no, game.history.turn]
 	stack_b.text = "Stack %d" % game.stack.size()
+	stack_b.badge = str(game.stack.size())
 	discard_b.text = "Discard %d" % game.discard.size()
+	discard_b.badge = str(game.discard.size())
 	if game.busy == 2:
-		hint_l.text = "Resolving effects"
+		_hint = "Resolving effects"
 	elif game.busy == 3:
-		hint_l.text = "Victory!"
+		_hint = "Victory!"
 	elif game.busy != 0:
-		hint_l.text = "Computer turn"
+		_hint = "Computer turn"
 	elif st.pending:
-		hint_l.text = "Tap the domino or press OK to place it"
+		_hint = "Tap the domino or press OK to place it"
 	elif st.drag_index >= 0:
-		hint_l.text = "Right-click or second finger to rotate"
+		_hint = "Right-click or second finger to rotate"
 	elif st.sel >= 0:
-		hint_l.text = "Tap to rotate. Drag onto the board."
+		_hint = "Tap to rotate. Drag onto the board."
+	elif not game.ended and not game.playable_any():
+		_hint = "No playable dominoes: end your turn"
 	else:
-		hint_l.text = "Select a domino"
+		_hint = "Select a domino"
+	hint_l.text = _action_text if Time.get_ticks_msec() < _action_until else _hint
 	_sync_info(game, st)
 	actions.visible = st.pending
 	end_b.disabled = game.busy != 0 or game.ended or st.pending
@@ -477,8 +493,29 @@ func open_library() -> void:
 
 
 func open_settings() -> void:
-	settings_window.open(_game)
+	settings_window.open(_game, not title_screen.visible)
 	_sync_modal()
+
+
+## The whole battle log (from the Settings window).
+func open_battle_log() -> void:
+	if _game == null:
+		return
+	settings_window.close()
+	log_window.open(_game)
+	_sync_modal()
+
+
+## A line of the battle log replaces the hint at the top of the screen for a moment.
+func show_action(text: String) -> void:
+	_action_text = text
+	_action_until = Time.get_ticks_msec() + int(ACTION_MS * clampf(Settings.speed_scale(), 0.5, 1.5))
+	hint_l.text = text
+
+
+## The round button that brings the board back appears only while it is off centre.
+func set_recentre_visible(on: bool) -> void:
+	recentre_b.visible = on
 
 
 func open_shop(game) -> void:
@@ -540,7 +577,7 @@ func intermission(game) -> void:
 ## The modal layer is only there (and only blocks the game under it) while a window is open.
 func _sync_modal() -> void:
 	var any: bool = settings_window.visible or stack_window.visible or inventory_window.visible \
-			or intermission_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible
+			or intermission_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible or log_window.visible
 	modal_layer.visible = any
 	dim.visible = not intermission_window.visible
 
@@ -579,7 +616,9 @@ func _process(_delta: float) -> void:
 	if _game != null:
 		var stuck: bool = _game.busy == 0 and not _game.ended and not _pending and not _game.playable_any()
 		end_b.modulate = Color(0.35, 0.35, 0.35) if (stuck and int(now / 350.0) % 2 == 0) else Color.WHITE
-		reset_b.visible = not _game.ended and _game.busy == 0 and now - last_play > IDLE_RESET_MS
+	if _action_text != "" and now >= _action_until:
+		_action_text = ""
+		hint_l.text = _hint
 	var blinking := now < toast_blink_until
 	toast_l.visible = now < toast_until and (not blinking or int(now / 150.0) % 2 == 0)
 	var fa := now - flash_t0

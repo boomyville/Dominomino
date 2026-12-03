@@ -3,6 +3,9 @@ extends PanelContainer
 
 signal changed
 signal closed
+signal log_pressed
+signal reset_pressed
+signal menu_pressed
 
 const Settings = preload("res://scripts/settings.gd")
 
@@ -18,6 +21,11 @@ const LABELS := {
 
 var _buttons := {}
 var _speed_buttons := {}
+var _camera_buttons := {}
+var run_row: HBoxContainer          # Battle log, Reset game and Menu: only while a run is going on
+var log_b: Button
+var reset_b: Button
+var menu_b: Button
 
 
 func _ready() -> void:
@@ -31,6 +39,8 @@ func _ready() -> void:
 		list.add_child(b)
 		_buttons[key] = b
 	_build_speed_row()
+	_build_camera_row()
+	_build_run_row()
 	close_b.pressed.connect(close)
 
 
@@ -58,13 +68,69 @@ func _build_speed_row() -> void:
 	box.move_child(row, list.get_index() + 1)
 
 
+## "Camera recentres" and one button for each of the times (see Settings.CAMERA_MODES).
+func _build_camera_row() -> void:
+	var col := VBoxContainer.new()
+	var l := Label.new()
+	l.text = "Recentre the camera"
+	col.add_child(l)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	col.add_child(row)
+	var group := ButtonGroup.new()
+	for id in Settings.CAMERA_ORDER:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = group
+		b.text = Settings.CAMERA_MODES[id]
+		b.custom_minimum_size = Vector2(64, 32)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_on_camera.bind(id))
+		row.add_child(b)
+		_camera_buttons[id] = b
+	var box := list.get_parent()
+	box.add_child(col)
+	box.move_child(col, list.get_index() + 2)
+
+
+## Battle log, Reset game and Menu (they used to be buttons on the battle screen).
+func _build_run_row() -> void:
+	run_row = HBoxContainer.new()
+	run_row.add_theme_constant_override("separation", 6)
+	log_b = _run_button("Battle log", log_pressed)
+	reset_b = _run_button("Reset game", reset_pressed)
+	menu_b = _run_button("Menu", menu_pressed)
+	var box := list.get_parent()
+	box.add_child(run_row)
+	box.move_child(run_row, close_b.get_index())
+
+
+func _run_button(label: String, sig: Signal) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.custom_minimum_size = Vector2(64, 32)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.pressed.connect(func(): sig.emit())
+	run_row.add_child(b)
+	return b
+
+
+func _on_camera(id: String) -> void:
+	Settings.set_camera(id)
+	changed.emit()
+
+
 func _on_speed(id: String) -> void:
 	Settings.set_speed(id)
 	changed.emit()
 
 
-func open(game = null) -> void:
+## in_run: a run is going on (so Battle log, Reset game and Menu make sense). The title screen opens it without.
+func open(game = null, in_run: bool = true) -> void:
 	seed_edit.text = str(game.seed_value) if game != null else ""
+	run_row.visible = game != null and in_run
+	for id in _camera_buttons:
+		_camera_buttons[id].set_pressed_no_signal(id == Settings.camera_recentre)
 	for key in _buttons:
 		_buttons[key].set_pressed_no_signal(Settings.get_value(key))
 		_update_text(key)

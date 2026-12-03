@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Theme" path="res://themes/main_theme.tres" id="theme"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="hud"]
@@ -17,6 +17,8 @@
 [ext_resource type="PackedScene" path="res://scenes/title_screen.tscn" id="title"]
 [ext_resource type="PackedScene" path="res://scenes/library_window.tscn" id="library"]
 [ext_resource type="PackedScene" path="res://scenes/upgrade_window.tscn" id="upgrade"]
+[ext_resource type="Script" path="res://scripts/round_button.gd" id="round"]
+[ext_resource type="PackedScene" path="res://scenes/battle_log_window.tscn" id="blog"]
 
 [sub_resource type="StyleBoxFlat" id="tray_style"]
 bg_color = Color(0.24, 0.25, 0.28, 1)
@@ -66,12 +68,9 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-
-[node name="InfoWindow" parent="Layout/TopMargin/TopBar/Left" instance=ExtResource("info")]
-unique_name_in_owner = true
-layout_mode = 2
-modulate = Color(1, 1, 1, 0.92)
-visible = false
+custom_minimum_size = Vector2(244, 54)
+autowrap_mode = 3
+max_lines_visible = 3
 
 [node name="Spacer" type="Control" parent="Layout/TopMargin/TopBar"]
 layout_mode = 2
@@ -176,49 +175,41 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="SettingsButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
+[node name="RewindButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(68, 26)
-text = "Settings"
+visible = false
+text = "Rewind turn (-1 life)"
+script = ExtResource("round")
+icon_name = "rewind"
+
+[node name="RestartButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Restart battle"
+script = ExtResource("round")
+icon_name = "restart"
 
 [node name="StackButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(56, 26)
 text = "Stack"
+script = ExtResource("round")
+icon_name = "stack"
 
 [node name="DiscardButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(56, 26)
 text = "Discard"
+script = ExtResource("round")
+icon_name = "discard"
 
-[node name="MenuButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
+[node name="SettingsButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(46, 26)
-text = "Menu"
-
-[node name="RestartButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(0, 26)
-text = "Restart battle"
-
-[node name="RewindButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(0, 26)
-visible = false
-text = "Rewind turn (-1 life)"
-
-[node name="ResetButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(116, 26)
-visible = false
-text = "Reset game"
+text = "Settings"
+script = ExtResource("round")
+icon_name = "settings"
 
 [node name="EndTurnButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons"]
 unique_name_in_owner = true
@@ -239,6 +230,31 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 0
 alignment = 1
+
+[node name="InfoWindow" parent="." instance=ExtResource("info")]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 0
+offset_left = 8.0
+offset_top = 64.0
+modulate = Color(1, 1, 1, 0.92)
+visible = false
+
+[node name="RecentreButton" type="Button" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 246.0
+offset_top = -190.0
+offset_right = 290.0
+offset_bottom = -146.0
+grow_vertical = 0
+text = "Recentre the board"
+script = ExtResource("round")
+icon_name = "recentre"
 
 [node name="Tags" type="Control" parent="."]
 layout_mode = 3
@@ -367,6 +383,9 @@ unique_name_in_owner = true
 unique_name_in_owner = true
 
 [node name="UpgradeWindow" parent="ModalLayer/Centered" instance=ExtResource("upgrade")]
+unique_name_in_owner = true
+
+[node name="BattleLogWindow" parent="ModalLayer/Centered" instance=ExtResource("blog")]
 unique_name_in_owner = true
 
 [node name="FlashRect" type="ColorRect" parent="."]

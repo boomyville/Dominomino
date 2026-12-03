@@ -61,6 +61,66 @@ func _initialize() -> void:
 	ev.pressed = false
 	main._unhandled_input(ev)
 	main.sel = -1
+	# the camera: recentre when asked, a double click, a round button that shows only when the board is off centre
+	var old_speed: String = Settings.anim_speed
+	Settings.anim_speed = "instant"
+	main.pan = Vector2(90, 40)
+	main._place_board()
+	Settings.camera_recentre = "never"
+	main.camera_event("turn")
+	main.camera_event("play")
+	expect(main.pan == Vector2(90, 40), "camera never: it stays where you put it")
+	Settings.camera_recentre = "turn"
+	main.camera_event("play")
+	expect(main.pan == Vector2(90, 40), "camera at the start of a turn: a played domino does not move it")
+	main.camera_event("turn")
+	expect(main.pan == Vector2.ZERO and main.position == home, "the start of a turn brings it back")
+	Settings.camera_recentre = "play"
+	main.pan = Vector2(-60, 30)
+	main._place_board()
+	main.camera_event("play")
+	expect(main.pan == Vector2.ZERO, "camera when a domino is played: it comes back")
+	main.pan = Vector2(30, 30)
+	main._place_board()
+	var dbl := InputEventMouseButton.new()
+	dbl.button_index = MOUSE_BUTTON_LEFT
+	dbl.pressed = true
+	dbl.double_click = true
+	dbl.position = Vector2(400, 200)
+	main._unhandled_input(dbl)
+	expect(main.pan == Vector2.ZERO, "a double click brings it back")
+	main.pan = Vector2(50, 0)
+	main._process(0.0)
+	expect(main.hud.recentre_b.visible, "the round button shows while the board is off centre")
+	main.hud.recentre_b.pressed.emit()
+	expect(main.pan == Vector2.ZERO, "and brings it back")
+	main._process(0.0)
+	expect(not main.hud.recentre_b.visible, "then it hides")
+	Settings.camera_recentre = "turn"
+	Settings.anim_speed = old_speed
+	# round buttons with a picture each, the counts on the stack and discard buttons
+	var rb = main.hud.stack_b
+	expect(rb.get_script().resource_path.ends_with("round_button.gd") and rb.badge == str(main.game.stack.size()), "the stack button is round and shows its count")
+	expect(rb.icon_texture("stack") != null and rb.icon_texture("settings") != null and rb.icon_texture("no_such_icon") == null, "the pictures are res://images/ui/<name>.png, a missing one is null")
+	expect(main.hud.settings_b.custom_minimum_size == Vector2(44, 44) and main.hud.rewind_b.icon_name == "rewind" and main.hud.restart_b.icon_name == "restart", "settings, rewind and restart are round too")
+	# the battle log line at the top, the Settings window's extra buttons
+	main.hud.show_action("Player deals 5 damage")
+	expect(main.hud.hint_l.text == "Player deals 5 damage", "a log line replaces the hint for a moment")
+	main.hud.show_action("Enemy attacks")
+	expect(main.hud.hint_l.text == "Enemy attacks", "a newer line replaces it")
+	main.hud._action_until = 0
+	main.hud._process(0.0)
+	expect(main.hud.hint_l.text == main.hud._hint, "then the hint comes back")
+	main.hud.settings_window.open(main.game, true)
+	expect(main.hud.settings_window.run_row.visible, "the Settings window has Battle log, Reset game and Menu during a run")
+	main.hud.settings_window.open(main.game, false)
+	expect(not main.hud.settings_window.run_row.visible, "but not on the title screen")
+	main.hud.settings_window.close()
+	main.hud.settings_window.open(main.game)
+	main.hud.settings_window.log_b.pressed.emit()
+	expect(main.hud.log_window.visible and not main.hud.settings_window.visible, "Battle log opens the log")
+	main.hud.log_window.close()
+	expect(main.hud.info_window.get_parent() == main.hud, "the info card is outside the layout, so showing it cannot move the screen")
 	g.foe.intent = [{"k": "atk", "v": 8}]
 	g.pl.shield = 3
 	g.hand[0] = g.make_domino(0, 3, 4)        # Slash 3|4 = 9 damage
@@ -159,7 +219,7 @@ func _initialize() -> void:
 	expect(sw.grid.get_child(hand_i).get_theme_stylebox("normal").border_width_left == 2, "a hand domino has a border")
 	expect(not sw.info.visible, "no info until you click")
 	sw.grid.get_child(0).pressed.emit()
-	expect(sw.info.visible and sw.info.text.get_parsed_text().contains(entries[0].d.data.title), "clicking a domino shows its info")
+	expect(sw.info.visible and sw.info.title.text.contains(entries[0].d.data.title), "clicking a domino shows its info (its name is the title of the card)")
 	Settings.show_status_info = true
 	sw.grid.get_child(0).pressed.emit()
 	Settings.show_status_info = false

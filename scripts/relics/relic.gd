@@ -263,6 +263,7 @@ func trigger(game, which: String, ctx: Dictionary = {}) -> void:
 		if game.history.has("relic_fired", {"relic": id, "turn": game.history.turn}):
 			return
 		game.history.add("relic_fired", {"relic": id})
+	game.say("p", "Artifact: %s triggers." % title)
 	_do(game)
 	if counter_mode == "down":
 		counter -= 1

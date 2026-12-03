@@ -20,6 +20,7 @@ static func gain_shield(game, target, n: int) -> void:
 	if side == "p":
 		game.stats.shield += n
 	game.ui.float_text(side, "+%d shield" % n)
+	game.say(side, "%s gains %d shield (%d in total)." % [game.who_name(side), n, target.shield])
 
 
 ## Remove all of a creature's shield. silent = true is for previews on copies.
@@ -29,17 +30,20 @@ static func break_shield(game, target, silent: bool = false) -> void:
 	target.shield = 0
 	if not silent and game != null:
 		game.ui.float_text(game.side_of(target), "Shield broken")
+		game.say(game.side_of(target), "%s's shield is broken." % game.who_name(game.side_of(target)))
 
 
 static func gain_max_shield(game, target, n: int) -> void:
 	target.max_shield += n
 	game.ui.float_text(game.side_of(target), "Max shield +%d" % n)
+	game.say(game.side_of(target), "%s's max shield goes up by %d." % [game.who_name(game.side_of(target)), n])
 
 
 static func gain_max_hp(game, target, n: int) -> void:
 	target.max_hp += n
 	target.hp += n
 	game.ui.float_text(game.side_of(target), "Max HP +%d" % n)
+	game.say(game.side_of(target), "%s's max HP goes up by %d (%d/%d HP)." % [game.who_name(game.side_of(target)), n, target.hp, target.max_hp])
 
 
 ## Heals up to max HP. Returns how much was healed.
@@ -49,4 +53,5 @@ static func heal(game, target, n: int) -> int:
 	if side == "p":
 		game.stats.healed += healed
 	game.ui.float_text(side, "+%d HP" % healed)
+	game.say(side, "%s heals %d HP. %s has %d/%d HP." % [game.who_name(side), healed, game.who_name(side), target.hp, target.max_hp])
 	return healed

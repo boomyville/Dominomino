@@ -54,6 +54,9 @@ static func deal(game, source, target, amount: int, silent: bool = false, kind: 
 		game.stats.taken += r.taken
 		game.stats.absorbed += r.absorbed
 		game.ui.float_text("p", "-%d HP" % r.taken if r.taken > 0 else "Blocked")
+	game.say(game.side_of(source), "%s deals %d damage to %s (%d blocked, %d taken). %s has %d/%d HP." % [
+			game.who_name(game.side_of(source)), r.taken + r.absorbed, game.who_name(side), r.absorbed, r.taken,
+			game.who_name(side), target.hp, target.max_hp])
 	if side == "p" and r.taken > 0:
 		game.history.add("hp_lost", {"who": "p", "amount": r.taken, "kind": kind})
 	game.emit("damage", "after_damage", {"from": game.side_of(source), "to": side,
@@ -72,6 +75,7 @@ static func lose_hp(game, target, amount: int, silent: bool = false) -> void:
 		game.stats.selfdmg += amount
 	game.history.add("hp_lost", {"who": side, "amount": amount, "kind": "self"})
 	game.ui.float_text(side, "-%d HP" % amount)
+	game.say(side, "%s loses %d HP. %s has %d/%d HP." % [game.who_name(side), amount, game.who_name(side), target.hp, target.max_hp])
 
 
 ## Call once when an attack is over: Fury / Impair tick down, Boost is used up (statuses do this in
@@ -80,4 +84,27 @@ static func finish_attack(game, source, silent: bool = false) -> void:
 	if silent or game == null:
 		source.finish_attack()
 		return
+	var before := {}
+	for id in source.statuses:
+		before[id] = source.statuses[id].value
 	game.emit("attack_finished", "after_attack", {"who": game.side_of(source)}, {"source": source})
+	var side: String = game.side_of(source)
+	for id in before:
+		var now: int = source.statuses[id].value
+		if now == before[id]:
+			continue
+		var label := status_name(id, before[id])
+		if now == 0:
+			game.say(side, "%s's %s %s." % [game.who_name(side), label, "is used up" if id == "boost" else "wears off"])
+		else:
+			game.say(side, "%s's %s drops by %d (now %s)." % [game.who_name(side), label, absi(before[id] - now), status_text(id, now)])
+
+
+## "Fury" or "Impair" (Fury below zero), else the status name.
+static func status_name(id: String, value: int) -> String:
+	return "Impair" if id == "fury" and value < 0 else id.capitalize()
+
+
+## "Fury 3", "Impair 2", "Power 4" ...
+static func status_text(id: String, value: int) -> String:
+	return "%s %d" % [status_name(id, value), absi(value)]

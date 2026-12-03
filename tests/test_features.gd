@@ -525,7 +525,7 @@ func _tests() -> void:
 	await next_turn(g)
 	expect(g.energy == 11, "once equipped it works (11 energy)")
 	expect(g.relic_ids().size() == 9, "relic_ids lists equipped and unequipped")
-	expect(Relics.roll(g.relic_ids(), 60).size() == 38, "an offer never repeats any relic you own, equipped or not, nor the starter Time Pendant")
+	expect(Relics.roll(g.relic_ids(), 80).size() == Relics.build().size() - 9 - 1, "an offer never repeats any relic you own, equipped or not, nor the starter Time Pendant")
 
 	# ---------- rewards: domino, or 20% a choice of domino / artifact ----------
 	expect(Game.RELIC_CHANCE == 0.2, "20% chance of the artifact choice")

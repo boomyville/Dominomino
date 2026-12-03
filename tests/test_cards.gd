@@ -104,10 +104,12 @@ func test_fixed_height(g: Game) -> void:
 func test_board() -> void:
 	var p: Vector2 = Game.CH["p"]
 	var c: Vector2 = Game.CH["c"]
-	expect(Game.N == 12, "the board is 12 x 12")
-	expect(p.x >= 0 and p.y >= 0 and p.x + 3 <= Game.N and p.y + 3 <= Game.N and c.x >= 0 and c.y >= 0 and c.x + 3 <= Game.N and c.y + 3 <= Game.N, "both characters stand on the board")
-	expect(p.x + 3 <= c.x or c.x + 3 <= p.x or p.y + 3 <= c.y or c.y + 3 <= p.y, "and do not overlap")
-	expect(c.x == Game.N - p.x - 3 and c.y == Game.N - p.y - 3, "they mirror each other through the centre")
+	expect(Game.N == 16, "the board is 16 x 16")
+	var s: int = Game.CHAR_SIZE
+	expect(s == 2, "the characters are 2 x 2")
+	expect(p.x >= 0 and p.y >= 0 and p.x + s <= Game.N and p.y + s <= Game.N and c.x >= 0 and c.y >= 0 and c.x + s <= Game.N and c.y + s <= Game.N, "both characters stand on the board")
+	expect(p.x + s <= c.x or c.x + s <= p.x or p.y + s <= c.y or c.y + s <= p.y, "and do not overlap")
+	expect(c.x == Game.N - p.x - s and c.y == Game.N - p.y - s, "they mirror each other through the centre")
 
 
 func test_card(g: Game) -> void:

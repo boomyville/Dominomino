@@ -22,12 +22,13 @@ const Library = preload("res://scripts/library.gd")
 const DescText = preload("res://scripts/desc_text.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Rewards = preload("res://scripts/rewards.gd")
+const BattleLog = preload("res://scripts/battle_log.gd")
 const AbstractModel = preload("res://scripts/model.gd")
 const CombatLog = preload("res://scripts/combat_log.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 
-const N := 12
+const N := 16
 const MAXE := 10            # energy per turn
 const MAXH := 12            # most dominoes your hand can hold
 const START_LIVES := 3
@@ -39,10 +40,14 @@ const RELIC_CHANCE := 0.2   # chance that a victory offers "a domino or a random
 const START_HAND := 6
 const DRAW_PER_TURN := 4
 const DIRS := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
-## Top-left cell of each 3x3 character footprint. They mirror each other through the board centre.
-const CH := {"p": Vector2(7, 4), "c": Vector2(2, 5)}
+## Each character stands on CHAR_SIZE x CHAR_SIZE cells. CH is the top-left cell of each footprint: they mirror each
+## other through the board centre.
+const CHAR_SIZE := 2
+const CH := {"p": Vector2(10, 5), "c": Vector2(4, 9)}
 
 var ui = NullUI.new()
+## What happened in this run, in words (see battle_log.gd): {b: battle, t: turn, who: "p" / "c" / "", text}.
+var battle_log: Array = []
 ## Every random choice in the game goes through rng, so a run is repeatable from its seed: the stack
 ## order and the enemy's plans of a battle come out the same if you restart the battle.
 var seed_value := 0
@@ -120,6 +125,7 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	stored_relics.clear()
 	artifact_offered = false
 	reward_note = ""
+	battle_log.clear()
 	battle_no = 1
 	stats = new_stats()
 	lives = START_LIVES
@@ -196,8 +202,8 @@ func start_battle() -> void:
 	placed.clear()
 	_cache.clear()
 	for who in CH:
-		for i in 3:
-			for j in 3:
+		for i in CHAR_SIZE:
+			for j in CHAR_SIZE:
 				chars[CH[who] + Vector2(i, j)] = who
 	energy = energy_cap()
 	played_this_turn = false
@@ -233,6 +239,9 @@ func start_battle() -> void:
 	hand.clear()
 	draw(START_HAND)
 	new_intent()
+	say("", "Battle %d begins: %s (%d HP)." % [battle_no, foe.title, foe.max_hp])
+	say("p", "Turn 1: Player draws %d dominoes and has %d energy." % [hand.size(), energy])
+	_say_plan()
 	dispatch("on_battle_start")
 	_weapon_turn()
 	emit("turn_started", "on_turn_start")
@@ -589,6 +598,7 @@ func restart_turn() -> bool:
 	_reset_counters()
 	lives = t.lives - 1
 	stats.lost += 1
+	say("p", "Player rewinds the turn and loses a life (%d left)." % lives)
 	busy = 0
 	_cache.clear()
 	ui.flash()
@@ -734,6 +744,7 @@ func restart_battle() -> bool:
 	if battle_snap.is_empty() or (busy != 0 and not ended):
 		return false
 	restore_battle_state(battle_snap)
+	say("", "The battle is restarted.")
 	turn_snap = {}
 	snapshot_turn()
 	ui.refresh()
@@ -1004,6 +1015,45 @@ func side_of(creature) -> String:
 	return "p" if creature == pl else "c"
 
 
+## Write a line of the battle log ("p" you, "c" the enemy, "" the game) and show it at the top of the screen for a moment.
+func say(who: String, text: String) -> void:
+	battle_log.append({"b": battle_no, "t": history.turn, "who": who, "text": text})
+	if battle_log.size() > BattleLog.MAX:
+		battle_log = battle_log.slice(battle_log.size() - BattleLog.MAX)
+	ui.log_added(battle_log.back())
+
+
+## "Player" or the enemy's name.
+func who_name(side: String) -> String:
+	return "Player" if side == "p" else foe.title
+
+
+## What an enemy plan does, as a sentence for the battle log ("attack for 10").
+func plan_text(it: Dictionary) -> String:
+	match it.k:
+		"atk":
+			return "attack for %d" % it.v
+		"lifeatk":
+			return "attack for %d (you lose a life if it hurts)" % it.v
+		"blk":
+			return "block %d" % it.v
+		"discH":
+			return "make you discard a domino"
+		"mill":
+			return "put Garbage on your stack"
+		"junk":
+			return "shuffle 3 Garbage into your stack"
+	return str(it.k)
+
+
+func _say_plan() -> void:
+	var parts := PackedStringArray()
+	for it in foe.intent:
+		parts.append(plan_text(it))
+	if not parts.is_empty():
+		say("c", "%s plans to %s." % [foe.title, " and ".join(parts)])
+
+
 ## Energy you start each turn with.
 func energy_cap() -> int:
 	return MAXE + relic_sum("max_energy")
@@ -1012,12 +1062,14 @@ func energy_cap() -> int:
 func gain_energy(n: int) -> void:
 	energy += n
 	ui.float_text("p", "+%d energy" % n)
+	say("p", "Player gains %d energy (%d now)." % [n, energy])
 
 
 func lose_energy(n: int) -> void:
 	energy = maxi(0, energy - n)
 	_cache.clear()
 	ui.float_text("p", "-%d energy" % n)
+	say("p", "Player loses %d energy (%d left)." % [n, energy])
 
 
 func gain_shield(n: int) -> void:
@@ -1027,6 +1079,7 @@ func gain_shield(n: int) -> void:
 func gain_life(n: int) -> void:
 	lives += n
 	ui.float_text("p", "+%d li%s" % [n, "fe" if n == 1 else "ves"])
+	say("p", "Player gains %d li%s (%d now)." % [n, "fe" if n == 1 else "ves", lives])
 
 
 ## Draw right now because of a relic (nothing is drawn if the hand is full or the stack is empty).
@@ -1336,6 +1389,7 @@ func lose_life() -> void:
 	stats.lost += 1
 	ui.flash()
 	ui.float_text("p", "Lost a life")
+	say("p", "Player loses a life (%d left)." % lives)
 
 
 ## The enemy plans 1 or 2 dominoes per turn and shows each one as its intent.
@@ -1434,9 +1488,11 @@ func play_domino(m: Dictionary) -> void:
 	stats.max_cost = maxi(stats.max_cost, ck.cost)
 	played_this_turn = true
 	ui.swing("p")
+	ui.camera_event("play")
 	# the played domino stays on the board: it does not go to the discard pile
 	var d = hand[m.i]
 	hand.remove_at(m.i)
+	say("p", "Player plays %s (%d|%d) for %d energy (%d left)." % [d.display_name(), m.a, m.b, ck.cost, energy])
 	Library.use(d.data.title, history.turn - d.hand_turn)       # the library: how long it waited in your hand
 	var played := history.add("domino_played", {"a": m.a, "b": m.b, "cost": ck.cost,
 			"attack": d.data.has_attack()})
@@ -1488,6 +1544,7 @@ func end_turn() -> void:
 	busy = 1
 	_discard_ephemeral()
 	emit("turn_ended", "on_turn_end", {"hand_empty": hand.is_empty()})
+	say("p", "Player ends the turn with %d energy unused." % energy)
 	stats.wasted += energy
 	energy = 0
 	_cache.clear()
@@ -1497,6 +1554,7 @@ func end_turn() -> void:
 		ui.flash()
 		lives -= 1
 		stats.lost += 1
+		say("p", "Player played no domino and loses a life (%d left)." % lives)
 		ui.refresh()
 		await ui.pause(1.1)
 		var skipped_dead := _death_reason()
@@ -1517,11 +1575,14 @@ func end_turn() -> void:
 	await ui.pause(0.45)
 	_new_turn_state()
 	ui.refresh()
+	var drawn := 0
 	for i in draws_per_turn():
 		if draw_one():
+			drawn += 1
 			announce_new_card()
 		ui.refresh()
 		await ui.pause(0.38)
+	say("p", "Player draws %d domino%s." % [drawn, "" if drawn == 1 else "es"])
 	ui.fresh(-1)
 	busy = 0
 	snapshot_turn()
@@ -1543,16 +1604,19 @@ func _enemy_act(it: Dictionary) -> void:
 		"discH":
 			if discard_random_from_hand():
 				ui.float_text("p", "Domino discarded")
+				say("c", "%s makes Player discard a domino at random." % foe.title)
 		"mill":
 			if stack.size() > 0:
 				discard.append(stack.pop_back())
 			stack.append(garbage())
 			ui.float_text("p", "Garbage on your stack")
+			say("c", "%s puts Garbage on Player's stack." % foe.title)
 		"junk":
 			for i in 3:
 				stack.append(garbage())
 			rshuffle(stack)
 			ui.float_text("p", "3 Garbage shuffled in")
+			say("c", "%s shuffles 3 Garbage into Player's stack." % foe.title)
 
 
 ## Start-of-turn bookkeeping, in a normal function for the same reason.
@@ -1570,6 +1634,9 @@ func _new_turn_state() -> void:
 		ui.float_text("p", "Excess shield lost")
 	new_intent()
 	_cache.clear()
+	say("", "Turn %d begins. Player has %d energy." % [history.turn, energy])
+	_say_plan()
+	ui.camera_event("turn")
 
 
 ## At the start of a battle or a turn, if nothing in hand can be played you lose a life and the turn passes.
@@ -1589,6 +1656,7 @@ func stuck_check() -> void:
 ## this function hit a Godot 4.1 to 4.4 compiler bug that corrupted battle_no after the await.
 func battle_won() -> void:
 	busy = 3
+	say("p", "Victory! %s is defeated." % foe.title)
 	_strip_temporary_dominoes()
 	ui.refresh()
 	await ui.pause(1.0)      # a second for the last animations before the victory screen
@@ -1675,6 +1743,7 @@ func _start_next_battle() -> void:
 
 
 func finish(r: String) -> void:
+	say("", "The run ends: %s" % r)
 	reason = r
 	ended = true
 	busy = 0

@@ -94,6 +94,16 @@ func card_discarded(card) -> void:
 	discarded.append(card)
 
 
+## A line was added to the battle log (the real UI shows it at the top of the screen for a moment).
+func log_added(_entry: Dictionary) -> void:
+	pass
+
+
+## The game says when the camera could centre again: kind is "play" (a domino is being played) or "turn" (a turn starts).
+func camera_event(_kind: String) -> void:
+	pass
+
+
 func note_play() -> void:
 	pass
 

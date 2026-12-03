@@ -160,29 +160,29 @@ func _tests() -> void:
 	var orig = dom("Slash", 3, 4)
 	orig.ang = 180
 	var cp2 = orig.copy()
-	expect(cp2.a == 3 and cp2.b == 4 and cp2.ang == 0 and cp2.data == orig.data and cp2 != orig, "a Domino copy keeps kind and pips but starts unturned")
+	expect(cp2.a == 3 and cp2.b == 4 and cp2.ang == 180 and cp2.data == orig.data and cp2 != orig, "a Domino copy keeps kind, pips and turn (it is used to restore a battle)")
 
 	# ---------- board rules ----------
 	var g := Game.new()
 	expect(g.check(mk(5, 5, 0, 1, 1)).why == "Connect to your character", "must connect to own character")
-	expect(g.check(mk(14, 8, 0, 1, 1)).why == "Space taken", "cannot overlap a character")
-	var r := g.check(mk(12, 8, 0, 3, 6))
+	expect(g.check(mk(10, 5, 0, 1, 1)).why == "Space taken", "cannot overlap a character")
+	var r := g.check(mk(8, 5, 0, 3, 6))
 	expect(r.ok and r.cost == 9, "3|6 touching only the character costs 9")
 	g.hand = [dom("Slash", 3, 6)]
-	var m := mk(12, 8, 0, 3, 6)
+	var m := mk(8, 5, 0, 3, 6)
 	m.i = 0
 	await g.play_domino(m)
 	expect(g.energy == 1 and g.hand.size() == 0 and g.placed.size() == 1, "energy 10 -> 1, domino leaves hand and stays on the board")
 	expect(g.discard.size() == 0, "a played domino does not go to the discard pile")
-	expect(g.check(mk(12, 8, 0, 1, 1)).why == "Space taken", "cannot overlap a domino")
-	expect(g.check(mk(11, 7, 1, 5, 2)).why == "Pips must match", "touching pips must match")
-	expect(g.check(mk(12, 9, 0, 3, 6)).why == "Touches same domino twice", "touch the same domino only once")
+	expect(g.check(mk(8, 5, 0, 1, 1)).why == "Space taken", "cannot overlap a domino")
+	expect(g.check(mk(7, 4, 1, 5, 2)).why == "Pips must match", "touching pips must match")
+	expect(g.check(mk(8, 6, 0, 3, 6)).why == "Touches same domino twice", "touch the same domino only once")
 	g.energy = 5
-	r = g.check(mk(11, 8, 1, 3, 2))
+	r = g.check(mk(7, 5, 1, 3, 2))
 	expect(r.ok and r.cost == 2, "touching half is free, other half costs its pips")
 	g.energy = 1
-	expect(g.check(mk(11, 8, 1, 3, 2)).why == "Needs 2 energy", "not enough energy")
-	expect(g.check(mk(11, 8, 1, 3, 2), true).ok, "free flag ignores energy")
+	expect(g.check(mk(7, 5, 1, 3, 2)).why == "Needs 2 energy", "not enough energy")
+	expect(g.check(mk(7, 5, 1, 3, 2), true).ok, "free flag ignores energy")
 
 	# ---------- the original effects ----------
 	g = fresh(); r = await run(g, "Slash", 3, 4);       expect(r.dealt == 9, "Slash 3|4 deals 9")

@@ -17,12 +17,13 @@ const Library = preload("res://scripts/library.gd")
 
 const VIEW := Vector2(960, 540)
 ## The board is drawn in its own coordinates (tiles 32 x 16) and this node is scaled by ZOOM, so every tile is 64 x 32 on
-## screen. The board is moved by `position`: BOARD_CENTRE is where the middle of the board sits and BOARD_TOP the screen y
-## of its top vertex. Dragging an empty part of the screen moves it up to PAN_LIMIT pixels (screen) away.
+## screen. The board is moved by `position`: BOARD_CENTRE is where the middle of the board sits. The board is bigger than the
+## screen, so it can be dragged (an empty part of the screen) up to PAN_LIMIT pixels away. recentre() brings it back: a
+## double click, the round button, or (Settings.camera_recentre) when a domino is played or a turn starts.
 const ZOOM := 2.0
-const BOARD_CENTRE := Vector2(430.0, 36.0)
-const PAN_LIMIT := Vector2(140.0, 80.0)
-const ORIGIN := Vector2(192.0, 0.0)   # top vertex of the board diamond, in board coordinates (12 tiles * 16 = 192)
+const BOARD_CENTRE := Vector2(450.0, 212.0)      # where the middle of the board is on the screen
+const PAN_LIMIT := Vector2(260.0, 200.0)
+const ORIGIN := Vector2(256.0, 0.0)   # top vertex of the board diamond, in board coordinates (16 tiles * 16 = 256)
 const HW := 16.0                   # half tile width  (tile is 32x16)
 const HH := 8.0                    # half tile height
 const THICK := 5.0                 # thickness of the domino being placed
@@ -51,6 +52,7 @@ var swing_fx = null        # {who, t0}
 var last_full := -100000
 var pan := Vector2.ZERO          # how far the board was dragged from its place (screen px)
 var panning = null               # {start, pan0} while an empty part of the screen is dragged
+var recentre_tween = null
 
 
 func _ready() -> void:
@@ -76,6 +78,7 @@ func _ready() -> void:
 	hud.new_game_pressed.connect(_on_new_game)
 	hud.restart_battle_pressed.connect(_on_restart_battle)
 	hud.rewind_turn_pressed.connect(_on_rewind_turn)
+	hud.recentre_pressed.connect(recentre)
 	hud.domino_tapped.connect(_on_domino_tapped)
 	hud.domino_drag_started.connect(_on_drag_started)
 	hud.domino_drag_moved.connect(_on_drag_moved)
@@ -91,7 +94,35 @@ func _ready() -> void:
 
 ## Put the board at its place plus whatever it was dragged.
 func _place_board() -> void:
-	position = Vector2(BOARD_CENTRE.x - ORIGIN.x * ZOOM, BOARD_CENTRE.y - ORIGIN.y * ZOOM) + pan
+	var middle := Vector2(ORIGIN.x, ORIGIN.y + Game.N * HH)       # the middle of the board, in board coordinates
+	position = BOARD_CENTRE - middle * ZOOM + pan
+
+
+## Move the board back to its place (smoothly, unless animation speed is instant or animate is false).
+func recentre(animate: bool = true) -> void:
+	panning = null
+	if recentre_tween != null:
+		recentre_tween.kill()
+		recentre_tween = null
+	if pan == Vector2.ZERO:
+		return
+	if not animate or Settings.speed_scale() == 0.0:
+		pan = Vector2.ZERO
+		_place_board()
+		return
+	recentre_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	recentre_tween.tween_method(func(v: Vector2): pan = v; _place_board(), pan, Vector2.ZERO, 0.3 * Settings.speed_scale())
+
+
+## The game says a domino is being played (kind "play") or a turn starts (kind "turn").
+func camera_event(kind: String) -> void:
+	if Settings.camera_recentre == kind:
+		recentre()
+
+
+## A line of the battle log: it shows at the top of the screen for a moment.
+func log_added(entry: Dictionary) -> void:
+	hud.show_action(entry.text)
 
 
 func _tex(path: String) -> Texture2D:
@@ -420,6 +451,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if game.ended or game.busy != 0:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and event.double_click:
+			recentre()                  # a double click brings the board back
+			return
 		if event.pressed:
 			var nothing_selected: bool = sel < 0 and drag == null and pending == null
 			_press(event.position)
@@ -430,6 +464,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_release()
 	elif event is InputEventMouseMotion:
 		if panning != null:
+			if recentre_tween != null:
+				recentre_tween.kill()
+				recentre_tween = null
 			pan = (panning.pan0 + event.position - panning.start).clamp(-PAN_LIMIT, PAN_LIMIT)
 			_place_board()
 		_motion(event.position)
@@ -496,12 +533,13 @@ func _process(_delta: float) -> void:
 		var c := _char_center(who)
 		anchors[who] = Vector2(c.x, c.y - _char_height(who) - 6)
 	hud.place_tags(to_global(anchors.c), to_global(anchors.p))
+	hud.set_recentre_visible(pan.length() > 8.0)
 	queue_redraw()
 
 
 func _char_center(who: String) -> Vector2:
 	var o: Vector2 = Game.CH[who]
-	return _P(o.x + 1.5, o.y + 1.5)
+	return _P(o.x + Game.CHAR_SIZE / 2.0, o.y + Game.CHAR_SIZE / 2.0)
 
 
 func _char_height(who: String) -> float:
@@ -526,7 +564,8 @@ func _draw() -> void:
 
 	for who in Game.CH:
 		var o: Vector2 = Game.CH[who]
-		var fp := PackedVector2Array([_P(o.x, o.y), _P(o.x + 3, o.y), _P(o.x + 3, o.y + 3), _P(o.x, o.y + 3)])
+		var cs := float(Game.CHAR_SIZE)
+		var fp := PackedVector2Array([_P(o.x, o.y), _P(o.x + cs, o.y), _P(o.x + cs, o.y + cs), _P(o.x, o.y + cs)])
 		draw_colored_polygon(fp, Color(0, 0, 0, 0.1))
 		draw_polyline(PackedVector2Array([fp[0], fp[1], fp[2], fp[3], fp[0]]), Color.BLACK, 1.0)
 
@@ -618,8 +657,9 @@ func _poly(pts: Array, fill: Color) -> void:
 func _draw_char(who: String) -> void:
 	var o: Vector2 = Game.CH[who]
 	var other: Vector2 = Game.CH["c" if who == "p" else "p"]
-	var center := _P(o.x + 1.5, o.y + 1.5)
-	var to := (_P(other.x + 1.5, other.y + 1.5) - center).normalized()
+	var half := Game.CHAR_SIZE / 2.0
+	var center := _P(o.x + half, o.y + half)
+	var to := (_P(other.x + half, other.y + half) - center).normalized()
 	# characters fade while a domino is being played so they do not hide the board
 	var alpha := 0.2 if (sel >= 0 or pending != null or drag != null) else 1.0
 	var off := Vector2.ZERO
@@ -657,7 +697,7 @@ func _label_box(center: Vector2, txt: String, ok: bool) -> void:
 func _rect(it: Dictionary) -> Array:
 	if it.has("ch"):
 		var o: Vector2 = Game.CH[it.ch]
-		return [o.x, o.x + 3, o.y, o.y + 3]
+		return [o.x, o.x + Game.CHAR_SIZE, o.y, o.y + Game.CHAR_SIZE]
 	var d := Game.dims(it.rot)
 	return [it.x, it.x + d.x, it.y, it.y + d.y]
 

@@ -9,9 +9,10 @@ const PipSpec = preload("res://scripts/pip_spec.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Combatant = preload("res://scripts/combatant.gd")
+const BattleLog = preload("res://scripts/battle_log.gd")
 
 static var path := "user://save.dat"
-const VERSION := 1
+const VERSION := 2      # 2: the board is 16 x 16 with 2 x 2 characters (a version 1 save does not fit it), and the battle log is saved
 
 
 static func exists() -> bool:
@@ -62,6 +63,7 @@ static func write(g) -> bool:
 		"relics": g.relics.map(func(r): return _relic(r)),
 		"stored_relics": g.stored_relics.map(func(r): return _relic(r)),
 		"battle_snap": g.battle_snap,
+		"battle_log": g.battle_log.duplicate(true),
 		"snap": {
 			"deck": deck, "hand": piles.hand, "stack": piles.stack, "discard": piles.discard,
 			"occ": t.occ, "placed": t.placed, "pl": t.pl, "foe": t.foe, "energy": t.energy, "lives": t.lives,
@@ -208,7 +210,7 @@ static func _parse(g, data) -> Dictionary:
 	var stats: Dictionary = g.new_stats()      # an older save may lack counters that were added later
 	stats.merge(s.stats.duplicate(true), true)
 	return {"data": data, "snap": s, "collection": collection, "deck": deck, "piles": piles, "weapon": weapon,
-			"lists": lists, "stats": stats}
+			"lists": lists, "stats": stats, "log": BattleLog.clean(data.get("battle_log", []))}
 
 
 ## Put a parsed save (see _parse) into g.
@@ -224,6 +226,7 @@ static func _apply(g, run: Dictionary) -> void:
 	g.collection = run.collection
 	g.weapon = run.weapon
 	g.stored_weapons = run.lists.stored_weapons
+	g.battle_log = run.log
 	g.relics = run.lists.relics
 	g.stored_relics = run.lists.stored_relics
 	g.battle_snap = data.battle_snap
@@ -235,8 +238,8 @@ static func _apply(g, run: Dictionary) -> void:
 	g.placed = s.placed.duplicate(true)
 	g.chars.clear()
 	for who in g.CH:
-		for i in 3:
-			for j in 3:
+		for i in g.CHAR_SIZE:
+			for j in g.CHAR_SIZE:
 				g.chars[g.CH[who] + Vector2(i, j)] = who
 	g.pl = g.fresh_player()
 	g.pl.set_state(s.pl)

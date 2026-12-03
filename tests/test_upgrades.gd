@@ -378,7 +378,7 @@ func test_ui() -> void:
 	expect(sw.visible and sw.grid.get_child_count() == 1 and g.gems == 12 and sw.leave_b.text == "Leave shop", "Back returns to the shop")
 	sw.buy_b.pressed.emit()
 	sw.select(1)
-	expect(sw.info.text.get_parsed_text().contains("level 2/"), "the picked domino's card shows it as it would be after the upgrade")
+	expect(sw.info.title.text.ends_with("+"), "the picked domino's card shows it as it would be after the upgrade (its name has the + of level 2)")
 	sw.buy_b.pressed.emit()
 	expect(g.gems == 7 and g.collection[1].level() == 2 and sw.buy_b.text == "Sold", "picking a domino upgrades it and the upgrade shows Sold")
 	expect(sw._note_l.visible and sw._note_l.text.contains("Parry"), "the shop tells you what was upgraded")
