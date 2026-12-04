@@ -673,10 +673,11 @@ func _tests() -> void:
 	expect(g.foe.intent == turn5, "the enemy plan of a turn does not depend on what random numbers were used before")
 	var counter_relic = Relics.by_id("spiked_buckler")
 	g.relics.append(counter_relic)
-	counter_relic.counter = 2
 	g.weapon = Relics.by_id("short_sword")
 	g.weapon.level = 1
 	g.start_battle()
+	counter_relic.counter = 2             # (an up counter that resets every turn is 0 when a battle starts)
+	g.battle_snap = g.capture_battle_state()
 
 	expect(not g.hand.is_empty(), "Restart battle test starts with a hand")
 	var saved_hand_pips := []
@@ -1059,27 +1060,36 @@ func _tests() -> void:
 		if not Icons.exists(Elements.icon(p)):
 			missing.append(Elements.icon(p))
 	expect(missing.is_empty(), "every effect, intent, status and element has an icon %s" % [missing])
-	expect(Icons.texture("dmg").get_width() == Icons.SIZE, "built-in icons are SIZE pixels wide")
+	# Your own art may exist for every real icon and artifact, so these checks use made-up names and only ever write and
+	# delete their own temporary files.
 	var dir := ProjectSettings.globalize_path(Icons.DIR)
 	var relic_dir := ProjectSettings.globalize_path(Icons.RELIC_DIR)
 	DirAccess.make_dir_recursive_absolute(dir)
 	DirAccess.make_dir_recursive_absolute(relic_dir)
-	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var fake_icon := "zz_test_icon"
+	var in_relics = Relics.by_id("bandage_roll")
+	in_relics.title = "Zz Test In Relics"
+	var in_icons = Relics.by_id("war_drum")
+	in_icons.title = "Zz Test In Icons"
+	var bare = Relics.by_id("tile_armor")
+	bare.title = "Zz Test Bare"
+	expect(Icons.texture(fake_icon).get_width() == Icons.SIZE and Icons.texture("dmg").get_width() >= 8, "an icon with no PNG is drawn SIZE pixels wide")
+	var img := Image.create(20, 20, false, Image.FORMAT_RGBA8)
 	img.fill(Color.RED)
-	img.save_png(dir + "heal.png")
-	img.save_png(relic_dir + "tile_armor.png")
-	img.save_png(dir + "war_drum.png")          # an artifact PNG in the old place is still found
+	img.save_png(dir + fake_icon + ".png")
+	img.save_png(relic_dir + "zz_test_in_relics.png")
+	img.save_png(dir + "zz_test_in_icons.png")          # an artifact PNG in the old place is still found
 	Icons.clear_cache()
-	expect(Icons.texture("heal").get_width() == 16 and Icons.texture("heal", Color.BLUE).get_width() == 16, "img/icons/heal.png replaces the built-in icon")
-	expect(Icons.relic_texture(Relics.by_id("tile_armor")).get_width() == 16, "an artifact's PNG is found in img/relics by its name")
-	expect(Icons.relic_texture(Relics.by_id("war_drum")).get_width() == 16, "an artifact's PNG in img/icons still works")
-	expect(Icons.relic_texture(Relics.by_id("bandage_roll")).get_width() == Icons.RELIC_SIZE, "without a file a RELIC_SIZE gem is drawn")
-	expect(Icons.SIZE == 16 and Icons.RELIC_SIZE == 32 and Icons.texture("first").get_width() == Icons.SIZE, "helper icons are 16 wide, artifact icons 32, and there is a first icon")
-	DirAccess.remove_absolute(dir + "heal.png")
-	DirAccess.remove_absolute(dir + "war_drum.png")
-	DirAccess.remove_absolute(relic_dir + "tile_armor.png")
+	expect(Icons.texture(fake_icon).get_width() == 20 and Icons.texture(fake_icon, Color.BLUE).get_width() == 20, "img/icons/<name>.png replaces the built-in icon")
+	expect(Icons.relic_texture(in_relics).get_width() == 20, "an artifact's PNG is found in img/relics by its name")
+	expect(Icons.relic_texture(in_icons).get_width() == 20, "an artifact's PNG in img/icons still works")
+	expect(Icons.relic_texture(bare).get_width() == Icons.RELIC_SIZE, "without a file a RELIC_SIZE gem is drawn")
+	expect(Icons.SIZE == 16 and Icons.RELIC_SIZE == 32 and Icons.exists("first"), "helper icons are 16 wide, artifact icons 32, and there is a first icon")
+	DirAccess.remove_absolute(dir + fake_icon + ".png")
+	DirAccess.remove_absolute(dir + "zz_test_in_icons.png")
+	DirAccess.remove_absolute(relic_dir + "zz_test_in_relics.png")
 	Icons.clear_cache()
-	expect(Icons.texture("heal").get_width() == Icons.SIZE, "without the file the built-in icon comes back")
+	expect(Icons.texture(fake_icon).get_width() == Icons.SIZE, "without the file the built-in icon comes back")
 	var rt := RichTextLabel.new()
 	rt.bbcode_enabled = true
 	DominoText.append_rich(rt, "Gain 2 :fury: and :nonsense: now")

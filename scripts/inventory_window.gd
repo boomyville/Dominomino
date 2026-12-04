@@ -12,6 +12,7 @@ const DominoText = preload("res://scripts/domino_text.gd")
 @onready var close_b: Button = %Close
 
 var _game = null
+var read_only := false             # during a battle: look, but do not change what is equipped
 
 
 func _ready() -> void:
@@ -19,8 +20,9 @@ func _ready() -> void:
 	close_b.pressed.connect(close)
 
 
-func open(game) -> void:
+func open(game, view_only: bool = false) -> void:
 	_game = game
+	read_only = view_only
 	_rebuild()
 	visible = true
 
@@ -82,6 +84,9 @@ func _row(r, mode: String) -> void:
 	rt.custom_minimum_size = Vector2(380, 0)
 	DominoText.fill_relic_line(rt, r)
 	h.add_child(rt)
+	if read_only:
+		rows.add_child(h)
+		return
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(96, 30)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER

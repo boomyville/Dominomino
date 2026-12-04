@@ -51,6 +51,7 @@ func _initialize() -> void:
 	SaveGame.delete()
 	test_lines()
 	await test_window()
+	await test_debug_end()
 	test_save()
 	test_clean()
 	SaveGame.delete()
@@ -128,6 +129,15 @@ func test_window() -> void:
 	win.close_b.pressed.emit()
 	expect(not win.visible and closed[0], "Close closes it")
 	win.queue_free()
+
+
+func test_debug_end() -> void:
+	var g := Game.new()
+	g.ui = RecUI.new()
+	g.new_game(-1, false)
+	g.start_battle()
+	await g.debug_end_battle()
+	expect(g.battle_no == 2 and has_line(g, "Debug: the battle is ended.") and has_line(g, "Victory! Gruff Hare is defeated."), "the debug End battle wins the battle right away (the next one starts)")
 
 
 func test_save() -> void:

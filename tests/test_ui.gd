@@ -144,7 +144,60 @@ func _initialize() -> void:
 	g.add_relic(Relics.by_id("war_drum"))
 	g.add_relic(Relics.by_id("tile_armor"))
 	main._refresh_ui()
-	expect(hud.relic_bar.get_child_count() == 4 and hud.relic_bar.get_child(0).tooltip_text.begins_with("Short Sword") and hud.relic_bar.get_child(2).tooltip_text.begins_with("War Drum"), "relic bar: weapon first, then the artifacts, with tooltips")
+	hud.inventory_b.pressed.emit()
+	var buttons := 0
+	var inv_text := ""
+	for row in hud.inventory_window.rows.get_children():
+		for c in row.get_children():
+			if c is Button:
+				buttons += 1
+			if c is RichTextLabel:
+				inv_text += c.get_parsed_text()
+	expect(hud.inventory_window.visible and hud.inventory_window.read_only and buttons == 0, "the Inventory button shows your equipment, and in a battle you cannot change it")
+	expect(inv_text.contains("Short Sword") and inv_text.contains("War Drum") and inv_text.contains("Tile Armor"), "the weapon and the artifacts are listed")
+	hud.inventory_window.close()
+	hud.open_inventory(g)
+	expect(not hud.inventory_window.read_only, "between battles the inventory can be changed")
+	hud.inventory_window.close()
+	expect(hud.get_node_or_null("%RelicBar") == null and hud.inventory_b.icon_name == "inventory", "the artifact icons are gone from the battle screen, the round button is there")
+	expect(hud.recentre_b.get_parent() == hud.settings_b.get_parent(), "the recentre button is in the row of the round buttons")
+	# the dominoes of the hand are as big as on the board (2), smaller only when the hand is too long for the screen
+	expect(hud.hand_zoom(5) == 2.0 and hud.hand_zoom(7) == 2.0, "the hand is drawn at the zoom of the board")
+	expect(hud.hand_zoom(11) < 2.0 and hud.hand_zoom(11) > 1.0 and hud.hand_zoom(40) == 1.0, "a long hand shrinks to fit the screen")
+	main._refresh_ui()
+	var zoom_ok := true
+	for v in hud.views:
+		zoom_ok = zoom_ok and v.zoom == hud.hand_zoom(hud.views.size()) and v.custom_minimum_size.x == 48.0 * v.zoom + 8.0
+	expect(zoom_ok and not hud.views.is_empty(), "every tile of the hand has that zoom and is as wide as its domino")
+	# right click with nothing dragged cancels the selection, the middle button drags the board
+	var rc := InputEventMouseButton.new()
+	rc.button_index = MOUSE_BUTTON_RIGHT
+	rc.pressed = true
+	rc.position = Vector2(400, 200)
+	main.sel = 0
+	main._unhandled_input(rc)
+	expect(main.sel == -1 and main.pending == null, "a right click cancels the selection")
+	main.sel = 0
+	main.drag = {"index": 0}
+	main._unhandled_input(rc)
+	expect(main.sel == 0, "but not while a domino is being dragged (it turns it)")
+	main.drag = null
+	main.sel = 0
+	var mid := InputEventMouseButton.new()
+	mid.button_index = MOUSE_BUTTON_MIDDLE
+	mid.pressed = true
+	mid.position = Vector2(300, 300)
+	main._unhandled_input(mid)
+	var mm := InputEventMouseMotion.new()
+	mm.position = Vector2(330, 310)
+	main._unhandled_input(mm)
+	expect(main.panning != null and main.pan == Vector2(30, 10), "the middle button drags the board even with a domino selected")
+	mid.pressed = false
+	main._unhandled_input(mid)
+	expect(main.panning == null, "and letting go ends it")
+	main.pan = Vector2.ZERO
+	main._place_board()
+	main.sel = -1
 	var got := [-5]
 	hud.pick_window.chosen.connect(func(i): got[0] = i)
 	hud.pick_window.ask(g, "Choose a relic", "x", Relics.roll([], 3), "Skip")

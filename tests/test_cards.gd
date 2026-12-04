@@ -98,6 +98,9 @@ func test_fixed_height(g: Game) -> void:
 		heights[info.card.get_combined_minimum_size().y] = true
 	expect(heights.size() == 1, "the card is the same height for every domino, upgraded or not (%s)" % str(heights.keys()))
 	expect(info.flat.custom_minimum_size == Vector2(56, 30) * info.flat.zoom, "the picture has no empty room above it")
+	expect(not info.text.fit_content and info.text.custom_minimum_size.x == info.CARD_WIDTH and info.CARD_WIDTH <= 200, "the text box is small and does not stretch with its text")
+	var line_h: float = info.text.get_theme_font("normal_font").get_height(info.text.get_theme_font_size("normal_font_size")) + info.text.get_theme_constant("line_separation")
+	expect(abs(info.text.custom_minimum_size.y - (info.TEXT_LINES * line_h + 4.0)) < 0.5 and info.TEXT_LINES == 5, "it has room for 5 lines of text")
 	info.queue_free()
 
 

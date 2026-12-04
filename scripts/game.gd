@@ -1654,6 +1654,15 @@ func stuck_check() -> void:
 ## Heal fully, clear every status, offer 3 dominoes (take one or skip), then start the next battle.
 ## The work after the wait is kept in normal (non-coroutine) helpers on purpose: a longer version of
 ## this function hit a Godot 4.1 to 4.4 compiler bug that corrupted battle_no after the await.
+## Debug (Settings): win the battle right now.
+func debug_end_battle() -> void:
+	if ended or busy != 0 or foe.hp <= 0:
+		return
+	say("", "Debug: the battle is ended.")
+	foe.hp = 0
+	await battle_won()
+
+
 func battle_won() -> void:
 	busy = 3
 	say("p", "Victory! %s is defeated." % foe.title)

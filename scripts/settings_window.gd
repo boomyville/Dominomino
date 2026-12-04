@@ -6,6 +6,7 @@ signal closed
 signal log_pressed
 signal reset_pressed
 signal menu_pressed
+signal end_battle_pressed
 
 const Settings = preload("res://scripts/settings.gd")
 
@@ -26,6 +27,7 @@ var run_row: HBoxContainer          # Battle log, Reset game and Menu: only whil
 var log_b: Button
 var reset_b: Button
 var menu_b: Button
+var end_b: Button              # debug
 
 
 func _ready() -> void:
@@ -100,6 +102,7 @@ func _build_run_row() -> void:
 	log_b = _run_button("Battle log", log_pressed)
 	reset_b = _run_button("Reset game", reset_pressed)
 	menu_b = _run_button("Menu", menu_pressed)
+	end_b = _run_button("End battle (debug)", end_battle_pressed)
 	var box := list.get_parent()
 	box.add_child(run_row)
 	box.move_child(run_row, close_b.get_index())

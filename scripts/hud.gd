@@ -19,6 +19,7 @@ signal title_load_game_pressed
 signal quit_pressed
 signal menu_pressed
 signal recentre_pressed
+signal end_battle_pressed
 signal restart_battle_pressed
 signal rewind_turn_pressed
 signal domino_tapped(view)
@@ -53,6 +54,7 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var stack_b = %StackButton
 @onready var discard_b = %DiscardButton
 @onready var recentre_b = %RecentreButton
+@onready var inventory_b = %InventoryButton
 @onready var log_window = %BattleLogWindow
 @onready var title_screen = %TitleScreen
 @onready var library_window = %LibraryWindow
@@ -72,7 +74,6 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var hand_box: HBoxContainer = %Hand
 @onready var enemy_tag = %EnemyTag
 @onready var player_tag = %PlayerTag
-@onready var relic_bar: HFlowContainer = %RelicBar
 @onready var floats: Control = %Floats
 @onready var toast_l: Label = %Toast
 @onready var pick_window = %PickWindow
@@ -93,7 +94,6 @@ var _hint := ""                   # what the hint line says when no action is sh
 var flash_t0 := -100000
 var _game = null
 var _pending := false
-var _relic_ids := []
 var _last_st := {}
 var _entering: Array = []            # [{d, from}] dominoes that just went into the hand, waiting for refresh()
 var _anim_locked := {}               # Domino -> true while its flying copy is arriving (its slot is locked)
@@ -110,6 +110,10 @@ func _ready() -> void:
 	stack_b.pressed.connect(func(): open_stack(_game, true))
 	discard_b.pressed.connect(func(): open_discard(_game))
 	recentre_b.pressed.connect(func(): recentre_pressed.emit())
+	inventory_b.pressed.connect(func(): open_inventory(_game, true))
+	settings_window.end_battle_pressed.connect(func():
+		settings_window.close()
+		end_battle_pressed.emit())
 	settings_window.log_pressed.connect(open_battle_log)
 	settings_window.reset_pressed.connect(func():
 		settings_window.close()
@@ -178,7 +182,6 @@ func refresh(game, st: Dictionary) -> void:
 	actions.visible = st.pending
 	end_b.disabled = game.busy != 0 or game.ended or st.pending
 	_sync_tray(game, st)
-	_sync_relics(game)
 	update_tags(game, st)
 
 
@@ -204,6 +207,18 @@ func _unhover_view(v) -> void:
 			_sync_info(_game, _last_st)
 
 
+## How big the dominoes of the hand are drawn: as big as on the board (2), smaller when the hand is so long that they
+## would not fit in the width of the screen.
+func hand_zoom(count: int) -> float:
+	var avail := get_viewport_rect().size.x - 48.0
+	return clampf((avail / maxf(count, 1.0) - 8.0) / 48.0, 1.0, 2.0)
+
+
+## The centre of a hand tile's domino, on the screen.
+func _tile_center(v) -> Vector2:
+	return v.global_position + Vector2(v.size.x / 2.0, 24.0 * v.zoom + 4.0)
+
+
 func _sync_tray(game, st: Dictionary) -> void:
 	while views.size() < game.hand.size():
 		var v = DominoViewScene.instantiate()
@@ -222,6 +237,9 @@ func _sync_tray(game, st: Dictionary) -> void:
 		hand_box.remove_child(gone)
 		gone.queue_free()
 	_start_entries(game)
+	var zoom := hand_zoom(game.hand.size())
+	for v in views:
+		v.zoom = zoom
 	for i in game.hand.size():
 		var locked: bool = _anim_locked.has(game.hand[i])
 		var can: bool = game.busy == 0 and not game.ended and not st.pending and not locked and game.can_play(i)
@@ -252,6 +270,7 @@ func _start_entries(game) -> void:
 
 func _launch_arrival(d, source: String, delay: float, scale: float) -> void:
 	var f = FlyingDomino.new()
+	f.zoom = hand_zoom(views.size())
 	f.setup(d, dot_tex)
 	fly_layer.add_child(f)
 	_anim_locked[d] = true
@@ -288,7 +307,7 @@ func _slot_center(d):
 	var v = view_for(d)
 	if v == null or not v.is_inside_tree():
 		return null
-	return v.global_position + Vector2(v.size.x / 2.0, 30.0)
+	return _tile_center(v)
 
 
 func _on_flyer_finished(_landed: bool, d) -> void:
@@ -313,7 +332,7 @@ func fling(d) -> void:
 		return
 	var from := _center_of(tray)
 	if v != null:
-		from = v.global_position + Vector2(v.size.x / 2.0, 30.0)
+		from = _tile_center(v)
 	var dir := 1.0 if from.x >= vp.x / 2.0 else -1.0
 	var to := Vector2(vp.x / 2.0 + dir * vp.x * 0.75, -140.0)
 	var f
@@ -324,6 +343,7 @@ func fling(d) -> void:
 		_anim_locked.erase(d)
 	else:
 		f = FlyingDomino.new()
+		f.zoom = hand_zoom(views.size())
 		f.setup(d, dot_tex)
 		fly_layer.add_child(f)
 	f.fling(from, to, FLIGHT_SEC * 1.1 * scale, 70.0, dir * TAU * 1.2)
@@ -338,51 +358,6 @@ func cancel_animations() -> void:
 	_entering.clear()
 	for v in views:
 		v.set_locked(false)
-
-
-## The relic icons in the top right corner (hover for the text, tap to see it).
-func _sync_relics(game) -> void:
-	var shown: Array = ([game.weapon] if game.weapon != null else []) + game.relics
-	var ids := []
-	for r in shown:
-		ids.append("%s:%d:%s" % [r.id, r.level, r.counter_text()])      # a new level or counter redraws the icon
-	if ids == _relic_ids:
-		return
-	_relic_ids = ids
-	for c in relic_bar.get_children():
-		relic_bar.remove_child(c)
-		c.queue_free()
-	for r in shown:
-		var icon := TextureRect.new()
-		icon.texture = Icons.relic_texture(r)
-		icon.custom_minimum_size = Vector2(Icons.RELIC_SIZE, Icons.RELIC_SIZE)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.mouse_filter = Control.MOUSE_FILTER_STOP
-		icon.tooltip_text = r.tooltip()
-		icon.gui_input.connect(_on_relic_input.bind(r))
-		if r.counter_text() != "":
-			icon.add_child(_counter_badge(r.counter_text()))     # the counter, in the corner of the icon
-		relic_bar.add_child(icon)
-
-
-## The small number in the bottom right corner of an artifact that has a counter.
-func _counter_badge(text: String) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.theme_type_variation = &"CounterText"
-	l.add_theme_color_override("font_outline_color", Color.WHITE)
-	l.add_theme_constant_override("outline_size", 4)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	return l
-
-
-func _on_relic_input(event: InputEvent, relic) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		toast(relic.tooltip().replace("\n", ": "))
 
 
 ## The HP / shield / status / intent boxes. While a domino is selected they fade to TAG_FADE so the
@@ -558,10 +533,11 @@ func open_discard(game) -> void:
 	_sync_modal()
 
 
-func open_inventory(game) -> void:
+## read_only: during a battle you can look at your equipment but not change it (the screen between battles can).
+func open_inventory(game, read_only: bool = false) -> void:
 	if game == null:
 		return
-	inventory_window.open(game)
+	inventory_window.open(game, read_only)
 	_sync_modal()
 
 

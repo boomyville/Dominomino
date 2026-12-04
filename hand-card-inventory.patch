@@ -1,0 +1,892 @@
+diff --git a/images/ui/inventory.png b/images/ui/inventory.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..dc7fde7b8e806ec49b08ba7cc1bba0811247dabb
+GIT binary patch
+literal 159
+zcmeAS@N?(olHy`uVBq!ia0vp^5+KaM1|%Pp+x`GjX`U{QAr*6y6C_w!7?d}1#qas~
+zO@5}n;vv^5acV_8$5q|LDn35DT^}PBki)6y+_AA`g@V)-24&R%sdX<_c0Y4G;<Uz_
+zgE7WV-a>u>^Q>nnUI!j<Dg`Oavb7Zo1g^G_`_+2)0z1R9NX!3goa`%sHZpj+`njxg
+HN@xNAb?h_z
+
+literal 0
+HcmV?d00001
+
+diff --git a/images/ui/inventory.png.import b/images/ui/inventory.png.import
+new file mode 100644
+index 0000000..a57af0f
+--- /dev/null
++++ b/images/ui/inventory.png.import
+@@ -0,0 +1,34 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://cejel4ent01e1"
++path="res://.godot/imported/inventory.png-b5e99027c7140b0b499ebabf5be777fa.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://images/ui/inventory.png"
++dest_files=["res://.godot/imported/inventory.png-b5e99027c7140b0b499ebabf5be777fa.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/lossy_quality=0.7
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++roughness/mode=0
++roughness/src_normal=""
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/scenes/choice_window.tscn b/scenes/choice_window.tscn
+index 0e13351..d7b8984 100644
+--- a/scenes/choice_window.tscn
++++ b/scenes/choice_window.tscn
+@@ -4,7 +4,7 @@
+ [ext_resource type="PackedScene" path="res://scenes/domino_info.tscn" id="2"]
+ 
+ [node name="PickWindow" type="PanelContainer"]
+-custom_minimum_size = Vector2(760, 0)
++custom_minimum_size = Vector2(700, 0)
+ layout_mode = 2
+ script = ExtResource("1")
+ 
+@@ -50,7 +50,7 @@ theme_override_constants/separation = 4
+ 
+ [node name="InfoScroll" type="ScrollContainer" parent="Margin/Box/Body"]
+ layout_mode = 2
+-custom_minimum_size = Vector2(290, 0)
++custom_minimum_size = Vector2(230, 0)
+ horizontal_scroll_mode = 0
+ 
+ [node name="Info" parent="Margin/Box/Body/InfoScroll" instance=ExtResource("2")]
+diff --git a/scenes/domino_info.tscn b/scenes/domino_info.tscn
+index ede70d6..405245d 100644
+--- a/scenes/domino_info.tscn
++++ b/scenes/domino_info.tscn
+@@ -34,13 +34,13 @@ mouse_filter = 2
+ [node name="Flat" parent="Card/Box/PicBox" instance=ExtResource("2")]
+ unique_name_in_owner = true
+ layout_mode = 2
+-zoom = 2.5
++zoom = 2.0
+ 
+ [node name="InfoText" type="RichTextLabel" parent="Card/Box"]
+ unique_name_in_owner = true
+ layout_mode = 2
+ mouse_filter = 2
+-custom_minimum_size = Vector2(250, 140)
++custom_minimum_size = Vector2(190, 90)
+ bbcode_enabled = true
+ fit_content = false
+ scroll_active = true
+diff --git a/scenes/hud.tscn b/scenes/hud.tscn
+index 160c740..f4f4ed7 100644
+--- a/scenes/hud.tscn
++++ b/scenes/hud.tscn
+@@ -102,15 +102,6 @@ mouse_filter = 2
+ theme_type_variation = &"CounterText"
+ horizontal_alignment = 2
+ 
+-[node name="RelicBar" type="HFlowContainer" parent="Layout/TopMargin/TopBar/Right"]
+-unique_name_in_owner = true
+-layout_mode = 2
+-mouse_filter = 2
+-custom_minimum_size = Vector2(232, 0)
+-theme_override_constants/h_separation = 2
+-theme_override_constants/v_separation = 2
+-alignment = 2
+-
+ [node name="Gap" type="Control" parent="Layout"]
+ layout_mode = 2
+ mouse_filter = 2
+@@ -175,6 +166,14 @@ layout_mode = 2
+ mouse_filter = 2
+ theme_override_constants/separation = 6
+ 
++[node name="RecentreButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
++unique_name_in_owner = true
++layout_mode = 2
++visible = false
++text = "Recentre the board"
++script = ExtResource("round")
++icon_name = "recentre"
++
+ [node name="RewindButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
+ unique_name_in_owner = true
+ layout_mode = 2
+@@ -204,6 +203,13 @@ text = "Discard"
+ script = ExtResource("round")
+ icon_name = "discard"
+ 
++[node name="InventoryButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
++unique_name_in_owner = true
++layout_mode = 2
++text = "Inventory"
++script = ExtResource("round")
++icon_name = "inventory"
++
+ [node name="SettingsButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
+ unique_name_in_owner = true
+ layout_mode = 2
+@@ -221,7 +227,7 @@ text = "End turn"
+ unique_name_in_owner = true
+ layout_mode = 2
+ mouse_filter = 2
+-custom_minimum_size = Vector2(0, 136)
++custom_minimum_size = Vector2(0, 156)
+ theme_override_styles/panel = SubResource("tray_style")
+ 
+ [node name="Hand" type="HBoxContainer" parent="Layout/Tray"]
+@@ -240,22 +246,6 @@ offset_top = 64.0
+ modulate = Color(1, 1, 1, 0.92)
+ visible = false
+ 
+-[node name="RecentreButton" type="Button" parent="."]
+-unique_name_in_owner = true
+-visible = false
+-layout_mode = 1
+-anchors_preset = 2
+-anchor_top = 1.0
+-anchor_bottom = 1.0
+-offset_left = 246.0
+-offset_top = -190.0
+-offset_right = 290.0
+-offset_bottom = -146.0
+-grow_vertical = 0
+-text = "Recentre the board"
+-script = ExtResource("round")
+-icon_name = "recentre"
+-
+ [node name="Tags" type="Control" parent="."]
+ layout_mode = 3
+ anchors_preset = 15
+diff --git a/scenes/shop_window.tscn b/scenes/shop_window.tscn
+index 8a04708..a209b09 100644
+--- a/scenes/shop_window.tscn
++++ b/scenes/shop_window.tscn
+@@ -4,7 +4,7 @@
+ [ext_resource type="PackedScene" path="res://scenes/domino_info.tscn" id="2"]
+ 
+ [node name="ShopWindow" type="PanelContainer"]
+-custom_minimum_size = Vector2(880, 0)
++custom_minimum_size = Vector2(800, 0)
+ layout_mode = 2
+ script = ExtResource("1")
+ 
+@@ -56,7 +56,7 @@ theme_override_constants/separation = 6
+ 
+ [node name="InfoScroll" type="ScrollContainer" parent="Margin/Box/Body/Side"]
+ layout_mode = 2
+-custom_minimum_size = Vector2(320, 330)
++custom_minimum_size = Vector2(230, 300)
+ size_flags_vertical = 3
+ horizontal_scroll_mode = 0
+ 
+diff --git a/scenes/stack_window.tscn b/scenes/stack_window.tscn
+index 75fee1b..d3c63a7 100644
+--- a/scenes/stack_window.tscn
++++ b/scenes/stack_window.tscn
+@@ -59,7 +59,7 @@ columns = 3
+ 
+ [node name="InfoScroll" type="ScrollContainer" parent="Margin/Box/Body"]
+ layout_mode = 2
+-custom_minimum_size = Vector2(290, 0)
++custom_minimum_size = Vector2(230, 0)
+ horizontal_scroll_mode = 0
+ 
+ [node name="Info" parent="Margin/Box/Body/InfoScroll" instance=ExtResource("2")]
+diff --git a/scripts/domino_info.gd b/scripts/domino_info.gd
+index 096755d..ced7669 100644
+--- a/scripts/domino_info.gd
++++ b/scripts/domino_info.gd
+@@ -30,8 +30,18 @@ var _game = null
+ const TYPE_BORDER := {"attack": Color(0.9, 0.3, 0.3), "skill": Color(0.35, 0.8, 0.4), "none": Color(0.6, 0.6, 0.66)}
+ 
+ 
++## The card is small and always the same size: TEXT_LINES lines of text, CARD_WIDTH wide. A domino that needs more than
++## that to say what it does is too complicated.
++const TEXT_LINES := 5
++const CARD_WIDTH := 190
++
++
+ func _ready() -> void:
+ 	DominoText.setup(text)
++	text.fit_content = false                 # (setup makes it as tall as its text: the card must not change size)
++	text.scroll_active = true
++	var line_h := text.get_theme_font("normal_font").get_height(text.get_theme_font_size("normal_font_size")) + text.get_theme_constant("line_separation")
++	text.custom_minimum_size = Vector2(CARD_WIDTH, TEXT_LINES * line_h + 4.0)
+ 	text.mouse_filter = Control.MOUSE_FILTER_PASS      # so the links can be hovered and clicked
+ 	text.meta_hover_started.connect(_link_hover)
+ 	text.meta_hover_ended.connect(_link_unhover)
+@@ -134,7 +144,7 @@ func _status_cards(ids: Array) -> void:
+ 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ 		var rt := RichTextLabel.new()
+ 		DominoText.setup(rt)
+-		rt.custom_minimum_size = Vector2(250, 0)
++		rt.custom_minimum_size = Vector2(CARD_WIDTH, 0)
+ 		DominoText.fill_status(rt, id)
+ 		card.add_child(rt)
+ 		cards.add_child(card)
+diff --git a/scripts/domino_view.gd b/scripts/domino_view.gd
+index 91664ab..ab63343 100644
+--- a/scripts/domino_view.gd
++++ b/scripts/domino_view.gd
+@@ -29,14 +29,26 @@ var chips: Array = []          # effect icons + numbers, from game.caps()
+ var locked := false            # a flying copy is on its way (or away): draw nothing, take no input
+ var hidden_in_drag := false    # draws nothing while it is being dragged, but still gets the mouse events
+ var dot_tex: Texture2D = null
++## How big the domino is drawn: 2 is the size of a domino on the board (the hud lowers it when the hand is long, see
++## hud.hand_zoom). The tile is as wide as the domino and as tall as its upright size plus two rows of icons.
++var zoom := 2.0:
++	set(v):
++		zoom = v
++		_fit()
++		queue_redraw()
+ 
+ var _pressing := false
+ var _dragging := false
+ var _press_pos := Vector2.ZERO
+ 
+ 
++## The tile: wide enough for the domino lying down, tall enough for it standing up (the icons stay in one place).
++func _fit() -> void:
++	custom_minimum_size = Vector2(48.0 * zoom + 8.0, 48.0 * zoom + 48.0)
++
++
+ func _ready() -> void:
+-	custom_minimum_size = Vector2(56, 106)   # room for two rows of caps under the domino
++	_fit()
+ 	mouse_filter = Control.MOUSE_FILTER_STOP
+ 	set_process(false)
+ 
+@@ -97,13 +109,13 @@ func _gui_input(event: InputEvent) -> void:
+ func _draw() -> void:
+ 	if domino == null or hidden_in_drag or locked:
+ 		return
+-	var c := Vector2(size.x / 2.0, 30.0)
+-	DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino))
++	var c := Vector2(size.x / 2.0, 24.0 * zoom + 4.0)
++	DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom)
+ 	if playable:
+ 		var blink := int(Time.get_ticks_msec() / 250.0) % 2 == 0
+-		var half := Vector2(28, 16) if posmod(int(domino.ang / 90.0), 2) == 0 else Vector2(16, 28)
++		var half := Vector2(24.0 * zoom + 4.0, 12.0 * zoom + 4.0) if posmod(int(domino.ang / 90.0), 2) == 0 else Vector2(12.0 * zoom + 4.0, 24.0 * zoom + 4.0)
+ 		draw_rect(Rect2(c - half, half * 2), Color.BLACK if blink else Color(0.5, 0.5, 0.5), false, 2.0)
+-	_draw_caps(Vector2(c.x, c.y + 36))
++	_draw_caps(Vector2(c.x, c.y + 24.0 * zoom + 6.0 + Icons.SIZE / 2.0))
+ 
+ 
+ ## The short text under the domino: number, then its icon ("6 sword"), a marker such as "first" on its own.
+diff --git a/scripts/flying_domino.gd b/scripts/flying_domino.gd
+index b0d0d6c..626c3fc 100644
+--- a/scripts/flying_domino.gd
++++ b/scripts/flying_domino.gd
+@@ -17,6 +17,7 @@ var b := 0
+ var ang := 0.0
+ var dot_tex: Texture2D = null
+ var look: Dictionary = {}
++var zoom := 2.0                # drawn this big (the zoom of the tile it lands in; set before it is added)
+ 
+ var _mode := ""
+ var _from_fn := Callable()
+@@ -33,8 +34,8 @@ var _center := Vector2.ZERO
+ 
+ 
+ func _ready() -> void:
+-	size = SIZE
+-	pivot_offset = SIZE / 2.0
++	size = SIZE * zoom
++	pivot_offset = size / 2.0
+ 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+ 	visible = false
+ 
+@@ -105,11 +106,11 @@ func _process(delta: float) -> void:
+ 		_center = _from.lerp(_to, e) + Vector2(0.0, -_arc * 4.0 * t * (1.0 - t))
+ 		rotation = _spin * e
+ 		scale = Vector2.ONE * lerpf(1.0, 0.8, t)
+-	position = _center - SIZE / 2.0
++	position = _center - size / 2.0
+ 	if t >= 1.0:
+ 		finished.emit(true)
+ 		queue_free()
+ 
+ 
+ func _draw() -> void:
+-	DominoArt.draw_flat(self, SIZE / 2.0, ang, a, b, false, dot_tex, look)
++	DominoArt.draw_flat(self, size / 2.0, ang, a, b, false, dot_tex, look, zoom)
+diff --git a/scripts/game.gd b/scripts/game.gd
+index 2f42f40..7276bbf 100644
+--- a/scripts/game.gd
++++ b/scripts/game.gd
+@@ -1654,6 +1654,15 @@ func stuck_check() -> void:
+ ## Heal fully, clear every status, offer 3 dominoes (take one or skip), then start the next battle.
+ ## The work after the wait is kept in normal (non-coroutine) helpers on purpose: a longer version of
+ ## this function hit a Godot 4.1 to 4.4 compiler bug that corrupted battle_no after the await.
++## Debug (Settings): win the battle right now.
++func debug_end_battle() -> void:
++	if ended or busy != 0 or foe.hp <= 0:
++		return
++	say("", "Debug: the battle is ended.")
++	foe.hp = 0
++	await battle_won()
++
++
+ func battle_won() -> void:
+ 	busy = 3
+ 	say("p", "Victory! %s is defeated." % foe.title)
+diff --git a/scripts/hud.gd b/scripts/hud.gd
+index fee2c39..308f03c 100644
+--- a/scripts/hud.gd
++++ b/scripts/hud.gd
+@@ -19,6 +19,7 @@ signal title_load_game_pressed
+ signal quit_pressed
+ signal menu_pressed
+ signal recentre_pressed
++signal end_battle_pressed
+ signal restart_battle_pressed
+ signal rewind_turn_pressed
+ signal domino_tapped(view)
+@@ -53,6 +54,7 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this
+ @onready var stack_b = %StackButton
+ @onready var discard_b = %DiscardButton
+ @onready var recentre_b = %RecentreButton
++@onready var inventory_b = %InventoryButton
+ @onready var log_window = %BattleLogWindow
+ @onready var title_screen = %TitleScreen
+ @onready var library_window = %LibraryWindow
+@@ -72,7 +74,6 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this
+ @onready var hand_box: HBoxContainer = %Hand
+ @onready var enemy_tag = %EnemyTag
+ @onready var player_tag = %PlayerTag
+-@onready var relic_bar: HFlowContainer = %RelicBar
+ @onready var floats: Control = %Floats
+ @onready var toast_l: Label = %Toast
+ @onready var pick_window = %PickWindow
+@@ -93,7 +94,6 @@ var _hint := ""                   # what the hint line says when no action is sh
+ var flash_t0 := -100000
+ var _game = null
+ var _pending := false
+-var _relic_ids := []
+ var _last_st := {}
+ var _entering: Array = []            # [{d, from}] dominoes that just went into the hand, waiting for refresh()
+ var _anim_locked := {}               # Domino -> true while its flying copy is arriving (its slot is locked)
+@@ -110,6 +110,10 @@ func _ready() -> void:
+ 	stack_b.pressed.connect(func(): open_stack(_game, true))
+ 	discard_b.pressed.connect(func(): open_discard(_game))
+ 	recentre_b.pressed.connect(func(): recentre_pressed.emit())
++	inventory_b.pressed.connect(func(): open_inventory(_game, true))
++	settings_window.end_battle_pressed.connect(func():
++		settings_window.close()
++		end_battle_pressed.emit())
+ 	settings_window.log_pressed.connect(open_battle_log)
+ 	settings_window.reset_pressed.connect(func():
+ 		settings_window.close()
+@@ -178,7 +182,6 @@ func refresh(game, st: Dictionary) -> void:
+ 	actions.visible = st.pending
+ 	end_b.disabled = game.busy != 0 or game.ended or st.pending
+ 	_sync_tray(game, st)
+-	_sync_relics(game)
+ 	update_tags(game, st)
+ 
+ 
+@@ -204,6 +207,18 @@ func _unhover_view(v) -> void:
+ 			_sync_info(_game, _last_st)
+ 
+ 
++## How big the dominoes of the hand are drawn: as big as on the board (2), smaller when the hand is so long that they
++## would not fit in the width of the screen.
++func hand_zoom(count: int) -> float:
++	var avail := get_viewport_rect().size.x - 48.0
++	return clampf((avail / maxf(count, 1.0) - 8.0) / 48.0, 1.0, 2.0)
++
++
++## The centre of a hand tile's domino, on the screen.
++func _tile_center(v) -> Vector2:
++	return v.global_position + Vector2(v.size.x / 2.0, 24.0 * v.zoom + 4.0)
++
++
+ func _sync_tray(game, st: Dictionary) -> void:
+ 	while views.size() < game.hand.size():
+ 		var v = DominoViewScene.instantiate()
+@@ -222,6 +237,9 @@ func _sync_tray(game, st: Dictionary) -> void:
+ 		hand_box.remove_child(gone)
+ 		gone.queue_free()
+ 	_start_entries(game)
++	var zoom := hand_zoom(game.hand.size())
++	for v in views:
++		v.zoom = zoom
+ 	for i in game.hand.size():
+ 		var locked: bool = _anim_locked.has(game.hand[i])
+ 		var can: bool = game.busy == 0 and not game.ended and not st.pending and not locked and game.can_play(i)
+@@ -252,6 +270,7 @@ func _start_entries(game) -> void:
+ 
+ func _launch_arrival(d, source: String, delay: float, scale: float) -> void:
+ 	var f = FlyingDomino.new()
++	f.zoom = hand_zoom(views.size())
+ 	f.setup(d, dot_tex)
+ 	fly_layer.add_child(f)
+ 	_anim_locked[d] = true
+@@ -288,7 +307,7 @@ func _slot_center(d):
+ 	var v = view_for(d)
+ 	if v == null or not v.is_inside_tree():
+ 		return null
+-	return v.global_position + Vector2(v.size.x / 2.0, 30.0)
++	return _tile_center(v)
+ 
+ 
+ func _on_flyer_finished(_landed: bool, d) -> void:
+@@ -313,7 +332,7 @@ func fling(d) -> void:
+ 		return
+ 	var from := _center_of(tray)
+ 	if v != null:
+-		from = v.global_position + Vector2(v.size.x / 2.0, 30.0)
++		from = _tile_center(v)
+ 	var dir := 1.0 if from.x >= vp.x / 2.0 else -1.0
+ 	var to := Vector2(vp.x / 2.0 + dir * vp.x * 0.75, -140.0)
+ 	var f
+@@ -324,6 +343,7 @@ func fling(d) -> void:
+ 		_anim_locked.erase(d)
+ 	else:
+ 		f = FlyingDomino.new()
++		f.zoom = hand_zoom(views.size())
+ 		f.setup(d, dot_tex)
+ 		fly_layer.add_child(f)
+ 	f.fling(from, to, FLIGHT_SEC * 1.1 * scale, 70.0, dir * TAU * 1.2)
+@@ -340,51 +360,6 @@ func cancel_animations() -> void:
+ 		v.set_locked(false)
+ 
+ 
+-## The relic icons in the top right corner (hover for the text, tap to see it).
+-func _sync_relics(game) -> void:
+-	var shown: Array = ([game.weapon] if game.weapon != null else []) + game.relics
+-	var ids := []
+-	for r in shown:
+-		ids.append("%s:%d:%s" % [r.id, r.level, r.counter_text()])      # a new level or counter redraws the icon
+-	if ids == _relic_ids:
+-		return
+-	_relic_ids = ids
+-	for c in relic_bar.get_children():
+-		relic_bar.remove_child(c)
+-		c.queue_free()
+-	for r in shown:
+-		var icon := TextureRect.new()
+-		icon.texture = Icons.relic_texture(r)
+-		icon.custom_minimum_size = Vector2(Icons.RELIC_SIZE, Icons.RELIC_SIZE)
+-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+-		icon.mouse_filter = Control.MOUSE_FILTER_STOP
+-		icon.tooltip_text = r.tooltip()
+-		icon.gui_input.connect(_on_relic_input.bind(r))
+-		if r.counter_text() != "":
+-			icon.add_child(_counter_badge(r.counter_text()))     # the counter, in the corner of the icon
+-		relic_bar.add_child(icon)
+-
+-
+-## The small number in the bottom right corner of an artifact that has a counter.
+-func _counter_badge(text: String) -> Label:
+-	var l := Label.new()
+-	l.text = text
+-	l.theme_type_variation = &"CounterText"
+-	l.add_theme_color_override("font_outline_color", Color.WHITE)
+-	l.add_theme_constant_override("outline_size", 4)
+-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+-	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+-	l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+-	l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+-	return l
+-
+-
+-func _on_relic_input(event: InputEvent, relic) -> void:
+-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+-		toast(relic.tooltip().replace("\n", ": "))
+-
+-
+ ## The HP / shield / status / intent boxes. While a domino is selected they fade to TAG_FADE so the
+ ## board shows through, the enemy's HP bar marks the HP the domino would take, and (always) your
+ ## HP bar marks the HP the enemy's planned attacks would take.
+@@ -558,10 +533,11 @@ func open_discard(game) -> void:
+ 	_sync_modal()
+ 
+ 
+-func open_inventory(game) -> void:
++## read_only: during a battle you can look at your equipment but not change it (the screen between battles can).
++func open_inventory(game, read_only: bool = false) -> void:
+ 	if game == null:
+ 		return
+-	inventory_window.open(game)
++	inventory_window.open(game, read_only)
+ 	_sync_modal()
+ 
+ 
+diff --git a/scripts/inventory_window.gd b/scripts/inventory_window.gd
+index 364b312..365b5f5 100644
+--- a/scripts/inventory_window.gd
++++ b/scripts/inventory_window.gd
+@@ -12,6 +12,7 @@ const DominoText = preload("res://scripts/domino_text.gd")
+ @onready var close_b: Button = %Close
+ 
+ var _game = null
++var read_only := false             # during a battle: look, but do not change what is equipped
+ 
+ 
+ func _ready() -> void:
+@@ -19,8 +20,9 @@ func _ready() -> void:
+ 	close_b.pressed.connect(close)
+ 
+ 
+-func open(game) -> void:
++func open(game, view_only: bool = false) -> void:
+ 	_game = game
++	read_only = view_only
+ 	_rebuild()
+ 	visible = true
+ 
+@@ -82,6 +84,9 @@ func _row(r, mode: String) -> void:
+ 	rt.custom_minimum_size = Vector2(380, 0)
+ 	DominoText.fill_relic_line(rt, r)
+ 	h.add_child(rt)
++	if read_only:
++		rows.add_child(h)
++		return
+ 	var b := Button.new()
+ 	b.custom_minimum_size = Vector2(96, 30)
+ 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+diff --git a/scripts/library_window.gd b/scripts/library_window.gd
+index e67baf6..ef66f1f 100644
+--- a/scripts/library_window.gd
++++ b/scripts/library_window.gd
+@@ -121,7 +121,7 @@ func _ready() -> void:
+ 	list.add_theme_constant_override("separation", 4)
+ 	scroll.add_child(list)
+ 	var side := ScrollContainer.new()
+-	side.custom_minimum_size = Vector2(320, 0)
++	side.custom_minimum_size = Vector2(230, 0)
+ 	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+ 	body.add_child(side)
+ 	var side_box := VBoxContainer.new()
+diff --git a/scripts/main.gd b/scripts/main.gd
+index e28e821..6c118cf 100644
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -79,6 +79,7 @@ func _ready() -> void:
+ 	hud.restart_battle_pressed.connect(_on_restart_battle)
+ 	hud.rewind_turn_pressed.connect(_on_rewind_turn)
+ 	hud.recentre_pressed.connect(recentre)
++	hud.end_battle_pressed.connect(func(): game.debug_end_battle())
+ 	hud.domino_tapped.connect(_on_domino_tapped)
+ 	hud.domino_drag_started.connect(_on_drag_started)
+ 	hud.domino_drag_moved.connect(_on_drag_moved)
+@@ -313,6 +314,16 @@ func _on_cancel_pressed() -> void:
+ 	_refresh_ui()
+ 
+ 
++## Right click with nothing being dragged: the selection and a domino waiting for OK are cancelled.
++func _deselect() -> void:
++	if sel < 0 and pending == null:
++		return
++	sel = -1
++	pending = null
++	pdrag = null
++	_refresh_ui()
++
++
+ func _commit_pending() -> void:
+ 	if pending == null:
+ 		return
+@@ -450,7 +461,13 @@ func _input(event: InputEvent) -> void:
+ func _unhandled_input(event: InputEvent) -> void:
+ 	if game.ended or game.busy != 0:
+ 		return
+-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
++	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
++		# the middle button always drags the board, whatever is selected
++		panning = {"start": event.position, "pan0": pan} if event.pressed else null
++	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
++		if drag == null:             # (a right click while a domino is dragged turns it: the tile of the hand does that)
++			_deselect()
++	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+ 		if event.pressed and event.double_click:
+ 			recentre()                  # a double click brings the board back
+ 			return
+diff --git a/scripts/settings_window.gd b/scripts/settings_window.gd
+index 66a1dcf..065921a 100644
+--- a/scripts/settings_window.gd
++++ b/scripts/settings_window.gd
+@@ -6,6 +6,7 @@ signal closed
+ signal log_pressed
+ signal reset_pressed
+ signal menu_pressed
++signal end_battle_pressed
+ 
+ const Settings = preload("res://scripts/settings.gd")
+ 
+@@ -26,6 +27,7 @@ var run_row: HBoxContainer          # Battle log, Reset game and Menu: only whil
+ var log_b: Button
+ var reset_b: Button
+ var menu_b: Button
++var end_b: Button              # debug
+ 
+ 
+ func _ready() -> void:
+@@ -100,6 +102,7 @@ func _build_run_row() -> void:
+ 	log_b = _run_button("Battle log", log_pressed)
+ 	reset_b = _run_button("Reset game", reset_pressed)
+ 	menu_b = _run_button("Menu", menu_pressed)
++	end_b = _run_button("End battle (debug)", end_battle_pressed)
+ 	var box := list.get_parent()
+ 	box.add_child(run_row)
+ 	box.move_child(run_row, close_b.get_index())
+diff --git a/scripts/upgrade_window.gd b/scripts/upgrade_window.gd
+index ee80a09..d73b290 100644
+--- a/scripts/upgrade_window.gd
++++ b/scripts/upgrade_window.gd
+@@ -47,7 +47,7 @@ func _ready() -> void:
+ 	body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+ 	box.add_child(body)
+ 	list_scroll = ScrollContainer.new()
+-	list_scroll.custom_minimum_size = Vector2(240, 360)
++	list_scroll.custom_minimum_size = Vector2(240, 300)
+ 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+ 	body.add_child(list_scroll)
+ 	list = VBoxContainer.new()
+@@ -81,7 +81,7 @@ func _side(parent: Control, heading: String) -> VBoxContainer:
+ 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ 	col.add_child(l)
+ 	var scroll := ScrollContainer.new()
+-	scroll.custom_minimum_size = Vector2(300, 360)
++	scroll.custom_minimum_size = Vector2(230, 300)
+ 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+ 	col.add_child(scroll)
+ 	var panel = InfoScene.instantiate()
+diff --git a/tests/test_battle_log.gd b/tests/test_battle_log.gd
+index 325d22e..d9823d0 100644
+--- a/tests/test_battle_log.gd
++++ b/tests/test_battle_log.gd
+@@ -51,6 +51,7 @@ func _initialize() -> void:
+ 	SaveGame.delete()
+ 	test_lines()
+ 	await test_window()
++	await test_debug_end()
+ 	test_save()
+ 	test_clean()
+ 	SaveGame.delete()
+@@ -130,6 +131,15 @@ func test_window() -> void:
+ 	win.queue_free()
+ 
+ 
++func test_debug_end() -> void:
++	var g := Game.new()
++	g.ui = RecUI.new()
++	g.new_game(-1, false)
++	g.start_battle()
++	await g.debug_end_battle()
++	expect(g.battle_no == 2 and has_line(g, "Debug: the battle is ended.") and has_line(g, "Victory! Gruff Hare is defeated."), "the debug End battle wins the battle right away (the next one starts)")
++
++
+ func test_save() -> void:
+ 	var g := Game.new()
+ 	g.new_game(-1, false)
+diff --git a/tests/test_cards.gd b/tests/test_cards.gd
+index 3a95fe2..02978df 100644
+--- a/tests/test_cards.gd
++++ b/tests/test_cards.gd
+@@ -98,6 +98,9 @@ func test_fixed_height(g: Game) -> void:
+ 		heights[info.card.get_combined_minimum_size().y] = true
+ 	expect(heights.size() == 1, "the card is the same height for every domino, upgraded or not (%s)" % str(heights.keys()))
+ 	expect(info.flat.custom_minimum_size == Vector2(56, 30) * info.flat.zoom, "the picture has no empty room above it")
++	expect(not info.text.fit_content and info.text.custom_minimum_size.x == info.CARD_WIDTH and info.CARD_WIDTH <= 200, "the text box is small and does not stretch with its text")
++	var line_h: float = info.text.get_theme_font("normal_font").get_height(info.text.get_theme_font_size("normal_font_size")) + info.text.get_theme_constant("line_separation")
++	expect(abs(info.text.custom_minimum_size.y - (info.TEXT_LINES * line_h + 4.0)) < 0.5 and info.TEXT_LINES == 5, "it has room for 5 lines of text")
+ 	info.queue_free()
+ 
+ 
+diff --git a/tests/test_equipment.gd b/tests/test_equipment.gd
+index 03d183c..f6bebe1 100644
+--- a/tests/test_equipment.gd
++++ b/tests/test_equipment.gd
+@@ -406,19 +406,24 @@ func test_ui() -> void:
+ 	g.add_relic(Relics.by_id("spiked_buckler"))
+ 	g.add_relic(Relics.by_id("fragile_gauntlet"))
+ 	main._refresh_ui()
+-	var badges := []
+-	for icon in hud.relic_bar.get_children():
+-		for c in icon.get_children():
+-			if c is Label:
+-				badges.append(c.text)
+-	expect(badges.has("0/3") and badges.has("3"), "artifacts with a counter show it on their icon %s" % str(badges))
++	# the battle screen no longer shows the artifact icons: the Inventory button does (read only during a battle)
++	hud.open_inventory(g, true)
++	var text := _inventory_text(hud)
++	expect(text.contains("Counter: 0 of 3") and hud.inventory_window.read_only, "the inventory shows an artifact's counter (0 of 3)")
++	hud.inventory_window.close()
+ 	g.dispatch("on_domino_played", {"attack": true})
+-	main._refresh_ui()
+-	badges = []
+-	for icon in hud.relic_bar.get_children():
+-		for c in icon.get_children():
+-			if c is Label:
+-				badges.append(c.text)
+-	expect(badges.has("1/3"), "and it follows the counter (1/3)")
++	hud.open_inventory(g, true)
++	expect(_inventory_text(hud).contains("Counter: 1 of 3"), "and it follows the counter (1 of 3)")
++	hud.inventory_window.close()
+ 	main.queue_free()
+ 	await process_frame
++
++
++## The text of every row of the inventory window.
++func _inventory_text(hud) -> String:
++	var out := ""
++	for row in hud.inventory_window.rows.get_children():
++		for c in row.get_children():
++			if c is RichTextLabel:
++				out += c.get_parsed_text() + "\n"
++	return out
+diff --git a/tests/test_features.gd b/tests/test_features.gd
+index 41d5426..e4127fa 100644
+--- a/tests/test_features.gd
++++ b/tests/test_features.gd
+@@ -673,10 +673,11 @@ func _tests() -> void:
+ 	expect(g.foe.intent == turn5, "the enemy plan of a turn does not depend on what random numbers were used before")
+ 	var counter_relic = Relics.by_id("spiked_buckler")
+ 	g.relics.append(counter_relic)
+-	counter_relic.counter = 2
+ 	g.weapon = Relics.by_id("short_sword")
+ 	g.weapon.level = 1
+ 	g.start_battle()
++	counter_relic.counter = 2             # (an up counter that resets every turn is 0 when a battle starts)
++	g.battle_snap = g.capture_battle_state()
+ 
+ 	expect(not g.hand.is_empty(), "Restart battle test starts with a hand")
+ 	var saved_hand_pips := []
+@@ -1059,27 +1060,36 @@ func _tests() -> void:
+ 		if not Icons.exists(Elements.icon(p)):
+ 			missing.append(Elements.icon(p))
+ 	expect(missing.is_empty(), "every effect, intent, status and element has an icon %s" % [missing])
+-	expect(Icons.texture("dmg").get_width() == Icons.SIZE, "built-in icons are SIZE pixels wide")
++	# Your own art may exist for every real icon and artifact, so these checks use made-up names and only ever write and
++	# delete their own temporary files.
+ 	var dir := ProjectSettings.globalize_path(Icons.DIR)
+ 	var relic_dir := ProjectSettings.globalize_path(Icons.RELIC_DIR)
+ 	DirAccess.make_dir_recursive_absolute(dir)
+ 	DirAccess.make_dir_recursive_absolute(relic_dir)
+-	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
++	var fake_icon := "zz_test_icon"
++	var in_relics = Relics.by_id("bandage_roll")
++	in_relics.title = "Zz Test In Relics"
++	var in_icons = Relics.by_id("war_drum")
++	in_icons.title = "Zz Test In Icons"
++	var bare = Relics.by_id("tile_armor")
++	bare.title = "Zz Test Bare"
++	expect(Icons.texture(fake_icon).get_width() == Icons.SIZE and Icons.texture("dmg").get_width() >= 8, "an icon with no PNG is drawn SIZE pixels wide")
++	var img := Image.create(20, 20, false, Image.FORMAT_RGBA8)
+ 	img.fill(Color.RED)
+-	img.save_png(dir + "heal.png")
+-	img.save_png(relic_dir + "tile_armor.png")
+-	img.save_png(dir + "war_drum.png")          # an artifact PNG in the old place is still found
++	img.save_png(dir + fake_icon + ".png")
++	img.save_png(relic_dir + "zz_test_in_relics.png")
++	img.save_png(dir + "zz_test_in_icons.png")          # an artifact PNG in the old place is still found
+ 	Icons.clear_cache()
+-	expect(Icons.texture("heal").get_width() == 16 and Icons.texture("heal", Color.BLUE).get_width() == 16, "img/icons/heal.png replaces the built-in icon")
+-	expect(Icons.relic_texture(Relics.by_id("tile_armor")).get_width() == 16, "an artifact's PNG is found in img/relics by its name")
+-	expect(Icons.relic_texture(Relics.by_id("war_drum")).get_width() == 16, "an artifact's PNG in img/icons still works")
+-	expect(Icons.relic_texture(Relics.by_id("bandage_roll")).get_width() == Icons.RELIC_SIZE, "without a file a RELIC_SIZE gem is drawn")
+-	expect(Icons.SIZE == 16 and Icons.RELIC_SIZE == 32 and Icons.texture("first").get_width() == Icons.SIZE, "helper icons are 16 wide, artifact icons 32, and there is a first icon")
+-	DirAccess.remove_absolute(dir + "heal.png")
+-	DirAccess.remove_absolute(dir + "war_drum.png")
+-	DirAccess.remove_absolute(relic_dir + "tile_armor.png")
++	expect(Icons.texture(fake_icon).get_width() == 20 and Icons.texture(fake_icon, Color.BLUE).get_width() == 20, "img/icons/<name>.png replaces the built-in icon")
++	expect(Icons.relic_texture(in_relics).get_width() == 20, "an artifact's PNG is found in img/relics by its name")
++	expect(Icons.relic_texture(in_icons).get_width() == 20, "an artifact's PNG in img/icons still works")
++	expect(Icons.relic_texture(bare).get_width() == Icons.RELIC_SIZE, "without a file a RELIC_SIZE gem is drawn")
++	expect(Icons.SIZE == 16 and Icons.RELIC_SIZE == 32 and Icons.exists("first"), "helper icons are 16 wide, artifact icons 32, and there is a first icon")
++	DirAccess.remove_absolute(dir + fake_icon + ".png")
++	DirAccess.remove_absolute(dir + "zz_test_in_icons.png")
++	DirAccess.remove_absolute(relic_dir + "zz_test_in_relics.png")
+ 	Icons.clear_cache()
+-	expect(Icons.texture("heal").get_width() == Icons.SIZE, "without the file the built-in icon comes back")
++	expect(Icons.texture(fake_icon).get_width() == Icons.SIZE, "without the file the built-in icon comes back")
+ 	var rt := RichTextLabel.new()
+ 	rt.bbcode_enabled = true
+ 	DominoText.append_rich(rt, "Gain 2 :fury: and :nonsense: now")
+diff --git a/tests/test_ui.gd b/tests/test_ui.gd
+index b94d714..907b944 100644
+--- a/tests/test_ui.gd
++++ b/tests/test_ui.gd
+@@ -144,7 +144,60 @@ func _initialize() -> void:
+ 	g.add_relic(Relics.by_id("war_drum"))
+ 	g.add_relic(Relics.by_id("tile_armor"))
+ 	main._refresh_ui()
+-	expect(hud.relic_bar.get_child_count() == 4 and hud.relic_bar.get_child(0).tooltip_text.begins_with("Short Sword") and hud.relic_bar.get_child(2).tooltip_text.begins_with("War Drum"), "relic bar: weapon first, then the artifacts, with tooltips")
++	hud.inventory_b.pressed.emit()
++	var buttons := 0
++	var inv_text := ""
++	for row in hud.inventory_window.rows.get_children():
++		for c in row.get_children():
++			if c is Button:
++				buttons += 1
++			if c is RichTextLabel:
++				inv_text += c.get_parsed_text()
++	expect(hud.inventory_window.visible and hud.inventory_window.read_only and buttons == 0, "the Inventory button shows your equipment, and in a battle you cannot change it")
++	expect(inv_text.contains("Short Sword") and inv_text.contains("War Drum") and inv_text.contains("Tile Armor"), "the weapon and the artifacts are listed")
++	hud.inventory_window.close()
++	hud.open_inventory(g)
++	expect(not hud.inventory_window.read_only, "between battles the inventory can be changed")
++	hud.inventory_window.close()
++	expect(hud.get_node_or_null("%RelicBar") == null and hud.inventory_b.icon_name == "inventory", "the artifact icons are gone from the battle screen, the round button is there")
++	expect(hud.recentre_b.get_parent() == hud.settings_b.get_parent(), "the recentre button is in the row of the round buttons")
++	# the dominoes of the hand are as big as on the board (2), smaller only when the hand is too long for the screen
++	expect(hud.hand_zoom(5) == 2.0 and hud.hand_zoom(7) == 2.0, "the hand is drawn at the zoom of the board")
++	expect(hud.hand_zoom(11) < 2.0 and hud.hand_zoom(11) > 1.0 and hud.hand_zoom(40) == 1.0, "a long hand shrinks to fit the screen")
++	main._refresh_ui()
++	var zoom_ok := true
++	for v in hud.views:
++		zoom_ok = zoom_ok and v.zoom == hud.hand_zoom(hud.views.size()) and v.custom_minimum_size.x == 48.0 * v.zoom + 8.0
++	expect(zoom_ok and not hud.views.is_empty(), "every tile of the hand has that zoom and is as wide as its domino")
++	# right click with nothing dragged cancels the selection, the middle button drags the board
++	var rc := InputEventMouseButton.new()
++	rc.button_index = MOUSE_BUTTON_RIGHT
++	rc.pressed = true
++	rc.position = Vector2(400, 200)
++	main.sel = 0
++	main._unhandled_input(rc)
++	expect(main.sel == -1 and main.pending == null, "a right click cancels the selection")
++	main.sel = 0
++	main.drag = {"index": 0}
++	main._unhandled_input(rc)
++	expect(main.sel == 0, "but not while a domino is being dragged (it turns it)")
++	main.drag = null
++	main.sel = 0
++	var mid := InputEventMouseButton.new()
++	mid.button_index = MOUSE_BUTTON_MIDDLE
++	mid.pressed = true
++	mid.position = Vector2(300, 300)
++	main._unhandled_input(mid)
++	var mm := InputEventMouseMotion.new()
++	mm.position = Vector2(330, 310)
++	main._unhandled_input(mm)
++	expect(main.panning != null and main.pan == Vector2(30, 10), "the middle button drags the board even with a domino selected")
++	mid.pressed = false
++	main._unhandled_input(mid)
++	expect(main.panning == null, "and letting go ends it")
++	main.pan = Vector2.ZERO
++	main._place_board()
++	main.sel = -1
+ 	var got := [-5]
+ 	hud.pick_window.chosen.connect(func(i): got[0] = i)
+ 	hud.pick_window.ask(g, "Choose a relic", "x", Relics.roll([], 3), "Skip")

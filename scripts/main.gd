@@ -79,6 +79,7 @@ func _ready() -> void:
 	hud.restart_battle_pressed.connect(_on_restart_battle)
 	hud.rewind_turn_pressed.connect(_on_rewind_turn)
 	hud.recentre_pressed.connect(recentre)
+	hud.end_battle_pressed.connect(func(): game.debug_end_battle())
 	hud.domino_tapped.connect(_on_domino_tapped)
 	hud.domino_drag_started.connect(_on_drag_started)
 	hud.domino_drag_moved.connect(_on_drag_moved)
@@ -313,6 +314,16 @@ func _on_cancel_pressed() -> void:
 	_refresh_ui()
 
 
+## Right click with nothing being dragged: the selection and a domino waiting for OK are cancelled.
+func _deselect() -> void:
+	if sel < 0 and pending == null:
+		return
+	sel = -1
+	pending = null
+	pdrag = null
+	_refresh_ui()
+
+
 func _commit_pending() -> void:
 	if pending == null:
 		return
@@ -450,7 +461,13 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if game.ended or game.busy != 0:
 		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
+		# the middle button always drags the board, whatever is selected
+		panning = {"start": event.position, "pan0": pan} if event.pressed else null
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		if drag == null:             # (a right click while a domino is dragged turns it: the tile of the hand does that)
+			_deselect()
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed and event.double_click:
 			recentre()                  # a double click brings the board back
 			return

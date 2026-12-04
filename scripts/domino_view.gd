@@ -29,14 +29,26 @@ var chips: Array = []          # effect icons + numbers, from game.caps()
 var locked := false            # a flying copy is on its way (or away): draw nothing, take no input
 var hidden_in_drag := false    # draws nothing while it is being dragged, but still gets the mouse events
 var dot_tex: Texture2D = null
+## How big the domino is drawn: 2 is the size of a domino on the board (the hud lowers it when the hand is long, see
+## hud.hand_zoom). The tile is as wide as the domino and as tall as its upright size plus two rows of icons.
+var zoom := 2.0:
+	set(v):
+		zoom = v
+		_fit()
+		queue_redraw()
 
 var _pressing := false
 var _dragging := false
 var _press_pos := Vector2.ZERO
 
 
+## The tile: wide enough for the domino lying down, tall enough for it standing up (the icons stay in one place).
+func _fit() -> void:
+	custom_minimum_size = Vector2(48.0 * zoom + 8.0, 48.0 * zoom + 48.0)
+
+
 func _ready() -> void:
-	custom_minimum_size = Vector2(56, 106)   # room for two rows of caps under the domino
+	_fit()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_process(false)
 
@@ -97,13 +109,13 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	if domino == null or hidden_in_drag or locked:
 		return
-	var c := Vector2(size.x / 2.0, 30.0)
-	DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino))
+	var c := Vector2(size.x / 2.0, 24.0 * zoom + 4.0)
+	DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom)
 	if playable:
 		var blink := int(Time.get_ticks_msec() / 250.0) % 2 == 0
-		var half := Vector2(28, 16) if posmod(int(domino.ang / 90.0), 2) == 0 else Vector2(16, 28)
+		var half := Vector2(24.0 * zoom + 4.0, 12.0 * zoom + 4.0) if posmod(int(domino.ang / 90.0), 2) == 0 else Vector2(12.0 * zoom + 4.0, 24.0 * zoom + 4.0)
 		draw_rect(Rect2(c - half, half * 2), Color.BLACK if blink else Color(0.5, 0.5, 0.5), false, 2.0)
-	_draw_caps(Vector2(c.x, c.y + 36))
+	_draw_caps(Vector2(c.x, c.y + 24.0 * zoom + 6.0 + Icons.SIZE / 2.0))
 
 
 ## The short text under the domino: number, then its icon ("6 sword"), a marker such as "first" on its own.

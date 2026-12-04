@@ -121,7 +121,7 @@ func _ready() -> void:
 	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
 	var side := ScrollContainer.new()
-	side.custom_minimum_size = Vector2(320, 0)
+	side.custom_minimum_size = Vector2(230, 0)
 	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side)
 	var side_box := VBoxContainer.new()

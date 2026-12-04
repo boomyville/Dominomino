@@ -102,15 +102,6 @@ mouse_filter = 2
 theme_type_variation = &"CounterText"
 horizontal_alignment = 2
 
-[node name="RelicBar" type="HFlowContainer" parent="Layout/TopMargin/TopBar/Right"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-custom_minimum_size = Vector2(232, 0)
-theme_override_constants/h_separation = 2
-theme_override_constants/v_separation = 2
-alignment = 2
-
 [node name="Gap" type="Control" parent="Layout"]
 layout_mode = 2
 mouse_filter = 2
@@ -175,6 +166,14 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 6
 
+[node name="RecentreButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+text = "Recentre the board"
+script = ExtResource("round")
+icon_name = "recentre"
+
 [node name="RewindButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -204,6 +203,13 @@ text = "Discard"
 script = ExtResource("round")
 icon_name = "discard"
 
+[node name="InventoryButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Inventory"
+script = ExtResource("round")
+icon_name = "inventory"
+
 [node name="SettingsButton" type="Button" parent="Layout/BottomMargin/BottomBar/Buttons/MenuRow"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -221,7 +227,7 @@ text = "End turn"
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-custom_minimum_size = Vector2(0, 136)
+custom_minimum_size = Vector2(0, 156)
 theme_override_styles/panel = SubResource("tray_style")
 
 [node name="Hand" type="HBoxContainer" parent="Layout/Tray"]
@@ -239,22 +245,6 @@ offset_left = 8.0
 offset_top = 64.0
 modulate = Color(1, 1, 1, 0.92)
 visible = false
-
-[node name="RecentreButton" type="Button" parent="."]
-unique_name_in_owner = true
-visible = false
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 246.0
-offset_top = -190.0
-offset_right = 290.0
-offset_bottom = -146.0
-grow_vertical = 0
-text = "Recentre the board"
-script = ExtResource("round")
-icon_name = "recentre"
 
 [node name="Tags" type="Control" parent="."]
 layout_mode = 3

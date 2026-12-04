@@ -47,7 +47,7 @@ func _ready() -> void:
 	body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(body)
 	list_scroll = ScrollContainer.new()
-	list_scroll.custom_minimum_size = Vector2(240, 360)
+	list_scroll.custom_minimum_size = Vector2(240, 300)
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(list_scroll)
 	list = VBoxContainer.new()
@@ -81,7 +81,7 @@ func _side(parent: Control, heading: String) -> VBoxContainer:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(l)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(300, 360)
+	scroll.custom_minimum_size = Vector2(230, 300)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	var panel = InfoScene.instantiate()

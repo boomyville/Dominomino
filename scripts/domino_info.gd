@@ -30,8 +30,18 @@ var _game = null
 const TYPE_BORDER := {"attack": Color(0.9, 0.3, 0.3), "skill": Color(0.35, 0.8, 0.4), "none": Color(0.6, 0.6, 0.66)}
 
 
+## The card is small and always the same size: TEXT_LINES lines of text, CARD_WIDTH wide. A domino that needs more than
+## that to say what it does is too complicated.
+const TEXT_LINES := 5
+const CARD_WIDTH := 190
+
+
 func _ready() -> void:
 	DominoText.setup(text)
+	text.fit_content = false                 # (setup makes it as tall as its text: the card must not change size)
+	text.scroll_active = true
+	var line_h := text.get_theme_font("normal_font").get_height(text.get_theme_font_size("normal_font_size")) + text.get_theme_constant("line_separation")
+	text.custom_minimum_size = Vector2(CARD_WIDTH, TEXT_LINES * line_h + 4.0)
 	text.mouse_filter = Control.MOUSE_FILTER_PASS      # so the links can be hovered and clicked
 	text.meta_hover_started.connect(_link_hover)
 	text.meta_hover_ended.connect(_link_unhover)
@@ -134,7 +144,7 @@ func _status_cards(ids: Array) -> void:
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var rt := RichTextLabel.new()
 		DominoText.setup(rt)
-		rt.custom_minimum_size = Vector2(250, 0)
+		rt.custom_minimum_size = Vector2(CARD_WIDTH, 0)
 		DominoText.fill_status(rt, id)
 		card.add_child(rt)
 		cards.add_child(card)

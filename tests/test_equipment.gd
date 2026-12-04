@@ -406,19 +406,24 @@ func test_ui() -> void:
 	g.add_relic(Relics.by_id("spiked_buckler"))
 	g.add_relic(Relics.by_id("fragile_gauntlet"))
 	main._refresh_ui()
-	var badges := []
-	for icon in hud.relic_bar.get_children():
-		for c in icon.get_children():
-			if c is Label:
-				badges.append(c.text)
-	expect(badges.has("0/3") and badges.has("3"), "artifacts with a counter show it on their icon %s" % str(badges))
+	# the battle screen no longer shows the artifact icons: the Inventory button does (read only during a battle)
+	hud.open_inventory(g, true)
+	var text := _inventory_text(hud)
+	expect(text.contains("Counter: 0 of 3") and hud.inventory_window.read_only, "the inventory shows an artifact's counter (0 of 3)")
+	hud.inventory_window.close()
 	g.dispatch("on_domino_played", {"attack": true})
-	main._refresh_ui()
-	badges = []
-	for icon in hud.relic_bar.get_children():
-		for c in icon.get_children():
-			if c is Label:
-				badges.append(c.text)
-	expect(badges.has("1/3"), "and it follows the counter (1/3)")
+	hud.open_inventory(g, true)
+	expect(_inventory_text(hud).contains("Counter: 1 of 3"), "and it follows the counter (1 of 3)")
+	hud.inventory_window.close()
 	main.queue_free()
 	await process_frame
+
+
+## The text of every row of the inventory window.
+func _inventory_text(hud) -> String:
+	var out := ""
+	for row in hud.inventory_window.rows.get_children():
+		for c in row.get_children():
+			if c is RichTextLabel:
+				out += c.get_parsed_text() + "\n"
+	return out

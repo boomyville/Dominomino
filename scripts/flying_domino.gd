@@ -17,6 +17,7 @@ var b := 0
 var ang := 0.0
 var dot_tex: Texture2D = null
 var look: Dictionary = {}
+var zoom := 2.0                # drawn this big (the zoom of the tile it lands in; set before it is added)
 
 var _mode := ""
 var _from_fn := Callable()
@@ -33,8 +34,8 @@ var _center := Vector2.ZERO
 
 
 func _ready() -> void:
-	size = SIZE
-	pivot_offset = SIZE / 2.0
+	size = SIZE * zoom
+	pivot_offset = size / 2.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 
@@ -105,11 +106,11 @@ func _process(delta: float) -> void:
 		_center = _from.lerp(_to, e) + Vector2(0.0, -_arc * 4.0 * t * (1.0 - t))
 		rotation = _spin * e
 		scale = Vector2.ONE * lerpf(1.0, 0.8, t)
-	position = _center - SIZE / 2.0
+	position = _center - size / 2.0
 	if t >= 1.0:
 		finished.emit(true)
 		queue_free()
 
 
 func _draw() -> void:
-	DominoArt.draw_flat(self, SIZE / 2.0, ang, a, b, false, dot_tex, look)
+	DominoArt.draw_flat(self, size / 2.0, ang, a, b, false, dot_tex, look, zoom)

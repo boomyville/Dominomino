@@ -59,7 +59,7 @@ columns = 3
 
 [node name="InfoScroll" type="ScrollContainer" parent="Margin/Box/Body"]
 layout_mode = 2
-custom_minimum_size = Vector2(290, 0)
+custom_minimum_size = Vector2(230, 0)
 horizontal_scroll_mode = 0
 
 [node name="Info" parent="Margin/Box/Body/InfoScroll" instance=ExtResource("2")]
