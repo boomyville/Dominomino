@@ -4,6 +4,7 @@ extends SceneTree
 
 var fails := 0
 var checks := 0
+const DominoText = preload("res://scripts/domino_text.gd")
 
 
 func expect(cond: bool, label: String) -> void:
@@ -57,6 +58,14 @@ func _initialize() -> void:
 			"display headings are white")
 	expect(theme.get_color("font_color", "SmallHeadingText") == Color.WHITE,
 			"small headings are white")
+
+	var glossary := RichTextLabel.new()
+	DominoText.fill_status(glossary, "boost")
+	expect(glossary.get_theme_font("normal_font").resource_path == "res://fonts/Nano.fnt",
+			"glossary descriptions use Nano")
+	expect(glossary.get_theme_font("bold_font").resource_path == "res://fonts/Nano.fnt",
+			"glossary names use Nano")
+	glossary.free()
 
 	var font_roles: Node = root.get_node("FontRoles")
 	var counter := Label.new()

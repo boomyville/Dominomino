@@ -5,6 +5,7 @@ extends RefCounted
 const Icons = preload("res://scripts/icons.gd")
 const Glossary = preload("res://scripts/glossary.gd")
 const DescText = preload("res://scripts/desc_text.gd")
+const GLOSSARY_FONT = preload("res://fonts/Nano.fnt")
 
 
 ## Set a RichTextLabel up the way every domino text uses it.
@@ -202,6 +203,8 @@ static func fill_relic(rt: RichTextLabel, relic) -> void:
 static func fill_status(rt: RichTextLabel, id: String) -> void:
 	var e: Dictionary = Glossary.ENTRIES[id]
 	rt.clear()
+	rt.add_theme_font_override("normal_font", GLOSSARY_FONT)
+	rt.add_theme_font_override("bold_font", GLOSSARY_FONT)
 	add_icon(rt, e.icon)
 	rt.push_bold()
 	rt.append_text(" " + e.name)
