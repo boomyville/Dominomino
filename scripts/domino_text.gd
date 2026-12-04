@@ -75,8 +75,6 @@ static func _cond_line(d, met: bool) -> String:
 ## The lines of a domino that a compared domino is checked against (so a changed line can be tinted).
 static func _compare_lines(d) -> PackedStringArray:
 	var out := PackedStringArray([_rarity_line(d), _cond_line(d, true)])
-	if d.data.ephemeral:
-		out.append("Ephemeral")
 	return out
 
 
@@ -130,14 +128,6 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 		rt.append_text("\n")
 	if not panel:             # the panel has no such line: the border says the rarity, the name the level (+ / -)
 		_emit(rt, _rarity_line(d), old, tint)
-	if d.origin == "equipment":
-		rt.append_text("[i]Made by your equipment: it is gone when the battle ends.[/i]\n")
-	elif d.origin == "created":
-		rt.append_text("[i]Made by another domino: it is gone when the battle ends.[/i]\n")
-	if d.specs[0].is_volatile() or d.specs[1].is_volatile():
-		rt.append_text("[i]Volatile pips: rolled again at the start of every turn until played.[/i]\n")
-	elif d.has_ranged():
-		rt.append_text("[i]Unstable pips: rolled at the start of each battle.[/i]\n")
 	if def.long != "":
 		# the domino's own long text; an effect it does not name (an upgrade added it) still gets its line
 		DescText.append_long(rt, game, d, def.long, changed, tint)
@@ -155,9 +145,6 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 	if def.condition != null:
 		var met: bool = index < 0 or game.cond_ok(index)
 		_emit(rt, _cond_line(d, met), old, tint, true)
-	if def.ephemeral:
-		var line := "Ephemeral: discarded at the end of the turn if you do not play it."
-		_emit(rt, line, PackedStringArray(), tint, true)
 	var mods: Array = game.pl.status_lines()
 	if index >= 0 and def.has_attack() and mods.size() > 0:
 		rt.append_text("Includes " + ", ".join(mods))

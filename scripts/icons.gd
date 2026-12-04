@@ -53,6 +53,8 @@ const PIXEL := {
 	"discard_random": TRASH, "discard": TRASH, "tutor": LENS, "power": POWER, "boost": BOLT, "heal": HEART,
 	"reroll_all": DIE, "reroll": DIE, "fury": FLAME, "impair": DOWN, "self_damage": DROP, "generate": PLUS,
 	"life": HEART_LINE, "lose_life": CRACKED, "energy": ENERGY, "uptick": UP, "end_turn": STOP, "first": FIRST,
+	# what a domino is (the glossary cards under it)
+	"unstable": DIE, "volatile": BOLT, "ephemeral": FLAME, "temporary": CRACKED,
 	# enemy intents
 	"attack": SWORD, "attack_life": SWORD, "block": SHIELD, "mill": CARD, "garbage": TRASH,
 	# pip elements

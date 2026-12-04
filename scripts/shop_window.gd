@@ -110,7 +110,7 @@ func _name_of(item) -> String:
 	if item is Dictionary:
 		return str(item.get("text", "")).split("\n")[0].replace("[b]", "").replace("[/b]", "")
 	if "specs" in item:
-		return "%s  %s" % [item.display_name(), item.pips_text()]
+		return item.display_name()
 	return item.display_name()
 
 

@@ -26,6 +26,7 @@ Run `godot --headless -s tools/export_icon_templates.gd` to write every built-in
 - `energy.png` — Gain or lose energy.
 - `fire.png` — Element for a 4 pip.
 - `first.png` — Marker: this domino can only be played first in a turn.
+- `unstable.png`, `volatile.png`, `ephemeral.png`, `temporary.png` — The cards under a domino that explain it: pips rolled each battle, pips rolled each turn, discarded at the end of the turn, made during the battle.
 - `fury.png` — Fury increases your attack damage and decreases after attacks; also marks Berserk.
 - `garbage.png` — Garbage domino added or shuffled into your stack.
 - `generate.png` — Add random dominoes to your stack.

@@ -1,6 +1,8 @@
 extends PanelContainer
 ## "Choose one" window: discard, reroll, upgrade, remove, find in the stack, the choice of dominoes, weapons or artifacts
 ## of a reward (with a Skip button when the player may decline).
+## With 4 choices or fewer (dominoes, weapons, artifacts) every choice is shown as a whole card side by side, so they can be
+## compared at a glance, and a click on a card chooses it. With more choices, or the text slots of a reward: a list.
 ## Left: a list with one row for each choice (a domino with its pips and its name, an artifact with its icon). Right:
 ## the info panel (domino_info.gd) of the highlighted row. The pointer over a row highlights it; a click on it chooses it.
 ## On a touch screen the first tap highlights and the second tap (or the Choose button) chooses.
@@ -15,10 +17,16 @@ const Icons = preload("res://scripts/icons.gd")
 @onready var title_l: Label = %Title
 @onready var sub_l: Label = %Sub
 @onready var list: VBoxContainer = %List
+@onready var body: HBoxContainer = $Margin/Box/Body
+@onready var card_row: HBoxContainer = %CardRow
 @onready var info = %Info
 @onready var skip_b: Button = %Skip
 @onready var choose_b: Button = %Choose
 
+const MAX_CARDS := 4
+const InfoScene = preload("res://scenes/domino_info.tscn")
+
+var cards_mode := false
 var highlighted := -1
 var _game = null
 var _items: Array = []
@@ -40,8 +48,20 @@ func ask(game, title: String, sub: String, items: Array, skip_text: String = "")
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
+	for c in card_row.get_children():
+		card_row.remove_child(c)
+		c.queue_free()
+	cards_mode = items.size() >= 1 and items.size() <= MAX_CARDS
+	for it in items:
+		if it is Dictionary:
+			cards_mode = false
+	body.visible = not cards_mode
+	card_row.visible = cards_mode
 	for i in items.size():
-		list.add_child(_row(i, items[i]))
+		if cards_mode:
+			_card(i, items[i])
+		else:
+			list.add_child(_row(i, items[i]))
 	skip_b.visible = skip_text != ""
 	skip_b.text = skip_text
 	_select(0 if not items.is_empty() else -1)
@@ -71,7 +91,7 @@ func _row(i: int, item) -> Button:
 		var flat = FlatScene.instantiate()
 		row.add_child(flat)
 		flat.set_domino(item.a, item.b, 0.0, false, DominoArt.sides(item))
-		l.text = "%s  %s" % [item.display_name(), item.pips_text()]
+		l.text = item.display_name()
 	elif not (item is Dictionary):
 		var icon := TextureRect.new()
 		icon.texture = Icons.relic_texture(item)
@@ -84,6 +104,23 @@ func _row(i: int, item) -> Button:
 	else:
 		l.text = str(item.get("text", "")).split("\n")[0].replace("[b]", "").replace("[/b]", "")
 	row.add_child(l)
+	return b
+
+
+## One card of the row: the whole info card of the choice, which is a button (it is added to the row here, the card
+## inside it needs to be in the tree before it can show anything).
+func _card(i: int, item) -> Button:
+	var b := Button.new()
+	b.pressed.connect(_pressed.bind(i))
+	b.mouse_entered.connect(_hover.bind(i))
+	b.focus_entered.connect(_select.bind(i))
+	card_row.add_child(b)
+	var card = InfoScene.instantiate()
+	b.add_child(card)
+	var in_hand: int = _game.hand.find(item) if "specs" in item else -1
+	card.show_item(_game, item, in_hand)
+	b.custom_minimum_size = card.get_combined_minimum_size()
+	card.minimum_size_changed.connect(func(): b.custom_minimum_size = card.get_combined_minimum_size())
 	return b
 
 
@@ -105,6 +142,10 @@ func _select(i: int) -> void:
 	choose_b.disabled = i < 0
 	for j in list.get_child_count():
 		list.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
+	for j in card_row.get_child_count():
+		card_row.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
+	if cards_mode:
+		return
 	info.visible = i >= 0
 	if i < 0 or i >= _items.size():
 		return

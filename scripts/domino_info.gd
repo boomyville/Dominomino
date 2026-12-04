@@ -137,9 +137,9 @@ func _status_cards(ids: Array) -> void:
 	for c in cards.get_children():
 		cards.remove_child(c)
 		c.queue_free()
-	if not Settings.show_status_info:
-		return
 	for id in ids:
+		if not Settings.show_status_info and not Glossary.PROPERTIES.has(id):
+			continue
 		var card := PanelContainer.new()
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var rt := RichTextLabel.new()

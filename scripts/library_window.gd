@@ -230,7 +230,7 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> void:
 		var flat = FlatScene.instantiate()
 		row.add_child(flat)
 		flat.set_domino(item.a, item.b, 0.0, false, DominoArt.sides(item))
-		l.text = "%s  %s" % [item.display_name(), item.pips_text()]
+		l.text = item.display_name()
 	else:
 		var icon := TextureRect.new()
 		icon.texture = Icons.relic_texture(item)

@@ -115,13 +115,8 @@ func _pile_titles(pile: Array) -> Array:
 
 
 func DominoText_has_ephemeral(g: Game, d) -> bool:
-	var rt := RichTextLabel.new()
-	rt.bbcode_enabled = true
 	g.hand = [d]
-	DominoText.fill(rt, g, d, 0)
-	var ok := rt.get_parsed_text().contains("Ephemeral")
-	rt.free()
-	return ok
+	return load("res://scripts/glossary.gd").for_domino(d).has("ephemeral")
 
 
 ## Damage a domino of this kind and these pips deals on a fresh game with nothing else going on.
@@ -740,7 +735,7 @@ func _tests() -> void:
 	expect(not still.has("Lunge") and not still.has("Flash Guard") and still.has("Slash"), "ephemeral dominoes left in hand go to the discard pile at the end of the turn")
 	expect(g.discard.size() == 2 and g.discard[0].data.ephemeral, "they are in the discard pile")
 	expect(cat[ti("Lunge")].ephemeral and cat[ti("Quick Strike")].ephemeral and not cat[ti("Slash")].ephemeral, "the ephemeral flag comes from the catalogue")
-	expect(DominoText_has_ephemeral(g, dom("Lunge", 1, 1)), "the info text says Ephemeral")
+	expect(DominoText_has_ephemeral(g, dom("Lunge", 1, 1)), "the card has a glossary entry for Ephemeral (a status card, not a line of text)")
 	# stronger than the normal counterpart for the same pips
 	var lunge_dmg: int = await _dmg_of(g, "Lunge", 3, 3)
 	var slash_dmg: int = await _dmg_of(g, "Slash", 3, 3)

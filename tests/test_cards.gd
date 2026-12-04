@@ -6,6 +6,7 @@ const Game = preload("res://scripts/game.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Rewards = preload("res://scripts/rewards.gd")
+const Settings = preload("res://scripts/settings.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 
 var fails := 0
@@ -27,6 +28,7 @@ func _initialize() -> void:
 	test_panel_text(g)
 	await test_borders(g)
 	await test_fixed_height(g)
+	await test_glossary(g)
 	test_board()
 	await test_card(g)
 	await test_compare(g)
@@ -101,6 +103,56 @@ func test_fixed_height(g: Game) -> void:
 	expect(not info.text.fit_content and info.text.custom_minimum_size.x == info.CARD_WIDTH and info.CARD_WIDTH <= 200, "the text box is small and does not stretch with its text")
 	var line_h: float = info.text.get_theme_font("normal_font").get_height(info.text.get_theme_font_size("normal_font_size")) + info.text.get_theme_constant("line_separation")
 	expect(abs(info.text.custom_minimum_size.y - (info.TEXT_LINES * line_h + 4.0)) < 0.5 and info.TEXT_LINES == 5, "it has room for 5 lines of text")
+	info.queue_free()
+
+
+## Unstable, volatile, ephemeral and temporary are cards under the domino, like Fury and Power.
+func test_glossary(g: Game) -> void:
+	const Glossary = preload("res://scripts/glossary.gd")
+	var plain = g.make_named("Slash")
+	expect(not Glossary.for_domino(plain).has("unstable") and not Glossary.for_domino(plain).has("ephemeral") and not Glossary.for_domino(plain).has("temporary"), "a plain domino has none of them")
+	var ranged = null
+	var volatile = null
+	var ephemeral = null
+	for base in g.data:
+		var d = g.make_domino(base.id)
+		if ranged == null and d.has_ranged() and not d.specs[0].is_volatile() and not d.specs[1].is_volatile():
+			ranged = d
+		if volatile == null and (d.specs[0].is_volatile() or d.specs[1].is_volatile()):
+			volatile = d
+		if ephemeral == null and d.data.ephemeral:
+			ephemeral = d
+	expect(ranged != null and Glossary.for_domino(ranged).has("unstable") and not Glossary.for_domino(ranged).has("volatile"), "a range pip gives an Unstable card")
+	if volatile != null:
+		expect(Glossary.for_domino(volatile).has("volatile") and not Glossary.for_domino(volatile).has("unstable"), "a volatile pip gives a Volatile card")
+	expect(ephemeral != null and Glossary.for_domino(ephemeral).has("ephemeral"), "an ephemeral domino gives an Ephemeral card")
+	var made = g.make_named("Slash")
+	made.origin = "equipment"
+	var made2 = g.make_named("Slash")
+	made2.origin = "created"
+	expect(Glossary.for_domino(made).has("temporary") and Glossary.for_domino(made2).has("temporary"), "a domino made during the battle gives a Temporary card")
+	for id in ["unstable", "volatile", "ephemeral", "temporary"]:
+		expect(Glossary.ENTRIES.has(id) and load("res://scripts/icons.gd").exists(Glossary.ENTRIES[id].icon), "%s has an entry and an icon" % id)
+	var rt := RichTextLabel.new()
+	DominoText.setup(rt)
+	DominoText.fill(rt, g, ranged, -1, false, true)
+	expect(not rt.get_parsed_text().contains("Unstable pips") and not rt.get_parsed_text().contains("rolled at the start"), "the explanation is not in the text of the domino any more")
+	rt.free()
+	var info = load("res://scenes/domino_info.tscn").instantiate()
+	root.add_child(info)
+	await process_frame
+	var was: bool = Settings.show_status_info
+	Settings.show_status_info = false
+	info.show_domino(g, ranged)
+	expect(info.cards.get_child_count() == 1, "the card shows it below like a status, even with the status information setting off")
+	Settings.show_status_info = true
+	var fury = g.make_named("War Cry")
+	info.show_domino(g, fury)
+	var with_setting: int = info.cards.get_child_count()
+	Settings.show_status_info = false
+	info.show_domino(g, fury)
+	expect(with_setting >= 1 and info.cards.get_child_count() == with_setting - Glossary.for_domino(fury).filter(func(id): return not Glossary.PROPERTIES.has(id)).size(), "the statuses (Power ...) still follow the setting")
+	Settings.show_status_info = was
 	info.queue_free()
 
 
@@ -233,12 +285,13 @@ func test_choice(g: Game) -> void:
 	var win = load("res://scenes/choice_window.tscn").instantiate()
 	root.add_child(win)
 	await process_frame
-	var items := [g.make_named("Slash"), g.make_domino(g.data[3].id), g.make_domino(g.data[5].id)]
+	var items := [g.make_named("Slash"), g.make_domino(g.data[3].id), g.make_domino(g.data[5].id), g.make_domino(g.data[7].id), g.make_domino(g.data[9].id)]
 	var got := [-5]
 	win.chosen.connect(func(i): got[0] = i)
 	win.ask(g, "Choose", "x", items, "Skip")
 	await process_frame
-	expect(win.visible and win.list.get_child_count() == 3 and win.skip_b.visible and win.skip_b.text == "Skip", "the window lists the dominoes and has a Skip button")
+	expect(win.visible and not win.cards_mode and win.list.get_child_count() == 5 and win.skip_b.visible and win.skip_b.text == "Skip", "more than 4 choices are listed, with a Skip button")
+	expect(win.list.get_child(0).get_child(0).get_child(1).text == items[0].display_name(), "a row has the name of the domino and not its pips (the picture shows them)")
 	expect(win.highlighted == 0 and win.info.title.text == items[0].display_name(), "the first one is highlighted, its info panel is shown")
 	win._hover(1)
 	expect(win.highlighted == 1 and win.info.title.text == items[1].display_name(), "hovering a row highlights it and shows its info panel")
@@ -251,7 +304,29 @@ func test_choice(g: Game) -> void:
 	win.list.get_child(2).pressed.emit()
 	await process_frame
 	expect(got[0] == 2, "a click on a row chooses it")
-	win.ask(g, "Choose", "x", items, "Skip")
+	# 4 choices or fewer: whole cards side by side
+	var three := [items[0], items[1], items[2]]
+	win.ask(g, "Choose", "x", three, "Skip")
+	await process_frame
+	expect(win.cards_mode and win.card_row.visible and not win.body.visible and win.card_row.get_child_count() == 3 and win.list.get_child_count() == 0, "3 choices are shown as 3 cards side by side")
+	expect(win.card_row.get_child(1).get_child(0).title.text == three[1].display_name() and win.card_row.get_child(2).get_child(0).title.text == three[2].display_name(), "each card is the whole info card of its domino")
+	expect(win.highlighted == 0 and win.card_row.get_child(0).self_modulate != Color.WHITE and win.card_row.get_child(1).self_modulate == Color.WHITE, "the first card is highlighted")
+	win._hover(2)
+	expect(win.highlighted == 2 and win.card_row.get_child(2).self_modulate != Color.WHITE, "the pointer over a card highlights it")
+	win.card_row.get_child(1).pressed.emit()
+	await process_frame
+	expect(got[0] == 1 and not win.visible, "a click on a card chooses it")
+	win.ask(g, "Choose", "x", [items[0], items[1], items[2], items[3]], "")
+	await process_frame
+	expect(win.cards_mode and win.card_row.get_child_count() == 4, "up to 4 cards fit")
+	win.choose_b.pressed.emit()
+	await process_frame
+	win.ask(g, "Choose", "x", items, "")
+	await process_frame
+	expect(not win.cards_mode and win.body.visible and not win.card_row.visible, "5 are a list again")
+	win.list.get_child(2).pressed.emit()
+	await process_frame
+	win.ask(g, "Choose", "x", three, "Skip")
 	await process_frame
 	win.skip_b.pressed.emit()
 	await process_frame
