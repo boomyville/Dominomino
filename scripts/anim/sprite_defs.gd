@@ -1,43 +1,50 @@
 extends RefCounted
-## Where the character sprites come from and how each pose plays (see anim_sprite.gd and actor.gd).
+## Where the character sprites come from (see anim_sprite.gd and actor.gd).
 ##
-## A POSE is a horizontal strip of equally sized frames in its own PNG:
-##     res://images/sprites/player/<pose>.png        res://images/sprites/enemy/<pose>.png
-## The poses are idle, slash, lunge, summon, cast, jump and damage. The size of one frame is the size of the still image
-## (res://images/player.png, enemy.png) unless a side sets "frame" below, and the number of frames is the strip's width
-## divided by the frame width. Draw a 6 frame slash on a strip 6 frames wide and it just plays.
-##
-## A pose without a file is not an error. The player's poses (and the enemy's idle, slash and damage) are acted out
-## from the still image with a little motion, so the game works with no art at all. The enemy's OPTIONAL poses are
-## skipped when there is no strip for them: the enemy has no art for lunge, summon, cast or jump until you draw it.
+## Each character is an AnimatedSprite2D SCENE that you make in the Godot editor:
+##     scenes/sprites/player_sprite.tscn        scenes/sprites/enemy_sprite.tscn
+## Select its AnimatedSprite2D, open the SpriteFrames panel at the bottom and make one ANIMATION per pose, named after the
+## pose (idle, slash, lunge, summon, cast, jump, damage ... any name works as a step in an action sequence, see actions.gd).
+## Cut the sprite sheet with "Add Frames from Sprite Sheet" and set each animation's speed (FPS) and loop. Nothing else
+## is needed here: the game plays the animations of the scene's SpriteFrames.
+##   Offset   the Inspector's Offset moves the sprite so that its FEET are at the node's origin (0, 0), the spot the character stands on
+##   Flip H   mirrors a sheet that faces the wrong way
+##   Metadata "height" (Inspector > Metadata, a float): how far the head is above the feet, where the HP tag sits. Without it
+##            the top of the idle frame is used.
+## A pose without an animation is not an error: it is acted out from the idle frame with a little motion, so the game works
+## before any art is drawn. The enemy's OPTIONAL poses are skipped when it has no animation for them.
+## No scene, or a scene with no SpriteFrames yet, is the still image (images/player.png, enemy.png) as it always was.
 
-const POSES := ["idle", "slash", "lunge", "summon", "cast", "jump", "damage"]
+const POSES := ["idle", "slash", "lunge", "summon", "cast", "jump", "damage", "stab", "defend", "evade", "fall", "rise"]
 
-## dir: folder name under images/sprites.  still: the single image used for idle until idle.png exists.
-## frame: size of one frame, Vector2i.ZERO = the size of the still image.  optional: poses this side may leave out.
+## scene: the AnimatedSprite2D scene.  needs: files the scene uses, it is only loaded when they all exist (the sheet), so a
+## missing sheet is not an error.  still: the old single image.  optional: poses this side may leave out.
 const DEFS := {
-	"p": {"dir": "player", "still": "res://images/player.png", "frame": Vector2i.ZERO, "optional": []},
-	"c": {"dir": "enemy", "still": "res://images/enemy.png", "frame": Vector2i.ZERO,
-			"optional": ["lunge", "summon", "cast", "jump"]},
+	"p": {"scene": "res://scenes/sprites/player_sprite.tscn", "needs": ["res://images/sprites/player.png"],
+			"still": "res://images/player.png", "optional": []},
+	"c": {"scene": "res://scenes/sprites/enemy_sprite.tscn", "needs": [],
+			"still": "res://images/enemy.png", "optional": ["lunge", "summon", "cast", "jump"]},
 }
 
-## Used when there is neither a still image nor a frame size.
-const DEFAULT_FRAME := Vector2i(32, 48)
-
-## fps: frames per second of a strip.  loop: keeps repeating (idle, lunge) or stops on its last frame.
-## sec: how long the pose lasts when it is acted out from the still image (no strip).
+## How long a pose lasts (seconds) when it is acted out because it has no animation.
 const POSE := {
-	"idle": {"fps": 6.0, "loop": true, "sec": 1.0},
-	"slash": {"fps": 20.0, "loop": false, "sec": 0.32},
-	"lunge": {"fps": 12.0, "loop": true, "sec": 0.25},
-	"summon": {"fps": 10.0, "loop": false, "sec": 0.55},
-	"cast": {"fps": 12.0, "loop": false, "sec": 0.42},
-	"jump": {"fps": 10.0, "loop": false, "sec": 0.2},
-	"damage": {"fps": 12.0, "loop": false, "sec": 0.3},
+	"idle": {"sec": 1.0},
+	"slash": {"sec": 0.32},
+	"lunge": {"sec": 0.25},
+	"summon": {"sec": 0.55},
+	"cast": {"sec": 0.42},
+	"jump": {"sec": 0.2},
+	"damage": {"sec": 0.3},
+	"stab": {"sec": 0.35},
+	"defend": {"sec": 0.4},
+	"evade": {"sec": 0.3},
+	"fall": {"sec": 0.4},
+	"rise": {"sec": 0.4},
 }
+const DEFAULT_POSE_SEC := 0.3
+
+## Used when there is neither a scene nor a still image.
+const DEFAULT_SIZE := Vector2(32.0, 48.0)
 
 ## An action sequence counts time in frames of 1/60 s ("hold the last frame for 30 frames").
 const FRAME_SEC := 1.0 / 60.0
-
-static func strip_path(side: String, pose: String) -> String:
-	return "res://images/sprites/%s/%s.png" % [DEFS[side].dir, pose]

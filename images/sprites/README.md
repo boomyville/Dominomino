@@ -1,27 +1,32 @@
 # Character sprites
 
-Drop animated poses here. Every pose is ONE png: a horizontal strip of equally sized frames.
+The characters are AnimatedSprite2D scenes that you edit in the Godot editor, like any other animated sprite:
 
 ```
-images/sprites/player/<pose>.png
-images/sprites/enemy/<pose>.png
+scenes/sprites/player_sprite.tscn      uses scenes/sprites/player_frames.tres  (the sheet: images/sprites/player.png)
+scenes/sprites/enemy_sprite.tscn       empty: add a SpriteFrames when you have the enemy's sheet
 ```
 
-| pose     | player | enemy    | plays when |
-|----------|--------|----------|------------|
-| `idle`   | yes    | yes      | standing around (loops). Until it exists the still `images/player.png` / `enemy.png` is used |
-| `slash`  | yes    | **required** | a `slash` step: the attack swing |
-| `damage` | yes    | **required** | the character is hit, once per hit (a triple hit plays it three times) |
-| `lunge`  | yes    | optional | while it runs at the other character (`move_to_enemy`) |
-| `summon` | yes    | optional | a `summon` step (dominoes that make dominoes, enemy Garbage) |
-| `cast`   | yes    | optional | a `cast` step (shield, heal, draw, buffs, ...) |
-| `jump`   | yes    | optional | while it rises in a `jump` step |
+**Add or change a pose**
+1. Put the sprite sheet in `images/sprites/` (the player's must be `images/sprites/player.png`, or change the path inside
+   `player_frames.tres`).
+2. Open the scene, select the `AnimatedSprite2D` node and open the **SpriteFrames** panel at the bottom.
+3. Make one **animation per pose** and name it after the pose: `idle slash lunge summon cast jump damage` (`stab defend evade fall rise` are
+   there too). Any name works as a step in an action sequence.
+4. Cut the frames with **Add Frames from Sprite Sheet** (the grid button), then set the animation's **FPS** and **Loop**.
+   A pose that does not loop stops on its last frame, and a `["hold", 30]` step holds that frame for 30 frames (1/60 s each).
+5. In the Inspector set **Offset** so the character's **feet are on the node's origin** (the point the character stands on) and
+   tick **Flip H** if the sheet faces the wrong way. Optional: **Metadata > height** (a float) is how far the head is above the
+   feet, where the HP tag sits; without it the top of the idle frame is used.
 
-* One frame is the size of the still image (`images/player.png`, `enemy.png`, both 100x100 now), so a 6 frame slash is
-  600x100. To use another size set `frame` for that side in `scripts/anim/sprite_defs.gd`.
-* How fast a strip plays (`fps`) and whether it loops is in `POSE` in `scripts/anim/sprite_defs.gd`. A pose that does not
-  loop stops on its last frame, and a `["hold", 30]` step holds that frame for 30 frames (1/60 s each).
-* **No file is not an error.** The player's poses, and the enemy's slash and damage, are acted out from the still image
-  (lean, flash, ring) so the game works with no art at all. The enemy's optional poses are simply skipped until you draw them.
-* The sequences (what happens in what order for each domino) are in `scripts/anim/actions.gd` and the `"anim"` / `"quick"`
-  keys of a row in `scripts/dominoes.gd`.
+The player's `player_frames.tres` is your Godot 3 `SwordmasterSprites.tres` converted to Godot 4: damage, defend, evade, fall,
+idle, jump, rise, slash, stab, and `spell` renamed `cast`. `summon` is a copy of `cast` for now and there is no `lunge` yet: make them
+in the editor. `slash`, `stab` and `cast` end with a frame from another row because that is how the old file had them (delete the
+last frame in the panel if it looks wrong). Offset is `(0, 4)` and height `52`, a guess from the 160x160 cells: if the character floats or
+sinks, change the Offset's y.
+
+**No animation for a pose is not an error.** It is acted out from the idle frame (a small lunge, a flash, a ring, no tilt), and
+with no scene frames at all the old `images/player.png` / `enemy.png` is used. The enemy's optional poses
+(`lunge summon cast jump`) are skipped when it has no animation for them.
+
+Which poses play for which domino is in `scripts/anim/actions.gd` and the `"anim"` / `"quick"` keys of a row in `scripts/dominoes.gd`.

@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## Everything is in board pixels (main.gd draws the board at 2x): offset is how far the character has moved from its
 ## starting spot, lift is how high it is above the ground.
-## When a pose has no strip of frames the character is drawn from its still image with a little motion, so the game works
-## before any art is drawn.
+## When a pose has no animation the character is drawn from its idle frame (or still image) with a little motion, so the game
+## works before any art is drawn.
 
 const AnimSprite = preload("res://scripts/anim/anim_sprite.gd")
 
@@ -79,17 +79,15 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 	var p := clampf(t / span, 0.0, 1.0) if span > 0.0 else 1.0
 	var s := sin(PI * p)
 
-	# a pose without a strip is acted out from the still image
+	# a pose without frames is acted out from the idle frame: a little motion, no tilt
 	var jiggle := Vector2.ZERO
-	var tilt := 0.0
 	var squash := Vector2.ONE
 	var tint := Color(1.0, 1.0, 1.0, alpha)
-	var acted: bool = pn != "idle" and not sprite.strips.has(pn)
+	var acted: bool = pn != "idle" and not sprite.has_frames(pn)
 	if acted:
 		match pn:
 			"slash":
 				jiggle = toward * 8.0 * s
-				tilt = 0.45 * s * signf(toward.x)
 			"lunge":
 				jiggle = toward * 10.0 * s
 			"summon":
@@ -105,11 +103,12 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 				tint = tint.lerp(Color(1.0, 0.3, 0.3, alpha), 0.7 * (1.0 - p))
 
 	var feet: Vector2 = (centre + Vector2(0.0, 4.0) + offset + jiggle - Vector2(0.0, lift)).round()
-	var fr := Vector2(sprite.frame)
-	canvas.draw_set_transform(feet, tilt, squash)
-	var tex: Texture2D = sprite.texture(pn)
+	if sprite.flip:
+		squash.x = -squash.x
+	canvas.draw_set_transform(feet, 0.0, squash)
+	var tex: Texture2D = sprite.frame_texture(pn, t)
 	if tex != null:
-		canvas.draw_texture_rect_region(tex, Rect2(Vector2(-fr.x / 2.0, -fr.y), fr), sprite.region(pn, t), tint)
+		canvas.draw_texture_rect(tex, sprite.frame_rect(tex), false, tint)
 	else:
 		var r := Rect2(Vector2(-12.0, -40.0), Vector2(24.0, 40.0))
 		canvas.draw_rect(r, Color(1.0, 1.0, 1.0, alpha))
@@ -117,12 +116,12 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	if acted:
-		_draw_extras(canvas, pn, feet, fr, toward, p, alpha)
+		_draw_extras(canvas, pn, feet, toward, p, alpha)
 
 
 ## The marks that go with an acted-out pose: the swish of a slash, the ring of a summon or a cast.
-func _draw_extras(canvas: CanvasItem, pn: String, feet: Vector2, fr: Vector2, toward: Vector2, p: float, alpha: float) -> void:
-	var chest := feet - Vector2(0.0, fr.y * 0.55)
+func _draw_extras(canvas: CanvasItem, pn: String, feet: Vector2, toward: Vector2, p: float, alpha: float) -> void:
+	var chest := feet - Vector2(0.0, sprite.height * 0.55)
 	match pn:
 		"slash":
 			if p > 0.3:

@@ -97,7 +97,7 @@ func _step(who: String, step, cursor) -> void:
 	var sname := Actions.step_name(step)
 	var arg = Actions.step_arg(step)
 	match sname:
-		"slash", "cast", "summon", "lunge", "damage":
+		"slash", "cast", "summon", "lunge", "damage", "stab", "defend", "evade", "fall", "rise":
 			await _pose(who, sname)
 		"jump":
 			await _jump(who, Actions.number(arg, 40.0))
@@ -114,7 +114,10 @@ func _step(who: String, step, cursor) -> void:
 		"effects":
 			await cursor.run_rest()
 		_:
-			push_warning("Unknown action step: %s" % sname)
+			if actors[who].sprite.has_frames(sname):
+				await _pose(who, sname)          # any animation of the character's SpriteFrames is a pose
+			else:
+				push_warning("Unknown action step: %s" % sname)
 
 
 ## Play a pose and wait until it is over. Without art the enemy skips its optional poses.
@@ -122,7 +125,7 @@ func _pose(who: String, pn: String) -> void:
 	var a = actors[who]
 	var sec: float = a.begin(pn, scale_now())
 	_posed = sec >= 0.0
-	if _posed and (pn == "slash" or pn == "cast"):
+	if _posed and (pn == "slash" or pn == "cast" or pn == "stab"):
 		strike = pn
 	if sec > 0.0:
 		await get_tree().create_timer(sec).timeout
@@ -143,7 +146,7 @@ func _approach(who: String, px: float, stop_short: bool) -> void:
 	var travel := maxf(0.0, to.length() - px) if stop_short else px
 	var target: Vector2 = to.normalized() * travel
 	var sec := MOVE_SEC * scale_now()
-	if a.sprite.has_art("lunge"):
+	if a.sprite.has_frames("lunge"):
 		a.set_pose("lunge", scale_now())
 	var tw := create_tween()
 	tw.tween_property(a, "offset", target, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

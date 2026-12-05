@@ -9,7 +9,7 @@ extends RefCounted
 ##            ["advance", 24]         move 24 px toward the other character instead
 ##            ["jump", 60]            rise 60 px (the jump pose plays) and stay up until return_to_base
 ##            "return_to_base"        go back to the starting spot and height
-##   POSES    "slash" "lunge" "summon" "cast" "damage"
+##   POSES    "slash" "lunge" "summon" "cast" "damage" "stab" "defend" "evade" "fall" "rise"
 ##                                    play that pose once and wait for it to finish; the sprite stays on its last frame
 ##            ["hold", 30]            wait 30 frames (1/60 s each) on that last frame. Does nothing if the pose before it
 ##                                    was skipped (the enemy has no art for a pose it may leave out)
@@ -18,6 +18,7 @@ extends RefCounted
 ##            an enemy; "hit" is      (a multi-hit domino plays its last slash or cast pose again between the hits)
 ##            the same step)
 ##            "effects"                everything that is left of the domino's effects happens now
+##            any other name that is an animation of the character's SpriteFrames (made in the editor) plays that animation
 ##   Whatever the sequence did not run happens when it ends, so a domino can never lose an effect.
 ##
 ## A domino can write its own in its row in dominoes.gd:
@@ -40,7 +41,7 @@ const FOE_ATTACK_QUICK := ["slash"]
 const FOE_SUMMONERS := ["mill", "junk"]
 
 ## Every step name a sequence may use.
-const STEPS := ["slash", "lunge", "summon", "cast", "damage", "jump", "move_to_enemy", "move_to_target", "advance",
+const STEPS := ["slash", "lunge", "summon", "cast", "damage", "stab", "defend", "evade", "fall", "rise", "jump", "move_to_enemy", "move_to_target", "advance",
 		"return_to_base", "hold", "wait", "damage_enemy", "damage_player", "hit", "effects"]
 
 

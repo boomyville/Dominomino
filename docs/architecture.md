@@ -84,9 +84,17 @@ summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", "damage
 The steps (moves, poses, `hold` N frames, `damage_enemy`, `effects`) are described at the top of `actions.gd`.
 
 ```
-anim/sprite_defs.gd    where the pose strips are (images/sprites/<player|enemy>/<pose>.png), fps, which poses the enemy may skip
-anim/anim_sprite.gd    AnimSprite   the strips of one character, which frame to draw
-anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts the pose out from the still image)
+anim/sprite_defs.gd    which scene is each character (scenes/sprites/player_sprite.tscn: an AnimatedSprite2D you edit in the editor), which poses the enemy may skip
+anim/anim_sprite.gd    AnimSprite   reads the scene's SpriteFrames: every animation is a pose, which frame to draw
+anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts a pose without an animation out from the idle frame)
+anim/actions.gd` picks one from what the domino does (attack, skill,
+summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"]` with `["slash"]` as the quick one.
+The steps (moves, poses, `hold` N frames, `damage_enemy`, `effects`) are described at the top of `actions.gd`.
+
+```
+anim/sprite_defs.gd    the sprite sheet of each character (images/sprites/<player|enemy>.png), the cells each pose plays, fps, which poses the enemy may skip
+anim/anim_sprite.gd    AnimSprite   a sheet cut into frames per pose, which frame to draw
+anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts a pose without frames out from the idle frame)
 anim/actions.gd        Actions      the sequences and the list of steps
 anim/choreographer.gd  Choreographer  plays a sequence step by step (tweens, timers) and runs the effects when a step asks
 anim/fx_cursor.gd      FxCursor     runs the effects of one domino a piece at a time (run_attack / run_rest)

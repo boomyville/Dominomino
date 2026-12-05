@@ -127,20 +127,64 @@ func test_sprites() -> void:
 	var enemy = AnimSprite.new("c", null)
 	var player = AnimSprite.new("p", null)
 	expect(enemy.playable("slash") and enemy.playable("damage"), "the enemy always has slash and damage (acted out without art)")
-	expect(not enemy.playable("cast") and not enemy.playable("summon") and not enemy.playable("jump") and not enemy.playable("lunge"),
-			"the enemy's optional poses are skipped without art")
+	if not enemy.has_frames("cast"):
+		expect(not enemy.playable("cast") and not enemy.playable("summon") and not enemy.playable("jump") and not enemy.playable("lunge"),
+				"the enemy's optional poses are skipped without art")
 	expect(player.playable("cast") and player.playable("summon") and player.playable("jump"), "the player acts out every pose")
-	expect(enemy.frame == SpriteDefs.DEFAULT_FRAME, "no still image: the default frame size")
-	expect(is_equal_approx(player.length("slash"), SpriteDefs.POSE.slash.sec), "a pose without a strip lasts its default time")
+	expect(enemy.height == 40.0 or enemy.frames_res != null, "no image at all: a default height for the HP tag")
+	expect(player.has_frames("slash") or is_equal_approx(player.length("slash"), SpriteDefs.POSE.slash.sec),
+			"a pose without an animation lasts its default time")
 	var actor = Actor.new("c", null)
-	expect(actor.begin("cast", 1.0) == -1.0, "starting a skipped pose says so")
+	expect(actor.sprite.has_frames("cast") or actor.begin("cast", 1.0) == -1.0, "starting a skipped pose says so")
 	var player_actor = Actor.new("p", null)
-	expect(is_equal_approx(player_actor.begin("slash", 2.0), SpriteDefs.POSE.slash.sec * 2.0), "a slower animation speed takes longer")
+	expect(is_equal_approx(player_actor.begin("slash", 2.0), player_actor.sprite.length("slash") * 2.0), "a slower animation speed takes longer")
 	expect(player_actor.pose == "slash" and player_actor.is_active(), "the pose is set and the actor is busy")
 	player_actor.reset()
 	expect(player_actor.pose == "idle" and not player_actor.is_active(), "reset puts it back at its spot")
-	expect(SpriteDefs.strip_path("p", "slash") == "res://images/sprites/player/slash.png"
-			and SpriteDefs.strip_path("c", "cast") == "res://images/sprites/enemy/cast.png", "strips live in images/sprites")
+
+	# SpriteFrames made in the editor: every animation is a pose
+	var img := Image.create(10, 20, false, Image.FORMAT_RGBA8)
+	var tex := []
+	for i in 5:
+		tex.append(ImageTexture.create_from_image(img))
+	var sf := SpriteFrames.new()
+	sf.add_animation("idle")
+	sf.add_frame("idle", tex[0])
+	sf.set_animation_loop("idle", true)
+	sf.add_animation("slash")
+	sf.add_frame("slash", tex[1])
+	sf.add_frame("slash", tex[2])
+	sf.add_frame("slash", tex[3], 2.0)          # this frame lasts twice as long
+	sf.set_animation_speed("slash", 10.0)
+	sf.set_animation_loop("slash", false)
+	var spr = AnimSprite.new("c", null)
+	spr.use_frames(sf, Vector2(0, 4), true, false, -1.0)
+	expect(spr.has_frames("slash") and not spr.has_frames("cast") and spr.playable("slash") and not spr.playable("cast"),
+			"an animation of the SpriteFrames is a pose, the enemy skips the ones it has no animation for")
+	expect(is_equal_approx(spr.length("slash"), 0.4), "length = the frames' durations (1 + 1 + 2) at the animation's FPS (10)")
+	expect(spr.frame_texture("slash", 0.0) == tex[1] and spr.frame_texture("slash", 0.15) == tex[2]
+			and spr.frame_texture("slash", 0.3) == tex[3] and spr.frame_texture("slash", 99.0) == tex[3],
+			"the frame follows the time and a pose that does not loop stays on its last frame")
+	expect(spr.frame_texture("cast", 0.5) == tex[0], "a pose without an animation shows the idle frame")
+	var rect: Rect2 = spr.frame_rect(tex[0])
+	expect(rect.position == Vector2(-5, -6) and rect.size == Vector2(10, 20), "the frame is centred on the offset, relative to the feet")
+	expect(spr.height == 8.0, "the HP tag height defaults to the top of the idle frame (at least 8)")
+	spr.use_frames(sf, Vector2(0, 4), true, false, 52.0)
+	expect(spr.height == 52.0, "a height set in the scene's metadata wins")
+	var looped = AnimSprite.new("p", null)
+	var sf2 := SpriteFrames.new()
+	sf2.add_animation("idle")
+	sf2.add_frame("idle", tex[0])
+	sf2.add_frame("idle", tex[4])
+	sf2.set_animation_speed("idle", 10.0)
+	sf2.set_animation_loop("idle", true)
+	looped.use_frames(sf2, Vector2.ZERO, true, false, -1.0)
+	expect(looped.frame_texture("idle", 0.05) == tex[0] and looped.frame_texture("idle", 0.15) == tex[4]
+			and looped.frame_texture("idle", 0.25) == tex[0], "a looping animation repeats")
+	var ids := {}
+	for side in SpriteDefs.DEFS:
+		ids[side] = SpriteDefs.DEFS[side].scene.begins_with("res://scenes/sprites/")
+	expect(ids.p and ids.c, "the characters' scenes live in scenes/sprites")
 
 
 func test_cursors() -> void:

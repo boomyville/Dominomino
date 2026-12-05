@@ -632,7 +632,7 @@ func char_center(who: String) -> Vector2:
 
 func _char_height(who: String) -> float:
 	var a = chor.actors[who]
-	return float(a.sprite.frame.y) if a.sprite.still != null else 40.0
+	return float(a.sprite.height)
 
 
 # ---- drawing --------------------------------------------------------------
