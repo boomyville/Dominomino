@@ -310,9 +310,9 @@ func test_choice(g: Game) -> void:
 	await process_frame
 	expect(win.cards_mode and win.card_row.visible and not win.body.visible and win.card_row.get_child_count() == 3 and win.list.get_child_count() == 0, "3 choices are shown as 3 cards side by side")
 	expect(win.card_row.get_child(1).get_child(0).title.text == three[1].display_name() and win.card_row.get_child(2).get_child(0).title.text == three[2].display_name(), "each card is the whole info card of its domino")
-	expect(win.highlighted == 0 and win.card_row.get_child(0).self_modulate != Color.WHITE and win.card_row.get_child(1).self_modulate == Color.WHITE, "the first card is highlighted")
+	expect(win.highlighted == 0 and win.card_row.get_child(0).get_child(0).card.self_modulate != Color.WHITE and win.card_row.get_child(1).get_child(0).card.self_modulate == Color.WHITE and win.card_row.get_child(0).self_modulate == Color.WHITE, "the first card is highlighted: its frame, not the whole button")
 	win._hover(2)
-	expect(win.highlighted == 2 and win.card_row.get_child(2).self_modulate != Color.WHITE, "the pointer over a card highlights it")
+	expect(win.highlighted == 2 and win.card_row.get_child(2).get_child(0).card.self_modulate != Color.WHITE and win.card_row.get_child(0).get_child(0).card.self_modulate == Color.WHITE, "the pointer over a card highlights it")
 	win.card_row.get_child(1).pressed.emit()
 	await process_frame
 	expect(got[0] == 1 and not win.visible, "a click on a card chooses it")

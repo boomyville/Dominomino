@@ -111,6 +111,8 @@ func _row(i: int, item) -> Button:
 ## inside it needs to be in the tree before it can show anything).
 func _card(i: int, item) -> Button:
 	var b := Button.new()
+	for style in ["normal", "hover", "pressed", "disabled", "focus"]:      # the button draws nothing: the card's frame is the highlight
+		b.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	b.pressed.connect(_pressed.bind(i))
 	b.mouse_entered.connect(_hover.bind(i))
 	b.focus_entered.connect(_select.bind(i))
@@ -142,8 +144,8 @@ func _select(i: int) -> void:
 	choose_b.disabled = i < 0
 	for j in list.get_child_count():
 		list.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
-	for j in card_row.get_child_count():
-		card_row.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
+	for j in card_row.get_child_count():       # only the frame of the card (not the status cards under it) lights up
+		card_row.get_child(j).get_child(0).card.self_modulate = Color(1.3, 1.3, 1.45) if j == i else Color.WHITE
 	if cards_mode:
 		return
 	info.visible = i >= 0
