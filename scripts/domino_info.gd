@@ -27,7 +27,8 @@ var _game = null
 @onready var card: PanelContainer = $Card
 
 ## The card's border: red for an attack, green for a skill, grey for a domino that does nothing (garbage).
-const TYPE_BORDER := {"attack": Color(0.9, 0.3, 0.3), "skill": Color(0.35, 0.8, 0.4), "none": Color(0.6, 0.6, 0.66)}
+const UNAFFORDABLE := Color(1.0, 0.35, 0.35)       # a price you cannot pay (the shop)
+const TYPE_BORDER :={"attack": Color(0.9, 0.3, 0.3), "skill": Color(0.35, 0.8, 0.4), "none": Color(0.6, 0.6, 0.66)}
 
 
 ## The card is small and always the same size: TEXT_LINES lines of text, CARD_WIDTH wide. A domino that needs more than
@@ -36,12 +37,19 @@ const TEXT_LINES := 5
 const CARD_WIDTH := 190
 
 
+## Where there is room (the shop), an artifact or weapon (no picture, no title) can have a taller text box: its height in
+## pixels, or 0 to keep the usual TEXT_LINES. Set it before the first show_item().
+var item_text_height := 0.0
+var _domino_text_h := 0.0
+
+
 func _ready() -> void:
 	DominoText.setup(text)
 	text.fit_content = false                 # (setup makes it as tall as its text: the card must not change size)
 	text.scroll_active = true
 	var line_h := text.get_theme_font("normal_font").get_height(text.get_theme_font_size("normal_font_size")) + text.get_theme_constant("line_separation")
-	text.custom_minimum_size = Vector2(CARD_WIDTH, TEXT_LINES * line_h + 4.0)
+	_domino_text_h = TEXT_LINES * line_h + 4.0
+	text.custom_minimum_size = Vector2(CARD_WIDTH, _domino_text_h)
 	text.mouse_filter = Control.MOUSE_FILTER_PASS      # so the links can be hovered and clicked
 	text.meta_hover_started.connect(_link_hover)
 	text.meta_hover_ended.connect(_link_unhover)
@@ -97,6 +105,7 @@ static func after_change(d, change: String):
 ## cost >= 0 adds a line "Cost: N gems" (the shop).
 func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> void:
 	_game = game
+	text.custom_minimum_size.y = _domino_text_h
 	title.visible = true
 	title.text = d.display_name()
 	title.remove_theme_color_override("font_color")
@@ -120,6 +129,7 @@ func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> v
 	_border("")
 	title.visible = false
 	pic_box.visible = false
+	text.custom_minimum_size.y = item_text_height if item_text_height > 0.0 else _domino_text_h
 	if item is Dictionary:
 		text.clear()
 		text.append_text(str(item.get("text", "")))
@@ -145,6 +155,15 @@ func _border(kind: String) -> void:
 func _cost(cost: int) -> void:
 	cost_l.visible = cost >= 0
 	cost_l.text = "Cost: %d gem%s" % [cost, "" if cost == 1 else "s"]
+	cost_l.remove_theme_color_override("font_color")
+
+
+## Tint the cost line red (the shop, when you cannot pay), or back to normal. Call after show_item()/show_domino().
+func mark_cost_affordable(affordable: bool) -> void:
+	if affordable:
+		cost_l.remove_theme_color_override("font_color")
+	else:
+		cost_l.add_theme_color_override("font_color", UNAFFORDABLE)
 
 
 func _status_cards(ids: Array) -> void:

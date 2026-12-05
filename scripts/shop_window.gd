@@ -14,6 +14,8 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
 const InfoScript = preload("res://scripts/domino_info.gd")
 
+const ITEM_TEXT_HEIGHT := 260.0   # text box of an artifact / weapon card (the Side column has ~300px above the Buy button)
+
 @onready var gems_l: Label = %Gems
 @onready var grid: VBoxContainer = %Grid
 @onready var leave_b: Button = %Leave
@@ -32,6 +34,9 @@ var selected := -1       # the row whose card is shown
 
 func _ready() -> void:
 	visible = false
+	# Artifacts and weapons have no picture or title, so their text can use the room (~300px) instead of the usual 5 lines.
+	info.item_text_height = ITEM_TEXT_HEIGHT
+	info_after.item_text_height = ITEM_TEXT_HEIGHT
 	leave_b.pressed.connect(_on_leave)
 	buy_b.pressed.connect(_on_buy)
 	_note_l = Label.new()
@@ -69,7 +74,7 @@ func _clear() -> void:
 
 
 ## One row of the list: a picture (flat domino or artifact icon), the name, and on the right the price.
-func _row(i: int, item, name: String, price: String, faded: bool) -> Button:
+func _row(i: int, item, name: String, price: String, faded: bool, unaffordable := false) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 44)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -104,6 +109,8 @@ func _row(i: int, item, name: String, price: String, faded: bool) -> Button:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	p.text = price
+	if unaffordable:                          # still selectable (to read the card), but plainly not buyable
+		p.add_theme_color_override("font_color", InfoScript.UNAFFORDABLE)
 	row.add_child(p)
 	if faded:
 		b.modulate.a = 0.5
@@ -130,7 +137,8 @@ func _rebuild() -> void:
 		var e: Dictionary = g.shop[i]
 		var kind: String = {"domino": "Domino", "relic": "Artifact", "weapon": "Weapon", "upgrade": "Upgrade"}[e.kind]
 		var nm: String = _name_of(e.item)
-		grid.add_child(_row(i, e.item, "%s: %s" % [kind, nm] if e.kind == "upgrade" else nm, "sold" if e.sold else "%d gems" % g.shop_price(i), e.sold))
+		var poor: bool = not e.sold and g.gems < g.shop_price(i)
+		grid.add_child(_row(i, e.item, "%s: %s" % [kind, nm] if e.kind == "upgrade" else nm, "sold" if e.sold else "%d gems" % g.shop_price(i), e.sold, poor))
 	select(0 if g.shop.size() > 0 else -1)
 
 
@@ -157,6 +165,7 @@ func _show_stock(i: int) -> void:
 	var e: Dictionary = g.shop[i]
 	var price: int = g.shop_price(i)
 	info.show_item(g, e.item, -1, null, -1 if e.sold else price)
+	info.mark_cost_affordable(e.sold or g.gems >= price)
 	var kind: String = {"domino": "Domino", "relic": "Artifact", "weapon": "Weapon", "upgrade": "Upgrade"}[e.kind]
 	if e.sold:
 		buy_b.text = "Sold"
