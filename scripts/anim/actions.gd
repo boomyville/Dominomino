@@ -1,0 +1,91 @@
+extends RefCounted
+## Action sequences: what a character does on screen while a domino (or an enemy action) happens.
+##
+## A sequence is a list of steps. A step is a name ("slash") or a list with a number (["jump", 60]).
+## Distances are board pixels (the board is drawn at 2x) and time is counted in frames of 1/60 s.
+##
+##   MOVES    ["move_to_enemy", 24]   run at the other character and stop 24 px short of them ("move_to_target" is the same
+##                                    step; for an enemy the other character is you)
+##            ["advance", 24]         move 24 px toward the other character instead
+##            ["jump", 60]            rise 60 px (the jump pose plays) and stay up until return_to_base
+##            "return_to_base"        go back to the starting spot and height
+##   POSES    "slash" "lunge" "summon" "cast" "damage"
+##                                    play that pose once and wait for it to finish; the sprite stays on its last frame
+##            ["hold", 30]            wait 30 frames (1/60 s each) on that last frame. Does nothing if the pose before it
+##                                    was skipped (the enemy has no art for a pose it may leave out)
+##   EFFECTS  "damage_enemy"          the domino's effects happen NOW, up to and including the next attack, so the damage
+##            ("damage_player" for    numbers pop out here: one per hit, so a triple hit shows damage, damage, damage
+##            an enemy; "hit" is      (a multi-hit domino plays its last slash or cast pose again between the hits)
+##            the same step)
+##            "effects"                everything that is left of the domino's effects happens now
+##   Whatever the sequence did not run happens when it ends, so a domino can never lose an effect.
+##
+## A domino can write its own in its row in dominoes.gd:
+##     "anim":  [["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"]   (normal speeds)
+##     "quick": ["slash"]                                                                          (animation speed Fast)
+## Without them the sequence comes from what the domino does (ATTACK, SKILL, SUMMON below).
+## Animation speed Instant plays no sequences at all, the effects just happen.
+
+const ATTACK := [["move_to_enemy", 24], "slash", "damage_enemy", "return_to_base"]
+const ATTACK_QUICK := ["slash"]
+const SKILL := ["cast", "effects"]
+const SKILL_QUICK := ["cast"]
+## Dominoes that make dominoes: summon, hold the last frame for 30 frames, then cast.
+const SUMMON := ["summon", ["hold", 30], "cast", "effects"]
+const SUMMON_QUICK := ["summon"]
+const SUMMONERS := ["gen", "addhand"]
+
+const FOE_ATTACK := [["move_to_target", 24], "slash", "damage_player", "return_to_base"]
+const FOE_ATTACK_QUICK := ["slash"]
+const FOE_SUMMONERS := ["mill", "junk"]
+
+## Every step name a sequence may use.
+const STEPS := ["slash", "lunge", "summon", "cast", "damage", "jump", "move_to_enemy", "move_to_target", "advance",
+		"return_to_base", "hold", "wait", "damage_enemy", "damage_player", "hit", "effects"]
+
+
+## The sequence of a domino kind (a DominoData). quick: animation speed Fast, or a domino played inside another one.
+static func for_domino(data, quick: bool) -> Array:
+	var row: Dictionary = data.row
+	if quick:
+		if row.has("quick"):
+			return row.quick
+	elif row.has("anim"):
+		return row.anim
+	if data.has_attack():
+		return ATTACK_QUICK if quick else ATTACK
+	for k in SUMMONERS:
+		if data.has_effect(k):
+			return SUMMON_QUICK if quick else SUMMON
+	return SKILL_QUICK if quick else SKILL
+
+
+## The sequence of one enemy intent ({k: "atk" | "blk" | ...}, see foe.gd).
+static func for_foe(kind: String, quick: bool) -> Array:
+	if kind == "atk" or kind == "lifeatk":
+		return FOE_ATTACK_QUICK if quick else FOE_ATTACK
+	if FOE_SUMMONERS.has(kind):
+		return SUMMON_QUICK if quick else SUMMON
+	return SKILL_QUICK if quick else SKILL
+
+
+static func step_name(step) -> String:
+	if step is Array:
+		return str(step[0])
+	return str(step)
+
+
+static func step_arg(step):
+	if step is Array and step.size() > 1:
+		return step[1]
+	return null
+
+
+static func number(value, fallback: float) -> float:
+	if value == null:
+		return fallback
+	return float(value)
+
+
+static func valid_step(step) -> bool:
+	return STEPS.has(step_name(step))

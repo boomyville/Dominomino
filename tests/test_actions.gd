@@ -1,0 +1,264 @@
+extends SceneTree
+## Tests for the action sequences, the play queue, the effect cursors and the hit hooks. Run:
+##   godot --headless -s tests/test_actions.gd
+## Exits with the number of failures.
+
+const Game = preload("res://scripts/game.gd")
+const Dominoes = preload("res://scripts/dominoes.gd")
+const Domino = preload("res://scripts/domino.gd")
+const Actions = preload("res://scripts/anim/actions.gd")
+const FxCursor = preload("res://scripts/anim/fx_cursor.gd")
+const ActCursor = preload("res://scripts/anim/act_cursor.gd")
+const AnimSprite = preload("res://scripts/anim/anim_sprite.gd")
+const Actor = preload("res://scripts/anim/actor.gd")
+const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
+const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
+
+var fails := 0
+var checks := 0
+var cat: Array = Dominoes.build()
+
+
+## A UI whose animation waits until the test says `release`, so a test can play dominoes while another one is "animating".
+class GateUI extends "res://scripts/null_ui.gd":
+	signal release
+	var order: Array = []
+
+	func choreograph(d, cursor) -> void:
+		order.append("start " + d.data.title)
+		await release
+		await cursor.run_rest()
+		order.append("end " + d.data.title)
+
+
+func expect(cond: bool, label: String) -> void:
+	checks += 1
+	if cond:
+		print("PASS  ", label)
+	else:
+		fails += 1
+		print("FAIL  ", label)
+
+
+func ti(name: String) -> int:
+	for i in cat.size():
+		if cat[i].title == name:
+			return i
+	return -1
+
+
+func dom(name: String, a: int, b: int):
+	return Domino.new(cat[ti(name)], a, b)
+
+
+func find_spot(g: Game, a: int, b: int):
+	for r in 4:
+		var dm := Game.dims(r)
+		for x in range(0, Game.N - int(dm.x) + 1):
+			for y in range(0, Game.N - int(dm.y) + 1):
+				if g.check({"x": x, "y": y, "rot": r, "a": a, "b": b}).ok:
+					return {"x": x, "y": y, "rot": r}
+	return null
+
+
+## The move that plays the hand domino i at the first legal spot.
+func move_for(g: Game, i: int) -> Dictionary:
+	var d = g.hand[i]
+	var sp = find_spot(g, d.a, d.b)
+	return {"x": sp.x, "y": sp.y, "rot": sp.rot, "a": d.a, "b": d.b, "i": i}
+
+
+func _initialize() -> void:
+	Game.starter_gear = false
+	test_sequences()
+	test_sprites()
+	await test_cursors()
+	await test_hits()
+	await test_queue()
+	await test_queued_end_turn()
+	print("CHECKS: ", checks, "  FAILURES: ", fails)
+	quit(fails)
+
+
+func test_sequences() -> void:
+	var slash = cat[ti("Slash")]
+	expect(Actions.for_domino(slash, false) == [["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"],
+			"Slash spells out its own sequence: move, jump, slash, damage, return")
+	expect(Actions.for_domino(slash, true) == ["slash"], "Slash's quick sequence is just [slash]")
+	var fang = cat[ti("Twin Fang")]
+	expect(Actions.for_domino(fang, false) == Actions.ATTACK and Actions.for_domino(fang, true) == Actions.ATTACK_QUICK,
+			"an attack without its own sequence gets the default attack")
+	var guard = cat[ti("Iron Guard")]
+	expect(Actions.for_domino(guard, false) == Actions.SKILL and Actions.for_domino(guard, true) == Actions.SKILL_QUICK,
+			"a skill gets cast and then its effects")
+	var maker = null
+	for d in cat:
+		if d.has_effect("addhand") and not d.has_attack():
+			maker = d
+			break
+	expect(maker != null and Actions.for_domino(maker, false) == Actions.SUMMON,
+			"a domino that makes dominoes summons, holds the last frame, then casts")
+	expect(Actions.SUMMON.has(["hold", 30]) and Actions.SUMMON.find("summon") < Actions.SUMMON.find("cast"),
+			"the summon sequence holds the last frame for 30 frames before the cast")
+	expect(Actions.for_foe("atk", false) == Actions.FOE_ATTACK and Actions.for_foe("blk", false) == Actions.SKILL
+			and Actions.for_foe("mill", false) == Actions.SUMMON, "enemy actions: attack, block, summon")
+
+	var bad := []
+	for d in cat:
+		for quick in [false, true]:
+			for step in Actions.for_domino(d, quick):
+				if not Actions.valid_step(step):
+					bad.append("%s: %s" % [d.title, str(step)])
+	for k in ["atk", "lifeatk", "blk", "discH", "mill", "junk"]:
+		for step in Actions.for_foe(k, false):
+			if not Actions.valid_step(step):
+				bad.append("%s: %s" % [k, str(step)])
+	expect(bad.is_empty(), "every step of every sequence is a known step " + str(bad))
+	expect(Actions.step_name(["jump", 60]) == "jump" and Actions.step_arg(["jump", 60]) == 60
+			and Actions.step_name("slash") == "slash" and Actions.step_arg("slash") == null,
+			"a step is a name or [name, number]")
+	expect(Actions.number(null, 7.0) == 7.0 and Actions.number(60, 7.0) == 60.0, "a missing number takes the default")
+	# a level of a domino keeps its sequence
+	var lv2 = cat[ti("Slash")].at_level(2)
+	expect(Actions.for_domino(lv2, false) == Actions.for_domino(slash, false), "an upgraded Slash keeps its sequence")
+
+
+func test_sprites() -> void:
+	var enemy = AnimSprite.new("c", null)
+	var player = AnimSprite.new("p", null)
+	expect(enemy.playable("slash") and enemy.playable("damage"), "the enemy always has slash and damage (acted out without art)")
+	expect(not enemy.playable("cast") and not enemy.playable("summon") and not enemy.playable("jump") and not enemy.playable("lunge"),
+			"the enemy's optional poses are skipped without art")
+	expect(player.playable("cast") and player.playable("summon") and player.playable("jump"), "the player acts out every pose")
+	expect(enemy.frame == SpriteDefs.DEFAULT_FRAME, "no still image: the default frame size")
+	expect(is_equal_approx(player.length("slash"), SpriteDefs.POSE.slash.sec), "a pose without a strip lasts its default time")
+	var actor = Actor.new("c", null)
+	expect(actor.begin("cast", 1.0) == -1.0, "starting a skipped pose says so")
+	var player_actor = Actor.new("p", null)
+	expect(is_equal_approx(player_actor.begin("slash", 2.0), SpriteDefs.POSE.slash.sec * 2.0), "a slower animation speed takes longer")
+	expect(player_actor.pose == "slash" and player_actor.is_active(), "the pose is set and the actor is busy")
+	player_actor.reset()
+	expect(player_actor.pose == "idle" and not player_actor.is_active(), "reset puts it back at its spot")
+	expect(SpriteDefs.strip_path("p", "slash") == "res://images/sprites/player/slash.png"
+			and SpriteDefs.strip_path("c", "cast") == "res://images/sprites/enemy/cast.png", "strips live in images/sprites")
+
+
+func test_cursors() -> void:
+	var g := Game.new()
+	g.foe.hp = 200
+	var d = dom("Battle Trance", 3, 1)        # damage, then Power
+	var cur := FxCursor.new(g, d)
+	await cur.run_attack()
+	expect(g.foe.hp < 200 and g.pl.value("power") == 0 and cur.next == 1 and not cur.finished(),
+			"run_attack runs up to and including the attack, and stops")
+	await cur.run_rest()
+	expect(g.pl.value("power") == 1 and cur.finished(), "run_rest runs what is left")
+	await cur.run_rest()
+	expect(g.pl.value("power") == 1, "nothing runs twice")
+
+	g = Game.new()
+	g.foe.hp = 200
+	await g.run_fx(dom("Battle Trance", 3, 1))
+	expect(g.foe.hp < 200 and g.pl.value("power") == 1, "run_fx without a real ui still runs every effect")
+
+	g = Game.new()
+	g.foe.hp = 1
+	var killer := FxCursor.new(g, dom("Battle Trance", 3, 1))
+	await killer.run_attack()
+	await killer.run_rest()
+	expect(g.foe.hp <= 0 and g.pl.value("power") == 0, "a domino stops when the enemy is dead, as before")
+
+	var count := [0]
+	var act := ActCursor.new(func(): count[0] += 1)
+	await act.run_attack()
+	await act.run_rest()
+	expect(count[0] == 1 and act.finished(), "an enemy action runs once, whichever step asks for it")
+
+
+func test_hits() -> void:
+	var g := Game.new()
+	g.foe.hp = 200
+	await g.run_fx(dom("Twin Fang", 3, 1))
+	var ui = g.ui
+	expect(ui.hits.size() == 2 and ui.hits.all(func(h): return h.who == "c" and h.taken > 0),
+			"a double hit tells the ui about two hits on the enemy")
+	g.pl.shield = 0
+	ui.hits.clear()
+	var before: int = g.pl.hp
+	DamageCmd.deal(g, g.foe, g.pl, 4)
+	expect(ui.hits.size() == 1 and ui.hits[0].who == "p" and ui.hits[0].taken == 4 and g.pl.hp == before - 4,
+			"damage to the player is a hit on the player")
+	ui.hits.clear()
+	DamageCmd.deal(g, g.pl, g.foe, 3, true)
+	expect(ui.hits.is_empty(), "a preview (silent) hit is not shown")
+
+
+func test_queue() -> void:
+	var g := Game.new()
+	var ui := GateUI.new()
+	g.ui = ui
+	g.foe.hp = 200
+	g.energy = 30
+	g.hand = [dom("Slash", 3, 6), dom("Iron Guard", 3, 3)]
+	var energy0 := g.energy
+	g.play_domino(move_for(g, 0))                 # waits at the gate in its animation
+	expect(g.busy == 2 and g.play_queue.size() == 1 and g.placed.size() == 1 and g.hand.size() == 1,
+			"a played domino is placed and leaves the hand at once")
+	expect(g.foe.hp == 200 and ui.order == ["start Slash"], "...but its effects wait for its animation")
+	expect(g.can_queue(), "the player can keep playing while it resolves")
+
+	var second := move_for(g, 0)
+	g.play_domino(second)                         # joins the queue and returns at once
+	expect(g.play_queue.size() == 2 and g.placed.size() == 2 and g.hand.is_empty(), "a second domino joins the queue, already on the board")
+	expect(g.energy == energy0 - 9 - 6, "both dominoes are paid for when they are played")
+	expect(g.pl.shield == 0 and ui.order == ["start Slash"], "the second one's effects wait for the first")
+
+	var conditional = null
+	for d in cat:
+		if d.condition != null and d.rarity != "g":
+			conditional = d
+			break
+	g.hand.append(Domino.new(conditional, 3, 3))
+	expect(g.queue_block(g.hand[0]) == "Wait for your last domino"
+			and g.check_p({"x": 0, "y": 0, "rot": 0, "a": 3, "b": 3, "i": 0}).why == "Wait for your last domino"
+			and not g.can_play(0), "a domino with a play condition waits for the queue")
+	g.hand.clear()
+
+	ui.release.emit()                             # the Slash animation ends: its damage lands, Iron Guard starts
+	expect(g.foe.hp < 200 and g.pl.shield == 0 and g.play_queue.size() == 1 and g.busy == 2
+			and ui.order == ["start Slash", "end Slash", "start Iron Guard"], "the first domino resolves, then the second one starts")
+	ui.release.emit()
+	expect(g.pl.shield > 0 and g.play_queue.is_empty() and g.busy == 0 and ui.order.size() == 4
+			and ui.order[3] == "end Iron Guard", "the second resolves and the queue is done")
+	expect(ui.hits.size() == 1 and ui.hits[0].who == "c", "only the Slash hit the enemy")
+
+
+func test_queued_end_turn() -> void:
+	var g := Game.new()
+	var ui := GateUI.new()
+	g.ui = ui
+	g.foe.hp = 200
+	g.energy = 30
+	g.hand = [dom("Slash", 3, 6)]
+	var turn0: int = g.history.turn
+	g.play_domino(move_for(g, 0))
+	g.end_turn()
+	expect(g.end_turn_requested and g.busy == 2 and not g.can_queue() and g.history.turn == turn0,
+			"End turn while a domino resolves is remembered, and the turn does not end yet")
+	ui.release.emit()
+	expect(not g.end_turn_requested and g.busy == 0 and g.history.turn == turn0 + 1,
+			"the turn ends when the queue is done")
+
+	# the battle can end in the middle of the queue: what is left of it is dropped
+	g = Game.new()
+	ui = GateUI.new()
+	g.ui = ui
+	g.foe.hp = 1
+	g.energy = 30
+	g.relic_chance = 0.0
+	g.hand = [dom("Slash", 3, 6), dom("Iron Guard", 3, 3)]
+	g.play_domino(move_for(g, 0))
+	g.play_domino(move_for(g, 0))
+	expect(g.play_queue.size() == 2, "two plays are waiting")
+	ui.release.emit()
+	expect(g.battle_no == 2 and g.play_queue.is_empty() and g.busy == 0, "victory drops the plays that were still waiting")

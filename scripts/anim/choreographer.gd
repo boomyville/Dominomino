@@ -1,0 +1,197 @@
+extends Node
+## Plays action sequences (actions.gd) on the two characters, one step after another, and runs the effects of the domino
+## (or the enemy action) at the steps that ask for them. main.gd owns one and forwards the ui hooks game.gd calls:
+## choreograph(), foe_act(), hit_taken() and hit_beat().
+##
+## Game waits for a sequence to finish before it goes on, so dominoes played while one is running wait their turn in
+## Game.play_queue: their sequence starts when the one before it is over.
+##
+## A Godot 4.1 to 4.4 gotcha (see docs/architecture.md): arithmetic after an `await` can read a stale value, so every
+## step works things out before it waits and only calls a function after.
+
+const Actions = preload("res://scripts/anim/actions.gd")
+const Actor = preload("res://scripts/anim/actor.gd")
+const ActCursor = preload("res://scripts/anim/act_cursor.gd")
+const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
+const Settings = preload("res://scripts/settings.gd")
+
+const MOVE_SEC := 0.22
+const JUMP_SEC := 0.18
+const RETURN_SEC := 0.2
+const BEAT_SEC := 0.26         # the wait between the hits of a multi-hit domino when there is no pose to play again
+
+var host                       # main.gd: char_center(who), pause(sec), time_scale
+var actors := {}               # "p" / "c" -> Actor
+var strike := ""               # the last slash or cast the running sequence played (a multi-hit plays it again)
+var _who := "p"                # whose sequence is running
+var _depth := 0                # sequences inside sequences (Dual Wield replays a domino inside a domino)
+var _posed := false            # did the last pose step play something? (a hold after a skipped pose does nothing)
+
+
+func setup(player_tex: Texture2D, enemy_tex: Texture2D) -> void:
+	actors["p"] = Actor.new("p", player_tex)
+	actors["c"] = Actor.new("c", enemy_tex)
+
+
+## 1.0 normal, bigger = slower, 0 = nothing is animated.
+func scale_now() -> float:
+	return Settings.speed_scale() * float(host.time_scale)
+
+
+## Both characters stand still at their spots again (a new game, a restart).
+func reset() -> void:
+	for who in actors:
+		actors[who].reset()
+	strike = ""
+	_depth = 0
+
+
+## One of the player's dominoes is played: its sequence, with the effects run by the cursor (fx_cursor.gd).
+func play_domino(d, cursor) -> void:
+	if scale_now() <= 0.0:
+		await cursor.run_rest()
+		return
+	var steps: Array = Actions.for_domino(d.data, _quick())
+	await perform("p", steps, cursor)
+
+
+## One of the enemy's actions: act is the Callable that does it (game.gd _enemy_act).
+func play_foe(intent: Dictionary, act: Callable) -> void:
+	var cursor = ActCursor.new(act)
+	if scale_now() <= 0.0:
+		await cursor.run_rest()
+		return
+	var steps: Array = Actions.for_foe(str(intent.k), _quick())
+	await perform("c", steps, cursor)
+
+
+## Fast animation speed plays the short sequences, and so does a domino played inside another one.
+func _quick() -> bool:
+	return Settings.anim_speed == "fast" or _depth > 0
+
+
+## Play the steps of a sequence for one character, then whatever effects are left, then stand at the base again.
+func perform(who: String, steps: Array, cursor) -> void:
+	_enter(who)
+	for step in steps:
+		await _step(who, step, cursor)
+	await cursor.run_rest()
+	await _settle(who)
+	_leave()
+
+
+func _enter(who: String) -> void:
+	_depth += 1
+	_who = who
+	_posed = false
+
+
+func _leave() -> void:
+	_depth -= 1
+	if _depth <= 0:
+		_depth = 0
+		strike = ""
+
+
+func _step(who: String, step, cursor) -> void:
+	var sname := Actions.step_name(step)
+	var arg = Actions.step_arg(step)
+	match sname:
+		"slash", "cast", "summon", "lunge", "damage":
+			await _pose(who, sname)
+		"jump":
+			await _jump(who, Actions.number(arg, 40.0))
+		"move_to_enemy", "move_to_target":
+			await _approach(who, Actions.number(arg, 24.0), true)
+		"advance":
+			await _approach(who, Actions.number(arg, 24.0), false)
+		"return_to_base":
+			await _return(who)
+		"hold", "wait":
+			await _hold(Actions.number(arg, 0.0))
+		"damage_enemy", "damage_player", "hit":
+			await cursor.run_attack()
+		"effects":
+			await cursor.run_rest()
+		_:
+			push_warning("Unknown action step: %s" % sname)
+
+
+## Play a pose and wait until it is over. Without art the enemy skips its optional poses.
+func _pose(who: String, pn: String) -> void:
+	var a = actors[who]
+	var sec: float = a.begin(pn, scale_now())
+	_posed = sec >= 0.0
+	if _posed and (pn == "slash" or pn == "cast"):
+		strike = pn
+	if sec > 0.0:
+		await get_tree().create_timer(sec).timeout
+
+
+## Wait some frames (1/60 s) on the last frame of the pose before.
+func _hold(frames: float) -> void:
+	if not _posed or frames <= 0.0:
+		return
+	await get_tree().create_timer(frames * SpriteDefs.FRAME_SEC * scale_now()).timeout
+
+
+## Run at the other character. stop_short true: stop px away from them. false: move px toward them.
+func _approach(who: String, px: float, stop_short: bool) -> void:
+	var a = actors[who]
+	var other := "c" if who == "p" else "p"
+	var to: Vector2 = host.char_center(other) - host.char_center(who)
+	var travel := maxf(0.0, to.length() - px) if stop_short else px
+	var target: Vector2 = to.normalized() * travel
+	var sec := MOVE_SEC * scale_now()
+	if a.sprite.has_art("lunge"):
+		a.set_pose("lunge", scale_now())
+	var tw := create_tween()
+	tw.tween_property(a, "offset", target, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await tw.finished
+
+
+## Rise px above the ground.
+func _jump(who: String, px: float) -> void:
+	var a = actors[who]
+	var sec := JUMP_SEC * scale_now()
+	if a.sprite.playable("jump"):
+		a.set_pose("jump", scale_now())
+	var tw := create_tween()
+	tw.tween_property(a, "lift", px, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await tw.finished
+
+
+func _return(who: String) -> void:
+	var a = actors[who]
+	var sec := RETURN_SEC * scale_now()
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(a, "offset", Vector2.ZERO, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(a, "lift", 0.0, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	a.set_pose("idle", 1.0)
+
+
+## The end of a sequence: if the sequence did not bring the character home, do it now.
+func _settle(who: String) -> void:
+	var a = actors[who]
+	if a.offset != Vector2.ZERO or a.lift != 0.0:
+		await _return(who)
+	else:
+		a.set_pose("idle", 1.0)
+
+
+## A character was hit (called for every hit, so a triple hit shows three of them): the damage pose plays over what it is doing.
+func react(who: String, pn: String) -> void:
+	var sc := scale_now()
+	if sc <= 0.0 or not actors.has(who):
+		return
+	actors[who].start_reaction(pn, sc)
+
+
+## The wait between two hits of a multi-hit domino: the strike pose of the sequence plays again for the next hit. more is
+## false after the last hit. Without a pose to play it is a plain wait.
+func hit_beat(more: bool) -> void:
+	if more and strike != "" and scale_now() > 0.0:
+		await _pose(_who, strike)
+	else:
+		await host.pause(BEAT_SEC)

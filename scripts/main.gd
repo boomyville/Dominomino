@@ -14,6 +14,7 @@ const HudScene = preload("res://scenes/hud.tscn")
 const Settings = preload("res://scripts/settings.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Library = preload("res://scripts/library.gd")
+const Choreographer = preload("res://scripts/anim/choreographer.gd")
 
 const VIEW := Vector2(960, 540)
 ## The board is drawn in its own coordinates (tiles 32 x 16) and this node is scaled by ZOOM, so every tile is 64 x 32 on
@@ -31,7 +32,6 @@ const PLACED_THICK := 3.0
 const LIFT := 8.0                  # height while dragging
 const PEND_LIFT := 4.0             # height while waiting for OK
 const FINGER := 28.0               # aim this many px above the pointer so a finger does not hide the domino
-const SWING_MS := 320.0
 const FONT_SIZE := 14
 
 var game
@@ -48,7 +48,8 @@ var sel := -1              # selected hand index
 var drag = null            # {i, x, y, rot, a, b, on}
 var pending = null         # dropped on the board, waiting for OK / Cancel
 var pdrag = null           # pointer is down on the pending domino
-var swing_fx = null        # {who, t0}
+var chor                   # the Choreographer: plays the characters' action sequences (scripts/anim/)
+var _seen_hand: Array = []       # the hand as of the last refresh (see _follow_hand)
 var last_full := -100000
 var pan := Vector2.ZERO          # how far the board was dragged from its place (screen px)
 var panning = null               # {start, pan0} while an empty part of the screen is dragged
@@ -64,6 +65,10 @@ func _ready() -> void:
 	player_tex = _tex("res://images/player.png")
 	enemy_tex = _tex("res://images/enemy.png")
 	dot_tex = _tex("res://images/domino_dot.png")
+	chor = Choreographer.new()
+	chor.host = self
+	add_child(chor)
+	chor.setup(player_tex, enemy_tex)
 	game = Game.new()
 	game.ui = self
 	var layer := CanvasLayer.new()
@@ -199,8 +204,30 @@ func flash() -> void:
 	hud.flash()
 
 
-func swing(who: String) -> void:
-	swing_fx = {"who": who, "t0": Time.get_ticks_msec()}
+## (A character used to bump toward the other when a domino was played. Now the action sequences move it, see choreograph().)
+func swing(_who: String) -> void:
+	pass
+
+
+## A domino is played: its action sequence (scripts/anim/actions.gd) plays and its effects happen at the steps that ask for them.
+## Returns when it is over, and game.gd then starts the next domino in its play queue.
+func choreograph(d, cursor) -> void:
+	await chor.play_domino(d, cursor)
+
+
+## One of the enemy's planned actions: its action sequence plays around act, the Callable that does it.
+func foe_act(it: Dictionary, act: Callable) -> void:
+	await chor.play_foe(it, act)
+
+
+## A character was hit (called once per hit): it plays its damage pose.
+func hit_taken(who: String, _taken: int, _absorbed: int) -> void:
+	chor.react(who, "damage")
+
+
+## The wait between the hits of a multi-hit domino: the strike pose plays again.
+func hit_beat(more: bool) -> void:
+	await chor.hit_beat(more)
 
 
 func fresh(_index: int) -> void:
@@ -276,6 +303,7 @@ func finished() -> void:
 # ---- showing the game in the HUD ------------------------------------------
 
 func _refresh_ui() -> void:
+	_follow_hand()
 	if sel >= game.hand.size():
 		sel = -1
 	hud.refresh(game, {
@@ -288,6 +316,43 @@ func _refresh_ui() -> void:
 		hud.show_game_over(_stats_rows())
 	else:
 		hud.hide_game_over()
+
+
+## Effects that are still resolving can add dominoes to the hand or take them out while the player is choosing one. The
+## selection, the domino being dragged and the one waiting for OK follow their domino to its new place in the hand, and are
+## dropped if it is gone.
+func _follow_hand() -> void:
+	var cur: Array = game.hand
+	var same := _seen_hand.size() == cur.size()
+	if same:
+		for k in cur.size():
+			if _seen_hand[k] != cur[k]:
+				same = false
+				break
+	if not same:
+		sel = _moved(sel)
+		if drag != null:
+			var di := _moved(drag.i)
+			if di < 0:
+				drag = null
+				hud.set_ghost(false, null, Vector2.ZERO)
+			else:
+				drag.i = di
+		if pending != null:
+			var pi := _moved(pending.i)
+			if pi < 0:
+				pending = null
+				pdrag = null
+			else:
+				pending.i = pi
+	_seen_hand = cur.duplicate()
+
+
+## Where the domino that stood at index i in the last seen hand is now (-1 if it is gone, or there was none).
+func _moved(i: int) -> int:
+	if i < 0 or i >= _seen_hand.size():
+		return -1
+	return game.hand.find(_seen_hand[i])
 
 
 func _stats_rows() -> Array:
@@ -362,7 +427,7 @@ func _clear_input() -> void:
 	drag = null
 	pending = null
 	pdrag = null
-	swing_fx = null
+	chor.reset()
 	hud.set_ghost(false, null, Vector2.ZERO)
 
 
@@ -380,7 +445,7 @@ func _on_rewind_turn() -> void:
 
 
 func _can_play_now() -> bool:
-	return not game.ended and game.busy == 0 and pending == null
+	return game.can_queue() and pending == null
 
 
 ## Tap a domino in the hand: the first tap selects it, tapping the selected one turns it.
@@ -465,7 +530,7 @@ func _input(event: InputEvent) -> void:
 		_drop()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if game.ended or game.busy != 0:
+	if not game.can_queue():
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
 		# the middle button always drags the board, whatever is selected
@@ -553,21 +618,21 @@ func _process(_delta: float) -> void:
 	# the tags follow the characters
 	var anchors := {}
 	for who in ["c", "p"]:
-		var c := _char_center(who)
+		var c := char_center(who)
 		anchors[who] = Vector2(c.x, c.y - _char_height(who) - 6)
 	hud.place_tags(to_global(anchors.c), to_global(anchors.p))
 	hud.set_recentre_visible(pan.length() > 8.0)
 	queue_redraw()
 
 
-func _char_center(who: String) -> Vector2:
+func char_center(who: String) -> Vector2:
 	var o: Vector2 = Game.CH[who]
 	return _P(o.x + Game.CHAR_SIZE / 2.0, o.y + Game.CHAR_SIZE / 2.0)
 
 
 func _char_height(who: String) -> float:
-	var tex := player_tex if who == "p" else enemy_tex
-	return float(tex.get_height()) if tex else 40.0
+	var a = chor.actors[who]
+	return float(a.sprite.frame.y) if a.sprite.still != null else 40.0
 
 
 # ---- drawing --------------------------------------------------------------
@@ -683,25 +748,12 @@ func _draw_char(who: String) -> void:
 	var half := Game.CHAR_SIZE / 2.0
 	var center := _P(o.x + half, o.y + half)
 	var to := (_P(other.x + half, other.y + half) - center).normalized()
-	# characters fade while a domino is being played so they do not hide the board
+	var actor = chor.actors[who]
+	# characters fade while a domino is being played so they do not hide the board, but not while they are acting
 	var alpha := 0.2 if (sel >= 0 or pending != null or drag != null) else 1.0
-	var off := Vector2.ZERO
-	if swing_fx != null and swing_fx.who == who:
-		var p: float = (Time.get_ticks_msec() - swing_fx.t0) / SWING_MS
-		if p >= 1.0:
-			swing_fx = null
-		else:
-			var e := sin(PI * p)
-			off = to * 10.0 * e
-			alpha = maxf(alpha, 0.65 * e)
-	var tex := player_tex if who == "p" else enemy_tex
-	if tex:
-		var pos := center + off - Vector2(tex.get_width() / 2.0, tex.get_height() - 4)
-		draw_texture(tex, pos.round(), Color(1, 1, 1, alpha))
-	else:
-		var r := Rect2(center + off - Vector2(12, 36), Vector2(24, 40))
-		draw_rect(r, Color(1, 1, 1, alpha))
-		draw_rect(r, Color(0, 0, 0, alpha), false, 1.0)
+	if actor.is_active():
+		alpha = maxf(alpha, 0.65)
+	actor.draw(self, center, to, alpha)
 
 
 func _label_box(center: Vector2, txt: String, ok: bool) -> void:

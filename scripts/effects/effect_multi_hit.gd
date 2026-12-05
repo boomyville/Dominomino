@@ -20,7 +20,7 @@ func apply(game, _domino, s: int) -> void:
 			break
 		attack(game, value(s))
 		game.ui.refresh()
-		await game.ui.pause(0.26)
+		await game.ui.hit_beat(i < hits - 1)
 
 
 func preview(game, _domino, s: int, sim: Dictionary) -> void:

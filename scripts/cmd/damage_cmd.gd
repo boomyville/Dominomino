@@ -54,6 +54,7 @@ static func deal(game, source, target, amount: int, silent: bool = false, kind: 
 		game.stats.taken += r.taken
 		game.stats.absorbed += r.absorbed
 		game.ui.float_text("p", "-%d HP" % r.taken if r.taken > 0 else "Blocked")
+	game.ui.hit_taken(side, r.taken, r.absorbed)
 	game.say(game.side_of(source), "%s deals %d damage to %s (%d blocked, %d taken). %s has %d/%d HP." % [
 			game.who_name(game.side_of(source)), r.taken + r.absorbed, game.who_name(side), r.absorbed, r.taken,
 			game.who_name(side), target.hp, target.max_hp])
@@ -75,6 +76,7 @@ static func lose_hp(game, target, amount: int, silent: bool = false) -> void:
 		game.stats.selfdmg += amount
 	game.history.add("hp_lost", {"who": side, "amount": amount, "kind": "self"})
 	game.ui.float_text(side, "-%d HP" % amount)
+	game.ui.hit_taken(side, amount, 0)
 	game.say(side, "%s loses %d HP. %s has %d/%d HP." % [game.who_name(side), amount, game.who_name(side), target.hp, target.max_hp])
 
 

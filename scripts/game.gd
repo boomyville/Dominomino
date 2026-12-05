@@ -27,6 +27,7 @@ const AbstractModel = preload("res://scripts/model.gd")
 const CombatLog = preload("res://scripts/combat_log.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
+const FxCursor = preload("res://scripts/anim/fx_cursor.gd")
 
 const N := 16
 const MAXE := 10            # energy per turn
@@ -97,6 +98,11 @@ var uid := 0
 var stats := {}
 # flow
 var busy := 0          # 0 free, 1 computer turn, 2 resolving effects, 3 reward screen
+## Dominoes you played while another was still resolving. A played domino is placed and paid for at once, but its effects (and its
+## animation) wait their turn: the first entry is the one resolving now. [{d: the Domino, ctx: the domino_played event}]
+var play_queue: Array = []
+var end_turn_requested := false   # End turn was pressed while plays were resolving: the turn ends when the queue is done
+var _draining := false            # _drain_queue is running
 var ended := false
 var reason := ""
 var _cache := {}
@@ -131,6 +137,8 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	lives = START_LIVES
 	ended = false
 	reason = ""
+	_drop_plays()
+	_draining = false
 	max_hp_bonus = 0
 	pl = Combatant.new(PLAYER_HP)
 	foe = Foe.new(1)
@@ -195,6 +203,8 @@ func starter_collection() -> Array:
 
 
 func start_battle() -> void:
+	_drop_plays()
+	_draining = false
 	_strip_temporary_dominoes()
 	rng.seed = hash("battle:%d:%d" % [seed_value, battle_no])    # the same stack and plans every time
 	occ.clear()
@@ -1197,6 +1207,9 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 ## Board check plus the domino's own play condition. m.i is the index of the domino in hand.
 func check_p(m: Dictionary) -> Dictionary:
 	if m.has("i") and m.i >= 0 and m.i < hand.size():
+		var wait := queue_block(hand[m.i])
+		if wait != "":
+			return {"ok": false, "why": wait}
 		if not cond_ok(m.i):
 			var c = hand[m.i].data.condition
 			if c.id == "never":
@@ -1238,7 +1251,28 @@ func _board_can(a: int, b: int) -> bool:
 
 ## Can the hand domino at index i be played at all right now?
 func can_play(i: int) -> bool:
-	return cond_ok(i) and _board_can(hand[i].a, hand[i].b)
+	return queue_block(hand[i]) == "" and cond_ok(i) and _board_can(hand[i].a, hand[i].b)
+
+
+## Can the player play a domino or end the turn now? Yes while the game waits for you, and also while earlier plays are only
+## resolving (the new play joins the queue). Not once End turn has been pressed, or on the computer's turn.
+func can_queue() -> bool:
+	return not ended and not end_turn_requested and (busy == 0 or busy == 2)
+
+
+## Why this domino cannot be played while earlier plays are still resolving, or "" if it can. A play condition looks at the
+## shield, the hand and so on, which the queue has not finished changing, so a domino with one waits. A skill also waits
+## while a queued Berserk is about to make it unplayable.
+func queue_block(d) -> String:
+	if busy != 2:
+		return ""
+	if d.data.condition != null:
+		return "Wait for your last domino"
+	if d.type() != "attack":
+		for job in play_queue:
+			if job.d.data.has_effect("berserk"):
+				return "Berserk: attacks only"
+	return ""
 
 
 func playable_any() -> bool:
@@ -1468,9 +1502,12 @@ func cpu_play() -> bool:
 
 # ---- playing a domino -----------------------------------------------------
 
-## Plays the pending domino m (m.i is its index in hand): place it, pay energy, resolve its effects.
+## Plays the pending domino m (m.i is its index in hand): place it, pay the energy and put it in the play queue. Dominoes
+## resolve one at a time (_drain_queue), so while one is animating the player can play more: they wait in play_queue, already
+## on the board and paid for, and their effects and animation start when the ones before them are done. The first call
+## returns when the whole queue is done; a call made while the queue is running just adds to it and returns at once.
 func play_domino(m: Dictionary) -> void:
-	if busy != 0 or ended:
+	if not can_queue():
 		return
 	var ck := check_p(m)
 	if not ck.ok:
@@ -1500,46 +1537,98 @@ func play_domino(m: Dictionary) -> void:
 	ctx["domino"] = d
 	busy = 2
 	_cache.clear()
+	play_queue.append({"d": d, "ctx": ctx})
 	ui.note_play()
 	ui.refresh()
+	if _draining:
+		return
+	await _drain_queue()
+
+
+## Resolve the queued plays one after another, then do what the last of them leaves to do (see _after_plays).
+func _drain_queue() -> void:
+	_draining = true
+	var dead := ""
+	while play_queue.size() > 0 and not ended:
+		await _resolve_play(play_queue[0])
+		_pop_play()
+		dead = _death_reason()
+		if dead != "" or foe.hp <= 0:
+			break
+	_draining = false
+	await _after_plays(dead)
+
+
+## One queued play: the domino lands, its play hooks run, then its effects with its animation (ui.choreograph, see run_fx).
+func _resolve_play(job: Dictionary) -> void:
+	var d = job.d
+	var ctx: Dictionary = job.ctx
 	await ui.pause(0.25)
 	dispatch("on_domino_played", ctx)
 	await run_fx(d)
+
+
+func _pop_play() -> void:
+	if play_queue.size() > 0:
+		play_queue.pop_front()
+
+
+## Forget the plays that are still waiting (the run ended or the battle was won).
+func _drop_plays() -> void:
+	play_queue.clear()
+	end_turn_requested = false
+
+
+## The queue is empty (or somebody died or won): end the run, win the battle, or end the turn if the player asked for that.
+func _after_plays(dead: String) -> void:
 	busy = 0
 	ui.note_play()
-	var dead := _death_reason()
+	if ended:
+		_drop_plays()
+		return
 	if dead != "":
+		_drop_plays()
 		finish(dead)
 		return
 	if foe.hp <= 0:
+		_drop_plays()
 		await battle_won()
 		return
-	if end_turn_after_play:       # the domino said "ends your turn"
+	if end_turn_after_play or end_turn_requested:       # the domino said "ends your turn", or the player pressed End turn
 		end_turn_after_play = false
+		end_turn_requested = false
 		ui.refresh()
 		await end_turn()
 		return
 	ui.refresh()
 
 
-## Play every effect of a domino in order. The effects themselves live in scripts/effects/.
+## Play a domino: the ui plays its action sequence (scripts/anim/actions.gd) and the cursor runs the effects at the steps
+## that ask for it. Without a real ui (tests) every effect just runs, one after another. The effects themselves live in
+## scripts/effects/.
 func run_fx(d) -> void:
-	for e in d.data.effects:
-		if foe.hp <= 0 or pl.hp <= 0:
-			break
-		await e.apply(self, d, e.size_for(d))
-		_cache.clear()
-		ui.refresh()
-		await ui.pause(0.16)
+	await ui.choreograph(d, FxCursor.new(self, d))
 	if d.data.has_attack():
 		DamageCmd.finish_attack(self, pl)     # Fury / Impair tick down, Boost is used up (Power stays until the battle ends)
 	_cache.clear()
 
 
+## The cursor calls this after each effect.
+func fx_step_done() -> void:
+	_cache.clear()
+	ui.refresh()
+
+
 # ---- turn flow ------------------------------------------------------------
 
 func end_turn() -> void:
-	if busy != 0 or ended:
+	if ended:
+		return
+	if busy == 2:
+		end_turn_requested = true       # plays are still resolving: the turn ends when the last of them is done
+		ui.refresh()
+		return
+	if busy != 0:
 		return
 	busy = 1
 	_discard_ephemeral()
@@ -1565,7 +1654,7 @@ func end_turn() -> void:
 	for it in foe.intent.duplicate():
 		await ui.pause(0.5)
 		cpu_play()
-		_enemy_act(it)
+		await ui.foe_act(it, _enemy_act.bind(it))
 		_cache.clear()
 		ui.refresh()
 		var down := _death_reason()
@@ -1664,6 +1753,7 @@ func debug_end_battle() -> void:
 
 
 func battle_won() -> void:
+	_drop_plays()
 	busy = 3
 	say("p", "Victory! %s is defeated." % foe.title)
 	_strip_temporary_dominoes()
@@ -1752,6 +1842,7 @@ func _start_next_battle() -> void:
 
 
 func finish(r: String) -> void:
+	_drop_plays()
 	say("", "The run ends: %s" % r)
 	reason = r
 	ended = true

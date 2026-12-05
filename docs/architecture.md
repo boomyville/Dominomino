@@ -65,6 +65,7 @@ records them in tests):
 - `card_discarded(domino)` when a domino leaves the hand for the discard pile (a discard effect, or an ephemeral
   domino at the end of the turn): it is flung off the screen.
 
+(Characters have their own animations: see "Action sequences and the play queue" below.)
 hud.gd turns these into `FlyingDomino` nodes (`scripts/flying_domino.gd`, on the fly layer). An arriving domino's
 slot in the tray exists at once but is **locked** (`DominoView.locked`): it draws nothing and ignores the mouse until
 the flyer lands, so it cannot be selected or dragged. The flyer asks for its slot's position every frame, so it still
@@ -75,6 +76,39 @@ The **Discard** button next to Stack opens the stack window with only the discar
 **Animation speed** (Settings window: Slow, Medium, Fast, Instant) is `Settings.anim_speed`, saved with the other
 options. `Settings.speed_scale()` scales the flights and every wait in `main.pause()`. Medium is the original pacing and
 Instant skips flying and waiting. To animate something new, use `Settings.speed_scale()` (0 means do not animate).
+
+## Action sequences and the play queue
+What a character does on screen while a domino resolves is an **action sequence**: a list of steps. Each domino can have one in its
+row (`"anim"`, and `"quick"` for animation speed Fast), else `scripts/anim/actions.gd` picks one from what the domino does (attack, skill,
+summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"]` with `["slash"]` as the quick one.
+The steps (moves, poses, `hold` N frames, `damage_enemy`, `effects`) are described at the top of `actions.gd`.
+
+```
+anim/sprite_defs.gd    where the pose strips are (images/sprites/<player|enemy>/<pose>.png), fps, which poses the enemy may skip
+anim/anim_sprite.gd    AnimSprite   the strips of one character, which frame to draw
+anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts the pose out from the still image)
+anim/actions.gd        Actions      the sequences and the list of steps
+anim/choreographer.gd  Choreographer  plays a sequence step by step (tweens, timers) and runs the effects when a step asks
+anim/fx_cursor.gd      FxCursor     runs the effects of one domino a piece at a time (run_attack / run_rest)
+anim/act_cursor.gd     ActCursor    the same for one enemy action
+```
+Game still never knows about animations. It calls three more ui hooks (NullUI answers them without showing anything):
+- `choreograph(domino, cursor)` from `Game.run_fx`: the real UI plays the sequence and the cursor runs the effects at the steps that ask for them
+  (`damage_enemy` runs the effects up to and including the next attack, so the damage number pops out there; `effects` runs the rest).
+  Effects a sequence leaves out run when it ends, so none is ever lost. NullUI just runs them all.
+- `foe_act(intent, act)` from `end_turn`: the same for one enemy action (`act` is a Callable that does it).
+- `hit_taken(who, taken, absorbed)` from `DamageCmd` for every hit: the damage pose plays on whoever was hit (a triple hit plays it three times, each with its
+  own floating number). `hit_beat(more)` is the wait between the hits of a multi-hit domino: the strike pose plays again.
+Animation speed **Fast** plays the `quick` sequences, **Instant** plays none (the effects just happen), and a domino replayed inside another one
+(Dual Wield) uses the quick one too. Distances are board pixels (the board is drawn at 2x).
+
+**The play queue.** `Game.play_domino` places the domino and pays for it at once, then puts it in `Game.play_queue`. Dominoes resolve one at a time
+(`_drain_queue`), so the player can keep playing while one animates: the new domino lands on the board and waits, and its effects and animation
+start when the ones before it are done. The first `play_domino` call returns when the whole queue is done; a call made during that adds to it and returns
+at once. `can_queue()` says whether the player can play or end the turn now (`busy` 0, or 2 while resolving). End turn pressed while the queue runs
+is remembered (`end_turn_requested`) and happens when it is empty. Because the queue has not finished changing the shield, the hand and so on, a domino
+with a play condition has to wait (`queue_block`), and so does a skill while a queued Berserk is about to apply. The queue is dropped when the battle is won
+or the run ends. `main.gd` keeps the selection, the drag and the domino waiting for OK on the same domino when an effect changes the hand (`_follow_hand`).
 
 ## Pips: stable, unstable and volatile
 Every kind of domino has two core pips, one for each half, written in `dominoes.gd` as `"p": [left, right]` (the pips are
@@ -264,6 +298,7 @@ godot --headless -s tests/test_descriptions.gd   # short / long domino text temp
 godot --headless -s tests/test_ui.gd         # tags, previews on the bars, relic bar and cards
 godot --headless -s tests/test_architecture.gd   # hook order, damage passes, history, commands, no direct writes
 godot --headless -s tests/test_animation.gd      # flying dominoes and locks, discard pile, speed setting
+godot --headless -s tests/test_actions.gd        # action sequences, sprite poses, effect cursors, the play queue, hit hooks
 godot --headless -s tests/test_pips.gd           # stable / unstable / volatile pips, core vs current, pip effects, balance
 godot --headless -s tests/test_upgrades.gd       # levels, downgrades, the shop upgrade, level tag, deselecting, game over table
 godot --headless -s tests/test_weapons.gd        # weapon levels, weapon upgrade in the shop, no repeats, new artifacts

@@ -163,6 +163,12 @@ func refresh(game, st: Dictionary) -> void:
 	discard_b.badge = str(game.discard.size())
 	if game.busy == 2:
 		_hint = "Resolving effects"
+		if game.play_queue.size() > 1:
+			_hint += " (%d waiting)" % (game.play_queue.size() - 1)
+		if game.end_turn_requested:
+			_hint += ", then your turn ends"
+		elif game.can_queue():
+			_hint += ": you can play on"
 	elif game.busy == 3:
 		_hint = "Victory!"
 	elif game.busy != 0:
@@ -180,7 +186,7 @@ func refresh(game, st: Dictionary) -> void:
 	hint_l.text = _action_text if Time.get_ticks_msec() < _action_until else _hint
 	_sync_info(game, st)
 	actions.visible = st.pending
-	end_b.disabled = game.busy != 0 or game.ended or st.pending
+	end_b.disabled = not game.can_queue() or st.pending
 	_sync_tray(game, st)
 	update_tags(game, st)
 
@@ -188,7 +194,7 @@ func refresh(game, st: Dictionary) -> void:
 ## The info panel shows the domino the pointer is over, else the selected one.
 func _sync_info(game, st: Dictionary) -> void:
 	var idx: int = _hover if _hover >= 0 and st.drag_index < 0 else st.sel
-	var show_info: bool = idx >= 0 and idx < game.hand.size() and not game.ended and game.busy == 0
+	var show_info: bool = idx >= 0 and idx < game.hand.size() and not game.ended and game.can_queue()
 	info_window.visible = show_info
 	if show_info:
 		info_window.show_domino(game, game.hand[idx], idx)
@@ -242,7 +248,7 @@ func _sync_tray(game, st: Dictionary) -> void:
 		v.zoom = zoom
 	for i in game.hand.size():
 		var locked: bool = _anim_locked.has(game.hand[i])
-		var can: bool = game.busy == 0 and not game.ended and not st.pending and not locked and game.can_play(i)
+		var can: bool = game.can_queue() and not st.pending and not locked and game.can_play(i)
 		var hide_it: bool = i == st.drag_index or i == st.pending_index
 		views[i].update_view(game.hand[i], i, i == st.sel and not locked, can, game.caps(i), hide_it, locked)
 

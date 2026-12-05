@@ -9,6 +9,7 @@ var swings: Array = []
 var finished_count := 0
 var entered: Array = []      # [{card, source}] every domino that went into the hand ("stack" or "top")
 var discarded: Array = []    # every domino discarded from the hand
+var hits: Array = []         # [{who, taken, absorbed}] every time a character was hit (the real UI plays its damage pose)
 
 
 func refresh() -> void:
@@ -70,6 +71,27 @@ func flash() -> void:
 
 func swing(who: String) -> void:
 	swings.append(who)
+
+
+## A domino is being played. The real UI plays its action sequence (scripts/anim/actions.gd) and the cursor runs the domino's
+## effects at the steps that ask for them. Here there is nothing to show, so every effect just runs, one after another.
+func choreograph(_domino, cursor) -> void:
+	await cursor.run_rest()
+
+
+## One planned enemy action. act is a Callable that does it. The real UI plays the enemy's sequence around it.
+func foe_act(_intent: Dictionary, act: Callable) -> void:
+	act.call()
+
+
+## A character lost HP or had damage blocked (once per hit: a triple hit tells it three times). The real UI plays the damage pose.
+func hit_taken(who: String, taken: int, absorbed: int) -> void:
+	hits.append({"who": who, "taken": taken, "absorbed": absorbed})
+
+
+## The wait between the hits of a multi-hit domino. more is false after the last hit. The real UI plays the strike pose again.
+func hit_beat(_more: bool) -> void:
+	await pause(0.26)
 
 
 func fresh(_index: int) -> void:
