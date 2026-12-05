@@ -31,7 +31,7 @@ const ENTRIES := {
 	"ephemeral": {"name": "Ephemeral", "icon": "ephemeral",
 		"text": "Discarded at the end of the turn"},
 	"temporary": {"name": "Temporary", "icon": "temporary",
-		"text": "Removed permanently when the battle endsgit"},
+		"text": "Removed permanently when the battle ends"},
 }
 
 ## What a domino itself is. These cards always show under a domino: the explanation used to be a line of its text, and a

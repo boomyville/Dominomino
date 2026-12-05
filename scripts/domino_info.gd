@@ -78,6 +78,20 @@ func _link_clicked(meta) -> void:
 		p.open(_game, link, get_viewport().get_mouse_position(), false)
 
 
+## The domino as it would be after a change ("upgrade", "downgrade" or "uptick"): a copy, for the card shown next to the
+## current one so the player sees what the change does.
+static func after_change(d, change: String):
+	var c = d.copy()
+	match change:
+		"upgrade":
+			c.upgrade()
+		"downgrade":
+			c.downgrade()
+		"uptick":
+			c.uptick()
+	return c
+
+
 ## index is the hand position of d (so "not met" can show), or -1 when d is not in the hand.
 ## compare is the same domino before a level change: what is different on d is tinted (green for a level up, red for down).
 ## cost >= 0 adds a line "Cost: N gems" (the shop).

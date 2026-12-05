@@ -12,5 +12,5 @@ func icon() -> String:
 
 func apply(game, _domino, _s: int) -> void:
 	if game.hand.size() > 0:
-		var c: int = await game.ui.pick("Uptick", "Choose a domino from your hand: both its pips go up by 1 (at most 6).", game.hand.duplicate())
+		var c: int = await game.ui.pick_change("Uptick", "Choose a domino from your hand: both its pips go up by 1 (at most 6).", game.hand.duplicate(), "", "uptick")
 		game.uptick_card(c)

@@ -20,13 +20,18 @@ const Icons = preload("res://scripts/icons.gd")
 @onready var body: HBoxContainer = $Margin/Box/Body
 @onready var card_row: HBoxContainer = %CardRow
 @onready var info = %Info
+@onready var info_after = %InfoAfter
+@onready var list_scroll: ScrollContainer = %Scroll
+@onready var info_scroll: ScrollContainer = %InfoScroll
 @onready var skip_b: Button = %Skip
 @onready var choose_b: Button = %Choose
 
 const MAX_CARDS := 4
 const InfoScene = preload("res://scenes/domino_info.tscn")
+const InfoScript = preload("res://scripts/domino_info.gd")
 
 var cards_mode := false
+var change := ""          # "upgrade", "downgrade" or "uptick": a domino is about to change, so a second card shows it after
 var highlighted := -1
 var _game = null
 var _items: Array = []
@@ -40,9 +45,15 @@ func _ready() -> void:
 	choose_b.pressed.connect(func(): _choose(highlighted))
 
 
-func ask(game, title: String, sub: String, items: Array, skip_text: String = "") -> int:
+## change ("upgrade", "downgrade", "uptick") is for choosing a domino that is about to change: the list is narrow and next
+## to it are the card of the domino now and the card of the domino after the change (what changes is tinted).
+func ask(game, title: String, sub: String, items: Array, skip_text: String = "", what: String = "") -> int:
 	_game = game
 	_items = items
+	change = what
+	list_scroll.custom_minimum_size.x = 250.0 if change != "" else 380.0
+	info_scroll.custom_minimum_size.x = 430.0 if change != "" else 230.0
+	info_after.visible = false
 	title_l.text = title
 	sub_l.text = sub
 	for c in list.get_children():
@@ -51,7 +62,7 @@ func ask(game, title: String, sub: String, items: Array, skip_text: String = "")
 	for c in card_row.get_children():
 		card_row.remove_child(c)
 		c.queue_free()
-	cards_mode = items.size() >= 1 and items.size() <= MAX_CARDS
+	cards_mode = items.size() >= 1 and items.size() <= MAX_CARDS and change == ""
 	for it in items:
 		if it is Dictionary:
 			cards_mode = false
@@ -154,6 +165,9 @@ func _select(i: int) -> void:
 	var item = _items[i]
 	var in_hand: int = _game.hand.find(item) if not (item is Dictionary) and "specs" in item else -1
 	info.show_item(_game, item, in_hand)
+	info_after.visible = change != "" and not (item is Dictionary) and "specs" in item
+	if info_after.visible:
+		info_after.show_domino(_game, InfoScript.after_change(item, change), in_hand, item)
 
 
 func _choose(index: int) -> void:

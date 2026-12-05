@@ -276,10 +276,13 @@ static func _sub(slot: Dictionary, fallback: String, skip: bool) -> String:
 
 
 ## Ask for one of the cards in list. -1 only when the player skipped (and may skip). Without a Skip button a cancel asks again.
-static func _ask(g, title: String, sub: String, list: Array, skip: bool) -> int:
+static func _ask(g, title: String, sub: String, list: Array, skip: bool, change: String = "") -> int:
 	var c := -1
 	while c < 0 or c >= list.size():
-		c = await g.ui.pick(title, sub, list, "Skip" if skip else "")
+		if change != "":
+			c = await g.ui.pick_change(title, sub, list, "Skip" if skip else "", change)
+		else:
+			c = await g.ui.pick(title, sub, list, "Skip" if skip else "")
 		if c < 0 and skip:
 			return -1
 	return c
@@ -327,7 +330,7 @@ static func _change_pick(g, slot: Dictionary, up: bool) -> void:
 		return
 	for i in n:
 		var word := "Upgrade" if up else "Downgrade"
-		var c: int = await _ask(g, _title(slot, i, n, word + " a domino"), _sub(slot, "Choose a domino to go %s a level" % ("up" if up else "down"), skip), pool.duplicate(), skip)
+		var c: int = await _ask(g, _title(slot, i, n, word + " a domino"), _sub(slot, "Choose a domino to go %s a level" % ("up" if up else "down"), skip), pool.duplicate(), skip, "upgrade" if up else "downgrade")
 		if c >= 0:
 			shown.append(_change(pool.pop_at(c), up))
 	await _show_changes(g, shown, up)

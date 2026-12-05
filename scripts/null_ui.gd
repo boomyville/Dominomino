@@ -28,6 +28,12 @@ func pick(title: String, _sub: String, _list: Array, _skip: String = "") -> int:
 	return 0
 
 
+## Like pick, for choosing a domino that is about to change: change is "upgrade", "downgrade" or "uptick", and the real UI
+## shows the domino as it is next to the domino as it would be. (Here it is a plain pick.)
+func pick_change(title: String, sub: String, list: Array, skip: String = "", _change: String = "") -> int:
+	return pick(title, sub, list, skip)
+
+
 ## The REWARD window: list holds one card per slot (see rewards.gd). Returns the slot taken, or -1 for skip. A window
 ## with a single slot is taken at once, so the choices a test queues in `picks` are the ones of the screens that follow.
 func reward(title: String, sub: String, list: Array, skip: String = "") -> int:

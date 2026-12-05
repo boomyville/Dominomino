@@ -432,8 +432,8 @@ func note_play() -> void:
 	last_play = Time.get_ticks_msec()
 
 
-func pick(game, title: String, sub: String, list: Array, skip: String = "") -> int:
-	var r: int = await pick_window.ask(game, title, sub, list, skip)
+func pick(game, title: String, sub: String, list: Array, skip: String = "", change: String = "") -> int:
+	var r: int = await pick_window.ask(game, title, sub, list, skip, change)
 	return r
 
 

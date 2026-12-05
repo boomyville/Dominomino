@@ -331,4 +331,34 @@ func test_choice(g: Game) -> void:
 	win.skip_b.pressed.emit()
 	await process_frame
 	expect(got[0] == -1, "Skip answers -1")
+	# choosing a domino that is about to change: the card now and the card after, next to a narrow list
+	var upg := [g.make_named("Slash"), g.make_named("Parry"), g.make_named("War Cry")]
+	win.ask(g, "Upgrade", "x", upg, "Skip", "upgrade")
+	await process_frame
+	expect(not win.cards_mode and win.list.get_child_count() == 3, "a domino about to be upgraded is chosen from a list (not the row of cards)")
+	expect(win.info_after.visible and win.info.title.text == "Slash" and win.info_after.title.text == "Slash+", "the card now and the card after the upgrade")
+	expect(win.list_scroll.custom_minimum_size.x < 300 and win.info_scroll.custom_minimum_size.x > 400, "the list is narrow, the room is for the two cards")
+	win._hover(1)
+	expect(win.info.title.text == "Parry" and win.info_after.title.text == "Parry+", "hovering another one shows its two cards")
+	win.skip_b.pressed.emit()
+	await process_frame
+	var up_slash = g.make_named("Slash")
+	up_slash.upgrade()
+	win.ask(g, "Downgrade", "x", [up_slash, g.make_named("Parry")], "", "downgrade")
+	await process_frame
+	expect(win.info_after.visible and win.info_after.title.text == "Slash", "a downgrade shows the card after it too")
+	win.choose_b.pressed.emit()
+	await process_frame
+	var hand_dom = g.make_named("Slash")
+	g.hand = [hand_dom]
+	win.ask(g, "Uptick", "x", [hand_dom], "", "uptick")
+	await process_frame
+	expect(win.info_after.visible and win.info_after.title.text == hand_dom.display_name(), "an uptick shows the domino after it (its pips +1)")
+	win.choose_b.pressed.emit()
+	await process_frame
+	win.ask(g, "Choose", "x", three, "Skip")
+	await process_frame
+	expect(not win.info_after.visible and win.cards_mode and win.list_scroll.custom_minimum_size.x > 300, "a plain choice has no second card and the wide list")
+	win.skip_b.pressed.emit()
+	await process_frame
 	win.queue_free()

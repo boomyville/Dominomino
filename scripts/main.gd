@@ -155,6 +155,12 @@ func pick(title: String, sub: String, list: Array, skip: String = "") -> int:
 	return r
 
 
+## pick for a domino about to change ("upgrade", "downgrade", "uptick"): the card of the domino now and after.
+func pick_change(title: String, sub: String, list: Array, skip: String = "", change: String = "") -> int:
+	var r: int = await hud.pick(game, title, sub, list, skip, change)
+	return r
+
+
 ## The REWARD window (see rewards.gd): the slots as cards, the player takes one. Returns its index, or -1 for skip.
 func reward(title: String, sub: String, list: Array, skip: String = "") -> int:
 	var r: int = await hud.reward(game, title, sub, list, skip)

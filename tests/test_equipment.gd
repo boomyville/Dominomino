@@ -128,7 +128,7 @@ func test_equipment_tag() -> void:
 			shown = d
 	DominoText.fill(rt, g, shown, -1)
 	var Glossary = load("res://scripts/glossary.gd")
-	expect(Glossary.for_domino(shown).has("temporary") and Glossary.ENTRIES.temporary.text.contains("equipment"), "its card has a Temporary entry: made by equipment, gone when the battle ends")
+	expect(Glossary.for_domino(shown).has("temporary") and Glossary.ENTRIES.temporary.text.contains("battle ends"), "its card has a Temporary entry: gone when the battle ends")
 	expect(not rt.get_parsed_text().contains("Made by"), "which is not written in the text of the domino")
 	rt.free()
 

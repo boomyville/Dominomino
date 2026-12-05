@@ -12,11 +12,15 @@ signal closed
 const FlatScene = preload("res://scenes/flat_domino.tscn")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
+const InfoScript = preload("res://scripts/domino_info.gd")
 
 @onready var gems_l: Label = %Gems
 @onready var grid: VBoxContainer = %Grid
 @onready var leave_b: Button = %Leave
 @onready var info = %Info
+@onready var info_after = %InfoAfter
+@onready var list_scroll: ScrollContainer = %Scroll
+@onready var info_scroll: ScrollContainer = %InfoScroll
 @onready var buy_b: Button = %Buy
 
 var _game = null
@@ -148,6 +152,7 @@ func select(i: int) -> void:
 
 
 func _show_stock(i: int) -> void:
+	_two_cards(false)
 	var g = _game
 	var e: Dictionary = g.shop[i]
 	var price: int = g.shop_price(i)
@@ -165,14 +170,22 @@ func _show_stock(i: int) -> void:
 		buy_b.text = "Nothing to upgrade"
 
 
+## While choosing what to upgrade: the card of the domino now, and next to it the card as it would be (what changes is
+## tinted, the cost is under the new one). A narrow list, so both cards fit.
+func _two_cards(on: bool) -> void:
+	info_after.visible = on
+	list_scroll.custom_minimum_size.x = 250.0 if on else 440.0
+	info_scroll.custom_minimum_size.x = 430.0 if on else 230.0
+
+
 func _show_pick(i: int) -> void:
 	var g = _game
 	var price: int = g.shop_price(_picking)
 	var item = _pick_items[i]
+	_two_cards("specs" in item)
 	if "specs" in item:
-		var after = item.copy()          # the domino as it would be, next to what it is now (the changes are tinted)
-		after.upgrade()
-		info.show_domino(g, after, -1, item, price)
+		info.show_domino(g, item)
+		info_after.show_domino(g, InfoScript.after_change(item, "upgrade"), -1, item, price)
 	else:
 		info.show_item(g, item, -1, null, price)
 	buy_b.text = "Upgrade for %d" % price
@@ -215,7 +228,7 @@ func _rebuild_picker() -> void:
 		if weapons:
 			label = "%s: level %d to %d" % [item.title, item.level, item.level + 1]
 		else:
-			label = "%s: level %d to %d" % [item.data.title, item.level(), item.level() + 1]
+			label = item.display_name()                  # the cards next to the list say what the upgrade does
 		grid.add_child(_row(k, item, label, "", false))
 	select(0 if _pick_items.size() > 0 else -1)
 

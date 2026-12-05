@@ -39,6 +39,7 @@ size_flags_vertical = 3
 theme_override_constants/separation = 10
 
 [node name="Scroll" type="ScrollContainer" parent="Margin/Box/Body"]
+unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(440, 380)
 size_flags_horizontal = 3
@@ -55,13 +56,24 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="InfoScroll" type="ScrollContainer" parent="Margin/Box/Body/Side"]
+unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(230, 300)
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="Info" parent="Margin/Box/Body/Side/InfoScroll" instance=ExtResource("2")]
+[node name="InfoRow" type="HBoxContainer" parent="Margin/Box/Body/Side/InfoScroll"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Info" parent="Margin/Box/Body/Side/InfoScroll/InfoRow" instance=ExtResource("2")]
 unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="InfoAfter" parent="Margin/Box/Body/Side/InfoScroll/InfoRow" instance=ExtResource("2")]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 

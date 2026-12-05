@@ -378,9 +378,12 @@ func test_ui() -> void:
 	expect(sw.visible and sw.grid.get_child_count() == 1 and g.gems == 12 and sw.leave_b.text == "Leave shop", "Back returns to the shop")
 	sw.buy_b.pressed.emit()
 	sw.select(1)
-	expect(sw.info.title.text.ends_with("+"), "the picked domino's card shows it as it would be after the upgrade (its name has the + of level 2)")
+	expect(sw.info_after.visible and sw.info.title.text == "Parry" and sw.info_after.title.text == "Parry+" and sw.info_after.cost_l.visible, "the picked domino's card as it is now, and next to it as it would be after the upgrade (with the cost)")
+	expect(sw.info_scroll.custom_minimum_size.x > 400 and sw.list_scroll.custom_minimum_size.x < 300, "the list is narrow to make room for the two cards")
+	expect(sw.grid.get_child(1).get_child(0).get_child(1).text == "Parry", "a row is just the name (the cards say what changes)")
 	sw.buy_b.pressed.emit()
 	expect(g.gems == 7 and g.collection[1].level() == 2 and sw.buy_b.text == "Sold", "picking a domino upgrades it and the upgrade shows Sold")
+	expect(not sw.info_after.visible and sw.list_scroll.custom_minimum_size.x > 400, "back in the shop there is one card again and the list is wide")
 	expect(sw._note_l.visible and sw._note_l.text.contains("Parry"), "the shop tells you what was upgraded")
 	sw.leave_b.pressed.emit()
 	# random buttons
