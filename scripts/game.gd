@@ -42,9 +42,9 @@ const START_HAND := 6
 const DRAW_PER_TURN := 4
 const DIRS := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 ## Each character stands on CHAR_SIZE x CHAR_SIZE cells. CH is the top-left cell of each footprint: they mirror each
-## other through the board centre.
+## other through the board centre, on the same row (the same y) with a gap between them.
 const CHAR_SIZE := 2
-const CH := {"p": Vector2(10, 5), "c": Vector2(4, 9)}
+const CH := {"p": Vector2(11, 7), "c": Vector2(3, 7)}
 
 var ui = NullUI.new()
 ## What happened in this run, in words (see battle_log.gd): {b: battle, t: turn, who: "p" / "c" / "", text}.

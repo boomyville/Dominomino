@@ -56,6 +56,11 @@ func test_panel_text(g: Game) -> void:
 	expect(plain.contains("Deal"), "it still says what the domino does")
 	DominoText.fill(rt, g, stable)
 	expect(rt.get_parsed_text().begins_with(stable.display_name()), "the plain text keeps its name header")
+	g.hand = [stable]
+	g.pl.add("power", 2)
+	g.pl.add("boost", 3)
+	DominoText.fill(rt, g, stable, 0, false, true)
+	expect(not rt.get_parsed_text().contains("Includes") and not rt.get_parsed_text().contains("Boost") and not rt.get_parsed_text().contains("Power"), "your Power and Boost are not written in the domino's text")
 	rt.free()
 	var up = stable.copy()
 	up.upgrade()
@@ -165,6 +170,7 @@ func test_board() -> void:
 	expect(p.x >= 0 and p.y >= 0 and p.x + s <= Game.N and p.y + s <= Game.N and c.x >= 0 and c.y >= 0 and c.x + s <= Game.N and c.y + s <= Game.N, "both characters stand on the board")
 	expect(p.x + s <= c.x or c.x + s <= p.x or p.y + s <= c.y or c.y + s <= p.y, "and do not overlap")
 	expect(c.x == Game.N - p.x - s and c.y == Game.N - p.y - s, "they mirror each other through the centre")
+	expect(p.y == c.y and p.x - c.x > s, "they stand on the same row, with room between them")
 
 
 func test_card(g: Game) -> void:

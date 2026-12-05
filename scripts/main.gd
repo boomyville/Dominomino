@@ -753,7 +753,7 @@ func _draw_char(who: String) -> void:
 	var alpha := 0.2 if (sel >= 0 or pending != null or drag != null) else 1.0
 	if actor.is_active():
 		alpha = maxf(alpha, 0.65)
-	actor.draw(self, center, to, alpha)
+	actor.draw(self, center - Vector2(0.0, 4.0), to, alpha)
 
 
 func _label_box(center: Vector2, txt: String, ok: bool) -> void:

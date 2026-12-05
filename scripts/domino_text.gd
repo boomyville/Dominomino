@@ -145,9 +145,6 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 	if def.condition != null:
 		var met: bool = index < 0 or game.cond_ok(index)
 		_emit(rt, _cond_line(d, met), old, tint, true)
-	var mods: Array = game.pl.status_lines()
-	if index >= 0 and def.has_attack() and mods.size() > 0:
-		rt.append_text("Includes " + ", ".join(mods))
 	if panel:
 		rt.pop()
 
