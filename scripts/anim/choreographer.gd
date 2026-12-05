@@ -23,14 +23,26 @@ const BEAT_SEC := 0.26         # the wait between the hits of a multi-hit domino
 var host                       # main.gd: char_center(who), pause(sec), time_scale
 var actors := {}               # "p" / "c" -> Actor
 var strike := ""               # the last slash or cast the running sequence played (a multi-hit plays it again)
+var enemy_still: Texture2D = null   # the enemy's still image, for the enemies that have no scene of their own
+var _enemy := ""               # the enemy whose sprite the "c" actor has
 var _who := "p"                # whose sequence is running
 var _depth := 0                # sequences inside sequences (Dual Wield replays a domino inside a domino)
 var _posed := false            # did the last pose step play something? (a hold after a skipped pose does nothing)
 
 
 func setup(player_tex: Texture2D, enemy_tex: Texture2D) -> void:
+	enemy_still = enemy_tex
 	actors["p"] = Actor.new("p", player_tex)
 	actors["c"] = Actor.new("c", enemy_tex)
+
+
+## The enemy of this battle: it gets the sprite scene named after it (SpriteDefs.enemy_scene), or the shared one.
+func set_enemy(title: String) -> void:
+	if title == _enemy:
+		return
+	_enemy = title
+	actors["c"].sprite = preload("res://scripts/anim/anim_sprite.gd").new("c", enemy_still, SpriteDefs.enemy_scene(title))
+	actors["c"].reset()
 
 
 ## 1.0 normal, bigger = slower, 0 = nothing is animated.
@@ -138,11 +150,19 @@ func _hold(frames: float) -> void:
 	await get_tree().create_timer(frames * SpriteDefs.FRAME_SEC * scale_now()).timeout
 
 
-## Run at the other character. stop_short true: stop px away from them. false: move px toward them.
+## Where a character stands on the board at rest: the middle of its base (its footprint). The run goes from base to base, so the
+## shift (which only moves the art, see sprite_defs.gd) is not part of it: both sprites are drawn moved by their own shift.
+func _feet(who: String) -> Vector2:
+	return host.char_center(who)
+
+
+## Run at the other character's BASE, in a straight line from where this one stands to where the other one stands (so along
+## whatever diagonal the two bases are on, never just left or right). stop_short true: stop px away from their base.
+## false: move px toward it.
 func _approach(who: String, px: float, stop_short: bool) -> void:
 	var a = actors[who]
 	var other := "c" if who == "p" else "p"
-	var to: Vector2 = host.char_center(other) - host.char_center(who)
+	var to: Vector2 = _feet(other) - _feet(who)
 	var travel := maxf(0.0, to.length() - px) if stop_short else px
 	var target: Vector2 = to.normalized() * travel
 	var sec := MOVE_SEC * scale_now()

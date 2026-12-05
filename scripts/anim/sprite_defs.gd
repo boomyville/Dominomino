@@ -17,14 +17,32 @@ extends RefCounted
 
 const POSES := ["idle", "slash", "lunge", "summon", "cast", "jump", "damage", "stab", "defend", "evade", "fall", "rise"]
 
+## shift: moves the drawn character, in board pixels (a tile is 32 x 16 px, the board is drawn at 2x), on top of the scene's Offset.
+## + is right / down. It only lines the art up with the base (Game.CH), so it never changes where a run goes: that is always
+## from base to base. player: 2 tiles up. enemy: 2 tiles down.
 ## scene: the AnimatedSprite2D scene.  needs: files the scene uses, it is only loaded when they all exist (the sheet), so a
 ## missing sheet is not an error.  still: the old single image.  optional: poses this side may leave out.
 const DEFS := {
 	"p": {"scene": "res://scenes/sprites/player_sprite.tscn", "needs": ["res://images/sprites/player.png"],
-			"still": "res://images/player.png", "optional": []},
+			"still": "res://images/player.png", "optional": [], "shift": Vector2(-4.0, -40.0)},
 	"c": {"scene": "res://scenes/sprites/enemy_sprite.tscn", "needs": [],
-			"still": "res://images/enemy.png", "optional": ["lunge", "summon", "cast", "jump"]},
+			"still": "res://images/enemy.png", "optional": ["lunge", "summon", "cast", "jump"], "shift": Vector2(8.0, 20.0)},
 }
+
+## Every enemy can have a scene of its own, named after it: "Gruff Hare" is scenes/sprites/enemies/gruff_hare.tscn. An enemy
+## without one uses the "c" scene above, so every enemy shares one sprite until you make more.
+const ENEMY_DIR := "res://scenes/sprites/enemies/"
+
+
+## The scene path an enemy would have, whether it exists or not.
+static func enemy_scene_path(title: String) -> String:
+	return ENEMY_DIR + title.to_lower().replace(" ", "_") + ".tscn"
+
+
+## The enemy's own scene, or "" if it has none.
+static func enemy_scene(title: String) -> String:
+	var path := enemy_scene_path(title)
+	return path if ResourceLoader.exists(path) else ""
 
 ## How long a pose lasts (seconds) when it is acted out because it has no animation.
 const POSE := {

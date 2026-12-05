@@ -12,19 +12,23 @@ var offset := Vector2.ZERO       # the AnimatedSprite2D's Offset: where the fram
 var centered := true             # the AnimatedSprite2D's Centered
 var flip := false                # the AnimatedSprite2D's Flip H
 var height := 40.0               # how tall the character is above its feet
+var shift := Vector2.ZERO        # moves the character on the board (sprite_defs.gd)
 
 
-func _init(who: String, still_tex: Texture2D) -> void:
+## scene_path: a scene of its own (an enemy's), "" for the one in sprite_defs.gd.
+func _init(who: String, still_tex: Texture2D, scene_path: String = "") -> void:
 	side = who
 	still = still_tex
 	var def: Dictionary = SpriteDefs.DEFS[who]
-	var usable: bool = ResourceLoader.exists(def.scene)
+	shift = def.shift
+	var scene: String = scene_path if scene_path != "" else def.scene
+	var usable: bool = ResourceLoader.exists(scene)
 	for f in def.needs:
 		if not ResourceLoader.exists(f):
 			usable = false
 	var override := -1.0
 	if usable:
-		var packed = load(def.scene)
+		var packed = load(scene)
 		if packed is PackedScene:
 			var node = packed.instantiate()
 			if node is AnimatedSprite2D:

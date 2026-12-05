@@ -25,6 +25,15 @@ in the editor. `slash`, `stab` and `cast` end with a frame from another row beca
 last frame in the panel if it looks wrong). Offset is `(0, 4)` and height `52`, a guess from the 160x160 cells: if the character floats or
 sinks, change the Offset's y.
 
+**Where the character stands.** A character stands on its base, the dark footprint on the board (`Game.CH` in `scripts/game.gd`, 2x2 tiles). When a domino
+says `move_to_enemy` it runs in a straight line from its own base to the other character's base. `shift` in `scripts/anim/sprite_defs.gd` moves the drawn
+character (board pixels, a tile is 32 x 16, the board is drawn at 2x; + is right / down) so the art lines up with the base: player (0, -32), enemy (0, 32). The HP tags follow a shift, the run does not.
+The Offset in the scene is for fine tuning one sprite.
+
+**One scene per enemy.** An enemy named "Gruff Hare" uses `scenes/sprites/enemies/gruff_hare.tscn` if it exists (an AnimatedSprite2D
+scene made like the player's), else the shared `enemy_sprite.tscn`. Names: Gruff Hare, Bone Rabbit, Iron Hare, Void Rabbit, Warlord Hare, then
+`hare_lord_6`, `hare_lord_7` ... Each can have different animations: a missing optional pose (`lunge summon cast jump`) is skipped for that enemy.
+
 **No animation for a pose is not an error.** It is acted out from the idle frame (a small lunge, a flash, a ring, no tilt), and
 with no scene frames at all the old `images/player.png` / `enemy.png` is used. The enemy's optional poses
 (`lunge summon cast jump`) are skipped when it has no animation for them.

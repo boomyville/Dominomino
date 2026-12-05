@@ -303,6 +303,7 @@ func finished() -> void:
 # ---- showing the game in the HUD ------------------------------------------
 
 func _refresh_ui() -> void:
+	chor.set_enemy(game.foe.title)
 	_follow_hand()
 	if sel >= game.hand.size():
 		sel = -1
@@ -619,7 +620,7 @@ func _process(_delta: float) -> void:
 	var anchors := {}
 	for who in ["c", "p"]:
 		var c := char_center(who)
-		anchors[who] = Vector2(c.x, c.y - _char_height(who) - 6)
+		anchors[who] = Vector2(c.x, c.y + chor.actors[who].sprite.shift.y - _char_height(who) - 6)
 	hud.place_tags(to_global(anchors.c), to_global(anchors.p))
 	hud.set_recentre_visible(pan.length() > 8.0)
 	queue_redraw()

@@ -181,6 +181,13 @@ func test_sprites() -> void:
 	looped.use_frames(sf2, Vector2.ZERO, true, false, -1.0)
 	expect(looped.frame_texture("idle", 0.05) == tex[0] and looped.frame_texture("idle", 0.15) == tex[4]
 			and looped.frame_texture("idle", 0.25) == tex[0], "a looping animation repeats")
+	expect(SpriteDefs.DEFS.p.shift == Vector2(0.0, -32.0) and SpriteDefs.DEFS.c.shift == Vector2(0.0, 32.0),
+			"the player is drawn 2 tiles up and the enemy 2 tiles down from their bases")
+	expect(player.shift == SpriteDefs.DEFS.p.shift and enemy.shift == SpriteDefs.DEFS.c.shift, "a sprite carries its side's shift")
+	expect(SpriteDefs.enemy_scene_path("Gruff Hare") == "res://scenes/sprites/enemies/gruff_hare.tscn"
+			and SpriteDefs.enemy_scene_path("Hare Lord 6") == "res://scenes/sprites/enemies/hare_lord_6.tscn",
+			"an enemy's own scene is named after it")
+	expect(SpriteDefs.enemy_scene("No Such Enemy") == "", "an enemy without a scene of its own uses the shared one")
 	var ids := {}
 	for side in SpriteDefs.DEFS:
 		ids[side] = SpriteDefs.DEFS[side].scene.begins_with("res://scenes/sprites/")

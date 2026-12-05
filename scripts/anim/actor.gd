@@ -102,7 +102,7 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 				jiggle = Vector2(sin(p * 40.0) * 3.0 * (1.0 - p), 0.0)
 				tint = tint.lerp(Color(1.0, 0.3, 0.3, alpha), 0.7 * (1.0 - p))
 
-	var feet: Vector2 = (centre + Vector2(0.0, 4.0) + offset + jiggle - Vector2(0.0, lift)).round()
+	var feet: Vector2 = (centre + Vector2(0.0, 4.0) + sprite.shift + offset + jiggle - Vector2(0.0, lift)).round()
 	if sprite.flip:
 		squash.x = -squash.x
 	canvas.draw_set_transform(feet, 0.0, squash)

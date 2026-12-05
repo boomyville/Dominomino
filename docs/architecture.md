@@ -84,7 +84,7 @@ summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", "damage
 The steps (moves, poses, `hold` N frames, `damage_enemy`, `effects`) are described at the top of `actions.gd`.
 
 ```
-anim/sprite_defs.gd    which scene is each character (scenes/sprites/player_sprite.tscn: an AnimatedSprite2D you edit in the editor), which poses the enemy may skip
+anim/sprite_defs.gd    which scene is each character (an enemy can have its own: scenes/sprites/enemies/<name>.tscn), where it stands (shift) (scenes/sprites/player_sprite.tscn: an AnimatedSprite2D you edit in the editor), which poses the enemy may skip
 anim/anim_sprite.gd    AnimSprite   reads the scene's SpriteFrames: every animation is a pose, which frame to draw
 anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts a pose without an animation out from the idle frame)
 anim/actions.gd` picks one from what the domino does (attack, skill,
