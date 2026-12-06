@@ -69,7 +69,6 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var intermission_window = %IntermissionWindow
 @onready var actions: HBoxContainer = %Actions
 var rotate_b: Button = null
-var _touch := DisplayServer.is_touchscreen_available()
 @onready var cancel_b: Button = %CancelButton
 @onready var ok_b: Button = %OkButton
 @onready var end_b: Button = %EndTurnButton
@@ -137,8 +136,8 @@ func _ready() -> void:
 		w.closed.connect(_sync_modal)
 	intermission_window.stack_pressed.connect(func(): open_stack(_game, false))
 	intermission_window.inventory_pressed.connect(func(): open_inventory(_game))
-	# On a touch screen a selected domino gets a Rotate button (tapping the domino again does the same, but a finger is not
-	# always read as a tap). It lives in the OK / Cancel bar, which shows OK / Cancel for a domino on the board instead.
+	# A selected domino gets a Rotate button, on every device (clicking / tapping the domino again does the same, but a
+	# finger is not always read as a tap). It lives in the OK / Cancel bar, which shows OK / Cancel for a domino on the board instead.
 	rotate_b = Button.new()
 	rotate_b.text = "Rotate"
 	rotate_b.custom_minimum_size = Vector2(110, 30)
@@ -201,7 +200,7 @@ func refresh(game, st: Dictionary) -> void:
 		_sync_tray(game, st)      # (the hand is empty: this takes the tiles away)
 		return
 	_sync_info(game, st)
-	var can_rotate: bool = _touch and not st.pending and st.sel >= 0 and st.drag_index < 0 and game.can_queue()
+	var can_rotate: bool = not st.pending and st.sel >= 0 and st.drag_index < 0 and game.can_queue()
 	actions.visible = st.pending or can_rotate
 	rotate_b.visible = can_rotate
 	cancel_b.visible = st.pending

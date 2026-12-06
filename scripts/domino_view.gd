@@ -92,9 +92,10 @@ func _gui_input(event: InputEvent) -> void:
 				_pressing = true
 				_dragging = false
 				_press_pos = event.global_position
-				# A double tap / double click turns the domino at once (the second press), in case the release of a
-				# finger tap is not read as a tap; the release that follows is then ignored.
-				if event.double_click:
+				# Touch screens only: a double tap turns the domino at once (the second press), in case the release of a
+				# finger tap is not read as a tap; the release that follows is then ignored. (With a mouse every click
+				# already turns it, so a double click is simply two turns.)
+				if event.double_click and DisplayServer.is_touchscreen_available():
 					_swallow_release = true
 					tapped.emit(self)
 			else:
