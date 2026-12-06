@@ -69,6 +69,7 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var intermission_window = %IntermissionWindow
 @onready var actions: HBoxContainer = %Actions
 var rotate_b: Button = null
+var _tray_zoom := 2.0         # how big the hand's dominoes are drawn (the dragged one follows suit)
 @onready var cancel_b: Button = %CancelButton
 @onready var ok_b: Button = %OkButton
 @onready var end_b: Button = %EndTurnButton
@@ -277,6 +278,7 @@ func _sync_tray(game, st: Dictionary) -> void:
 		gone.queue_free()
 	_start_entries(game)
 	var zoom := hand_zoom(game.hand.size())
+	_tray_zoom = zoom
 	for v in views:
 		v.zoom = zoom
 	for i in game.hand.size():
@@ -616,9 +618,11 @@ func set_ghost(show_it: bool, d, pos: Vector2) -> void:
 	ghost.visible = show_it
 	if show_it:
 		ghost.dot_tex = dot_tex
-		ghost.size = Vector2(56, 28)
+		ghost.zoom = _tray_zoom                # as big as it is in the hand
+		ghost.size = ghost.custom_minimum_size
 		ghost.set_domino(d.a, d.b, d.ang, true, DominoArt.sides(d))
-		ghost.position = pos - ghost.size / 2.0
+		# (a flat domino of zoom 1 is drawn 8px below the middle of its box, to leave room for the level tag)
+		ghost.position = pos - ghost.size / 2.0 - (Vector2(0, 8) if ghost.zoom == 1.0 else Vector2.ZERO)
 
 
 ## Where the tray starts (a drag above this line is a drag onto the board).

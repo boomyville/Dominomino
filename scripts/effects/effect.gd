@@ -146,6 +146,12 @@ func caption_for(game, _domino, s: int) -> String:
 	return caption(game, s)
 
 
+## " (3 now)": what a number that counts things on the board or in the hand is at this moment. Outside a battle there is
+## nothing to count, so nothing is said.
+func now_note(game, n: int) -> String:
+	return " (%d now)" % n if game != null and game.in_battle else ""
+
+
 ## The damage an attack of this base size would deal right now (for text, captions, previews).
 func attack_value(game, base: int) -> int:
 	return DamageCmd.attack_value(game, game.pl, game.foe, base)

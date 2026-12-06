@@ -22,8 +22,6 @@ const DRAG_DISTANCE := 8.0
 ## A finger is not a mouse: it wobbles a few pixels in any tap, so on a touch screen the pointer has to move further before
 ## it counts as a drag (otherwise most taps became tiny drags and never turned the domino).
 const DRAG_DISTANCE_TOUCH := 22.0
-## A drag that ends within this distance of where it began is still a tap.
-const TAP_SLOP := 30.0
 const CAP_FONT_SIZE := 10
 
 var domino = null              # the Domino shown
@@ -119,11 +117,6 @@ func _gui_input(event: InputEvent) -> void:
 		if _dragging:
 			drag_moved.emit(self, event.global_position)
 		accept_event()
-
-
-## Where the current (or last) press began, on the screen.
-func press_position() -> Vector2:
-	return _press_pos
 
 
 func _draw() -> void:

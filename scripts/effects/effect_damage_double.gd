@@ -15,7 +15,7 @@ func _base(game, s: int) -> int:
 
 
 func text_for(game, _domino, s: int) -> String:
-	return "Deal %d damage, double if the enemy has no shield (%d now)" % [attack_value(game, value(s)), attack_value(game, _base(game, s))]
+	return "Deal %d damage, double if the enemy has no shield%s" % [attack_value(game, value(s)), now_note(game, attack_value(game, _base(game, s)))]
 
 
 func caption_for(game, _domino, s: int) -> String:

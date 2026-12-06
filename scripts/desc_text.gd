@@ -20,6 +20,7 @@ const Icons = preload("res://scripts/icons.gd")
 const MARKER := {"first": "first"}
 
 static var _re: RegEx = null
+static var _now_re: RegEx = null
 static var _cache := {}
 
 
@@ -160,9 +161,21 @@ static func _tinted(rt: RichTextLabel, text: String, on: bool, tint: Color) -> v
 		rt.pop()
 
 
+## Outside a battle there is no board or hand to count, so the "{0} now" that ends some texts is left out
+## ("...pip on the board: {0} now." reads "...pip on the board.").
+static func without_now(game, tpl: String) -> String:
+	if game != null and game.in_battle:
+		return tpl
+	if _now_re == null:
+		_now_re = RegEx.new()
+		_now_re.compile("\\s*:?\\s*\\{\\d+\\}\\s+now")
+	return _now_re.sub(tpl, "", true)
+
+
 ## Write a long text template into a RichTextLabel: icons as pictures, numbers worked out.
 ## changed (effect index -> true) tints the numbers of those effects with the colour tint (an upgrade shown next to the old card).
 static func append_long(rt: RichTextLabel, game, d, tpl: String, changed: Dictionary = {}, tint: Color = Color.WHITE) -> void:
+	tpl = without_now(game, tpl)
 	for t in tokens(tpl):
 		match t.t:
 			"text":

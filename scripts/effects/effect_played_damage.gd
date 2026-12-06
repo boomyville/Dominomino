@@ -22,7 +22,7 @@ func _count(game, _domino) -> int:
 
 
 func text_for(game, domino, s: int) -> String:
-	return "Deal %d damage for every %s you played this turn, this one included (%d now)" % [value(s), ty, attack_value(game, value(s) * maxi(1, _count(game, domino)))]
+	return "Deal %d damage for every %s you played this turn, this one included%s" % [value(s), ty, now_note(game, attack_value(game, value(s) * maxi(1, _count(game, domino))))]
 
 
 func caption_for(game, domino, s: int) -> String:

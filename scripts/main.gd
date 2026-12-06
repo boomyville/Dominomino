@@ -47,8 +47,6 @@ var run_active := false    # a run is going (New game or Load game was pressed):
 var sel := -1              # selected hand index
 var drag = null            # {i, x, y, rot, a, b, on}
 var pending = null         # dropped on the board, waiting for OK / Cancel
-var _drag_view = null      # the hand tile being dragged
-var _sel_before_drag := -1 # what was selected when the current drag began (a drag that ends as a tap goes back to it)
 var pdrag = null           # pointer is down on the pending domino
 var chor                   # the Choreographer: plays the characters' action sequences (scripts/anim/)
 var _seen_hand: Array = []       # the hand as of the last refresh (see _follow_hand)
@@ -476,8 +474,6 @@ func _on_rotate_button() -> void:
 func _on_drag_started(view) -> void:
 	if not _can_play_now():
 		return
-	_sel_before_drag = sel
-	_drag_view = view
 	sel = view.index
 	var d = game.hand[sel]
 	drag = {"i": sel, "x": 0, "y": 0, "rot": posmod(int(d.ang / 90.0), 4), "a": d.a, "b": d.b, "on": false}
@@ -489,17 +485,10 @@ func _on_drag_moved(_view, pos: Vector2) -> void:
 		_update_drag(pos)
 
 
-func _on_drag_released(view, pos: Vector2) -> void:
+func _on_drag_released(_view, pos: Vector2) -> void:
+	# A drag never turns the domino: it is dropped on the board, or let go over the hand (which just puts it back).
 	if drag != null:
 		_update_drag(pos)
-		# A "drag" that never left the hand and ended next to where the finger came down was a wobbly tap: treat it as one
-		# (select, or turn if it was already selected) instead of dropping it into nothing.
-		if not drag.on and pos.distance_to(view.press_position()) <= view.TAP_SLOP:
-			drag = null
-			hud.set_ghost(false, null, Vector2.ZERO)
-			sel = _sel_before_drag
-			_on_domino_tapped(view)
-			return
 		_drop()
 
 
@@ -551,10 +540,6 @@ func _input(event: InputEvent) -> void:
 			and event.button_index == MOUSE_BUTTON_LEFT \
 			and not event.pressed \
 			and drag != null:
-		# (a wobbly tap that never left the hand is left to the tile: it turns it, see _on_drag_released)
-		if not drag.on and _drag_view != null and is_instance_valid(_drag_view) \
-				and event.position.distance_to(_drag_view.press_position()) <= _drag_view.TAP_SLOP:
-			return
 		_drop()
 
 func _unhandled_input(event: InputEvent) -> void:

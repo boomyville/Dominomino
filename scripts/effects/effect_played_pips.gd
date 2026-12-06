@@ -28,8 +28,8 @@ func amount(game, domino, s: int, placed: bool = false) -> int:
 
 func text_for(game, domino, s: int) -> String:
 	var n := count(game, domino)
-	return "Deal %d damage: the pips of every domino you have played (%d now)" % [
-			attack_value(game, value(s) * n), n]
+	return "Deal %d damage: the pips of every domino you have played%s" % [
+			attack_value(game, value(s) * n), now_note(game, n)]
 
 
 func caption_for(game, domino, s: int) -> String:

@@ -27,7 +27,7 @@ func _count(game, domino) -> int:
 
 func text_for(game, domino, s: int) -> String:
 	var n := _count(game, domino)
-	return "Deal %d damage for every %s in your hand (%d now)" % [value(s), ty, attack_value(game, value(s) * n)]
+	return "Deal %d damage for every %s in your hand%s" % [value(s), ty, now_note(game, attack_value(game, value(s) * n))]
 
 
 func caption_for(game, domino, s: int) -> String:

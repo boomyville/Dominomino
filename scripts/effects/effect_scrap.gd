@@ -14,7 +14,7 @@ func text_for(game, domino, s: int) -> String:
 	for d in game.hand:
 		if d != domino and d.type() == ty:
 			n += 1
-	return "Discard every %s in your hand and gain %d shield for each (%d now)" % [ty, value(s), n]
+	return "Discard every %s in your hand and gain %d shield for each%s" % [ty, value(s), now_note(game, n)]
 
 
 func icon() -> String:

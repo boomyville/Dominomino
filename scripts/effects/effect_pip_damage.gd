@@ -50,8 +50,8 @@ func amount(game, domino, s: int, placed: bool = false) -> int:
 func text_for(game, domino, s: int) -> String:
 	var n := count(game, domino)
 	var place := "on the board" if where == "board" else "in your hand"
-	return "Deal %d damage: %d per :%s: pip %s (%d now)" % [
-			attack_value(game, value(s) * n), value(s), Elements.icon(pip), place, n]
+	return "Deal %d damage: %d per :%s: pip %s%s" % [
+			attack_value(game, value(s) * n), value(s), Elements.icon(pip), place, now_note(game, n)]
 
 
 func caption_for(game, domino, s: int) -> String:
