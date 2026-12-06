@@ -76,6 +76,7 @@ func _initialize() -> void:
 	test_sequences()
 	test_sprites()
 	test_fx()
+	await test_moves()
 	await test_cursors()
 	await test_hits()
 	await test_queue()
@@ -203,8 +204,8 @@ func test_sprites() -> void:
 class FakeHost:
 	var time_scale := 1.0
 
-	func char_center(_who: String) -> Vector2:
-		return Vector2.ZERO
+	func char_center(who: String) -> Vector2:
+		return Vector2(100.0, 100.0) if who == "p" else Vector2.ZERO
 
 	func pause(_sec: float) -> void:
 		pass
@@ -268,6 +269,72 @@ func test_fx() -> void:
 	Settings.anim_speed = "instant"
 	expect(chor.start_fx("p", step) == -1.0, "animation speed Instant plays no effect animations")
 	Settings.anim_speed = old_speed
+	chor.free()
+
+
+## Stands in for a domino's effects and writes down where everybody is when the sequence asks for the damage.
+class Probe:
+	var chor
+	var seen := []
+
+	func run_attack() -> void:
+		seen.append({"c_off": chor.actors.c.offset, "c_lift": chor.actors.c.lift, "p_off": chor.actors.p.offset})
+
+	func run_rest() -> void:
+		pass
+
+
+func near(a: Vector2, b: Vector2) -> bool:
+	return (a - b).length() < 0.1
+
+
+## Moving the target: push, lift, move, target_to_base, and the options every move takes. (The player's base is at (100, 100) and
+## the enemy's at (0, 0) here, so pushing the enemy back is toward (-1, -1).)
+func test_moves() -> void:
+	var step := ["target_to_base", {"sec": 0.3}]
+	expect(Actions.valid_step(step) and Actions.step_opts(step) == {"sec": 0.3} and Actions.step_arg(step) == null,
+			"a step without a number can have its options second")
+	for n in ["push", "knockback", "lift", "move", "target_to_base"]:
+		expect(Actions.valid_step(n), n + " is a known step")
+	var chor := Choreographer.new()
+	chor.host = FakeHost.new()
+	root.add_child(chor)
+	chor.setup(null, null)
+	expect(is_equal_approx(chor._dur(100.0, 0.2, {}), 0.2) and is_equal_approx(chor._dur(100.0, 0.2, {"sec": 0.3}), 0.3)
+			and is_equal_approx(chor._dur(100.0, 0.2, {"speed": 200.0}), 0.5), "a move takes its sec, or distance / speed, or the default")
+
+	var probe := Probe.new()
+	probe.chor = chor
+	await chor.perform("p", [["push", 20, {"sec": 0.01}], "damage_enemy"], probe)
+	var dir := Vector2(-1.0, -1.0).normalized()
+	expect(near(probe.seen[0].c_off, dir * 20.0) and probe.seen[0].p_off == Vector2.ZERO, "push moves the target back, away from the user")
+	expect(chor.actors.c.offset == Vector2.ZERO and chor.actors.c.lift == 0.0, "the target is back at its base when the sequence ends")
+
+	probe.seen = []
+	await chor.perform("p", [["push", 20, {"sec": 0.01, "times": 3}], "damage_enemy"], probe)
+	expect(near(probe.seen[0].c_off, dir * 60.0), "times: 3 pushes three times")
+
+	probe.seen = []
+	await chor.perform("p", [["lift", 40, {"sec": 0.01}], "damage_enemy"], probe)
+	expect(is_equal_approx(probe.seen[0].c_lift, 40.0) and chor.actors.c.lift == 0.0, "lift raises the target, and it comes down at the end")
+
+	probe.seen = []
+	await chor.perform("p", [["push", 20, {"sec": 0.01}], ["target_to_base", {"sec": 0.01}], "damage_enemy"], probe)
+	expect(probe.seen[0].c_off == Vector2.ZERO, "target_to_base brings the target back in the middle of a sequence")
+
+	probe.seen = []
+	await chor.perform("p", [["push", 20, {"sec": 0.3, "wait": false}], "damage_enemy"], probe)
+	expect(probe.seen[0].c_off.length() < 20.0 and chor.actors.c.offset == Vector2.ZERO,
+			"wait: false starts the next step at once, and the sequence still waits for the move before it ends")
+
+	probe.seen = []
+	await chor.perform("p", [["push", 10, {"on": "user", "sec": 0.01}], "damage_enemy"], probe)
+	expect(near(probe.seen[0].p_off, Vector2(1.0, 1.0).normalized() * 10.0) and probe.seen[0].c_off == Vector2.ZERO,
+			"on: user pushes the user back, away from the target")
+
+	probe.seen = []
+	await chor.perform("p", [["move", [10, -6], {"sec": 0.01}], "damage_enemy"], probe)
+	expect(near(probe.seen[0].p_off, Vector2(10.0, -6.0)), "move puts the user at [x, y] from its base")
 	chor.free()
 
 

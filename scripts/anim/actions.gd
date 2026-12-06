@@ -9,6 +9,18 @@ extends RefCounted
 ##            ["advance", 24]         move 24 px toward the other character instead
 ##            ["jump", 60]            rise 60 px (the jump pose plays) and stay up until return_to_base
 ##            "return_to_base"        go back to the starting spot and height
+##   MOVING THE TARGET (or the user: "on" says who. A character that is not at its base when the sequence ends goes back)
+##            ["push", 24]            push the target back 24 px, away from the user ("knockback" is the same step)
+##            ["push", 12, {"times": 3}]   three pushes of 12 px one after the other (36 px in all)
+##            ["lift", 40]            put the target 40 px above the ground (0 is the ground, negative is below it)
+##            ["move", [10, -6]]      put the user at [x, y] board pixels from its base ([0, 0] is the base)
+##            "target_to_base"        the target goes back to its base and the ground (same as ["return_to_base", {"on": "target"}])
+##            Every move takes these options (all optional):
+##              "on":    "target" | "user" | "player" | "enemy". The default is the target for push, lift and target_to_base,
+##                       and the user for the other moves ("on": "user" on a push is a recoil)
+##              "sec":   how long it takes, in seconds          "speed": or how fast, in board pixels per second
+##              "wait":  false: the next step starts at once (a push while the explosion plays). A new move of the same
+##                       character replaces one that is still going; the sequence waits for them all before it ends
 ##   POSES    "slash" "lunge" "summon" "cast" "damage" "stab" "defend" "evade" "fall" "rise"
 ##                                    play that pose once and wait for it to finish; the sprite stays on its last frame
 ##            ["hold", 30]            wait 30 frames (1/60 s each) on that last frame. Does nothing if the pose before it
@@ -55,7 +67,8 @@ const FOE_SUMMONERS := ["mill", "junk"]
 
 ## Every step name a sequence may use.
 const STEPS := ["slash", "lunge", "summon", "cast", "damage", "stab", "defend", "evade", "fall", "rise", "jump", "move_to_enemy", "move_to_target", "advance",
-		"return_to_base", "hold", "wait", "damage_enemy", "damage_player", "hit", "effects", "fx"]
+		"return_to_base", "target_to_base", "push", "knockback", "lift", "move", "hold", "wait", "damage_enemy", "damage_player", "hit",
+		"effects", "fx"]
 
 
 ## The sequence of a domino kind (a DominoData). quick: animation speed Fast, or a domino played inside another one.
@@ -90,15 +103,18 @@ static func step_name(step) -> String:
 
 
 static func step_arg(step):
-	if step is Array and step.size() > 1:
+	if step is Array and step.size() > 1 and not (step[1] is Dictionary):
 		return step[1]
 	return null
 
 
-## The options of a step: ["fx", "slash_hit", {"wait": 6}] has {"wait": 6}. A step without any has {}.
+## The options of a step: ["fx", "slash_hit", {"wait": 6}] has {"wait": 6}. A step without a number can have them second:
+## ["target_to_base", {"sec": 0.3}]. A step without any has {}.
 static func step_opts(step) -> Dictionary:
 	if step is Array and step.size() > 2 and step[2] is Dictionary:
 		return step[2]
+	if step is Array and step.size() > 1 and step[1] is Dictionary:
+		return step[1]
 	return {}
 
 

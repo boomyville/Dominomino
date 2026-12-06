@@ -49,5 +49,15 @@ A skill with an effect on the user:
 
     "anim": ["cast", ["fx", "heal", {"on": "user", "at": "feet"}], "effects"]
 
+Hit the target back while the explosion plays, three small shoves, then let it settle:
+
+    "anim": [["move_to_enemy", 24], "slash", ["fx", "explosion", {"wait": 10}], ["push", 12, {"times": 3, "wait": false}], "damage_enemy", "target_to_base"]
+
+Knock the target into the air and let it drop (`lift` 0 is the ground):
+
+    "anim": ["slash", ["lift", 50, {"speed": 300}], "damage_enemy", ["lift", 0, {"speed": 150}]]
+
+The moves (`push`, `lift`, `move`, `target_to_base`) are in `scripts/anim/actions.gd`.
+
 The `quick` sequence (animation speed Fast) is separate: add the `fx` there too if you want it at that speed. Animation speed Instant
 plays nothing.

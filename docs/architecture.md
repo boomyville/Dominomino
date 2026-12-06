@@ -118,6 +118,11 @@ The `fx` step plays an **effect animation** (`scenes/fx/<name>.tres`, see `scene
 optional tint that flashes the character's sprite. `Choreographer.start_fx` starts it without waiting and returns how long the step should wait (`wait` can be
 a number of frames, so the damage pops out in the middle of it); a sequence waits for its effects to finish before the next domino starts, and a multi-hit
 domino plays the last one again at every hit. `main.gd` draws them with `chor.draw_fx` on top of the characters.
+Moves work on either character: `push` (back, away from the other one, `times` n), `lift` (up or down to a height), `move` ([x, y] from the base),
+`target_to_base` and `return_to_base`, each with `on`, `sec` or `speed`, and `wait: false` to start the next step at once (a push while an
+explosion plays). Every move goes through `Choreographer._begin_tween`: one Tween per character, a new move replaces one still going, and a sequence
+waits for them all before it ends. Whoever is not at its base when a sequence ends (a pushed target too) goes back. A sequence is still a flat list: a step
+that must overlap another uses `wait: false` instead of a nested structure.
 Animation speed **Fast** plays the `quick` sequences, **Instant** plays none (the effects just happen), and a domino replayed inside another one
 (Dual Wield) uses the quick one too. Distances are board pixels (the board is drawn at 2x).
 

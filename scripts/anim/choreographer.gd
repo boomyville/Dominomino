@@ -21,6 +21,8 @@ const MOVE_SEC := 0.22
 const JUMP_SEC := 0.18
 const RETURN_SEC := 0.2
 const BEAT_SEC := 0.26         # the wait between the hits of a multi-hit domino when there is no pose to play again
+const PUSH_SEC := 0.14         # one push back (the push step)
+const LIFT_SEC := 0.18         # a lift step without a time
 const FLASH_SEC := 0.25        # how long the tint of an fx step lasts when it does not say
 
 var host                       # main.gd: char_center(who), pause(sec), time_scale
@@ -33,7 +35,8 @@ var _enemy := ""               # the enemy whose sprite the "c" actor has
 var _who := "p"                # whose sequence is running
 var _depth := 0                # sequences inside sequences (Dual Wield replays a domino inside a domino)
 var _posed := false            # did the last pose step play something? (a hold after a skipped pose does nothing)
-var _fx_end_ms := 0            # when the last effect animation started by a sequence is over (Time.get_ticks_msec)
+var _busy_end_ms := 0          # when the last effect animation or move a sequence started without waiting is over (Time.get_ticks_msec)
+var _tweens := {}              # "p" / "c" -> the Tween moving that character now (a new move replaces it)
 
 
 func setup(player_tex: Texture2D, enemy_tex: Texture2D) -> void:
@@ -63,7 +66,7 @@ func reset() -> void:
 	strike = ""
 	strike_fx = null
 	fx_list = []
-	_fx_end_ms = 0
+	_busy_end_ms = 0
 	_depth = 0
 
 
@@ -98,7 +101,7 @@ func perform(who: String, steps: Array, cursor) -> void:
 		await _step(who, step, cursor)
 	await cursor.run_rest()
 	await _settle(who)
-	await _finish_fx()
+	await _finish_busy()
 	_leave()
 
 
@@ -119,17 +122,26 @@ func _leave() -> void:
 func _step(who: String, step, cursor) -> void:
 	var sname := Actions.step_name(step)
 	var arg = Actions.step_arg(step)
+	var opts: Dictionary = Actions.step_opts(step)
 	match sname:
 		"slash", "cast", "summon", "lunge", "damage", "stab", "defend", "evade", "fall", "rise":
 			await _pose(who, sname)
 		"jump":
-			await _jump(who, Actions.number(arg, 40.0))
+			await _jump(who, Actions.number(arg, 40.0), opts)
 		"move_to_enemy", "move_to_target":
-			await _approach(who, Actions.number(arg, 24.0), true)
+			await _approach(who, Actions.number(arg, 24.0), true, opts)
 		"advance":
-			await _approach(who, Actions.number(arg, 24.0), false)
+			await _approach(who, Actions.number(arg, 24.0), false, opts)
 		"return_to_base":
-			await _return(who)
+			await _return(_fx_who(who, str(opts.get("on", "user"))), opts)
+		"target_to_base":
+			await _return(_fx_who(who, str(opts.get("on", "target"))), opts)
+		"push", "knockback":
+			await _push(who, Actions.number(arg, 16.0), opts)
+		"lift":
+			await _lift(_fx_who(who, str(opts.get("on", "target"))), Actions.number(arg, 0.0), opts)
+		"move":
+			await _move(_fx_who(who, str(opts.get("on", "user"))), FxLibrary.vector_of(arg), opts)
 		"hold", "wait":
 			await _hold(Actions.number(arg, 0.0))
 		"damage_enemy", "damage_player", "hit":
@@ -176,7 +188,8 @@ func start_fx(who: String, step) -> float:
 	var sc := scale_now()
 	if sc <= 0.0:
 		return -1.0
-	var fx_name := str(Actions.step_arg(step))
+	var fx_arg = Actions.step_arg(step)
+	var fx_name := "" if fx_arg == null else str(fx_arg)
 	var o: Dictionary = Actions.step_opts(step)
 	var on := _fx_who(who, str(o.get("on", "target")))
 	var actor = actors[on]
@@ -192,7 +205,7 @@ func start_fx(who: String, step) -> float:
 		actor.start_flash(FxLibrary.color_of(o.get("tint")), sec)
 		if fx_name == "":
 			total = sec
-	_fx_end_ms = maxi(_fx_end_ms, Time.get_ticks_msec() + int(total * 1000.0))
+	_busy_end_ms = maxi(_busy_end_ms, Time.get_ticks_msec() + int(total * 1000.0))
 	var w = o.get("wait", true)
 	if w is bool:
 		return total if w else 0.0
@@ -205,9 +218,9 @@ func _fx(who: String, step) -> void:
 		await get_tree().create_timer(sec).timeout
 
 
-## The end of a sequence: wait for the effect animations it started that are still playing.
-func _finish_fx() -> void:
-	var left := float(_fx_end_ms - Time.get_ticks_msec()) / 1000.0
+## The end of a sequence: wait for the effect animations and moves it started without waiting that are still going.
+func _finish_busy() -> void:
+	var left := float(_busy_end_ms - Time.get_ticks_msec()) / 1000.0
 	if left > 0.0:
 		await get_tree().create_timer(left).timeout
 
@@ -236,49 +249,131 @@ func _feet(who: String) -> Vector2:
 	return host.char_center(who)
 
 
+## Seconds a move takes (real ones): "sec" says it, "speed" (board pixels per second at normal speed) works it out from the
+## distance, else base_sec. The animation speed setting makes it longer or shorter.
+func _dur(distance: float, base_sec: float, opts: Dictionary) -> float:
+	var sc := scale_now()
+	if opts.has("sec"):
+		return maxf(0.0, float(opts.get("sec"))) * sc
+	if opts.has("speed"):
+		return distance / maxf(1.0, float(opts.get("speed"))) * sc
+	return base_sec * sc
+
+
+## A new Tween for moving this character. The one that was moving it (a move that did not wait) is replaced.
+func _begin_tween(on: String) -> Tween:
+	var old = _tweens.get(on)
+	if old != null and old.is_valid():
+		old.kill()
+	var tw := create_tween()
+	_tweens[on] = tw
+	return tw
+
+
+## Remember when the move is over, and wait for it unless the step said "wait": false.
+func _end_tween(tw: Tween, total_sec: float, wait: bool) -> void:
+	_busy_end_ms = maxi(_busy_end_ms, Time.get_ticks_msec() + int(total_sec * 1000.0))
+	if wait:
+		await tw.finished
+
+
 ## Run at the other character's BASE, in a straight line from where this one stands to where the other one stands (so along
 ## whatever diagonal the two bases are on, never just left or right). stop_short true: stop px away from their base.
 ## false: move px toward it.
-func _approach(who: String, px: float, stop_short: bool) -> void:
+func _approach(who: String, px: float, stop_short: bool, opts: Dictionary) -> void:
 	var a = actors[who]
 	var other := "c" if who == "p" else "p"
 	var to: Vector2 = _feet(other) - _feet(who)
 	var travel := maxf(0.0, to.length() - px) if stop_short else px
 	var target: Vector2 = to.normalized() * travel
-	var sec := MOVE_SEC * scale_now()
+	var sec := _dur(travel, MOVE_SEC, opts)
+	var wait := bool(opts.get("wait", true))
 	if a.sprite.has_frames("lunge"):
 		a.set_pose("lunge", scale_now())
-	var tw := create_tween()
+	var tw := _begin_tween(who)
 	tw.tween_property(a, "offset", target, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	await tw.finished
+	await _end_tween(tw, sec, wait)
 
 
-## Rise px above the ground.
-func _jump(who: String, px: float) -> void:
+## Rise px above the ground (the jump pose plays).
+func _jump(who: String, px: float, opts: Dictionary) -> void:
 	var a = actors[who]
-	var sec := JUMP_SEC * scale_now()
+	var sec := _dur(absf(px - a.lift), JUMP_SEC, opts)
+	var wait := bool(opts.get("wait", true))
 	if a.sprite.playable("jump"):
 		a.set_pose("jump", scale_now())
-	var tw := create_tween()
+	var tw := _begin_tween(who)
 	tw.tween_property(a, "lift", px, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	await tw.finished
+	await _end_tween(tw, sec, wait)
 
 
-func _return(who: String) -> void:
-	var a = actors[who]
-	var sec := RETURN_SEC * scale_now()
-	var tw := create_tween().set_parallel(true)
+## Go back to the base and the ground. A character that is not the one acting (a target that was pushed) keeps its pose.
+func _return(on: String, opts: Dictionary) -> void:
+	var a = actors[on]
+	var sec := _dur(a.offset.length() + absf(a.lift), RETURN_SEC, opts)
+	var wait := bool(opts.get("wait", true))
+	var tw := _begin_tween(on).set_parallel(true)
 	tw.tween_property(a, "offset", Vector2.ZERO, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_property(a, "lift", 0.0, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	await tw.finished
-	a.set_pose("idle", 1.0)
+	await _end_tween(tw, sec, wait)
+	if wait:
+		a.set_pose("idle", 1.0)
 
 
-## The end of a sequence: if the sequence did not bring the character home, do it now.
+## Push a character back px, away from the other one's base (the target by default, "on": "user" is a recoil). "times": n pushes
+## of px one after the other (each takes "sec", or px / "speed").
+func _push(who: String, px: float, opts: Dictionary) -> void:
+	var on := _fx_who(who, str(opts.get("on", "target")))
+	var other := "c" if on == "p" else "p"
+	var a = actors[on]
+	var away: Vector2 = (_feet(on) - _feet(other)).normalized()
+	var times := maxi(1, int(opts.get("times", 1)))
+	var each := _dur(absf(px), PUSH_SEC, opts)
+	var start: Vector2 = a.offset
+	var wait := bool(opts.get("wait", true))
+	var tw := _begin_tween(on)
+	for i in times:
+		tw.tween_property(a, "offset", start + away * px * float(i + 1), each).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await _end_tween(tw, each * float(times), wait)
+
+
+## Put a character at a height above the ground (negative: below it), from where it is now. Up or down, in "sec" seconds or at
+## "speed" pixels per second. The target by default.
+func _lift(on: String, px: float, opts: Dictionary) -> void:
+	var a = actors[on]
+	var sec := _dur(absf(px - a.lift), LIFT_SEC, opts)
+	var wait := bool(opts.get("wait", true))
+	var tw := _begin_tween(on)
+	tw.tween_property(a, "lift", px, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await _end_tween(tw, sec, wait)
+
+
+## Move a character to a spot given as [x, y] board pixels from its base ([0, 0] is the base). The user by default.
+func _move(on: String, to: Vector2, opts: Dictionary) -> void:
+	var a = actors[on]
+	var sec := _dur((to - a.offset).length(), MOVE_SEC, opts)
+	var wait := bool(opts.get("wait", true))
+	var tw := _begin_tween(on)
+	tw.tween_property(a, "offset", to, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await _end_tween(tw, sec, wait)
+
+
+## Is a move of this character still going (one that did not wait)?
+func _moving(on: String) -> bool:
+	var tw = _tweens.get(on)
+	return tw != null and tw.is_valid() and tw.is_running()
+
+
+## The end of a sequence: whoever is not at its base (the one who ran, and a target that was pushed or lifted, or is still being
+## pushed) goes back.
 func _settle(who: String) -> void:
+	var other := "c" if who == "p" else "p"
+	var b = actors[other]
+	if b.offset != Vector2.ZERO or b.lift != 0.0 or _moving(other):
+		await _return(other, {"wait": false})
 	var a = actors[who]
-	if a.offset != Vector2.ZERO or a.lift != 0.0:
-		await _return(who)
+	if a.offset != Vector2.ZERO or a.lift != 0.0 or _moving(who):
+		await _return(who, {})
 	else:
 		a.set_pose("idle", 1.0)
 
