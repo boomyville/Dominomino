@@ -178,7 +178,7 @@ func refresh(game, st: Dictionary) -> void:
 	elif st.drag_index >= 0:
 		_hint = "Right-click or second finger to rotate"
 	elif st.sel >= 0:
-		_hint = "Tap to rotate. Drag onto the board."
+		_hint = "Tap it again to rotate, or drag it onto the board." if DisplayServer.is_touchscreen_available() else "Tap to rotate. Drag onto the board."
 	elif not game.ended and not game.playable_any():
 		_hint = "No playable dominoes: end your turn"
 	else:
