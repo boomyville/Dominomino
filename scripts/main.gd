@@ -71,6 +71,7 @@ func _ready() -> void:
 	chor.setup(player_tex, enemy_tex)
 	game = Game.new()
 	game.ui = self
+	game.leave_battle()      # the title screen shows no battle: the first one starts with New game or Load game
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = HudScene.instantiate()
@@ -241,7 +242,7 @@ func show_upgrades(items: Array, heading: String = "UPGRADED") -> void:
 
 ## The start of a turn, or the end of the run: write the save (and the library numbers) if a run is going.
 func autosave_point() -> void:
-	if run_active:
+	if run_active and game.in_battle:      # (a save is the start of a turn: between battles there is none)
 		SaveGame.write(game)
 		Library.flush()
 
@@ -252,6 +253,7 @@ func _start_new_run() -> void:
 	hud.cancel_animations()
 	run_active = false
 	game.new_game(-1, false)
+	game.leave_battle()      # (the boon and the starting rewards come before the first battle)
 	_clear_input()
 	_refresh_ui()
 	await game.run_intro()
@@ -531,7 +533,7 @@ func _input(event: InputEvent) -> void:
 		_drop()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not game.can_queue():
+	if not game.in_battle or not game.can_queue():
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
 		# the middle button always drags the board, whatever is selected
@@ -622,7 +624,7 @@ func _process(_delta: float) -> void:
 		var c := char_center(who)
 		anchors[who] = Vector2(c.x, c.y + chor.actors[who].sprite.shift.y - _char_height(who) - 6)
 	hud.place_tags(to_global(anchors.c), to_global(anchors.p))
-	hud.set_recentre_visible(pan.length() > 8.0)
+	hud.set_recentre_visible(game.in_battle and pan.length() > 8.0)
 	queue_redraw()
 
 
@@ -639,6 +641,8 @@ func _char_height(who: String) -> float:
 # ---- drawing --------------------------------------------------------------
 
 func _draw() -> void:
+	if not game.in_battle:
+		return          # no battle: no board, no characters
 	var n := Game.N
 	for j in n:
 		for i in n:

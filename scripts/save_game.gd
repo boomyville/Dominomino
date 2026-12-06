@@ -260,6 +260,7 @@ static func _apply(g, run: Dictionary) -> void:
 	g.victory_summary = {}
 	g.ended = false
 	g.reason = ""
+	g.in_battle = true       # a save is always the start of a turn of a battle
 	g.busy = 0
 	g.end_turn_after_play = false
 	g._cache.clear()

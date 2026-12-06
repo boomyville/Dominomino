@@ -32,6 +32,8 @@ func _initialize() -> void:
 	await process_frame
 	var g = main.game
 	var hud = main.hud
+	g.start_battle()      # the game starts with no battle (title screen): these tests need one
+	main._refresh_ui()
 	# the board is zoomed and can be dragged
 	expect(main.scale == Vector2(main.ZOOM, main.ZOOM), "the board is drawn twice as big")
 	expect((main.to_local(main.to_global(Vector2(5, 7))) - Vector2(5, 7)).length() < 0.01, "board and screen positions convert both ways")

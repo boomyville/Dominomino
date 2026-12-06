@@ -104,6 +104,9 @@ var play_queue: Array = []
 var end_turn_requested := false   # End turn was pressed while plays were resolving: the turn ends when the queue is done
 var _draining := false            # _drain_queue is running
 var ended := false
+## Is a battle going? False on the title screen, during the boon and the starting rewards, and from the victory screen until the next
+## battle starts: then there is no board, hand, stack or enemy (see leave_battle) and nothing on screen shows battle numbers.
+var in_battle := false
 var reason := ""
 var _cache := {}
 
@@ -172,6 +175,28 @@ static func new_stats() -> Dictionary:
 			"t0": Time.get_ticks_msec(), "t1": 0}
 
 
+## Close the battle: the board, the hand, the stack, the discard pile, the enemy and every domino made during the battle are
+## gone, and the player has no statuses or shield. What is left is the run: collection, artifacts, gems, HP. Dominoes you own
+## were never rolled (a battle plays copies), so they show their pip ranges again.
+func leave_battle() -> void:
+	_drop_plays()
+	_draining = false
+	in_battle = false
+	_strip_temporary_dominoes()
+	occ.clear()
+	chars.clear()
+	placed.clear()
+	stack.clear()
+	discard.clear()
+	hand.clear()
+	battle_deck.clear()
+	played_this_turn = false
+	end_turn_after_play = false
+	pl = fresh_player()
+	foe = Foe.new(battle_no)        # a plain enemy: it has no statuses, shield or plan to change a number
+	_cache.clear()
+
+
 # ---- making dominoes ------------------------------------------------------
 
 ## A domino of this kind with the kind's own pips (see pip_spec.gd). Give pips_a / pips_b (0 to 6) to
@@ -205,6 +230,7 @@ func starter_collection() -> Array:
 func start_battle() -> void:
 	_drop_plays()
 	_draining = false
+	in_battle = true
 	_strip_temporary_dominoes()
 	rng.seed = hash("battle:%d:%d" % [seed_value, battle_no])    # the same stack and plans every time
 	occ.clear()
@@ -547,7 +573,7 @@ func has_rewind() -> bool:
 
 
 func can_rewind_turn() -> bool:
-	return has_rewind() and not ended and busy == 0 and lives > 1 and not turn_snap.is_empty() and turn_snap.lives > 1
+	return has_rewind() and in_battle and not ended and busy == 0 and lives > 1 and not turn_snap.is_empty() and turn_snap.lives > 1
 
 
 ## Remember the start of this turn (hand, stack, board, both fighters, the random numbers ...).
@@ -751,7 +777,7 @@ func restore_battle_state(state: Dictionary) -> void:
 
 ## Start this battle over: restore the independent snapshot captured after the initial battle setup.
 func restart_battle() -> bool:
-	if battle_snap.is_empty() or (busy != 0 and not ended):
+	if not in_battle or battle_snap.is_empty() or (busy != 0 and not ended):
 		return false
 	restore_battle_state(battle_snap)
 	say("", "The battle is restarted.")
@@ -1730,7 +1756,7 @@ func _new_turn_state() -> void:
 
 ## At the start of a battle or a turn, if nothing in hand can be played you lose a life and the turn passes.
 func stuck_check() -> void:
-	if ended or busy != 0 or playable_any():
+	if ended or busy != 0 or not in_battle or playable_any():
 		return
 	busy = 1
 	ui.toast("No playable dominoes: you lose a life")
@@ -1745,7 +1771,7 @@ func stuck_check() -> void:
 ## this function hit a Godot 4.1 to 4.4 compiler bug that corrupted battle_no after the await.
 ## Debug (Settings): win the battle right now.
 func debug_end_battle() -> void:
-	if ended or busy != 0 or foe.hp <= 0:
+	if ended or busy != 0 or not in_battle or foe.hp <= 0:
 		return
 	say("", "Debug: the battle is ended.")
 	foe.hp = 0
@@ -1760,6 +1786,8 @@ func battle_won() -> void:
 	ui.refresh()
 	await ui.pause(1.0)      # a second for the last animations before the victory screen
 	var opts := _begin_reward()
+	leave_battle()           # the victory, reward, shop and between-battle screens are not part of the battle
+	ui.refresh()
 	await ui.victory(self, victory_summary)
 	await _reward_step(opts)
 	await ui.intermission(self)

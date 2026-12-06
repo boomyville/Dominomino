@@ -184,11 +184,29 @@ func refresh(game, st: Dictionary) -> void:
 	else:
 		_hint = "Select a domino"
 	hint_l.text = _action_text if Time.get_ticks_msec() < _action_until else _hint
+	_sync_battle_visible(game)
+	if not game.in_battle:
+		_sync_tray(game, st)      # (the hand is empty: this takes the tiles away)
+		return
 	_sync_info(game, st)
 	actions.visible = st.pending
 	end_b.disabled = not game.can_queue() or st.pending
 	_sync_tray(game, st)
 	update_tags(game, st)
+
+
+## The parts of the screen that only make sense in a battle are hidden while none is going (title screen, boons, rewards,
+## the shop, the screen between battles). Gems, lives and the settings button stay.
+func _sync_battle_visible(game) -> void:
+	var on: bool = game.in_battle
+	for c in [hint_l, energy_l, stats_l, end_b, tray, discard_b, stack_b, inventory_b, restart_b, enemy_tag, player_tag]:
+		c.visible = on
+	if not on:
+		actions.visible = false
+		rewind_b.visible = false
+		recentre_b.visible = false
+		info_window.visible = false
+		ghost.visible = false
 
 
 ## The info panel shows the domino the pointer is over, else the selected one.
