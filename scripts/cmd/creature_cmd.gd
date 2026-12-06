@@ -19,7 +19,7 @@ static func gain_shield(game, target, n: int) -> void:
 	var side: String = game.side_of(target)
 	if side == "p":
 		game.stats.shield += n
-	game.ui.float_text(side, "+%d shield" % n)
+	game.ui.float_status(side, "shield", "+%d Shield" % n)
 	game.say(side, "%s gains %d shield (%d in total)." % [game.who_name(side), n, target.shield])
 
 
@@ -35,7 +35,7 @@ static func break_shield(game, target, silent: bool = false) -> void:
 
 static func gain_max_shield(game, target, n: int) -> void:
 	target.max_shield += n
-	game.ui.float_text(game.side_of(target), "Max shield +%d" % n)
+	game.ui.float_status(game.side_of(target), "max_shield", "Max Shield +%d" % n)
 	game.say(game.side_of(target), "%s's max shield goes up by %d." % [game.who_name(game.side_of(target)), n])
 
 

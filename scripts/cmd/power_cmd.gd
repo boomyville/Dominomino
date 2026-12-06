@@ -20,9 +20,12 @@ static func apply(game, target, status_id: String, n: int, silent: bool = false)
 		game.say(side, "%s loses %d %s (now %d)." % [who, -n, status_id.capitalize(), target.value(status_id)])
 	else:
 		game.say(side, "%s gains %d %s (now %s)." % [who, n, DamageCmd.status_name(status_id, n), DamageCmd.status_text(status_id, target.value(status_id))])
+	# the popup shows what was gained, with the status's icon: "Fury +2", "Impair +3" (Impair is negative Fury), "Boost -1"
 	var shown = target.statuses.get(status_id)
 	var icon: String = shown.icon_id() if shown != null else status_id
-	if status_id == "fury":
-		game.ui.float_status(side, icon, target.fury_text())
-	else:
-		game.ui.float_status(side, icon, "%s +%d" % [status_id.capitalize(), n])
+	var label := status_id.capitalize()
+	var amount := n
+	if status_id == "fury" and n < 0 and target.value("fury") < 0:
+		label = "Impair"
+		amount = -n
+	game.ui.float_status(side, icon, "%s %s%d" % [label, "+" if amount > 0 else "-", absi(amount)])

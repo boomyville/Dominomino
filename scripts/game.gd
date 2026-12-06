@@ -1104,14 +1104,14 @@ func energy_cap() -> int:
 
 func gain_energy(n: int) -> void:
 	energy += n
-	ui.float_text("p", "+%d energy" % n)
+	ui.float_status("p", "energy", "+%d Energy" % n)
 	say("p", "Player gains %d energy (%d now)." % [n, energy])
 
 
 func lose_energy(n: int) -> void:
 	energy = maxi(0, energy - n)
 	_cache.clear()
-	ui.float_text("p", "-%d energy" % n)
+	ui.float_status("p", "energy", "-%d Energy" % n)
 	say("p", "Player loses %d energy (%d left)." % [n, energy])
 
 
