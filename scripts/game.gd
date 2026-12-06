@@ -1216,6 +1216,8 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 			if chars.has(nb):
 				if chars[nb] == who:
 					stem = true
+				elif who == "p":
+					return {"ok": false, "why": "Cannot touch the enemy's base"}
 				continue
 			if not occ.has(nb):
 				continue

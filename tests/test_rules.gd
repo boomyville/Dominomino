@@ -166,6 +166,8 @@ func _tests() -> void:
 	var g := Game.new()
 	expect(g.check(mk(5, 5, 0, 1, 1)).why == "Connect to your character", "must connect to own character")
 	expect(g.check(mk(10, 7, 0, 1, 1)).why == "Space taken", "cannot overlap a character")
+	expect(g.check(mk(5, 7, 0, 1, 1)).why == "Cannot touch the enemy's base", "the player cannot play next to the enemy's base")
+	expect(g.check(mk(5, 7, 0, 1, 1), true, "c").why != "Cannot touch the enemy's base", "the rule is the player's: the computer is not held to it")
 	var r := g.check(mk(8, 7, 0, 3, 6))
 	expect(r.ok and r.cost == 9, "3|6 touching only the character costs 9")
 	g.hand = [dom("Slash", 3, 6)]
