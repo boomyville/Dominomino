@@ -52,6 +52,6 @@ static func heal(game, target, n: int) -> int:
 	var side: String = game.side_of(target)
 	if side == "p":
 		game.stats.healed += healed
-	game.ui.float_text(side, "+%d HP" % healed)
+	game.ui.float_number(side, "+%d HP" % healed, "heal")
 	game.say(side, "%s heals %d HP. %s has %d/%d HP." % [game.who_name(side), healed, game.who_name(side), target.hp, target.max_hp])
 	return healed

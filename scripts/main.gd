@@ -33,6 +33,10 @@ const LIFT := 8.0                  # height while dragging
 const PEND_LIFT := 4.0             # height while waiting for OK
 const FINGER := 28.0               # aim this many px above the pointer so a finger does not hide the domino
 const FONT_SIZE := 14
+## Settings.pan_on_action: the camera pans so a character's middle is at FOCUS_SCREEN (as far as PAN_LIMIT allows) while an action
+## is played and pans back afterwards.
+const FOCUS_SCREEN := Vector2(480.0, 235.0)
+const FOCUS_SEC := 0.25
 
 var game
 var hud
@@ -54,6 +58,10 @@ var last_full := -100000
 var pan := Vector2.ZERO          # how far the board was dragged from its place (screen px)
 var panning = null               # {start, pan0} while an empty part of the screen is dragged
 var recentre_tween = null
+var _focus_who := "c"            # whom the camera is zoomed in on
+var _focus_t := 0.0              # 0 the board at rest, 1 panned to _focus_who
+var _focus_tween = null
+var _focus_depth := 0            # actions inside actions (Dual Wield): only the outer one moves the camera
 
 
 func _ready() -> void:
@@ -103,7 +111,34 @@ func _ready() -> void:
 ## Put the board at its place plus whatever it was dragged.
 func _place_board() -> void:
 	var middle := Vector2(ORIGIN.x, ORIGIN.y + Game.N * HH)       # the middle of the board, in board coordinates
-	position = BOARD_CENTRE - middle * ZOOM + pan
+	var rest := BOARD_CENTRE - middle * ZOOM + pan
+	if _focus_t <= 0.0:
+		position = rest
+		return
+	var off := (FOCUS_SCREEN - char_center(_focus_who) * ZOOM) - rest      # what it takes to put the character at FOCUS_SCREEN
+	position = rest + off.clamp(-PAN_LIMIT, PAN_LIMIT) * _focus_t
+
+
+## Pan to a character (t = 1) or back to the board at rest (t = 0), and wait until it is done. Instant animation speed jumps.
+func _focus_to(who: String, t: float) -> void:
+	if _focus_tween != null:
+		_focus_tween.kill()
+		_focus_tween = null
+	if t > 0.0:
+		_focus_who = who
+	var sec := FOCUS_SEC * Settings.speed_scale() * time_scale
+	if sec <= 0.0:
+		_focus_t = t
+		_place_board()
+		return
+	_focus_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_focus_tween.tween_method(_set_focus, _focus_t, t, sec)
+	await get_tree().create_timer(sec).timeout
+
+
+func _set_focus(v: float) -> void:
+	_focus_t = v
+	_place_board()
 
 
 ## Move the board back to its place (smoothly, unless animation speed is instant or animate is false).
@@ -189,6 +224,17 @@ func float_text(who: String, text: String) -> void:
 	hud.spawn_float(text, Vector2(top.x + randf_range(-25.0, 25.0), top.y - 14.0))
 
 
+## A damage ("damage") or healing ("heal") number: text is what float_text would show ("-9", "-9 HP", "+4 HP"). The real UI shows
+## just the number, in the big font, tinted and lobbed away from the other character (hud.spawn_number).
+func float_number(who: String, text: String, kind: String) -> void:
+	hud.spawn_number(who, text.replace(" HP", ""), kind)
+
+
+## A status a character gained or lost (icon_kind is its icon): the popups come one at a time (hud.queue_status).
+func float_status(who: String, icon_kind: String, text: String) -> void:
+	hud.queue_status(who, icon_kind, text)
+
+
 func toast(text: String) -> void:
 	hud.toast(text)
 
@@ -214,12 +260,26 @@ func swing(_who: String) -> void:
 ## A domino is played: its action sequence (scripts/anim/actions.gd) plays and its effects happen at the steps that ask for them.
 ## Returns when it is over, and game.gd then starts the next domino in its play queue.
 func choreograph(d, cursor) -> void:
+	var zoom: bool = Settings.pan_on_action and _focus_depth == 0
+	if zoom:
+		_focus_depth += 1
+		await _focus_to("c" if d.data.targets_enemy() else "p", 1.0)
 	await chor.play_domino(d, cursor)
+	if zoom:
+		_focus_depth -= 1          # (before the wait: a value read after an await can be stale, see docs/architecture.md)
+		await _focus_to("c", 0.0)
 
 
 ## One of the enemy's planned actions: its action sequence plays around act, the Callable that does it.
 func foe_act(it: Dictionary, act: Callable) -> void:
+	var zoom: bool = Settings.pan_on_action and _focus_depth == 0
+	if zoom:
+		_focus_depth += 1
+		await _focus_to("p" if str(it.k) in ["atk", "lifeatk"] else "c", 1.0)     # its attack: on you; its skill: on itself
 	await chor.play_foe(it, act)
+	if zoom:
+		_focus_depth -= 1          # (before the wait: a value read after an await can be stale, see docs/architecture.md)
+		await _focus_to("c", 0.0)
 
 
 ## A character was hit (called once per hit): it plays its damage pose.

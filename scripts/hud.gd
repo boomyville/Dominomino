@@ -31,6 +31,7 @@ signal domino_rotate_requested(view)
 
 const DominoViewScene = preload("res://scenes/domino_view.tscn")
 const FloatingText = preload("res://scripts/floating_text.gd")
+const StatusPopup = preload("res://scripts/status_popup.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Icons = preload("res://scripts/icons.gd")
 const Settings = preload("res://scripts/settings.gd")
@@ -68,6 +69,8 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var intermission_window = %IntermissionWindow
 @onready var actions: HBoxContainer = %Actions
 var rotate_b: Button = null
+var _status_queue: Array = []   # [{who, icon, text}] effects waiting to pop up (queue_status)
+var _status_next := {}          # who -> the time (ms) the next one may pop up
 var _tray_zoom := 2.0         # how big the hand's dominoes are drawn (the dragged one follows suit)
 @onready var cancel_b: Button = %CancelButton
 @onready var ok_b: Button = %OkButton
@@ -473,6 +476,43 @@ func spawn_float(text: String, pos: Vector2) -> void:
 	f.start(text, pos)
 
 
+## A damage (kind "damage", red) or healing ("heal", green) number over a character, in the big font: it pops up and is lobbed
+## away from the other character, fading as it goes.
+func spawn_number(who: String, text: String, kind: String) -> void:
+	var top: Vector2 = tag_top(who)
+	var other: Vector2 = tag_top("p" if who == "c" else "c")
+	var away := signf(top.x - other.x)
+	if away == 0.0:
+		away = 1.0 if who == "p" else -1.0
+	var f := FloatingText.new()
+	floats.add_child(f)
+	f.start_number(text, Vector2(top.x, top.y - 4.0), FloatingText.HEAL_TINT if kind == "heal" else FloatingText.DAMAGE_TINT, away)
+
+
+## An effect a character gained: it waits in a queue and its icon and text pop up one at a time (a few gained together no
+## longer all appear in one spot at once). Each character has its own queue.
+func queue_status(who: String, icon_kind: String, text: String) -> void:
+	_status_queue.append({"who": who, "icon": icon_kind, "text": text})
+
+
+func _show_statuses(now: int) -> void:
+	if _status_queue.is_empty():
+		return
+	var gap := int(450.0 * Settings.speed_scale())       # between two popups over the same character (instant: all at once)
+	var shown := {}
+	for item in _status_queue.duplicate():
+		var who: String = item.who
+		if shown.has(who) or now < int(_status_next.get(who, 0)):
+			continue
+		shown[who] = true
+		_status_queue.erase(item)
+		_status_next[who] = now + gap
+		var top: Vector2 = tag_top(who)
+		var f := StatusPopup.new()
+		floats.add_child(f)
+		f.start(item.icon, item.text, Vector2(top.x, top.y - 14.0))
+
+
 func toast(text: String, blink: bool = false) -> void:
 	var now := Time.get_ticks_msec()
 	toast_l.text = text
@@ -647,6 +687,7 @@ func tray_top() -> float:
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	_show_statuses(now)
 	if _game != null:
 		var stuck: bool = _game.busy == 0 and not _game.ended and not _pending and not _game.playable_any()
 		end_b.modulate = Color(0.35, 0.35, 0.35) if (stuck and int(now / 350.0) % 2 == 0) else Color.WHITE

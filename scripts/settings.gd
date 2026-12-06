@@ -11,7 +11,11 @@ static var show_status_names := false
 ## Show a card for every status the selected domino uses, under the domino info.
 static var show_status_info := false
 
-const KEYS := ["show_damage_taken", "show_status_names", "show_status_info"]
+## Pan the camera to the enemy when you attack it or put an effect on it (to you for an effect on yourself, and to you when the
+## enemy attacks you), then back once the action has resolved.
+static var pan_on_action := false
+
+const KEYS := ["show_damage_taken", "show_status_names", "show_status_info", "pan_on_action"]
 
 ## Animation speed: how long dominoes take to fly (draw, discard, added to hand) and how long the game
 ## waits between steps. "medium" is the original pacing, "instant" skips the flying and the waiting.
@@ -34,6 +38,8 @@ static func get_value(key: String) -> bool:
 			return show_status_names
 		"show_status_info":
 			return show_status_info
+		"pan_on_action":
+			return pan_on_action
 	push_error("unknown setting: " + key)
 	return false
 
@@ -46,6 +52,8 @@ static func set_value(key: String, value: bool) -> void:
 			show_status_names = value
 		"show_status_info":
 			show_status_info = value
+		"pan_on_action":
+			pan_on_action = value
 		_:
 			push_error("unknown setting: " + key)
 

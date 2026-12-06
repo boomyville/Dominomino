@@ -116,6 +116,11 @@ static func merge_range(t_lo: String, t_hi: String) -> String:
 	return out + t_lo.substr(pos)
 
 
+## Does this effect act on the enemy? (The camera pans to the enemy for it, see Settings.pan_on_action.)
+func targets_enemy() -> bool:
+	return is_attack()
+
+
 ## Does this effect count as an attack? (Attacks tick Fury / Impair and use up Boost.)
 func is_attack() -> bool:
 	return false

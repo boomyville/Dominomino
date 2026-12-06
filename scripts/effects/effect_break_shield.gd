@@ -10,6 +10,10 @@ func icon() -> String:
 	return "shield"
 
 
+func targets_enemy() -> bool:
+	return true
+
+
 func apply(game, _domino, _s: int) -> void:
 	CreatureCmd.break_shield(game, game.foe)
 

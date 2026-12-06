@@ -24,6 +24,14 @@ var _levels := {}          # level -> DominoData, built the first time it is nee
 const MAX_LEVEL := {"c": 4, "u": 3, "r": 2}
 
 
+## Does any effect of this domino act on the enemy (an attack, Impair, break its shield)?
+func targets_enemy() -> bool:
+	for e in effects:
+		if e.targets_enemy():
+			return true
+	return false
+
+
 func has_attack() -> bool:
 	for e in effects:
 		if e.is_attack():

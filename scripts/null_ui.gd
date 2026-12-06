@@ -57,6 +57,15 @@ func float_text(who: String, text: String) -> void:
 	log.append("%s: %s" % [who, text])
 
 
+## Damage and healing numbers (kind "damage" or "heal") and gained statuses show as floats here too, so tests read them in `log`.
+func float_number(who: String, text: String, _kind: String) -> void:
+	float_text(who, text)
+
+
+func float_status(who: String, _icon_kind: String, text: String) -> void:
+	float_text(who, text)
+
+
 func toast(text: String) -> void:
 	log.append("toast: " + text)
 

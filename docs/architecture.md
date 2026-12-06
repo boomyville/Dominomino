@@ -77,6 +77,11 @@ The **Discard** button next to Stack opens the stack window with only the discar
 options. `Settings.speed_scale()` scales the flights and every wait in `main.pause()`. Medium is the original pacing and
 Instant skips flying and waiting. To animate something new, use `Settings.speed_scale()` (0 means do not animate).
 
+**Pan to the action** (Settings window: "Pan the camera to the target of an attack or effect", off by default) is `Settings.pan_on_action`.
+`main.choreograph()` / `foe_act()` pan the camera to the target of the action (`DominoData.targets_enemy()`, which asks each
+effect's `targets_enemy()`; the enemy's own attack pans to you, its skills to itself) and back when it has resolved.
+`_focus_t` blends `_place_board()` between the board at rest and the panned view (limited by `PAN_LIMIT`).
+
 ## Action sequences and the play queue
 What a character does on screen while a domino resolves is an **action sequence**: a list of steps. Each domino can have one in its
 row (`"anim"`, and `"quick"` for animation speed Fast), else `scripts/anim/actions.gd` picks one from what the domino does (attack, skill,
@@ -237,7 +242,10 @@ Everything except the board is a scene made of containers, styled by one theme (
 scenes/hud.tscn              Hud (hud.gd)
   Layout (VBox)                top bar | gap | bottom bar | Tray (the hand: one DominoView each)
   Tags                         EnemyTag, PlayerTag      scenes/combatant_tag.tscn   HP bar, status, intents
-  Floats                       FloatingText labels that rise and fade (floating_text.gd)
+  Floats                       FloatingText labels that rise and fade (floating_text.gd); damage / healing numbers
+                               (start_number: big White font, red / green, lobbed away from the other character);
+                               StatusPopup (status_popup.gd): a gained effect's icon and text, queued by Hud.queue_status
+                               so they pop up one at a time
   Windows (CenterContainer)    PickWindow               scenes/pick_window.tscn     cards in a grid, Skip
                                GameOver                 scenes/game_over_window.tscn  statistics table
 scenes/domino_view.tscn      one hand domino: draws itself, turns mouse/touch into tap / drag signals

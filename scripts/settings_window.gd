@@ -14,6 +14,7 @@ const LABELS := {
 	"show_damage_taken": "Show estimated damage taken",
 	"show_status_names": "Show status names next to their icons",
 	"show_status_info": "Show status effect info under the domino info",
+	"pan_on_action": "Pan the camera to the target of an attack or effect",
 }
 
 @onready var list: VBoxContainer = %Options
