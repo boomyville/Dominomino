@@ -1,0 +1,53 @@
+# Effect animations
+
+One file per effect, `scenes/fx/<name>.tres`, a **SpriteFrames** resource with one animation. A domino plays it from its action
+sequence with the `fx` step (see `scripts/anim/actions.gd`):
+
+    ["fx", "slash_hit", {"on": "target", "wait": 6, "tint": "#ff9090"}]
+
+`slash_hit.tres` (the Slash domino uses it) and `explosion.tres` are empty templates. Until they have frames the game draws a plain
+shape so you can see where and when the effect plays.
+
+## Make an effect
+
+1. Put your sprite sheet in `images/fx/` (any folder will do).
+2. Double click `slash_hit.tres` (or right click the FileSystem panel > New Resource > SpriteFrames, save it here as `<name>.tres`).
+3. In the SpriteFrames panel select the animation `play` (the game plays `play`, or else the first animation that has frames).
+4. Click "Add Frames from Sprite Sheet", pick the sheet, set Horizontal / Vertical to the number of cells and select the frames in order.
+5. Set the animation's speed (FPS) and turn Loop off. Per frame durations work too. Save.
+
+The frames are drawn centered on the spot you pick with `at`. Make the cell as big as the effect: the game draws it at its own size
+(the board is drawn at 2x), `scale` changes that.
+
+## The `fx` step
+
+`["fx", "<name>", {options}]`, all options are optional:
+
+| option | what it does |
+| --- | --- |
+| `"on"` | `"target"` (default, the other character), `"user"`, `"player"` or `"enemy"` |
+| `"at"` | `"chest"` (default), `"feet"` or `"head"` |
+| `"offset"` | `[x, y]` board pixels from that spot |
+| `"scale"` | `1.0` normal, `2.0` twice as big |
+| `"flip"` | `true` mirrors it |
+| `"wait"` | `true` (default) the next step waits for the animation, `false` it does not, a number: it starts after that many frames (1/60 s) |
+| `"tint"` | a color (`"#ff6060"`, `"red"`, `[1, 0.4, 0.4]`): the sprite of that character flashes it and fades back |
+| `"tint_sec"` | how long the flash takes, default `0.25` |
+
+`wait` is how you time the damage: the damage numbers come from the `damage_enemy` step after the `fx`, so `"wait": 6` makes them pop
+out 6 frames into the animation. The tint multiplies the sprite, so a red tint reddens it and white does nothing.
+
+`["fx", "", {"tint": "#6060ff"}]` has no animation: only the flash.
+
+## Examples
+
+A big attack with an explosion on the target, the damage in the middle of it:
+
+    "anim": [["move_to_enemy", 24], "slash", ["fx", "explosion", {"scale": 1.5, "wait": 10, "tint": "#ffb060"}], "damage_enemy", "return_to_base"]
+
+A skill with an effect on the user:
+
+    "anim": ["cast", ["fx", "heal", {"on": "user", "at": "feet"}], "effects"]
+
+The `quick` sequence (animation speed Fast) is separate: add the `fx` there too if you want it at that speed. Animation speed Instant
+plays nothing.

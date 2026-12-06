@@ -747,6 +747,7 @@ func _draw() -> void:
 			_draw_char(it.ch)
 		else:
 			_draw_iso(it, 0.0, PLACED_THICK, "player" if it.owner == "p" else "cpu")
+	chor.draw_fx(self)          # effect animations (scenes/fx/) on top of the characters
 
 	if act != null:
 		var lift := LIFT if act == drag else PEND_LIFT

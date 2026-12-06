@@ -20,6 +20,10 @@ var react_t0 := 0
 var react_scale := 1.0
 var offset := Vector2.ZERO     # tweened by the Choreographer
 var lift := 0.0                # tweened by the Choreographer
+var last_feet := Vector2.ZERO  # where its feet were drawn last (board pixels): effect animations (fx.gd) follow it
+var flash_color := Color.WHITE # a tint that fades out (the `tint` of an fx step), see start_flash()
+var flash_t0 := 0
+var flash_len := 0.0           # real seconds, 0 = none
 
 
 func _init(side: String, still: Texture2D) -> void:
@@ -39,10 +43,23 @@ func start_reaction(pn: String, scale: float) -> void:
 	react_scale = maxf(scale, 0.01)
 
 
+## Tint the sprite with a color that fades out over `seconds` (real seconds). It multiplies the sprite, so a red flash reddens it;
+## white changes nothing. The color's alpha is how strong it starts.
+func start_flash(color: Color, seconds: float) -> void:
+	flash_color = color
+	flash_t0 = Time.get_ticks_msec()
+	flash_len = maxf(seconds, 0.0)
+
+
+func _flashing() -> bool:
+	return flash_len > 0.0 and float(Time.get_ticks_msec() - flash_t0) / 1000.0 < flash_len
+
+
 ## Back to standing at the starting spot.
 func reset() -> void:
 	pose = "idle"
 	react = ""
+	flash_len = 0.0
 	offset = Vector2.ZERO
 	lift = 0.0
 	pose_t0 = Time.get_ticks_msec()
@@ -51,7 +68,7 @@ func reset() -> void:
 
 ## Is it doing something (so it should not fade away while a domino is being chosen)?
 func is_active() -> bool:
-	return pose != "idle" or react != "" or offset != Vector2.ZERO or lift != 0.0
+	return pose != "idle" or react != "" or offset != Vector2.ZERO or lift != 0.0 or _flashing()
 
 
 ## Start a pose. Returns how many real seconds the step has to wait for it, or -1.0 if this side has no such pose and may
@@ -102,7 +119,12 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 				jiggle = Vector2(sin(p * 40.0) * 3.0 * (1.0 - p), 0.0)
 				tint = tint.lerp(Color(1.0, 0.3, 0.3, alpha), 0.7 * (1.0 - p))
 
+	if _flashing():
+		var k := 1.0 - float(now - flash_t0) / 1000.0 / flash_len
+		tint = tint.lerp(Color(flash_color.r, flash_color.g, flash_color.b, alpha), clampf(flash_color.a * k, 0.0, 1.0))
+
 	var feet: Vector2 = (centre + Vector2(0.0, 4.0) + sprite.shift + offset + jiggle - Vector2(0.0, lift)).round()
+	last_feet = feet
 	if sprite.flip:
 		squash.x = -squash.x
 	canvas.draw_set_transform(feet, 0.0, squash)

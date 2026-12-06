@@ -13,21 +13,27 @@ const Actions = preload("res://scripts/anim/actions.gd")
 const Actor = preload("res://scripts/anim/actor.gd")
 const ActCursor = preload("res://scripts/anim/act_cursor.gd")
 const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
+const Fx = preload("res://scripts/anim/fx.gd")
+const FxLibrary = preload("res://scripts/anim/fx_library.gd")
 const Settings = preload("res://scripts/settings.gd")
 
 const MOVE_SEC := 0.22
 const JUMP_SEC := 0.18
 const RETURN_SEC := 0.2
 const BEAT_SEC := 0.26         # the wait between the hits of a multi-hit domino when there is no pose to play again
+const FLASH_SEC := 0.25        # how long the tint of an fx step lasts when it does not say
 
 var host                       # main.gd: char_center(who), pause(sec), time_scale
 var actors := {}               # "p" / "c" -> Actor
 var strike := ""               # the last slash or cast the running sequence played (a multi-hit plays it again)
+var strike_fx = null           # the effect animation step played on the target after that strike (a multi-hit plays it again)
+var fx_list := []              # the effect animations playing now (fx.gd), main.gd draws them with draw_fx()
 var enemy_still: Texture2D = null   # the enemy's still image, for the enemies that have no scene of their own
 var _enemy := ""               # the enemy whose sprite the "c" actor has
 var _who := "p"                # whose sequence is running
 var _depth := 0                # sequences inside sequences (Dual Wield replays a domino inside a domino)
 var _posed := false            # did the last pose step play something? (a hold after a skipped pose does nothing)
+var _fx_end_ms := 0            # when the last effect animation started by a sequence is over (Time.get_ticks_msec)
 
 
 func setup(player_tex: Texture2D, enemy_tex: Texture2D) -> void:
@@ -55,6 +61,9 @@ func reset() -> void:
 	for who in actors:
 		actors[who].reset()
 	strike = ""
+	strike_fx = null
+	fx_list = []
+	_fx_end_ms = 0
 	_depth = 0
 
 
@@ -89,6 +98,7 @@ func perform(who: String, steps: Array, cursor) -> void:
 		await _step(who, step, cursor)
 	await cursor.run_rest()
 	await _settle(who)
+	await _finish_fx()
 	_leave()
 
 
@@ -103,6 +113,7 @@ func _leave() -> void:
 	if _depth <= 0:
 		_depth = 0
 		strike = ""
+		strike_fx = null
 
 
 func _step(who: String, step, cursor) -> void:
@@ -125,6 +136,8 @@ func _step(who: String, step, cursor) -> void:
 			await cursor.run_attack()
 		"effects":
 			await cursor.run_rest()
+		"fx":
+			await _fx(who, step)
 		_:
 			if actors[who].sprite.has_frames(sname):
 				await _pose(who, sname)          # any animation of the character's SpriteFrames is a pose
@@ -139,8 +152,75 @@ func _pose(who: String, pn: String) -> void:
 	_posed = sec >= 0.0
 	if _posed and (pn == "slash" or pn == "cast" or pn == "stab"):
 		strike = pn
+		strike_fx = null
 	if sec > 0.0:
 		await get_tree().create_timer(sec).timeout
+
+
+## Who an effect animation plays on: "target" is the other character, "user" the one whose sequence it is.
+func _fx_who(who: String, on: String) -> String:
+	match on:
+		"user":
+			return who
+		"player":
+			return "p"
+		"enemy":
+			return "c"
+	return "c" if who == "p" else "p"
+
+
+## Start an effect animation (an ["fx", name, {options}] step, see actions.gd) and tint the character it is on. Does not wait.
+## Returns how many real seconds the step has to wait before the next step (0 if it waits for nothing), or -1.0 if nothing
+## is animated (animation speed Instant).
+func start_fx(who: String, step) -> float:
+	var sc := scale_now()
+	if sc <= 0.0:
+		return -1.0
+	var fx_name := str(Actions.step_arg(step))
+	var o: Dictionary = Actions.step_opts(step)
+	var on := _fx_who(who, str(o.get("on", "target")))
+	var actor = actors[on]
+	var total := 0.0
+	if fx_name != "":
+		var fx = Fx.new(actor, fx_name, o, sc)
+		fx_list.append(fx)
+		total = fx.length_real()
+		if on != who:
+			strike_fx = step
+	if o.has("tint"):
+		var sec: float = float(o.get("tint_sec", FLASH_SEC)) * sc
+		actor.start_flash(FxLibrary.color_of(o.get("tint")), sec)
+		if fx_name == "":
+			total = sec
+	_fx_end_ms = maxi(_fx_end_ms, Time.get_ticks_msec() + int(total * 1000.0))
+	var w = o.get("wait", true)
+	if w is bool:
+		return total if w else 0.0
+	return maxf(0.0, float(w)) * SpriteDefs.FRAME_SEC * sc
+
+
+func _fx(who: String, step) -> void:
+	var sec := start_fx(who, step)
+	if sec > 0.0:
+		await get_tree().create_timer(sec).timeout
+
+
+## The end of a sequence: wait for the effect animations it started that are still playing.
+func _finish_fx() -> void:
+	var left := float(_fx_end_ms - Time.get_ticks_msec()) / 1000.0
+	if left > 0.0:
+		await get_tree().create_timer(left).timeout
+
+
+## Draw the effect animations that are playing (main.gd calls this after it has drawn the characters).
+func draw_fx(canvas: CanvasItem) -> void:
+	var keep := []
+	for fx in fx_list:
+		if fx.done():
+			continue
+		fx.draw(canvas)
+		keep.append(fx)
+	fx_list = keep
 
 
 ## Wait some frames (1/60 s) on the last frame of the pose before.
@@ -211,10 +291,14 @@ func react(who: String, pn: String) -> void:
 	actors[who].start_reaction(pn, sc)
 
 
-## The wait between two hits of a multi-hit domino: the strike pose of the sequence plays again for the next hit. more is
-## false after the last hit. Without a pose to play it is a plain wait.
+## The wait between two hits of a multi-hit domino: the strike pose of the sequence plays again for the next hit, and so does
+## its effect animation. more is false after the last hit. Without a pose to play it is a plain wait.
 func hit_beat(more: bool) -> void:
 	if more and strike != "" and scale_now() > 0.0:
-		await _pose(_who, strike)
+		var who := _who
+		var fx_step = strike_fx          # (read before the wait, see the note at the top)
+		await _pose(who, strike)
+		if fx_step != null:
+			await _fx(who, fx_step)
 	else:
 		await host.pause(BEAT_SEC)

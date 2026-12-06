@@ -85,15 +85,17 @@ effect's `targets_enemy()`; the enemy's own attack pans to you, its skills to it
 ## Action sequences and the play queue
 What a character does on screen while a domino resolves is an **action sequence**: a list of steps. Each domino can have one in its
 row (`"anim"`, and `"quick"` for animation speed Fast), else `scripts/anim/actions.gd` picks one from what the domino does (attack, skill,
-summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"]` with `["slash"]` as the quick one.
+summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", ["fx", "slash_hit", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"]` with `["slash"]` as the quick one.
 The steps (moves, poses, `hold` N frames, `damage_enemy`, `effects`) are described at the top of `actions.gd`.
 
 ```
 anim/sprite_defs.gd    which scene is each character (an enemy can have its own: scenes/sprites/enemies/<name>.tscn), where it stands (shift) (scenes/sprites/player_sprite.tscn: an AnimatedSprite2D you edit in the editor), which poses the enemy may skip
 anim/anim_sprite.gd    AnimSprite   reads the scene's SpriteFrames: every animation is a pose, which frame to draw
+anim/fx_library.gd     FxLibrary    finds an effect animation (scenes/fx/<name>.tres, a SpriteFrames with one animation), colors and vectors from a step's options
+anim/fx.gd             Fx           one effect animation playing on a character: follows it, draws the frames (or a plain shape when there are none yet)
 anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts a pose without an animation out from the idle frame)
 anim/actions.gd` picks one from what the domino does (attack, skill,
-summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"]` with `["slash"]` as the quick one.
+summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", ["fx", "slash_hit", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"]` with `["slash"]` as the quick one.
 The steps (moves, poses, `hold` N frames, `damage_enemy`, `effects`) are described at the top of `actions.gd`.
 
 ```
@@ -112,6 +114,10 @@ Game still never knows about animations. It calls three more ui hooks (NullUI an
 - `foe_act(intent, act)` from `end_turn`: the same for one enemy action (`act` is a Callable that does it).
 - `hit_taken(who, taken, absorbed)` from `DamageCmd` for every hit: the damage pose plays on whoever was hit (a triple hit plays it three times, each with its
   own floating number). `hit_beat(more)` is the wait between the hits of a multi-hit domino: the strike pose plays again.
+The `fx` step plays an **effect animation** (`scenes/fx/<name>.tres`, see `scenes/fx/README.md`) on the target or the user as part of a sequence, with an
+optional tint that flashes the character's sprite. `Choreographer.start_fx` starts it without waiting and returns how long the step should wait (`wait` can be
+a number of frames, so the damage pops out in the middle of it); a sequence waits for its effects to finish before the next domino starts, and a multi-hit
+domino plays the last one again at every hit. `main.gd` draws them with `chor.draw_fx` on top of the characters.
 Animation speed **Fast** plays the `quick` sequences, **Instant** plays none (the effects just happen), and a domino replayed inside another one
 (Dual Wield) uses the quick one too. Distances are board pixels (the board is drawn at 2x).
 

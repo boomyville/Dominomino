@@ -19,6 +19,19 @@ extends RefCounted
 ##            the same step)
 ##            "effects"                everything that is left of the domino's effects happens now
 ##            any other name that is an animation of the character's SpriteFrames (made in the editor) plays that animation
+##   EFFECT   ["fx", "slash_hit", {...}]   an effect animation (scenes/fx/slash_hit.tres, see scenes/fx/README.md) plays on the target
+##            or the user, on top of the board, as part of the sequence. The options are all optional:
+##              "on":       "target" (the default: the other character) | "user" | "player" | "enemy"
+##              "at":       where on the character it plays: "chest" (default) | "feet" | "head"
+##              "offset":   [x, y] board pixels from there
+##              "scale":    1.0 bigger or smaller        "flip": true  mirrors it
+##              "wait":     true (default) the next step waits until the animation is over | false: it does not wait | a number:
+##                          the next step starts after that many frames (1/60 s), so the damage can pop out in the middle of it
+##              "tint":     a color ("#ff6060" or "red") the character's sprite flashes with, fading out (RPG Maker's flash).
+##                          Without a name ["fx", "", {"tint": "#6060ff"}] it only flashes.
+##              "tint_sec": how long the flash lasts (default 0.25)
+##            A sequence waits for its effect animations to finish before the next domino starts. A multi-hit domino plays the
+##            last effect again at every hit.
 ##   Whatever the sequence did not run happens when it ends, so a domino can never lose an effect.
 ##
 ## A domino can write its own in its row in dominoes.gd:
@@ -42,7 +55,7 @@ const FOE_SUMMONERS := ["mill", "junk"]
 
 ## Every step name a sequence may use.
 const STEPS := ["slash", "lunge", "summon", "cast", "damage", "stab", "defend", "evade", "fall", "rise", "jump", "move_to_enemy", "move_to_target", "advance",
-		"return_to_base", "hold", "wait", "damage_enemy", "damage_player", "hit", "effects"]
+		"return_to_base", "hold", "wait", "damage_enemy", "damage_player", "hit", "effects", "fx"]
 
 
 ## The sequence of a domino kind (a DominoData). quick: animation speed Fast, or a domino played inside another one.
@@ -80,6 +93,13 @@ static func step_arg(step):
 	if step is Array and step.size() > 1:
 		return step[1]
 	return null
+
+
+## The options of a step: ["fx", "slash_hit", {"wait": 6}] has {"wait": 6}. A step without any has {}.
+static func step_opts(step) -> Dictionary:
+	if step is Array and step.size() > 2 and step[2] is Dictionary:
+		return step[2]
+	return {}
 
 
 static func number(value, fallback: float) -> float:

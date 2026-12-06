@@ -11,6 +11,9 @@ const FxCursor = preload("res://scripts/anim/fx_cursor.gd")
 const ActCursor = preload("res://scripts/anim/act_cursor.gd")
 const AnimSprite = preload("res://scripts/anim/anim_sprite.gd")
 const Actor = preload("res://scripts/anim/actor.gd")
+const Choreographer = preload("res://scripts/anim/choreographer.gd")
+const FxLibrary = preload("res://scripts/anim/fx_library.gd")
+const Settings = preload("res://scripts/settings.gd")
 const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 
@@ -72,6 +75,7 @@ func _initialize() -> void:
 	Game.starter_gear = false
 	test_sequences()
 	test_sprites()
+	test_fx()
 	await test_cursors()
 	await test_hits()
 	await test_queue()
@@ -82,8 +86,9 @@ func _initialize() -> void:
 
 func test_sequences() -> void:
 	var slash = cat[ti("Slash")]
-	expect(Actions.for_domino(slash, false) == [["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"],
-			"Slash spells out its own sequence: move, jump, slash, damage, return")
+	expect(Actions.for_domino(slash, false) == [["move_to_enemy", 24], ["jump", 60], "slash",
+			["fx", "slash_hit", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
+			"Slash spells out its own sequence: move, jump, slash, its effect animation, damage, return")
 	expect(Actions.for_domino(slash, true) == ["slash"], "Slash's quick sequence is just [slash]")
 	var fang = cat[ti("Twin Fang")]
 	expect(Actions.for_domino(fang, false) == Actions.ATTACK and Actions.for_domino(fang, true) == Actions.ATTACK_QUICK,
@@ -192,6 +197,78 @@ func test_sprites() -> void:
 	for side in SpriteDefs.DEFS:
 		ids[side] = SpriteDefs.DEFS[side].scene.begins_with("res://scenes/sprites/")
 	expect(ids.p and ids.c, "the characters' scenes live in scenes/sprites")
+
+
+## A stand-in for main.gd: all the Choreographer needs to start an effect animation.
+class FakeHost:
+	var time_scale := 1.0
+
+	func char_center(_who: String) -> Vector2:
+		return Vector2.ZERO
+
+	func pause(_sec: float) -> void:
+		pass
+
+
+func test_fx() -> void:
+	var step := ["fx", "slash_hit", {"wait": 8}]
+	expect(Actions.valid_step(step) and Actions.step_name(step) == "fx" and Actions.step_arg(step) == "slash_hit"
+			and Actions.step_opts(step) == {"wait": 8} and Actions.step_opts("slash") == {} and Actions.step_opts(["fx", "x"]) == {},
+			"an fx step is [fx, name, {options}], the options are optional")
+
+	# the library: which animation, how long, which frame, colors
+	var sf := SpriteFrames.new()
+	expect(FxLibrary.anim_name(sf) == "" and FxLibrary.anim_name(null) == "", "an effect without frames has no animation to play (a plain shape is drawn)")
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	var t1 := ImageTexture.create_from_image(img)
+	var t2 := ImageTexture.create_from_image(img)
+	sf.add_animation("boom")
+	sf.set_animation_speed("boom", 10.0)
+	sf.add_frame("boom", t1)
+	sf.add_frame("boom", t2)
+	expect(FxLibrary.anim_name(sf) == "boom", "without a play animation the first one with frames plays")
+	sf.add_animation("play")
+	sf.add_frame("play", t1)
+	expect(FxLibrary.anim_name(sf) == "play", "an animation called play is the one that plays")
+	expect(is_equal_approx(FxLibrary.length(sf, "boom"), 0.2), "two frames at 10 fps take 0.2 s")
+	expect(FxLibrary.frame_at(sf, "boom", 0.05) == t1 and FxLibrary.frame_at(sf, "boom", 0.15) == t2
+			and FxLibrary.frame_at(sf, "boom", 5.0) == t2, "the frame follows the time and stays on the last one")
+	expect(FxLibrary.color_of("#ff0000") == Color(1.0, 0.0, 0.0) and FxLibrary.color_of([0.0, 0.0, 1.0]) == Color(0.0, 0.0, 1.0)
+			and FxLibrary.color_of(Color.GREEN) == Color.GREEN, "a tint can be a hex string, a list or a Color")
+	expect(FxLibrary.vector_of([3, 4]) == Vector2(3.0, 4.0) and FxLibrary.vector_of(null) == Vector2.ZERO, "an offset is a list [x, y]")
+	expect(FxLibrary.frames("slash_hit") != null and FxLibrary.frames("explosion") != null, "the slash_hit and explosion templates are in scenes/fx")
+	expect(FxLibrary.frames("no_such_effect") == null and FxLibrary.kind("slash_hit") == "slash" and FxLibrary.kind("explosion") == "burst"
+			and FxLibrary.kind("whatever") == "ring", "an effect without a file is a plain shape")
+
+	# the choreographer starts it on the right character
+	var chor := Choreographer.new()
+	chor.host = FakeHost.new()
+	chor.setup(null, null)
+	var wait: float = chor.start_fx("p", ["fx", "slash_hit", {"wait": 8, "tint": "#ff9090"}])
+	expect(is_equal_approx(wait, 8.0 / 60.0), "wait: 8 waits 8 frames")
+	expect(chor.fx_list.size() == 1 and chor.fx_list[0].actor == chor.actors.c, "an effect plays on the target (the enemy) by default")
+	expect(chor.actors.c.flash_len > 0.0 and chor.actors.p.flash_len == 0.0, "the tint flashes the character the effect is on")
+	expect(chor.strike_fx != null, "the effect is remembered so a multi-hit plays it again")
+	chor.reset()
+	expect(chor.fx_list.is_empty() and chor.strike_fx == null and chor.actors.c.flash_len == 0.0, "a reset ends the effects")
+	wait = chor.start_fx("p", ["fx", "slash_hit", {"on": "user", "wait": false}])
+	expect(wait == 0.0 and chor.fx_list[0].actor == chor.actors.p and chor.strike_fx == null, "on: user plays on the one whose sequence it is, wait: false does not wait")
+	wait = chor.start_fx("c", ["fx", "explosion"])
+	expect(chor.fx_list[1].actor == chor.actors.p and is_equal_approx(wait, chor.fx_list[1].length_real()),
+			"for an enemy the target is the player, and the step waits for the whole animation")
+	chor.reset()
+	wait = chor.start_fx("p", ["fx", "", {"tint": "red", "tint_sec": 0.5}])
+	expect(chor.fx_list.is_empty() and is_equal_approx(wait, 0.5) and chor.actors.c.flash_len > 0.0, "an fx step without a name only flashes")
+	chor.host.time_scale = 2.0
+	chor.reset()
+	wait = chor.start_fx("p", ["fx", "slash_hit", {"wait": 6}])
+	expect(is_equal_approx(wait, 12.0 / 60.0) and is_equal_approx(chor.fx_list[0].length_real(), chor.fx_list[0].length * 2.0),
+			"a slower animation speed makes effects and waits longer")
+	var old_speed := Settings.anim_speed
+	Settings.anim_speed = "instant"
+	expect(chor.start_fx("p", step) == -1.0, "animation speed Instant plays no effect animations")
+	Settings.anim_speed = old_speed
+	chor.free()
 
 
 func test_cursors() -> void:
