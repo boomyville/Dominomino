@@ -2,6 +2,9 @@ extends "res://scripts/combatant.gd"
 ## The enemy: a Combatant with a level, a name and the intents it has planned for its next turn.
 
 const NAMES := ["Gruff Hare", "Bone Rabbit", "Iron Hare", "Void Rabbit", "Warlord Hare"]
+## Lives by enemy level (a level that is not listed has 1). With more than one the enemy comes back at full HP each time
+## it is brought to 0, and is only defeated on its last life.
+const LIVES_BY_LEVEL := {}
 
 var lv := 1
 var title := ""
@@ -12,6 +15,7 @@ func _init(level: int = 1) -> void:
 	var hit_points := 70 + (level - 1) * 10 + (level - 1) * (level - 1) * 5
 	super(hit_points)
 	lv = level
+	lives = int(LIVES_BY_LEVEL.get(level, 1))
 	title = NAMES[level - 1] if level <= NAMES.size() else "Hare Lord %d" % level
 
 

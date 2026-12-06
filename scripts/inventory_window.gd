@@ -34,7 +34,7 @@ func close() -> void:
 
 func _rebuild() -> void:
 	var g = _game
-	slots_l.text = "Artifact slots: %d / %d" % [g.relics.size(), g.EQUIP_SLOTS]
+	slots_l.text = "Artifact slots: %d / %d      Gems: %d" % [g.relics.size(), g.EQUIP_SLOTS, g.gems]
 	for c in rows.get_children():
 		rows.remove_child(c)
 		c.queue_free()

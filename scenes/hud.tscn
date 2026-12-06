@@ -46,62 +46,6 @@ grow_vertical = 2
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="TopMargin" type="MarginContainer" parent="Layout"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 0
-
-[node name="TopBar" type="HBoxContainer" parent="Layout/TopMargin"]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="Left" type="VBoxContainer" parent="Layout/TopMargin/TopBar"]
-layout_mode = 2
-mouse_filter = 2
-custom_minimum_size = Vector2(244, 0)
-theme_override_constants/separation = 4
-
-[node name="HintLabel" type="Label" parent="Layout/TopMargin/TopBar/Left"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-custom_minimum_size = Vector2(244, 54)
-autowrap_mode = 3
-max_lines_visible = 3
-
-[node name="Spacer" type="Control" parent="Layout/TopMargin/TopBar"]
-layout_mode = 2
-mouse_filter = 2
-size_flags_horizontal = 3
-
-[node name="Right" type="VBoxContainer" parent="Layout/TopMargin/TopBar"]
-layout_mode = 2
-mouse_filter = 2
-
-[node name="EnergyLabel" type="Label" parent="Layout/TopMargin/TopBar/Right"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"CounterText"
-horizontal_alignment = 2
-
-[node name="LivesLabel" type="Label" parent="Layout/TopMargin/TopBar/Right"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"CounterText"
-horizontal_alignment = 2
-
-[node name="GemsLabel" type="Label" parent="Layout/TopMargin/TopBar/Right"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"CounterText"
-horizontal_alignment = 2
-
 [node name="Gap" type="Control" parent="Layout"]
 layout_mode = 2
 mouse_filter = 2
@@ -119,12 +63,14 @@ theme_override_constants/margin_bottom = 6
 layout_mode = 2
 mouse_filter = 2
 
-[node name="StatsLabel" type="Label" parent="Layout/BottomMargin/BottomBar"]
+[node name="HintLabel" type="Label" parent="Layout/BottomMargin/BottomBar"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 custom_minimum_size = Vector2(230, 0)
 size_flags_vertical = 8
+autowrap_mode = 3
+max_lines_visible = 3
 
 [node name="Spacer2" type="Control" parent="Layout/BottomMargin/BottomBar"]
 layout_mode = 2

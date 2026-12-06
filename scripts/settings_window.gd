@@ -23,6 +23,7 @@ const LABELS := {
 var _buttons := {}
 var _speed_buttons := {}
 var _camera_buttons := {}
+var battle_l: Label                  # "Battle 2, turn 1": the HUD no longer shows it
 var run_row: HBoxContainer          # Battle log, Reset game and Menu: only while a run is going on
 var log_b: Button
 var reset_b: Button
@@ -32,6 +33,10 @@ var end_b: Button              # debug
 
 func _ready() -> void:
 	visible = false
+	battle_l = Label.new()
+	battle_l.modulate.a = 0.75
+	list.get_parent().add_child(battle_l)
+	list.get_parent().move_child(battle_l, list.get_index())
 	for key in Settings.KEYS:
 		var b := Button.new()
 		b.toggle_mode = true
@@ -131,6 +136,9 @@ func _on_speed(id: String) -> void:
 ## in_run: a run is going on (so Battle log, Reset game and Menu make sense). The title screen opens it without.
 func open(game = null, in_run: bool = true) -> void:
 	seed_edit.text = str(game.seed_value) if game != null else ""
+	battle_l.visible = game != null and in_run and game.in_battle
+	if battle_l.visible:
+		battle_l.text = "Battle %d, turn %d" % [game.battle_no, game.history.turn]
 	run_row.visible = game != null and in_run
 	for id in _camera_buttons:
 		_camera_buttons[id].set_pressed_no_signal(id == Settings.camera_recentre)

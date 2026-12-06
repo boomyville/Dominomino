@@ -63,7 +63,21 @@ static func deal(game, source, target, amount: int, silent: bool = false, kind: 
 	game.emit("damage", "after_damage", {"from": game.side_of(source), "to": side,
 			"taken": r.taken, "absorbed": r.absorbed, "kind": kind},
 			{"source": source, "target": target})
+	_revive_if_down(game, target, side)
 	return r
+
+
+## An enemy with more than one life that is brought to 0 HP loses a life instead of being defeated: it comes back at full
+## HP with no shield (its statuses stay). Only its last life counts. (You lose the run in Game, not here.)
+static func _revive_if_down(game, target, side: String) -> void:
+	if side != "c" or target.hp > 0 or target.lives <= 1:
+		return
+	target.lives -= 1
+	target.hp = target.max_hp
+	target.shield = 0
+	game.ui.float_text("c", "Lost a life")
+	game.say("c", "%s loses a life (%d left) and recovers all its HP." % [game.who_name("c"), target.lives])
+	game.ui.refresh()
 
 
 ## Lose HP that ignores shield (it is not an attack, no modifiers).
@@ -78,6 +92,7 @@ static func lose_hp(game, target, amount: int, silent: bool = false) -> void:
 	game.ui.float_text(side, "-%d HP" % amount)
 	game.ui.hit_taken(side, amount, 0)
 	game.say(side, "%s loses %d HP. %s has %d/%d HP." % [game.who_name(side), amount, game.who_name(side), target.hp, target.max_hp])
+	_revive_if_down(game, target, side)
 
 
 ## Call once when an attack is over: Fury / Impair tick down, Boost is used up (statuses do this in

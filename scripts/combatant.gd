@@ -18,6 +18,9 @@ var max_hp := 50
 var shield := 0
 var max_shield := 9
 var statuses := {}     # id -> Status (each one is a model, see model.gd)
+## Every battler has lives (shown as hearts under its tag). The enemy loses one instead of being defeated (see
+## DamageCmd); the player's are Game.lives, which lasts the whole run and is copied here so both sides read the same way.
+var lives := 1
 
 
 func _init(hit_points: int = 50) -> void:
@@ -128,7 +131,7 @@ func get_state() -> Dictionary:
 	var st := {}
 	for id in statuses:
 		st[id] = statuses[id].get_state()
-	return {"hp": hp, "max_hp": max_hp, "shield": shield, "max_shield": max_shield, "statuses": st}
+	return {"hp": hp, "max_hp": max_hp, "shield": shield, "max_shield": max_shield, "statuses": st, "lives": lives}
 
 
 func set_state(s: Dictionary) -> void:
@@ -136,6 +139,7 @@ func set_state(s: Dictionary) -> void:
 	max_hp = s.max_hp
 	shield = s.shield
 	max_shield = s.max_shield
+	lives = int(s.get("lives", 1))          # (saves from before lives have none)
 	statuses.clear()
 	for id in s.statuses:
 		var restored_status = status(id)
@@ -149,6 +153,7 @@ func snapshot():
 	c.hp = hp
 	c.shield = shield
 	c.max_shield = max_shield
+	c.lives = lives
 	for id in statuses:
 		c.add(id, statuses[id].value)
 	return c

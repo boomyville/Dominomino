@@ -25,6 +25,7 @@ func _ready() -> void:
 ## shown after the HP when nothing would be lost (for example "blocked").
 func show_combatant(title: String, hp: int, max_hp: int, statuses: Array, intents: Array = [], loss: int = 0, note: String = "") -> void:
 	title_l.text = title
+	title_l.visible = title != ""
 	hp_bar.max_value = max_hp
 	hp_bar.value = hp
 	hp_text.text = "HP %d/%d" % [hp, max_hp]

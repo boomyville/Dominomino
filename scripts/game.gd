@@ -91,7 +91,12 @@ var foe                # Foe: the enemy
 var history = CombatLog.new()   # what has happened this battle: query it instead of keeping counters
 var bat := {}          # only state that is not history: {extra_draw}
 var energy := MAXE
-var lives := START_LIVES
+## Your lives. They are also copied into pl.lives, so you and the enemy are both read the same way.
+var lives := START_LIVES:
+	set(n):
+		lives = n
+		if pl != null:
+			pl.lives = n
 var battle_no := 1
 var played_this_turn := false
 var uid := 0
@@ -144,6 +149,7 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	_draining = false
 	max_hp_bonus = 0
 	pl = Combatant.new(PLAYER_HP)
+	pl.lives = lives
 	foe = Foe.new(1)
 	if starter_gear:
 		weapon = Relics.by_id("short_sword")
@@ -966,6 +972,7 @@ func fresh_player():
 	var keep: int = pl.hp
 	var c = Combatant.new(base_max_hp())
 	c.hp = mini(keep, c.max_hp)
+	c.lives = lives
 	return c
 
 

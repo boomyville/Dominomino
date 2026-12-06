@@ -1,6 +1,6 @@
 extends Control
 ## The whole on-screen interface, built from containers in scenes/hud.tscn:
-##   top bar      hint, info window (the selected domino), energy and lives
+##   corners      enemy tag + its lives + domino info (top left), your tag + lives + energy (top right), hint (bottom left)
 ##   bottom bar   stats, OK / Cancel, End turn and Reset
 ##   tray         the hand: one DominoView per domino
 ##   tags         HP / shield / status / intent over each character
@@ -35,6 +35,9 @@ const DominoText = preload("res://scripts/domino_text.gd")
 const Icons = preload("res://scripts/icons.gd")
 const Settings = preload("res://scripts/settings.gd")
 const FlyingDomino = preload("res://scripts/flying_domino.gd")
+const EnergyBadge = preload("res://scripts/energy_badge.gd")
+const LivesView = preload("res://scripts/lives_view.gd")
+const CORNER := 8.0            # the tags, lives and energy sit this far from the corners of the screen
 const DominoArt = preload("res://scripts/domino_art.gd")
 const FLIGHT_SEC := 0.5        # one flight at medium speed (the setting scales it)
 const STAGGER_SEC := 0.08      # dominoes that arrive together leave this far apart
@@ -42,14 +45,10 @@ const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
 const ACTION_MS := 2600        # a line of the battle log stays at the top this long (the animation speed scales it)
 
 @onready var hint_l: Label = %HintLabel
-@onready var energy_l: Label = %EnergyLabel
-@onready var lives_l: Label = %LivesLabel
-@onready var gems_l: Label = %GemsLabel
 @onready var restart_b = %RestartButton
 @onready var rewind_b = %RewindButton
 @onready var victory_window = %VictoryWindow
 @onready var shop_window = %ShopWindow
-@onready var stats_l: Label = %StatsLabel
 @onready var info_window = %InfoWindow
 @onready var settings_b = %SettingsButton
 @onready var stack_b = %StackButton
@@ -86,6 +85,11 @@ var _hover := -1        # the hand tile the pointer is over (-1 = none)
 @onready var flash_rect: ColorRect = %FlashRect
 @onready var ghost = %Ghost
 
+var energy_badge: Control = null     # your energy as a number in a circle, under your tag (top right)
+var lives_view: Control = null       # your lives as hearts, under your tag (top right)
+var foe_lives_view: Control = null   # the enemy's lives as hearts, under the enemy tag (top left)
+var _anchor_c := Vector2.ZERO        # just above each character's head: where its floating numbers start
+var _anchor_p := Vector2.ZERO
 var dot_tex: Texture2D = null       # the 2x2 pip image, set by main.gd
 var views: Array = []                # the DominoViews in the tray, in hand order
 var last_play := 0
@@ -105,6 +109,11 @@ var _flying := {}                    # Domino -> its FlyingDomino
 
 func _ready() -> void:
 	Settings.load_settings()
+	energy_badge = EnergyBadge.new()
+	lives_view = LivesView.new()
+	foe_lives_view = LivesView.new()
+	for c in [energy_badge, lives_view, foe_lives_view]:
+		enemy_tag.get_parent().add_child(c)
 	settings_b.pressed.connect(open_settings)
 	restart_b.pressed.connect(func(): restart_battle_pressed.emit())
 	rewind_b.pressed.connect(func(): rewind_turn_pressed.emit())
@@ -160,15 +169,12 @@ func refresh(game, st: Dictionary) -> void:
 	_game = game
 	_last_st = st
 	_pending = st.pending
-	energy_l.text = "Energy %d" % game.energy
-	lives_l.text = "Lives x%d" % game.lives
-	gems_l.text = "Gems %d" % game.gems
+	energy_badge.set_value(game.energy)
+	lives_view.set_lives(game.lives)
+	foe_lives_view.set_lives(game.foe.lives)
 	restart_b.disabled = game.busy != 0 and not game.ended
 	rewind_b.visible = game.has_rewind()
 	rewind_b.disabled = not game.can_rewind_turn() or st.pending
-	var s: Dictionary = game.stats
-	stats_l.text = "Played %d\nEnergy wasted %d\nBattle %d, turn %d" % [
-			s.played, s.wasted, game.battle_no, game.history.turn]
 	stack_b.text = "Stack %d" % game.stack.size()
 	stack_b.badge = str(game.stack.size())
 	discard_b.text = "Discard %d" % game.discard.size()
@@ -212,10 +218,10 @@ func refresh(game, st: Dictionary) -> void:
 
 
 ## The parts of the screen that only make sense in a battle are hidden while none is going (title screen, boons, rewards,
-## the shop, the screen between battles). Gems, lives and the settings button stay.
+## the shop, the screen between battles). Lives and the settings button stay.
 func _sync_battle_visible(game) -> void:
 	var on: bool = game.in_battle
-	for c in [hint_l, energy_l, stats_l, end_b, tray, discard_b, stack_b, inventory_b, restart_b, enemy_tag, player_tag]:
+	for c in [hint_l, energy_badge, end_b, tray, discard_b, stack_b, inventory_b, restart_b, enemy_tag, player_tag, foe_lives_view]:
 		c.visible = on
 	if not on:
 		actions.visible = false
@@ -431,25 +437,34 @@ func update_tags(game, st: Dictionary = {}) -> void:
 	enemy_tag.show_combatant("%s  LV %d" % [foe.title.to_upper(), foe.lv], foe.hp, foe.max_hp, foe_status, plan.entries, foe_loss, foe_note)
 	var pl_status: Array = [{"k": "shield", "text": "Shield %d/%d" % [pl.shield, pl.max_shield], "name": "Shield",
 			"num": "%d/%d" % [pl.shield, pl.max_shield]}] + pl.status_entries()
-	player_tag.show_combatant("YOU", pl.hp, pl.max_hp, pl_status, [], pl_loss, pl_note)
+	player_tag.show_combatant("", pl.hp, pl.max_hp, pl_status, [], pl_loss, pl_note)
 
 
-## Put the tags just above the characters. Anchors are the bottom-centre of each tag.
+## The enemy tag is in the top left corner with its lives (hearts) under it and the info card under those. Your tag is in the
+## top right corner with your lives under it and your energy under those. The anchors are just above the characters' heads:
+## floating numbers start there.
 func place_tags(enemy_anchor: Vector2, player_anchor: Vector2) -> void:
-	_place(enemy_tag, enemy_anchor)
-	_place(player_tag, player_anchor)
-
-
-func _place(tag: Control, anchor: Vector2) -> void:
+	_anchor_c = enemy_anchor
+	_anchor_p = player_anchor
 	var vp := get_viewport_rect().size
-	var s: Vector2 = tag.size
-	tag.position = Vector2(clampf(anchor.x - s.x / 2.0, 4.0, vp.x - s.x - 4.0), maxf(4.0, anchor.y - s.y))
+	enemy_tag.position = Vector2(CORNER, CORNER)
+	player_tag.position = Vector2(vp.x - player_tag.size.x - CORNER, CORNER)
+	var left_y := CORNER
+	if enemy_tag.visible:
+		left_y = enemy_tag.position.y + enemy_tag.size.y + 4.0
+	foe_lives_view.position = Vector2(CORNER, left_y)
+	var right_y := CORNER
+	if player_tag.visible:
+		right_y = player_tag.position.y + player_tag.size.y + 4.0
+	lives_view.position = Vector2(vp.x - lives_view.size.x - CORNER, right_y)
+	energy_badge.position = Vector2(vp.x - energy_badge.size.x - CORNER, lives_view.position.y + lives_view.size.y + 4.0)
+	var info_y := foe_lives_view.position.y + (foe_lives_view.size.y + 6.0 if foe_lives_view.visible else 0.0)
+	info_window.position = Vector2(CORNER, info_y)
 
 
-## Top-centre of a character's tag ("c" enemy, "p" player): where its floating numbers start.
+## Just above a character's head ("c" enemy, "p" player): where its floating numbers start.
 func tag_top(who: String) -> Vector2:
-	var t = enemy_tag if who == "c" else player_tag
-	return Vector2(t.position.x + t.size.x / 2.0, t.position.y)
+	return _anchor_c if who == "c" else _anchor_p
 
 
 func spawn_float(text: String, pos: Vector2) -> void:

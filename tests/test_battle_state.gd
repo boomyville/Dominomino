@@ -95,13 +95,13 @@ func test_hud() -> void:
 	var g = main.game
 	var hud = main.hud
 	expect(not g.in_battle and g.hand.is_empty(), "the game starts with no battle")
-	expect(hud.hint_l.visible == false and hud.energy_l.visible == false and hud.stats_l.visible == false, "no hint, energy or stats out of battle")
+	expect(not hud.hint_l.visible and not hud.energy_badge.visible, "no hint or energy out of battle")
 	expect(not hud.tray.visible and not hud.end_b.visible and not hud.stack_b.visible and not hud.discard_b.visible, "no tray, End turn, Stack or Discard out of battle")
 	expect(not hud.enemy_tag.visible and not hud.player_tag.visible, "no HP tags out of battle")
-	expect(hud.gems_l.visible and hud.settings_b.visible, "gems and the settings button stay")
+	expect(hud.lives_view.visible and hud.settings_b.visible, "lives and the settings button stay")
 	g.start_battle()
 	main._refresh_ui()
-	expect(hud.tray.visible and hud.end_b.visible and hud.enemy_tag.visible and hud.energy_l.visible, "a battle shows the tray, End turn, tags and energy")
+	expect(hud.tray.visible and hud.end_b.visible and hud.enemy_tag.visible and hud.energy_badge.visible, "a battle shows the tray, End turn, tags and energy")
 	expect(hud.views.size() == g.hand.size() and g.hand.size() > 0, "the hand is in the tray")
 	g.leave_battle()
 	main._refresh_ui()
