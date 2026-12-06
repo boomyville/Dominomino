@@ -42,6 +42,7 @@ var zoom := 2.0:
 		_fit()
 		queue_redraw()
 
+var _swallow_release := false
 var _pressing := false
 var _dragging := false
 var _press_pos := Vector2.ZERO
@@ -91,8 +92,15 @@ func _gui_input(event: InputEvent) -> void:
 				_pressing = true
 				_dragging = false
 				_press_pos = event.global_position
+				# A double tap / double click turns the domino at once (the second press), in case the release of a
+				# finger tap is not read as a tap; the release that follows is then ignored.
+				if event.double_click:
+					_swallow_release = true
+					tapped.emit(self)
 			else:
-				if _dragging:
+				if _swallow_release:
+					_swallow_release = false
+				elif _dragging:
 					drag_released.emit(self, event.global_position)
 				elif _pressing:
 					tapped.emit(self)

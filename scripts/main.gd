@@ -89,6 +89,7 @@ func _ready() -> void:
 	hud.recentre_pressed.connect(recentre)
 	hud.end_battle_pressed.connect(func(): game.debug_end_battle())
 	hud.domino_tapped.connect(_on_domino_tapped)
+	hud.rotate_pressed.connect(_on_rotate_button)
 	hud.domino_drag_started.connect(_on_drag_started)
 	hud.domino_drag_moved.connect(_on_drag_moved)
 	hud.domino_drag_released.connect(_on_drag_released)
@@ -461,6 +462,14 @@ func _on_domino_tapped(view) -> void:
 		game.hand[view.index].ang += 90
 	else:
 		sel = view.index
+	_refresh_ui()
+
+
+## The Rotate button (touch screens): turns the selected domino.
+func _on_rotate_button() -> void:
+	if not _can_play_now() or sel < 0 or sel >= game.hand.size():
+		return
+	game.hand[sel].ang += 90
 	_refresh_ui()
 
 

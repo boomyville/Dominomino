@@ -22,6 +22,7 @@ signal recentre_pressed
 signal end_battle_pressed
 signal restart_battle_pressed
 signal rewind_turn_pressed
+signal rotate_pressed
 signal domino_tapped(view)
 signal domino_drag_started(view)
 signal domino_drag_moved(view, pos)
@@ -67,6 +68,8 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var inventory_window = %InventoryWindow
 @onready var intermission_window = %IntermissionWindow
 @onready var actions: HBoxContainer = %Actions
+var rotate_b: Button = null
+var _touch := DisplayServer.is_touchscreen_available()
 @onready var cancel_b: Button = %CancelButton
 @onready var ok_b: Button = %OkButton
 @onready var end_b: Button = %EndTurnButton
@@ -134,6 +137,15 @@ func _ready() -> void:
 		w.closed.connect(_sync_modal)
 	intermission_window.stack_pressed.connect(func(): open_stack(_game, false))
 	intermission_window.inventory_pressed.connect(func(): open_inventory(_game))
+	# On a touch screen a selected domino gets a Rotate button (tapping the domino again does the same, but a finger is not
+	# always read as a tap). It lives in the OK / Cancel bar, which shows OK / Cancel for a domino on the board instead.
+	rotate_b = Button.new()
+	rotate_b.text = "Rotate"
+	rotate_b.custom_minimum_size = Vector2(110, 30)
+	rotate_b.focus_mode = Control.FOCUS_NONE
+	rotate_b.pressed.connect(func(): rotate_pressed.emit())
+	actions.add_child(rotate_b)
+	actions.move_child(rotate_b, 0)
 	cancel_b.pressed.connect(func(): cancel_pressed.emit())
 	ok_b.pressed.connect(func(): ok_pressed.emit())
 	end_b.pressed.connect(func(): end_turn_pressed.emit())
@@ -189,7 +201,11 @@ func refresh(game, st: Dictionary) -> void:
 		_sync_tray(game, st)      # (the hand is empty: this takes the tiles away)
 		return
 	_sync_info(game, st)
-	actions.visible = st.pending
+	var can_rotate: bool = _touch and not st.pending and st.sel >= 0 and st.drag_index < 0 and game.can_queue()
+	actions.visible = st.pending or can_rotate
+	rotate_b.visible = can_rotate
+	cancel_b.visible = st.pending
+	ok_b.visible = st.pending
 	end_b.disabled = not game.can_queue() or st.pending
 	_sync_tray(game, st)
 	update_tags(game, st)
