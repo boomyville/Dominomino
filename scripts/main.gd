@@ -742,10 +742,7 @@ func _draw() -> void:
 		res = game.check_p(act)
 		_draw_highlight(act, res.ok)
 
-	var items: Array = game.placed.duplicate()
-	items.append({"ch": "c"})
-	items.append({"ch": "p"})
-	for it in depth_sorted(items):
+	for it in draw_order():
 		if it.has("ch"):
 			_draw_char(it.ch)
 		else:
@@ -841,6 +838,26 @@ func _label_box(center: Vector2, txt: String, ok: bool) -> void:
 
 
 # ---- depth sorting --------------------------------------------------------
+# The battlers stand on the ground and the placed dominoes are flat on it, so the battlers are always drawn above every
+# domino: also when one lunges across the board to attack and passes over them. Dominoes are sorted among themselves, and
+# the two battlers by where they are on the screen now (the one that is further back first).
+
+## Everything on the board in the order it is drawn: placed dominoes, then the battlers ({"ch": "c"} and {"ch": "p"}).
+func draw_order() -> Array:
+	var out: Array = depth_sorted(game.placed.duplicate())
+	var who: Array = ["c", "p"]
+	who.sort_custom(func(a, b): return _char_depth(a) < _char_depth(b))
+	for w in who:
+		out.append({"ch": w})
+	return out
+
+
+## How far forward a battler is on the screen: its footprint centre plus how far it has moved (a lunge).
+func _char_depth(who: String) -> float:
+	var o: Vector2 = Game.CH[who]
+	var half := Game.CHAR_SIZE / 2.0
+	return _P(o.x + half, o.y + half).y + chor.actors[who].offset.y
+
 # A is drawn before B if A sits fully behind B along either board axis.
 # If both axes disagree the two cannot overlap on screen, so their order does not matter.
 
