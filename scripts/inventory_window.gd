@@ -6,6 +6,7 @@ signal closed
 
 const Icons = preload("res://scripts/icons.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
+const DominoModal = preload("res://scripts/domino_modal.gd")
 
 @onready var slots_l: Label = %Slots
 @onready var rows: VBoxContainer = %Rows
@@ -83,6 +84,11 @@ func _row(r, mode: String) -> void:
 	rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rt.custom_minimum_size = Vector2(380, 0)
 	DominoText.fill_relic_line(rt, r)
+	if r.weapon:      # the names of the dominoes it adds are links: a click opens their cards
+		rt.mouse_filter = Control.MOUSE_FILTER_PASS
+		rt.meta_hover_started.connect(func(_meta): rt.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND)
+		rt.meta_hover_ended.connect(func(_meta): rt.mouse_default_cursor_shape = Control.CURSOR_ARROW)
+		rt.meta_clicked.connect(func(meta): DominoModal.open_link(get_tree(), _game, str(meta), r))
 	h.add_child(rt)
 	if read_only:
 		rows.add_child(h)

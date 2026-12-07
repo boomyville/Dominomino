@@ -12,11 +12,15 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Glossary = preload("res://scripts/glossary.gd")
 const Settings = preload("res://scripts/settings.gd")
+const DominoModal = preload("res://scripts/domino_modal.gd")
 
-## Names of dominoes in the text (a weapon's) are links to a popup card. Off inside the popup itself.
+## Names of dominoes in the text (a weapon's) are links: a click opens a window with the cards of the dominoes the weapon adds
+## (domino_modal.gd). Off inside such a window.
 var links_open_popup := true
-var touch := DisplayServer.is_touchscreen_available()      # a touch screen: names open their popup on a click, not on hover
+## Cards shown side by side (the choice window) grow with the text of an artifact or weapon instead of scrolling it.
+var fit_items := false
 var _game = null
+var _relic = null              # the weapon or artifact shown now (the links belong to it)
 
 @onready var title: Label = %Title
 @onready var pic_box: CenterContainer = %PicBox
@@ -51,39 +55,15 @@ func _ready() -> void:
 	_domino_text_h = TEXT_LINES * line_h + 4.0
 	text.custom_minimum_size = Vector2(CARD_WIDTH, _domino_text_h)
 	text.mouse_filter = Control.MOUSE_FILTER_PASS      # so the links can be hovered and clicked
-	text.meta_hover_started.connect(_link_hover)
-	text.meta_hover_ended.connect(_link_unhover)
+	text.meta_hover_started.connect(func(_meta): text.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND)
+	text.meta_hover_ended.connect(func(_meta): text.mouse_default_cursor_shape = Control.CURSOR_ARROW)
 	text.meta_clicked.connect(_link_clicked)
 
 
-func _popup():
-	var popup_script = load("res://scripts/domino_popup.gd")
-	return popup_script.of(get_tree())
-
-
-func _link_hover(meta) -> void:
-	if links_open_popup and not touch and _game != null:
-		_popup().open(_game, str(meta), get_viewport().get_mouse_position(), true)
-
-
-func _link_unhover(_meta) -> void:
-	if links_open_popup and not touch:
-		_popup().close()
-
-
+## A name of a domino in a weapon's text was clicked: the window with the cards of the dominoes the weapon adds.
 func _link_clicked(meta) -> void:
-	if not links_open_popup or not touch or _game == null:
-		return
-
-	var p = _popup()
-	var link := str(meta)
-
-	if p.visible and p.key == link:
-		p.close()
-	elif link == p.closed_key and Time.get_ticks_msec() - p.closed_at < 250:
-		return
-	else:
-		p.open(_game, link, get_viewport().get_mouse_position(), false)
+	if links_open_popup and _game != null:
+		DominoModal.open_link(get_tree(), _game, str(meta), _relic)
 
 
 ## The domino as it would be after a change ("upgrade", "downgrade" or "uptick"): a copy, for the card shown next to the
@@ -105,6 +85,9 @@ static func after_change(d, change: String):
 ## cost >= 0 adds a line "Cost: N gems" (the shop).
 func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> void:
 	_game = game
+	_relic = null
+	text.fit_content = false
+	text.scroll_active = true
 	text.custom_minimum_size.y = _domino_text_h
 	title.visible = true
 	title.text = d.display_name()
@@ -130,10 +113,14 @@ func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> v
 	title.visible = false
 	pic_box.visible = false
 	text.custom_minimum_size.y = item_text_height if item_text_height > 0.0 else _domino_text_h
+	text.fit_content = fit_items            # (the card is as tall as the text, whatever it says)
+	text.scroll_active = not fit_items
+	_relic = null
 	if item is Dictionary:
 		text.clear()
 		text.append_text(str(item.get("text", "")))
 	else:
+		_relic = item
 		DominoText.fill_relic(text, item)
 	_status_cards([])
 

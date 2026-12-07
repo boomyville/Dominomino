@@ -12,6 +12,24 @@ const GAP := 4.0               # between the icon and the text
 const RISE := 34.0             # how far it floats up
 
 
+var follow := Callable()      # see FloatingText.track
+var _follow0 := Vector2.ZERO
+var _origin := Vector2.ZERO
+var _anim := Vector2.ZERO
+
+
+func track(f: Callable) -> void:
+	follow = f
+	_follow0 = f.call()
+
+
+func _process(_delta: float) -> void:
+	var cam := Vector2.ZERO
+	if follow.is_valid():
+		cam = follow.call() - _follow0
+	position = _origin + _anim + cam
+
+
 func start(icon_kind: String, txt: String, pos: Vector2) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var font: Font = FONT_THEME.get_font("font", "SmallHeadingText")
@@ -44,9 +62,10 @@ func start(icon_kind: String, txt: String, pos: Vector2) -> void:
 	l.size = Vector2(text_w + 2.0, FONT_SIZE + 4.0)
 	add_child(l)
 	var start_pos := pos - Vector2(w / 2.0, h)       # pos is where the bottom middle of the popup starts
+	_origin = start_pos
 	position = start_pos
 	var dur := 1.3 * clampf(Settings.speed_scale(), 0.5, 1.75)
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(self, "position:y", start_pos.y - RISE, dur)
+	tw.tween_property(self, "_anim:y", -RISE, dur)
 	tw.tween_property(self, "modulate:a", 0.0, 0.5 * dur).set_delay(0.5 * dur).set_ease(Tween.EASE_IN)
 	tw.finished.connect(queue_free)

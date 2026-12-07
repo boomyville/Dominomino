@@ -33,6 +33,7 @@ func _initialize() -> void:
 	await test_card(g)
 	await test_compare(g)
 	await test_links(g)
+	await test_weapon_card_and_inventory(g)
 	test_vitals(g)
 	await test_choice(g)
 	print("CHECKS: ", checks, "  FAILURES: ", fails)
@@ -220,36 +221,83 @@ func test_compare(g: Game) -> void:
 	info.queue_free()
 
 
-## The dominoes a weapon adds are links; a click on one opens a popup with that domino's card.
+## The dominoes a weapon adds are links; a click on one opens a window with the cards of the dominoes the weapon adds.
 func test_links(g: Game) -> void:
 	var w = Relics.by_id("short_sword")
 	var linked: String = DominoText.linked_text(w)
 	expect(linked.contains("[url=domino:Sword Slash:1]") and linked.contains("[url=domino:Quick Strike:1]"), "the weapon text links the dominoes it adds")
 	expect(not DominoText.linked_text(Relics.by_id("iron_cloak")).contains("[url"), "an artifact has no links")
+	expect(DominoText.link_names(w, "Quick Strike")[0] == "Quick Strike" and DominoText.link_names(w, "Quick Strike").size() == 2
+			and DominoText.link_names(null, "Slash") == ["Slash"], "the clicked domino comes first, then the others the weapon adds")
 	var info = load("res://scenes/domino_info.tscn").instantiate()
-	info.touch = true
 	root.add_child(info)
 	await process_frame
 	info.show_item(g, w)
 	expect(info.text.get_parsed_text().contains("Sword Slash"), "the name is still written in the text")
-	var pop = load("res://scripts/domino_popup.gd").of(self)
+	var modal = load("res://scripts/domino_modal.gd").of(self)
+	expect(not modal.is_open(), "the window is closed until a name is clicked")
 	info._link_clicked("domino:Sword Slash:1")
-	expect(pop.visible and pop.info.title.text == "Sword Slash", "a click opens the popup with that domino's card")
-	info._link_clicked("domino:Sword Slash:1")
-	expect(not pop.visible, "a second click on the same name closes it")
+	expect(modal.is_open() and modal.row.get_child_count() == 2 and modal.row.get_child(0).title.text == "Sword Slash", "a click opens the window with the card of that domino and of the other one the weapon adds")
+	expect(modal.title_l.text == w.display_name() + " adds", "the window says which weapon adds them")
+	modal.close_b.pressed.emit()
+	expect(not modal.is_open(), "the Close button closes it")
 	info._link_clicked("domino:Quick Strike:2")
-	expect(pop.visible and pop.info.title.text == "Quick Strike+", "the level of the weapon is the level of the domino")
+	expect(modal.is_open() and modal.row.get_child(0).title.text == "Quick Strike+", "the level of the weapon is the level of the dominoes")
 	var ev := InputEventMouseButton.new()
 	ev.pressed = true
-	ev.position = Vector2(-500, -500)
-	pop._input(ev)
-	expect(not pop.visible, "a click anywhere else closes it")
+	modal._shade_input(ev)
+	expect(not modal.is_open(), "a click outside the window closes it")
 	info._link_clicked("domino:Quick Strike:2")
-	expect(not pop.visible, "(the tap that closed it does not open it again)")
-	var pop_info = pop.info
-	expect(not pop_info.links_open_popup, "no popups inside the popup")
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	modal._input(esc)
+	expect(not modal.is_open(), "Escape closes it")
+	expect(not modal.row.get_child(0).links_open_popup, "no windows inside the window")
+	info.links_open_popup = false
+	info._link_clicked("domino:Quick Strike:2")
+	expect(not modal.is_open(), "a card that is turned off does not open it")
 	info.queue_free()
-	pop.queue_free()
+	modal.queue_free()
+
+
+## A weapon's card in the choice window is as tall as its text (nothing scrolls); a domino's card keeps its size. The inventory
+## has the links too.
+func test_weapon_card_and_inventory(g: Game) -> void:
+	var w = Relics.by_id("short_sword")
+	var win = load("res://scenes/choice_window.tscn").instantiate()
+	root.add_child(win)
+	await process_frame
+	win.ask(g, "Choose a weapon", "x", [w], "Skip")
+	await process_frame
+	await process_frame
+	var card = win.card_row.get_child(0).get_child(0)
+	expect(win.cards_mode and card.fit_items and card.text.fit_content and not card.text.scroll_active, "a weapon card fits its text")
+	expect(card.text.size.y >= card.text.get_content_height() - 1.0, "so none of its text is hidden")
+	win.queue_free()
+	var win2 = load("res://scenes/choice_window.tscn").instantiate()
+	root.add_child(win2)
+	await process_frame
+	win2.ask(g, "Choose", "x", [g.make_named("Slash")], "Skip")
+	await process_frame
+	var dcard = win2.card_row.get_child(0).get_child(0)
+	expect(not dcard.text.fit_content and dcard.text.scroll_active, "a domino card keeps its size")
+	win2.queue_free()
+
+	var inv = load("res://scenes/inventory_window.tscn").instantiate()
+	root.add_child(inv)
+	await process_frame
+	g.weapon = w
+	inv.open(g, true)
+	await process_frame
+	var linked_rows := 0
+	for h in inv.rows.get_children():
+		for c in h.get_children():
+			if c is RichTextLabel and c.get_signal_connection_list("meta_clicked").size() > 0:
+				linked_rows += 1
+				expect(c.mouse_filter == Control.MOUSE_FILTER_PASS, "the weapon's text takes clicks")
+	expect(linked_rows == 1, "in the inventory the weapon (also in a battle) has its links")
+	inv.queue_free()
 
 
 func test_vitals(g: Game) -> void:

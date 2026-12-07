@@ -168,6 +168,24 @@ static func linked_text(relic) -> String:
 	return out
 
 
+## Which dominoes the window of a clicked link shows: every kind of domino the weapon adds, the clicked one first. For anything
+## that is not a weapon, only the clicked one.
+static func link_names(relic, first: String) -> Array:
+	var out := [first]
+	if relic != null and relic.weapon:
+		for a in relic.adds:
+			if not out.has(a.t):
+				out.append(a.t)
+	return out
+
+
+## The title of that window.
+static func link_heading(relic) -> String:
+	if relic != null and relic.weapon:
+		return "%s adds" % relic.display_name()
+	return ""
+
+
 ## A relic: its picture and name, rarity, then what it does.
 static func fill_relic(rt: RichTextLabel, relic) -> void:
 	rt.clear()
@@ -203,7 +221,7 @@ static func fill_relic_line(rt: RichTextLabel, relic) -> void:
 	rt.append_text(relic.display_name())
 	rt.pop()
 	rt.append_text("  (%s %s)\n" % [relic.rarity_name(), relic.kind_name()])
-	append_rich(rt, relic.text)
+	append_rich(rt, linked_text(relic))
 	if relic.weapon:
 		rt.append_text("\n[i]%s[/i]" % relic.level_line())
 	if relic.counter_text() != "":

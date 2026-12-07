@@ -129,6 +129,7 @@ func _card(i: int, item) -> Button:
 	b.focus_entered.connect(_select.bind(i))
 	card_row.add_child(b)
 	var card = InfoScene.instantiate()
+	card.fit_items = true          # a weapon's card is as tall as its text, it does not scroll
 	b.add_child(card)
 	var in_hand: int = _game.hand.find(item) if "specs" in item else -1
 	card.show_item(_game, item, in_hand)

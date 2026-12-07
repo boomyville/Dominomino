@@ -224,8 +224,7 @@ func intermission(game_ref) -> void:
 
 
 func float_text(who: String, text: String) -> void:
-	var top: Vector2 = hud.tag_top(who)
-	hud.spawn_float(text, Vector2(top.x + randf_range(-25.0, 25.0), top.y - 14.0))
+	hud.queue_text(who, text)         # one at a time over each character, see hud.queue_status
 
 
 ## A damage ("damage") or healing ("heal") number: text is what float_text would show ("-9", "-9 HP", "+4 HP"). The real UI shows

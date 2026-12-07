@@ -353,7 +353,10 @@ godot --headless -s tests/test_improve.gd        # Self Improvement, the upgrade
 `hud.tscn` has a ModalLayer holding the settings, stack, inventory and intermission windows; it blocks the game under it
 while any is open. `settings.gd` holds the options (saved to user://settings.cfg): show estimated damage taken, show
 status names, show status info cards. `glossary.gd` has the text of those cards; `domino_info.gd` is the info panel
-(used by the HUD and the stack window). The stack window lists `game.battle_deck_entries()` (or `collection_entries()`
+(used by the HUD and the stack window). The names of the dominoes in a weapon's text (the reward window, the inventory, the shop, the
+HUD) are links: a click opens `domino_modal.gd`, a CanvasLayer of its own above every window with the cards of all the dominoes the weapon
+adds (the clicked one first), closed by its Close button, a click outside it or Escape. In the choice window a weapon's card is as tall as its
+text (`fit_items`). The stack window lists `game.battle_deck_entries()` (or `collection_entries()`
 between battles): not drawn = full, in hand = bordered and faded, drawn = faded more.
 
 ## Seed, restart and rewind

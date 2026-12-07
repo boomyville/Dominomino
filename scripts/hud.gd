@@ -38,6 +38,9 @@ const Settings = preload("res://scripts/settings.gd")
 const FlyingDomino = preload("res://scripts/flying_domino.gd")
 const EnergyBadge = preload("res://scripts/energy_badge.gd")
 const LivesView = preload("res://scripts/lives_view.gd")
+const POPUP_DROP := 30.0       # popups start this far below the point above a character's head
+const POPUP_MIN_Y := 64.0      # a popup never starts higher on the screen than this (an enemy's head can be at the top edge)
+const POPUP_GAP := 0.8         # the next popup over a character starts when the one before it is this far through its life
 const CORNER := 8.0            # the tags, lives and energy sit this far from the corners of the screen
 const DominoArt = preload("res://scripts/domino_art.gd")
 const FLIGHT_SEC := 0.5        # one flight at medium speed (the setting scales it)
@@ -69,7 +72,7 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var intermission_window = %IntermissionWindow
 @onready var actions: HBoxContainer = %Actions
 var rotate_b: Button = null
-var _status_queue: Array = []   # [{who, icon, text}] effects waiting to pop up (queue_status)
+var _status_queue: Array = []   # [{who, icon, text, plain}] popups waiting for their turn (queue_status, queue_text)
 var _status_next := {}          # who -> the time (ms) the next one may pop up
 var _tray_zoom := 2.0         # how big the hand's dominoes are drawn (the dragged one follows suit)
 @onready var cancel_b: Button = %CancelButton
@@ -470,10 +473,24 @@ func tag_top(who: String) -> Vector2:
 	return _anchor_c if who == "c" else _anchor_p
 
 
-func spawn_float(text: String, pos: Vector2) -> void:
+## Where a popup over a character starts: POPUP_DROP below the point above its head (plus extra), but not off the top of the
+## screen.
+func popup_at(who: String, extra: float = 0.0) -> Vector2:
+	var top: Vector2 = tag_top(who)
+	return Vector2(top.x, maxf(top.y + POPUP_DROP + extra, POPUP_MIN_Y))
+
+
+## A popup follows the character's spot in the world: when the camera pans, it goes with the character, not with the screen.
+func _track(f: Node, who: String) -> void:
+	f.track(func() -> Vector2: return tag_top(who))
+
+
+func spawn_float(text: String, pos: Vector2, who: String = "") -> void:
 	var f := FloatingText.new()
 	floats.add_child(f)
 	f.start(text, pos)
+	if who != "":
+		_track(f, who)
 
 
 ## A damage (kind "damage", red) or healing ("heal", green) number over a character, in the big font: it pops up and is lobbed
@@ -486,19 +503,25 @@ func spawn_number(who: String, text: String, kind: String) -> void:
 		away = 1.0 if who == "p" else -1.0
 	var f := FloatingText.new()
 	floats.add_child(f)
-	f.start_number(text, Vector2(top.x, top.y - 4.0), FloatingText.HEAL_TINT if kind == "heal" else FloatingText.DAMAGE_TINT, away)
+	f.start_number(text, popup_at(who, -4.0), FloatingText.HEAL_TINT if kind == "heal" else FloatingText.DAMAGE_TINT, away)
+	_track(f, who)
 
 
-## An effect a character gained: it waits in a queue and its icon and text pop up one at a time (a few gained together no
-## longer all appear in one spot at once). Each character has its own queue.
+## What a character gained (an icon and text) waits in its queue: the popups come one at a time, the next when the one before is
+## mostly gone (a long queue speeds up). Each character has its own queue.
 func queue_status(who: String, icon_kind: String, text: String) -> void:
-	_status_queue.append({"who": who, "icon": icon_kind, "text": text})
+	_status_queue.append({"who": who, "icon": icon_kind, "text": text, "plain": false})
+
+
+## A plain word over a character ("Blocked", "Garbage on your stack") waits in the same queue.
+func queue_text(who: String, text: String) -> void:
+	_status_queue.append({"who": who, "icon": "", "text": text, "plain": true})
 
 
 func _show_statuses(now: int) -> void:
 	if _status_queue.is_empty():
 		return
-	var gap := int(450.0 * Settings.speed_scale())       # between two popups over the same character (instant: all at once)
+	var speed: float = Settings.speed_scale()
 	var shown := {}
 	for item in _status_queue.duplicate():
 		var who: String = item.who
@@ -506,11 +529,21 @@ func _show_statuses(now: int) -> void:
 			continue
 		shown[who] = true
 		_status_queue.erase(item)
-		_status_next[who] = now + gap
-		var top: Vector2 = tag_top(who)
-		var f := StatusPopup.new()
-		floats.add_child(f)
-		f.start(item.icon, item.text, Vector2(top.x, top.y - 14.0))
+		var waiting := 0
+		for o in _status_queue:
+			if o.who == who:
+				waiting += 1
+		var life: float = (1100.0 if item.plain else 1300.0) * clampf(speed, 0.5, 1.75)
+		var gap := life * POPUP_GAP / (1.0 + 0.3 * float(maxi(waiting - 1, 0)))
+		_status_next[who] = now + (int(gap) if speed > 0.0 else 0)       # instant: all at once
+		var at := popup_at(who, -14.0)
+		if item.plain:
+			spawn_float(item.text, at, who)
+		else:
+			var f := StatusPopup.new()
+			floats.add_child(f)
+			f.start(item.icon, item.text, at)
+			_track(f, who)
 
 
 func toast(text: String, blink: bool = false) -> void:
