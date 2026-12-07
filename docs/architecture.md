@@ -93,6 +93,8 @@ anim/sprite_defs.gd    which scene is each character (an enemy can have its own:
 anim/anim_sprite.gd    AnimSprite   reads the scene's SpriteFrames: every animation is a pose, which frame to draw
 anim/fx_library.gd     FxLibrary    finds an effect animation (scenes/fx/<name>.tres, a SpriteFrames with one animation), colors and vectors from a step's options
 anim/fx.gd             Fx           one effect animation playing on a character: follows it, draws the frames (or a plain shape when there are none yet)
+anim/death_fx.gd       DeathFx      the death types (shaders/death/<type>.gdshader), the frame a shader plays on, the DeathFx.preview switch for testing
+anim/death_layer.gd    DeathLayer   a child of main.gd: draws the dying enemy through its death shader while `progress` goes 0 to 1
 anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts a pose without an animation out from the idle frame)
 anim/actions.gd` picks one from what the domino does (attack, skill,
 summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", ["fx", "slash_hit", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"]` with `["slash"]` as the quick one.
@@ -123,6 +125,10 @@ Moves work on either character: `push` (back, away from the other one, `times` n
 explosion plays). Every move goes through `Choreographer._begin_tween`: one Tween per character, a new move replaces one still going, and a sequence
 waits for them all before it ends. Whoever is not at its base when a sequence ends (a pushed target too) goes back. A sequence is still a flat list: a step
 that must overlap another uses `wait: false` instead of a nested structure.
+When the enemy is defeated `Game.battle_won` calls `ui.foe_died(foe.death_type())` before the victory screen. `main.gd` hands it to its `DeathLayer`, which copies the
+frame the enemy last showed into a texture of its own with empty room around it (a shader needs uv 0..1 across the sprite, and dust needs room to fly into), stops
+`main.gd` drawing the enemy, and draws the copy through `shaders/death/<type>.gdshader` while a Tween runs the shader's `progress` from 0 to 1. Which enemy dies how is
+`Foe.DEATH`. `DeathFx.preview = "dust"` makes every enemy die that way (for watching a type). Animation speed Instant skips it.
 Animation speed **Fast** plays the `quick` sequences, **Instant** plays none (the effects just happen), and a domino replayed inside another one
 (Dual Wield) uses the quick one too. Distances are board pixels (the board is drawn at 2x).
 
@@ -326,6 +332,7 @@ godot --headless -s tests/test_ui.gd         # tags, previews on the bars, relic
 godot --headless -s tests/test_architecture.gd   # hook order, damage passes, history, commands, no direct writes
 godot --headless -s tests/test_animation.gd      # flying dominoes and locks, discard pile, speed setting
 godot --headless -s tests/test_actions.gd        # action sequences, sprite poses, effect cursors, the play queue, hit hooks
+godot --headless -s tests/test_death.gd          # death types and shader files, which enemy dies how, the frame snapshot, the victory hook
 godot --headless -s tests/test_pips.gd           # stable / unstable / volatile pips, core vs current, pip effects, balance
 godot --headless -s tests/test_upgrades.gd       # levels, downgrades, the shop upgrade, level tag, deselecting, game over table
 godot --headless -s tests/test_weapons.gd        # weapon levels, weapon upgrade in the shop, no repeats, new artifacts

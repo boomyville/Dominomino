@@ -1787,13 +1787,23 @@ func debug_end_battle() -> void:
 	await battle_won()
 
 
+var death_pause := 1.0     # the wait before the victory screen: shorter when the death animation played
+
+## Play the enemy's death and set how long the victory screen waits after it. (A helper of its own, see battle_won.)
+func _foe_death() -> void:
+	death_pause = 1.0
+	if await ui.foe_died(foe.death_type()):
+		death_pause = 0.4
+
+
 func battle_won() -> void:
 	_drop_plays()
 	busy = 3
 	say("p", "Victory! %s is defeated." % foe.title)
+	await _foe_death()       # its death plays first (a shader, see scripts/anim/death_fx.gd)
 	_strip_temporary_dominoes()
 	ui.refresh()
-	await ui.pause(1.0)      # a second for the last animations before the victory screen
+	await ui.pause(death_pause)      # a moment for the last animations before the victory screen
 	var opts := _begin_reward()
 	leave_battle()           # the victory, reward, shop and between-battle screens are not part of the battle
 	ui.refresh()

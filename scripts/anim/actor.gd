@@ -21,6 +21,9 @@ var react_scale := 1.0
 var offset := Vector2.ZERO     # tweened by the Choreographer
 var lift := 0.0                # tweened by the Choreographer
 var last_feet := Vector2.ZERO  # where its feet were drawn last (board pixels): effect animations (fx.gd) follow it
+var last_tex: Texture2D = null # the frame it drew last, where it was drawn and how (for the death shader, death_layer.gd)
+var last_rect := Rect2()
+var last_squash := Vector2.ONE
 var flash_color := Color.WHITE # a tint that fades out (the `tint` of an fx step), see start_flash()
 var flash_t0 := 0
 var flash_len := 0.0           # real seconds, 0 = none
@@ -129,10 +132,14 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 		squash.x = -squash.x
 	canvas.draw_set_transform(feet, 0.0, squash)
 	var tex: Texture2D = sprite.frame_texture(pn, t)
+	last_tex = tex
+	last_squash = squash
 	if tex != null:
-		canvas.draw_texture_rect(tex, sprite.frame_rect(tex), false, tint)
+		last_rect = sprite.frame_rect(tex)
+		canvas.draw_texture_rect(tex, last_rect, false, tint)
 	else:
 		var r := Rect2(Vector2(-12.0, -40.0), Vector2(24.0, 40.0))
+		last_rect = r
 		canvas.draw_rect(r, Color(1.0, 1.0, 1.0, alpha))
 		canvas.draw_rect(r, Color(0.0, 0.0, 0.0, alpha), false, 1.0)
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

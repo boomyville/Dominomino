@@ -16,6 +16,12 @@ func refresh() -> void:
 	pass
 
 
+## The enemy was defeated: the real UI plays its death (type is one of scripts/anim/death_fx.gd) and returns true. Here there is
+## nothing to show.
+func foe_died(_type: String) -> bool:
+	return false
+
+
 ## Waits for sec seconds in the real UI. Here it returns at once.
 func pause(_sec: float) -> void:
 	pass

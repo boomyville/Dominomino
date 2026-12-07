@@ -6,6 +6,11 @@ const NAMES := ["Gruff Hare", "Bone Rabbit", "Iron Hare", "Void Rabbit", "Warlor
 ## it is brought to 0, and is only defeated on its last life.
 const LIVES_BY_LEVEL := {}
 
+## How each enemy dies (a type of scripts/anim/death_fx.gd: fade, red_wipe, dust, burn, implode, pixelate, glitch or soul).
+## An enemy that is not listed fades out.
+const DEATH := {"Gruff Hare": "fade", "Bone Rabbit": "dust", "Iron Hare": "burn", "Void Rabbit": "soul", "Warlord Hare": "red_wipe"}
+const DEFAULT_DEATH := "fade"
+
 var lv := 1
 var title := ""
 var intent := []     # [{k: "atk" | "blk" | "lifeatk" | "discH" | "mill" | "junk", v}]
@@ -17,6 +22,10 @@ func _init(level: int = 1) -> void:
 	lv = level
 	lives = int(LIVES_BY_LEVEL.get(level, 1))
 	title = NAMES[level - 1] if level <= NAMES.size() else "Hare Lord %d" % level
+
+
+func death_type() -> String:
+	return str(DEATH.get(title, DEFAULT_DEATH))
 
 
 func get_state() -> Dictionary:

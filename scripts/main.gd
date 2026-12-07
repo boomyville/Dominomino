@@ -15,6 +15,7 @@ const Settings = preload("res://scripts/settings.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Library = preload("res://scripts/library.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
+const DeathLayer = preload("res://scripts/anim/death_layer.gd")
 
 const VIEW := Vector2(960, 540)
 ## The board is drawn in its own coordinates (tiles 32 x 16) and this node is scaled by ZOOM, so every tile is 64 x 32 on
@@ -53,6 +54,7 @@ var drag = null            # {i, x, y, rot, a, b, on}
 var pending = null         # dropped on the board, waiting for OK / Cancel
 var pdrag = null           # pointer is down on the pending domino
 var chor                   # the Choreographer: plays the characters' action sequences (scripts/anim/)
+var death_layer            # draws the enemy through its death shader (scripts/anim/death_layer.gd)
 var _seen_hand: Array = []       # the hand as of the last refresh (see _follow_hand)
 var last_full := -100000
 var pan := Vector2.ZERO          # how far the board was dragged from its place (screen px)
@@ -77,6 +79,8 @@ func _ready() -> void:
 	chor.host = self
 	add_child(chor)
 	chor.setup(player_tex, enemy_tex)
+	death_layer = DeathLayer.new()
+	add_child(death_layer)
 	game = Game.new()
 	game.ui = self
 	game.leave_battle()      # the title screen shows no battle: the first one starts with New game or Load game
@@ -282,6 +286,18 @@ func foe_act(it: Dictionary, act: Callable) -> void:
 		await _focus_to("c", 0.0)
 
 
+## The enemy was defeated: its death plays (a shader, scripts/anim/death_fx.gd) before the victory screen. Returns false when
+## nothing played (animation speed Instant, or no death shader to play).
+func foe_died(type: String) -> bool:
+	var sc: float = chor.scale_now()
+	if sc <= 0.0 or death_layer == null:
+		return false
+	# dust and smoke go away from the player, a little up
+	var away: Vector2 = (char_center("c") - char_center("p")).normalized() + Vector2(0.0, -0.6)
+	var played: bool = await death_layer.play(chor.actors.c, type, sc, away.normalized())
+	return played
+
+
 ## A character was hit (called once per hit): it plays its damage pose.
 func hit_taken(who: String, _taken: int, _absorbed: int) -> void:
 	chor.react(who, "damage")
@@ -367,6 +383,8 @@ func finished() -> void:
 
 func _refresh_ui() -> void:
 	chor.set_enemy(game.foe.title)
+	if death_layer.active and game.in_battle and game.foe.hp > 0:
+		death_layer.clear()          # a new enemy: it is drawn again
 	_follow_hand()
 	if sel >= game.hand.size():
 		sel = -1
@@ -492,6 +510,7 @@ func _clear_input() -> void:
 	pending = null
 	pdrag = null
 	chor.reset()
+	death_layer.clear()
 	hud.set_ghost(false, null, Vector2.ZERO)
 
 
@@ -821,6 +840,8 @@ func _draw_char(who: String) -> void:
 	var half := Game.CHAR_SIZE / 2.0
 	var center := _P(o.x + half, o.y + half)
 	var to := (_P(other.x + half, other.y + half) - center).normalized()
+	if who == "c" and death_layer.active:
+		return          # the death layer draws the dying enemy
 	var actor = chor.actors[who]
 	# characters fade while a domino is being played so they do not hide the board, but not while they are acting
 	var alpha := 0.2 if (sel >= 0 or pending != null or drag != null) else 1.0
