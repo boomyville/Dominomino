@@ -1,9 +1,0 @@
-[gd_resource type="SpriteFrames" format=3]
-
-[resource]
-animations = [{
-"frames": [],
-"loop": false,
-"name": &"play",
-"speed": 15.0
-}]
