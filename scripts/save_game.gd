@@ -91,6 +91,76 @@ static func read_into(g) -> bool:
 	return true
 
 
+## Can Game.restore_battle_state use this saved battle (Game.capture_battle_state) without crashing? An empty one is
+## fine (Restart Battle is just not offered), and so is the old short form without "pl". Nothing of g is changed.
+static func battle_state_ok(g, st) -> bool:
+	if not (st is Dictionary):
+		return false
+	if st.has("stats") and not (st.stats is Dictionary):
+		return false
+	if st.is_empty() or not st.has("pl"):
+		return true
+	if not _has_all(st, ["pl", "foe", "dominoes", "hand", "stack", "discard", "deck", "occ", "placed", "energy",
+			"played_this_turn", "bat", "history", "stats", "lives", "rng"]):
+		return false
+	if not _fighter_ok(st.pl, false) or not _fighter_ok(st.foe, true):
+		return false
+	if not _is_int(st.energy) or not _is_int(st.lives) or not _is_int(st.rng) or typeof(st.played_this_turn) != TYPE_BOOL:
+		return false
+	if not (st.bat is Dictionary) or not (st.occ is Dictionary) or not (st.placed is Array):
+		return false
+	for cell in st.occ:
+		if typeof(cell) != TYPE_VECTOR2 or not (st.occ[cell] is Dictionary):
+			return false
+	for pd in st.placed:
+		if not (pd is Dictionary):
+			return false
+	if (st.has("chars") and not (st.chars is Dictionary)) or (st.has("uid") and not _is_int(st.uid)):
+		return false
+	if not _has_all(st.history, ["turn", "events"]) or not _is_int(st.history.turn) or not (st.history.events is Array):
+		return false
+	if not (st.dominoes is Array):
+		return false
+	for d in st.dominoes:
+		if not _battle_domino_ok(g, d):
+			return false
+	for name in ["hand", "stack", "discard", "deck"]:
+		if not (st[name] is Array):
+			return false
+		for i in st[name]:
+			if not _is_int(i) or i < -1 or i >= st.dominoes.size():      # -1 is an empty slot
+				return false
+	if st.has("relics"):
+		if not (st.relics is Array):
+			return false
+		for r in st.relics:
+			if _make_relic(r) == null:
+				return false
+	if st.has("weapon"):
+		if not (st.weapon is Dictionary) or (not st.weapon.is_empty() and _make_relic(st.weapon) == null):
+			return false
+	return true
+
+
+## A domino of a saved battle (Domino.get_state: its pip specs are {lo, hi, stability} dictionaries).
+static func _battle_domino_ok(g, st) -> bool:
+	if not _has_all(st, ["id", "specs"]) or not _is_int(st.id) or st.id < 0 or st.id >= g.data.size() or g.data[st.id] == null:
+		return false
+	for k in ["lv", "a", "b", "ht"]:
+		if st.has(k) and not _is_int(st[k]):
+			return false
+	if (st.has("rolled") and typeof(st.rolled) != TYPE_BOOL) or (st.has("ang") and not _is_num(st.ang)) or (st.has("origin") and not (st.origin is String)):
+		return false
+	if not (st.specs is Array) or st.specs.size() != 2:
+		return false
+	for sp in st.specs:
+		if not _has_all(sp, ["lo", "hi", "stability"]) or not _is_int(sp.lo) or not _is_int(sp.hi):
+			return false
+		if not (sp.stability is String) or not (sp.stability in [PipSpec.STABLE, PipSpec.UNSTABLE, PipSpec.VOLATILE]):
+			return false
+	return true
+
+
 static func _bad(why: String) -> Dictionary:
 	push_warning("save.dat ignored: " + why)
 	return {}
@@ -147,6 +217,8 @@ static func _parse(g, data) -> Dictionary:
 			return _bad("%s is not a list" % k)
 	if not (data.battle_snap is Dictionary) or not (data.snap is Dictionary):
 		return _bad("battle data is not a dictionary")
+	if not battle_state_ok(g, data.battle_snap):      # Restart Battle trusts it, so a broken one is refused now, not at the click
+		return _bad("the restart-battle data is broken")
 	var s: Dictionary = data.snap
 	if not _has_all(s, ["deck", "hand", "stack", "discard", "occ", "placed", "pl", "foe", "energy", "lives", "played", "bat",
 			"history", "stats", "rng"]):

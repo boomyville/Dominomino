@@ -418,7 +418,7 @@ static func _gain_dominoes(g, slot: Dictionary) -> void:
 		if opts.is_empty():
 			break
 		var c: int = await _ask(g, _title(slot, i, n, "Choose a domino"), _sub(slot, "Choose a domino to add to your stack", skip), opts, skip)
-		g._take_domino(c, opts)
+		g.take_domino(c, opts)
 
 
 static func _give_domino(g, slot: Dictionary) -> void:
@@ -426,7 +426,7 @@ static func _give_domino(g, slot: Dictionary) -> void:
 	var d = g.make_named(str(slot.what))
 	Library.offer("domino", d.data.title, "reward")
 	var c: int = await _ask(g, str(slot.get("title", "A new domino")), _sub(slot, "This domino is added to your stack", skip), [d], skip)
-	g._take_domino(c, [d])
+	g.take_domino(c, [d])
 
 
 static func _remove_random(g, slot: Dictionary) -> void:

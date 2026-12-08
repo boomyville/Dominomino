@@ -106,13 +106,13 @@ func test_library() -> void:
 	var opts: Array = g._begin_reward()
 	for d in opts:
 		expect_silent(Library.get_stats("domino", d.data.title).offered_reward == 1)
-	g._take_domino(1, opts)
+	g.take_domino(1, opts)
 	expect(Library.get_stats("domino", opts[0].data.title).skipped_reward == 1 and Library.get_stats("domino", opts[1].data.title).skipped_reward == 0
 			and Library.get_stats("domino", opts[2].data.title).skipped_reward == 1, "a reward screen: the domino you took is not skipped, the others are")
 	var g2 := Game.new()
 	g2.battle_no = 1
 	var opts2: Array = g2._begin_reward()
-	g2._take_domino(-1, opts2)
+	g2.take_domino(-1, opts2)
 	var all_skipped := true
 	for d in opts2:
 		all_skipped = all_skipped and Library.get_stats("domino", d.data.title).skipped_reward >= 1
@@ -193,6 +193,7 @@ func test_bad_saves() -> void:
 	g.snapshot_turn()
 	expect(SaveGame.write(g), "bad saves: a good save is written first")
 	var good = str_to_var(FileAccess.get_file_as_string(SaveGame.path))
+	expect(good.battle_snap.has("pl"), "bad saves: the save holds a restartable battle")
 	var cases := {
 		"not a dictionary": func(d): return [1, 2],
 		"a field missing": func(d): d.erase("relics"); return d,
@@ -205,6 +206,14 @@ func test_bad_saves() -> void:
 		"pile points nowhere": func(d): d.snap.hand = [{"i": 9999, "a": 1, "b": 1, "rolled": false, "ang": 0, "lv": 1}]; return d,
 		"fighter broken": func(d): d.snap.pl = {"hp": 5}; return d,
 		"unknown status": func(d): d.snap.pl.statuses = {"nope": {"value": 1}}; return d,
+		"restart data: not a dictionary": func(d): d.battle_snap = [1]; return d,
+		"restart data: a field missing": func(d): d.battle_snap.erase("dominoes"); return d,
+		"restart data: pile points nowhere": func(d): d.battle_snap.hand = [9999]; return d,
+		"restart data: unknown domino kind": func(d): d.battle_snap.dominoes[0].id = 99999; return d,
+		"restart data: bad pip spec": func(d): d.battle_snap.dominoes[0].specs = [{"lo": 1}]; return d,
+		"restart data: fighter broken": func(d): d.battle_snap.foe = {"hp": 5}; return d,
+		"restart data: unknown artifact": func(d): d.battle_snap.relics = [{"id": "no_such_relic", "level": 1, "counter": 0}]; return d,
+		"restart data: board is not a dictionary": func(d): d.battle_snap.occ = [1]; return d,
 	}
 	for label in cases:
 		var bad = cases[label].call(good.duplicate(true))
@@ -236,6 +245,9 @@ func test_cancelled_choices() -> void:
 	g.stack = [make(g, "Slash"), make(g, "Slash")]
 	await g.tutor_take(g.stack_order_by_title(), -1)
 	expect(g.stack.size() == 2 and g.hand == before, "a cancelled find leaves the stack and hand alone")
+	var coll_n: int = g.collection.size()
+	g.take_domino(5, [make(g, "Slash")])
+	expect(g.collection.size() == coll_n, "a reward index past the end takes nothing")
 
 func test_save() -> void:
 	expect(not SaveGame.exists(), "there is no save at first")

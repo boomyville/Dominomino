@@ -4,6 +4,7 @@ extends SceneTree
 ##   godot --headless -s tests/test_battle_state.gd
 
 const Game = preload("res://scripts/game.gd")
+const SaveGame = preload("res://scripts/save_game.gd")
 
 var fails := 0
 var checks := 0
@@ -39,6 +40,7 @@ func _initialize() -> void:
 	await test_victory_flow()
 	await test_hud()
 	await test_new_run()
+	test_restart_refuses_broken_snapshot()
 	print("CHECKS: ", checks, "  FAILURES: ", fails)
 	quit(fails)
 
@@ -122,3 +124,20 @@ func test_new_run() -> void:
 	expect(not hud.tray.visible and not hud.enemy_tag.visible and not hud.end_b.visible, "New game: no tray, tags or End turn behind the boon screen")
 	expect(hud.reward_window.visible or hud.pick_window.visible, "New game: the boon screen is open")
 	main.queue_free()
+
+
+## Restart Battle trusts the saved battle, so a broken one (a hand-edited save) is refused and nothing changes.
+func test_restart_refuses_broken_snapshot() -> void:
+	var g := Game.new()
+	expect(SaveGame.battle_state_ok(g, g.battle_snap), "a captured battle passes the check")
+	expect(SaveGame.battle_state_ok(g, {}), "an empty one passes (Restart Battle is not offered)")
+	g.hand[0].a = 6
+	var hand_before: Array = g.hand.duplicate()
+	g.battle_snap.hand = [9999]
+	expect(not g.restart_battle(), "a snapshot whose pile points nowhere is refused")
+	expect(g.hand == hand_before and g.hand[0].a == 6, "and the battle is untouched")
+	g.battle_snap = g.capture_battle_state()
+	g.battle_snap.dominoes[0].specs = "nope"
+	expect(not g.restart_battle(), "a snapshot with a broken domino is refused")
+	g.battle_snap = g.capture_battle_state()
+	expect(g.restart_battle(), "a good snapshot still restarts the battle")

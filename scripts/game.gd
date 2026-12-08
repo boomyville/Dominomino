@@ -19,6 +19,7 @@ const Foe = preload("res://scripts/foe.gd")
 const NullUI = preload("res://scripts/null_ui.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Library = preload("res://scripts/library.gd")
+const SaveGame = preload("res://scripts/save_game.gd")
 const DescText = preload("res://scripts/desc_text.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Rewards = preload("res://scripts/rewards.gd")
@@ -598,7 +599,7 @@ func snapshot_turn() -> void:
 func _states(pile: Array) -> Array:
 	var out := []
 	for d in pile:
-		out.append({"d": d, "a": d.a, "b": d.b, "rolled": d.rolled, "ang": d.ang, "lv": d.level()} if d != null else null)
+		out.append({"d": d, "a": d.a, "b": d.b, "rolled": d.rolled, "ang": d.ang, "lv": d.level(), "s": d.get_state()} if d != null else null)
 	return out
 
 
@@ -609,11 +610,14 @@ func _restore_pile(states: Array) -> Array:
 			out.append(null)
 			continue
 		var d = st.d
-		d.a = st.a
-		d.b = st.b
-		d.rolled = st.rolled
-		d.ang = st.ang
-		d.set_level(st.lv)          # an upgrade made during the turn is undone too
+		if st.has("s"):
+			d.set_state(st.s)       # everything a turn can change: pips, pip specs, level (an upgrade is undone too), origin, hand turn
+		else:
+			d.a = st.a
+			d.b = st.b
+			d.rolled = st.rolled
+			d.ang = st.ang
+			d.set_level(st.lv)
 		out.append(d)
 	return out
 
@@ -784,6 +788,9 @@ func restore_battle_state(state: Dictionary) -> void:
 ## Start this battle over: restore the independent snapshot captured after the initial battle setup.
 func restart_battle() -> bool:
 	if not in_battle or battle_snap.is_empty() or (busy != 0 and not ended):
+		return false
+	if not SaveGame.battle_state_ok(self, battle_snap):      # a hand-edited or damaged save: leave the battle as it is
+		push_warning("Restart Battle refused: the saved battle is broken")
 		return false
 	restore_battle_state(battle_snap)
 	say("", "The battle is restarted.")
@@ -1868,7 +1875,11 @@ func _begin_reward() -> Array:
 	return opts
 
 
-func _take_domino(c: int, opts: Array) -> void:
+## Take opts[c] into your collection (a copy), or nothing when c is -1 (skipped) or past the end. What was offered
+## and not taken is noted in the Library. Used by the reward and boon windows (rewards.gd).
+func take_domino(c: int, opts: Array) -> void:
+	if c >= opts.size():
+		c = -1
 	for i in opts.size():
 		if i != c:
 			Library.skip("domino", opts[i].data.title, "reward")      # offered and not taken

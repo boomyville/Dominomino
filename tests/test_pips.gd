@@ -429,3 +429,13 @@ func test_rewind_states() -> void:
 	d.rolled = false
 	g._restore_pile(states)
 	expect(d.a == a0 and d.b == b0 and d.rolled, "rewinding a turn puts the pips back")
+	# everything else a turn can change comes back too, not just the pips
+	var lo0: int = d.specs[0].lo
+	var origin0: String = d.origin
+	var ht0: int = d.hand_turn
+	states = g._states([d])
+	d.specs[0].lo = lo0 + 1
+	d.origin = "created"
+	d.hand_turn = ht0 + 7
+	g._restore_pile(states)
+	expect(d.specs[0].lo == lo0 and d.origin == origin0 and d.hand_turn == ht0, "and so do the pip specs, where it came from and when it was drawn")
