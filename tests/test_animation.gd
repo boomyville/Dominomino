@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the animations, the pile windows and the speed setting. Run:
 ##   godot --headless -s tests/test_animation.gd
 
@@ -8,17 +8,6 @@ const Relics = preload("res://scripts/relics/relics.gd")
 
 var _saved_settings = null     # the player's settings file, put back when the test ends
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func _initialize() -> void:
@@ -33,8 +22,7 @@ func _initialize() -> void:
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
 	Settings.anim_speed = "medium"
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_settings() -> void:

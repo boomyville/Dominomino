@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for pip stability (stable / unstable / volatile pips), core versus current pips, the pip-based effects
 ## and the pips of the catalogue. Run:
 ##   godot --headless -s tests/test_pips.gd
@@ -10,17 +10,6 @@ const PipSpec = preload("res://scripts/pip_spec.gd")
 const PipMetric = preload("res://scripts/pip_metric.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func fresh() -> Game:
@@ -53,8 +42,7 @@ func _initialize() -> void:
 	await test_pip_effects()
 	test_text_and_art()
 	test_rewind_states()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_specs() -> void:

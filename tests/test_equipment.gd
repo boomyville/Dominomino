@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for weapon tiers, equipment-made dominoes, attack and skill types, counters on artifacts, Berserk, and the
 ## dominoes that care about types (Phantom Blades, Dual Wield, Barrage, Tactician's Strike, Momentum Strike,
 ## Scrap Shield). Run:
@@ -10,17 +10,6 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Balance = preload("res://scripts/balance.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func fresh() -> Game:
@@ -55,8 +44,7 @@ func _initialize() -> void:
 	await test_new_dominoes()
 	test_berserk()
 	await test_ui()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_tiers() -> void:

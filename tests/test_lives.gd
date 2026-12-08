@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for lives on every battler: a Combatant has them (saved with it), the player's copy follows Game.lives, and an enemy
 ## with more than one life loses one instead of being defeated. Run:
 ##   godot --headless -s tests/test_lives.gd
@@ -8,25 +8,13 @@ const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const Combatant = preload("res://scripts/combatant.gd")
 const Foe = preload("res://scripts/foe.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func _initialize() -> void:
 	test_property()
 	test_player_copy()
 	test_revive()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_property() -> void:

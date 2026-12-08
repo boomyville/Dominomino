@@ -1,9 +1,10 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the title screen, the library numbers, saving and loading, the boons and the new run flow, the new common
 ## weapons, Beginner's Luck, and the pause before the victory screen. Run:
 ##   godot --headless -s tests/test_title.gd
 
 const Game = preload("res://scripts/game.gd")
+const Shop = preload("res://scripts/shop.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
@@ -15,8 +16,6 @@ const LibraryWindow = preload("res://scripts/library_window.gd")
 const TEST_SAVE := "user://test_save.dat"
 const TEST_LIB := "user://test_library.dat"
 
-var fails := 0
-var checks := 0
 
 
 ## A UI that remembers the choices it was asked for (and answers with the first one) and the order of things.
@@ -33,15 +32,6 @@ class RecUI extends "res://scripts/null_ui.gd":
 
 	func victory(_g, _summary: Dictionary) -> void:
 		order.append("victory")
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func fresh() -> Game:
@@ -77,8 +67,7 @@ func _initialize() -> void:
 	await test_title_ui()
 	SaveGame.delete()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_LIB))
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_library() -> void:
@@ -124,15 +113,15 @@ func test_library() -> void:
 	var offered := 0
 	for it in h.shop:
 		if it.kind != "upgrade":
-			var kind: String = h._library_kind(it.kind)
-			offered += Library.get_stats(kind, h._library_id(it)).offered_shop
+			var kind: String = Shop.library_kind(it.kind)
+			offered += Library.get_stats(kind, Shop.library_id(it)).offered_shop
 	expect(offered >= 8, "every item of a new shop counts as offered (%d)" % offered)
 	h.gems = 0
 	h.leave_shop()
 	var skipped := 0
 	for it in h.shop:
 		if it.kind != "upgrade":
-			skipped += Library.get_stats(h._library_kind(it.kind), h._library_id(it)).skipped_shop
+			skipped += Library.get_stats(Shop.library_kind(it.kind), Shop.library_id(it)).skipped_shop
 	expect(skipped == 0, "leaving a shop with no gems skips nothing: you could not buy anything")
 	var h2 := fresh()
 	h2.shop = h2.generate_shop()
@@ -146,7 +135,7 @@ func test_library() -> void:
 		var it = h2.shop[i]
 		if it.kind == "upgrade":
 			continue
-		var st := Library.get_stats(h2._library_kind(it.kind), h2._library_id(it))
+		var st := Library.get_stats(Shop.library_kind(it.kind), Shop.library_id(it))
 		sk += st.skipped_shop
 		if it.sold:
 			bought_ok = bought_ok and st.skipped_shop == 0

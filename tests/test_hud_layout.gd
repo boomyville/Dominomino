@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the battle screen layout: the enemy tag in the top left with your lives (hearts) under it, your tag in the top
 ## right with your energy (a number in a circle) under it, the hint in the bottom left, no gems or stats on screen, gems in
 ## the inventory and "Battle x, turn y" in the settings. Run:
@@ -7,24 +7,12 @@ extends SceneTree
 const Game = preload("res://scripts/game.gd")
 const LivesView = preload("res://scripts/lives_view.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func _initialize() -> void:
 	test_lives_view()
 	await test_layout()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_lives_view() -> void:

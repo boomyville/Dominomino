@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the reward system (scripts/rewards.gd): the slots, the REWARD window, skipping, and the boons and the
 ## victory reward that now use it. Run:
 ##   godot --headless -s tests/test_rewards.gd
@@ -8,8 +8,6 @@ const Rewards = preload("res://scripts/rewards.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 
-var fails := 0
-var checks := 0
 
 
 ## A UI that remembers every screen (title, number of cards, the Skip text) and answers from `picks` (else with the first card).
@@ -21,15 +19,6 @@ class RecUI extends "res://scripts/null_ui.gd":
 		if picks.size() > 0:
 			return picks.pop_front()
 		return 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func run_game() -> Game:
@@ -53,8 +42,7 @@ func _initialize() -> void:
 	await test_window()
 	await test_gaining()
 	await test_users()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_levels() -> void:

@@ -1,21 +1,10 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Smoke test for the screen: tag fade, HP previews, relic bar, relic cards. Run:
 ##   godot --headless -s tests/test_ui.gd
 const Relics = preload("res://scripts/relics/relics.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Rewards = preload("res://scripts/rewards.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func Dominoes_index(g, title: String) -> int:
@@ -421,5 +410,4 @@ func _initialize() -> void:
 	w_btns[1].pressed.emit()
 	expect(g.weapon.title == "Duelist's Blade" and g.stored_weapons[0].title == "Short Sword", "equipping a weapon replaces the old one")
 	hud.inventory_window.close()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()

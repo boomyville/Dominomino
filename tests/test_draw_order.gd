@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the order the board is drawn in: the battlers stand on the ground and the placed dominoes lie flat on it, so the
 ## battlers are always above every domino (also while one lunges across the board to attack), and the one further forward on
 ## the screen is drawn last. Run:
@@ -6,17 +6,6 @@ extends SceneTree
 
 const Game = preload("res://scripts/game.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func _initialize() -> void:
@@ -51,5 +40,4 @@ func _initialize() -> void:
 	g.placed.clear()
 	order = main.draw_order()
 	expect(order.size() == 2, "an empty board is just the battlers")
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()

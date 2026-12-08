@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Headless tests for the newer features: relics, pip-counting and life-cost dominoes, the damage
 ## previews and the icon lookup. Run from the project folder:
 ##   godot --headless -s tests/test_features.gd
@@ -13,18 +13,7 @@ const Icons = preload("res://scripts/icons.gd")
 const Elements = preload("res://scripts/elements.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 
-var fails := 0
-var checks := 0
 var cat: Array = Dominoes.build()
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func ti(name: String) -> int:
@@ -130,8 +119,7 @@ func _initialize() -> void:
 	randomize()
 	Game.starter_gear = false      # plain start; the starter gear is tested near the end
 	await _tests()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func _tests() -> void:

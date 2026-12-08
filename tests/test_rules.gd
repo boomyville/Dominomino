@@ -1,5 +1,5 @@
-extends SceneTree
-## Headless tests for the rules, the 80 dominoes and the battle loop. Run from the project folder:
+extends "res://tests/harness.gd"
+## Headless tests for the rules, the dominoes and the battle loop. Run from the project folder:
 ##   godot --headless -s tests/test_rules.gd
 ## Exits with the number of failures.
 
@@ -10,18 +10,7 @@ const Domino = preload("res://scripts/domino.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Combatant = preload("res://scripts/combatant.gd")
 
-var fails := 0
-var checks := 0
 var cat: Array = Dominoes.build()
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func mk(x: int, y: int, rot: int, a: int, b: int) -> Dictionary:
@@ -92,8 +81,7 @@ func _initialize() -> void:
 	randomize()
 	Game.starter_gear = false      # these tests want a plain start (no weapon, no pendant)
 	await _tests()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func _tests() -> void:

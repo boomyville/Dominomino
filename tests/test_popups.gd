@@ -1,20 +1,9 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the popups over the characters (words, gains, damage numbers): they stay where they are in the world when the
 ## camera moves, they start a little below the point above the head, and the words and gains over one character come one at a
 ## time. Run:
 ##   godot --headless -s tests/test_popups.gd
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func _clear(hud) -> void:
@@ -108,5 +97,4 @@ func _initialize() -> void:
 	expect(gap_long < gap, "a long queue goes faster (%d ms instead of %d)" % [gap_long, gap])
 	_clear(hud)
 	main.queue_free()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()

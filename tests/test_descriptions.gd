@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the short / long domino descriptions (scripts/desc_text.gd) and the helper icon set.
 ## Run:
 ##   godot --headless -s tests/test_descriptions.gd
@@ -10,17 +10,6 @@ const DescText = preload("res://scripts/desc_text.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Icons = preload("res://scripts/icons.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func fresh() -> Game:
@@ -47,8 +36,7 @@ func _initialize() -> void:
 	test_short()
 	test_long()
 	test_catalogue()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_tokens() -> void:

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the FULL domino card (scenes/domino_info.tscn) and the choice window (list + info panel). Run:
 ##   godot --headless -s tests/test_cards.gd
 
@@ -9,17 +9,6 @@ const Rewards = preload("res://scripts/rewards.gd")
 const Settings = preload("res://scripts/settings.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func _initialize() -> void:
@@ -36,8 +25,7 @@ func _initialize() -> void:
 	await test_weapon_card_and_inventory(g)
 	test_vitals(g)
 	await test_choice(g)
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func first_of(g: Game, rarity: String):

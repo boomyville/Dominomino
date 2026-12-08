@@ -1,19 +1,8 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Checks the shared UI font roles. Run:
 ##   godot --headless -s tests/test_fonts.gd
 
-var fails := 0
-var checks := 0
 const DominoText = preload("res://scripts/domino_text.gd")
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func _initialize() -> void:
@@ -99,8 +88,7 @@ func _initialize() -> void:
 	expect(custom_size.get_theme_color("font_color") == Color(0.7, 0.2, 0.2, 1),
 			"explicit font colors remain unchanged")
 
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
 	counter.free()
 	heading.free()
 	custom_size.free()
-	quit(fails)
+	finish()

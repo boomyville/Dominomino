@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Balance tests: every domino's strength per energy (scripts/balance.gd) stays near the target for its rarity at
 ## every level, nothing is far too strong (Warlord) or too weak, and every domino at every level actually plays.
 ## tools/balance_report.gd prints the table behind this. Run:
@@ -12,17 +12,6 @@ const Balance = preload("res://scripts/balance.gd")
 ## Dominoes that are meant to be out of the band: Garbage is worthless, Soul Tithe costs a life, Beginner's Luck is legendary.
 const EXEMPT := ["Garbage", "Soul Tithe", "Beginner's Luck"]
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func fresh() -> Game:
@@ -43,8 +32,7 @@ func _initialize() -> void:
 	test_bands()
 	test_levels()
 	await test_run_everything()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_bands() -> void:

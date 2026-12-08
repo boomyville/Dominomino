@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the battle log: the lines the game writes, the log window, and the save. Run:
 ##   godot --headless -s tests/test_battle_log.gd
 
@@ -10,8 +10,6 @@ const BattleLog = preload("res://scripts/battle_log.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const TEST_SAVE := "user://test_battle_log_save.dat"
 
-var fails := 0
-var checks := 0
 
 
 ## A UI that remembers the lines of the log it was told about.
@@ -24,15 +22,6 @@ class RecUI extends "res://scripts/null_ui.gd":
 
 	func camera_event(kind: String) -> void:
 		camera.append(kind)
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func last(g: Game) -> String:
@@ -55,8 +44,7 @@ func _initialize() -> void:
 	test_save()
 	test_clean()
 	SaveGame.delete()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_lines() -> void:

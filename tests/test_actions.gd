@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the action sequences, the play queue, the effect cursors and the hit hooks. Run:
 ##   godot --headless -s tests/test_actions.gd
 ## Exits with the number of failures.
@@ -17,8 +17,6 @@ const Settings = preload("res://scripts/settings.gd")
 const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 
-var fails := 0
-var checks := 0
 var cat: Array = Dominoes.build()
 
 
@@ -32,15 +30,6 @@ class GateUI extends "res://scripts/null_ui.gd":
 		await release
 		await cursor.run_rest()
 		order.append("end " + d.data.title)
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func ti(name: String) -> int:
@@ -81,8 +70,7 @@ func _initialize() -> void:
 	await test_hits()
 	await test_queue()
 	await test_queued_end_turn()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_sequences() -> void:

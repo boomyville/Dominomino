@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the enemy death animations: the death types and their shader files, which enemy dies how, the frame the shader
 ## plays on, and the hook the game calls when the enemy is defeated. The shaders themselves are only compiled when the game
 ## draws them, so watch each one once (set DeathFx.preview = "dust" and use the debug End battle button). Run:
@@ -8,8 +8,6 @@ const Game = preload("res://scripts/game.gd")
 const Foe = preload("res://scripts/foe.gd")
 const DeathFx = preload("res://scripts/anim/death_fx.gd")
 
-var fails := 0
-var checks := 0
 
 
 ## A UI that records the death it was asked to play.
@@ -22,22 +20,12 @@ class DeathUI extends "res://scripts/null_ui.gd":
 		return plays
 
 
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
-
-
 func _initialize() -> void:
 	test_types()
 	test_foes()
 	test_snapshot()
 	await test_hook()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_types() -> void:

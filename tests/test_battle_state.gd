@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for Game.in_battle and Game.leave_battle: on the title screen, during the boon and the starting rewards, and from
 ## the victory screen until the next battle there is no board, hand, stack or enemy, and the HUD shows no battle parts. Run:
 ##   godot --headless -s tests/test_battle_state.gd
@@ -6,8 +6,6 @@ extends SceneTree
 const Game = preload("res://scripts/game.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 
-var fails := 0
-var checks := 0
 
 
 ## A UI that notes what the game looked like when the victory screen and the screen between battles opened.
@@ -26,23 +24,13 @@ class RecUI extends "res://scripts/null_ui.gd":
 				"discard": game.discard.size(), "placed": game.placed.size(), "deck": game.battle_deck.size()}
 
 
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
-
-
 func _initialize() -> void:
 	test_leave_battle()
 	await test_victory_flow()
 	await test_hud()
 	await test_new_run()
 	test_restart_refuses_broken_snapshot()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_leave_battle() -> void:

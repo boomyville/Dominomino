@@ -23,6 +23,7 @@ const SaveGame = preload("res://scripts/save_game.gd")
 const DescText = preload("res://scripts/desc_text.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Rewards = preload("res://scripts/rewards.gd")
+const Shop = preload("res://scripts/shop.gd")
 const BattleLog = preload("res://scripts/battle_log.gd")
 const AbstractModel = preload("res://scripts/model.gd")
 const CombatLog = preload("res://scripts/combat_log.gd")
@@ -702,13 +703,6 @@ func capture_battle_state() -> Dictionary:
 	}
 
 
-func snapshot_domino_pile(pile: Array) -> Array:
-	var out := []
-	for d in pile:
-		out.append(d.get_state() if d != null else null)
-	return out
-
-
 func restore_domino_pile(saved: Array, pool: Array) -> Array:
 	var out := []
 	for i in saved:
@@ -800,163 +794,43 @@ func restart_battle() -> bool:
 	return true
 
 
-# ---- gems and the shop ----------------------------------------------------
+# ---- the shop (the work is in shop.gd) ------------------------------------
 
 func shop_price(i: int) -> int:
-	return maxi(1, shop[i].price - relic_sum("shop_discount"))
+	return Shop.price(self, i)
 
 
 ## Can shop item i be bought right now? (An upgrade also needs a domino that is not at its top level.)
 func can_buy(i: int) -> bool:
-	if i < 0 or i >= shop.size() or shop[i].sold or gems < shop_price(i):
-		return false
-	if shop[i].kind != "upgrade":
-		return true
-	return not (upgradable_weapons() if shop[i].mode == "weapon" else upgradable_dominoes()).is_empty()
+	return Shop.can_buy(self, i)
 
 
 ## Buy shop item i. An upgrade of mode "pick" needs target: the domino in your collection to upgrade.
 ## Nothing is paid when this returns false.
 func buy(i: int, target = null) -> bool:
-	if not can_buy(i):
-		return false
-	if shop[i].kind == "upgrade" and shop[i].mode == "pick" and (target == null or not upgradable_dominoes().has(target)):
-		return false
-	if shop[i].kind == "upgrade" and shop[i].mode == "weapon" and (target == null or not upgradable_weapons().has(target)):
-		return false
-	gems -= shop_price(i)
-	shop[i].sold = true
-	shop_note = ""
-	match shop[i].kind:
-		"domino":
-			collection.append(shop[i].item)
-		"relic":
-			add_relic(shop[i].item)
-		"weapon":
-			stored_weapons.append(shop[i].item)
-		"upgrade":
-			_buy_upgrade(shop[i].mode, target)
-	return true
+	return Shop.buy(self, i, target)
 
 
-## The dominoes in your collection that can still go up a level (weapon dominoes take their weapon's level).
+## The dominoes in your collection that can still go up a level.
 func upgradable_dominoes() -> Array:
-	return collection.filter(func(d): return d.can_upgrade() and d.data.rarity != "w")
-
-
-## Your own dominoes that can still go down a level.
-func downgradable_dominoes() -> Array:
-	return collection.filter(func(d): return d.is_innate() and d.can_downgrade())
+	return Shop.upgradable_dominoes(self)
 
 
 ## The weapons (the equipped one and the ones in your inventory) that can still go up a level.
 func upgradable_weapons() -> Array:
-	var out := []
-	for w in [weapon] + stored_weapons:
-		if w != null and w.can_upgrade():
-			out.append(w)
-	return out
+	return Shop.upgradable_weapons(self)
 
 
-## Give a level to the chosen domino ("pick"), a random one ("random") or two different random ones ("random2").
-func _buy_upgrade(mode: String, target) -> void:
-	var chosen := []
-	if mode == "weapon":
-		var before_w: String = target.display_name()
-		target.upgrade()
-		shop_note = "Upgraded: %s is now %s (and so are the dominoes it adds)" % [before_w, target.display_name()]
-		ui.show_upgrades([{"d": target, "before": before_w}])
-		return
-	if mode == "pick":
-		chosen = [target]
-	else:
-		var pool := upgradable_dominoes()
-		rshuffle(pool)
-		chosen = pool.slice(0, 1 if mode == "random" else 2)
-	var lines := []
-	var shown := []
-	for d in chosen:
-		var before: String = d.display_name()
-		var was = d.copy()
-		d.upgrade()
-		lines.append("%s is now %s" % [before, d.display_name()])
-		shown.append({"d": d, "before": before, "was": was})
-	shop_note = "Upgraded: " + ", ".join(lines)
-	ui.show_upgrades(shown)          # which dominoes went up (a window; the shop stays behind it)
-
-
-## The upgrade in every shop is one of these, chosen at random.
-const UPGRADE_MODES := ["pick", "random", "random2"]
-const UPGRADE_PRICE := {"pick": 5, "random": 3, "random2": 6, "weapon": 6}
-## A shop has a 10% chance of also offering to upgrade one of your weapons.
-const WEAPON_UPGRADE_CHANCE := 0.1
-const UPGRADE_TEXT := {
-	"pick": "[b]Upgrade a domino[/b]\nChoose any domino you own that is not at its top level. It goes up a level.",
-	"random": "[b]Upgrade a random domino[/b]\nOne domino you own, picked at random, goes up a level.",
-	"random2": "[b]Upgrade 2 random dominoes[/b]\nTwo different dominoes you own, picked at random, each go up a level.",
-	"weapon": "[b]Upgrade a weapon[/b]\nChoose one of your weapons. It goes up a level, and so do the dominoes it adds.",
-}
-
-
-## What a rarity costs as a domino: common 2-3 gems, uncommon 4-5, rare 6-8.
-func _domino_price(r: String) -> int:
-	match r:
-		"c":
-			return rng.randi_range(2, 3)
-		"u":
-			return rng.randi_range(4, 5)
-		"r":
-			return rng.randi_range(6, 8)
-	return 1
-
-
-## 5 dominoes (one of them always rare), 2 artifacts (twice the price of a domino of their rarity) and
-## 1 weapon (1.5 times). Rarer ones turn up less often (60 / 30 / 10).
 func generate_shop() -> Array:
-	var used := []         # the shop never sells two of the same domino
-	var doms := [make_domino(Dominoes.rand_type_of("r", rng))]
-	used.append(doms[0].data.id)
-	for i in 4:
-		var d = new_domino(used)
-		used.append(d.data.id)
-		doms.append(d)
-	rshuffle(doms)
-	var items := []
-	for d in doms:
-		items.append({"kind": "domino", "item": d, "price": _domino_price(d.data.rarity), "sold": false})
-	for r in Relics.roll(relic_ids(), 2, rng):
-		items.append({"kind": "relic", "item": r, "price": 2 * _domino_price(r.rarity), "sold": false})
-	for w in Relics.roll_weapons(relic_ids(), 1, rng):
-		items.append({"kind": "weapon", "item": w, "price": roundi(1.5 * _domino_price(w.rarity)), "sold": false})
-	var mode: String = UPGRADE_MODES[rng.randi() % UPGRADE_MODES.size()]
-	items.append({"kind": "upgrade", "mode": mode, "item": {"text": UPGRADE_TEXT[mode]}, "price": UPGRADE_PRICE[mode], "sold": false})
-	if rng.randf() < WEAPON_UPGRADE_CHANCE and not upgradable_weapons().is_empty():
-		items.append({"kind": "upgrade", "mode": "weapon", "item": {"text": UPGRADE_TEXT["weapon"]}, "price": UPGRADE_PRICE["weapon"], "sold": false})
-	for it in items:
-		if it.kind != "upgrade":
-			Library.offer(_library_kind(it.kind), _library_id(it), "shop")
-	return items
-
-
-## The library's name for a shop item's kind and the id it is listed under.
-func _library_kind(shop_kind: String) -> String:
-	return {"domino": "domino", "relic": "artifact", "weapon": "weapon"}[shop_kind]
-
-
-func _library_id(it: Dictionary) -> String:
-	return it.item.data.title if it.kind == "domino" else it.item.id
+	return Shop.generate(self)
 
 
 ## You are leaving the shop: everything you could have afforded but did not buy counts as skipped in the library.
 func leave_shop() -> void:
-	for i in shop.size():
-		var it: Dictionary = shop[i]
-		if it.kind == "upgrade" or it.sold or it.get("counted", false):
-			continue
-		it["counted"] = true
-		if gems >= shop_price(i):
-			Library.skip(_library_kind(it.kind), _library_id(it), "shop")
+	Shop.leave(self)
 
+
+# ---- the run: gems, your player, your collection --------------------------
 
 ## What happened in the battle you just won, for the victory screen.
 func _victory_numbers() -> Dictionary:
@@ -1022,6 +896,8 @@ static func _domino_before(x, y) -> bool:
 		return x.total() < y.total()
 	return x.a < y.a
 
+
+# ---- models, events and the battle log -------------------------------------
 
 ## Total of a passive number from every relic ("max_energy", "rewards").
 func relic_sum(key: String) -> int:
@@ -1103,6 +979,8 @@ func _say_plan() -> void:
 	if not parts.is_empty():
 		say("c", "%s plans to %s." % [foe.title, " and ".join(parts)])
 
+
+# ---- energy, shield, lives, draws and counting pips -----------------------
 
 ## Energy you start each turn with.
 func energy_cap() -> int:
@@ -1430,15 +1308,6 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 
 
 # ---- combat ---------------------------------------------------------------
-
-func hit_foe(n: int) -> void:
-	DamageCmd.deal(self, pl, foe, n)
-
-
-## Returns the damage that got through the shield.
-func hit_pl(n: int) -> int:
-	return DamageCmd.deal(self, foe, pl, n).taken
-
 
 ## "" while you are alive. At 0 HP or 0 lives artifacts get one chance to save you (the on_death hook:
 ## the Lizard Tail gives lives and heals you); if they do not, this says why the run is over.

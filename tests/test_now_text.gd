@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests that the "(3 now)" / "{0} now" notes in domino texts only show in a battle: outside one there is no board or hand
 ## to count. Run:
 ##   godot --headless -s tests/test_now_text.gd
@@ -6,17 +6,6 @@ extends SceneTree
 const Game = preload("res://scripts/game.gd")
 const DescText = preload("res://scripts/desc_text.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func _initialize() -> void:
@@ -48,5 +37,4 @@ func _initialize() -> void:
 	expect(DescText.without_now(g, tpl) == "Deal {v0} damage for each {earth} pip on the board.", "the note is cut and the sentence still ends: %s" % DescText.without_now(g, tpl))
 	g.start_battle()
 	expect(DescText.without_now(g, tpl) == tpl, "a battle keeps the note")
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()

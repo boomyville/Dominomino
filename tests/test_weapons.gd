@@ -1,25 +1,15 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for weapon levels, the weapon upgrade in the shop, no repeated dominoes between the shop and the
 ## rewards, the new artifacts (Loose Grip, Stalwart, Regenerative, the artifacts that break). Run:
 ##   godot --headless -s tests/test_weapons.gd
 
 const Game = preload("res://scripts/game.gd")
+const Shop = preload("res://scripts/shop.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func fresh() -> Game:
@@ -47,8 +37,7 @@ func _initialize() -> void:
 	test_status_artifacts()
 	test_breaking_artifacts()
 	await test_ui()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_weapon_levels() -> void:
@@ -148,7 +137,7 @@ func test_shop_weapon_upgrade() -> void:
 	g.weapon = Relics.by_id("short_sword")
 	var n := shop_with_weapons(g, 600)
 	expect(n >= 30 and n <= 100, "about one shop in ten offers a weapon upgrade (%d of 600)" % n)
-	expect(Game.UPGRADE_PRICE.weapon == 6 and Game.WEAPON_UPGRADE_CHANCE == 0.1, "it costs 6 gems")
+	expect(Shop.UPGRADE_PRICE.weapon == 6 and Shop.WEAPON_UPGRADE_CHANCE == 0.1, "it costs 6 gems")
 	var maxed := fresh()
 	maxed.weapon = Relics.by_id("shining_blade")
 	maxed.weapon.upgrade()
@@ -158,7 +147,7 @@ func test_shop_weapon_upgrade() -> void:
 	g.weapon = Relics.by_id("short_sword")
 	var stored = Relics.by_id("long_sword")
 	g.stored_weapons = [stored]
-	g.shop = [{"kind": "upgrade", "mode": "weapon", "item": {"text": Game.UPGRADE_TEXT.weapon}, "price": 6, "sold": false}]
+	g.shop = [{"kind": "upgrade", "mode": "weapon", "item": {"text": Shop.UPGRADE_TEXT.weapon}, "price": 6, "sold": false}]
 	g.gems = 10
 	expect(g.can_buy(0) and not g.buy(0) and g.gems == 10, "a weapon upgrade needs you to choose a weapon")
 	expect(not g.buy(0, Relics.by_id("duelists_blade")) and g.gems == 10, "it must be a weapon you own")
@@ -348,7 +337,7 @@ func test_ui() -> void:
 	g.busy = 0
 	g.weapon = Relics.by_id("short_sword")
 	g.stored_weapons = [Relics.by_id("long_sword")]
-	g.shop = [{"kind": "upgrade", "mode": "weapon", "item": {"text": Game.UPGRADE_TEXT.weapon}, "price": 6, "sold": false}]
+	g.shop = [{"kind": "upgrade", "mode": "weapon", "item": {"text": Shop.UPGRADE_TEXT.weapon}, "price": 6, "sold": false}]
 	g.gems = 12
 	hud.shop_window.open(g)
 	var sw = hud.shop_window

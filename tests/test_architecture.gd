@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for the combat architecture: one model list with ordered hooks, phased damage math, the
 ## combat history, commands as the only way to change HP / shield / statuses. Run:
 ##   godot --headless -s tests/test_architecture.gd
@@ -11,8 +11,6 @@ const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const PowerCmd = preload("res://scripts/cmd/power_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 
-var fails := 0
-var checks := 0
 
 
 ## A stand-in model: records the hooks it gets, and can add / multiply / cap / replace damage.
@@ -50,15 +48,6 @@ class Probe extends "res://scripts/model.gd":
 		return n
 
 
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
-
-
 func fresh() -> Game:
 	var g := Game.new()
 	g.pl.hp = 30
@@ -78,8 +67,7 @@ func _initialize() -> void:
 	test_history()
 	test_commands()
 	test_no_direct_mutation()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_hook_order() -> void:

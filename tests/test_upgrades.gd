@@ -1,9 +1,10 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for domino levels (downgrade, upgrade), the upgrade in the shop, and the small UI changes that came
 ## with them (level tag, deselecting, the two-column game over table). Run:
 ##   godot --headless -s tests/test_upgrades.gd
 
 const Game = preload("res://scripts/game.gd")
+const Shop = preload("res://scripts/shop.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
@@ -12,18 +13,7 @@ const ConditionFactory = preload("res://scripts/conditions/condition_factory.gd"
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Domino = preload("res://scripts/domino.gd")
 
-var fails := 0
-var checks := 0
 var _rng := RandomNumberGenerator.new()
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func fresh() -> Game:
@@ -51,8 +41,7 @@ func _initialize() -> void:
 	await test_new_effects()
 	test_shop()
 	await test_ui()
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 ## What a level gives you: the sum of the helpful numbers (damage, shield, draw, heal ...).
@@ -276,7 +265,7 @@ func play(g: Game, d) -> int:
 
 
 func upgrade_item(mode: String) -> Dictionary:
-	return {"kind": "upgrade", "mode": mode, "item": {"text": Game.UPGRADE_TEXT[mode]}, "price": Game.UPGRADE_PRICE[mode], "sold": false}
+	return {"kind": "upgrade", "mode": mode, "item": {"text": Shop.UPGRADE_TEXT[mode]}, "price": Shop.UPGRADE_PRICE[mode], "sold": false}
 
 
 func levels(g: Game) -> Array:
@@ -293,10 +282,10 @@ func test_shop() -> void:
 	for i in 80:
 		var items: Array = g.generate_shop()
 		var ups := items.filter(func(it): return it.kind == "upgrade" and it.mode != "weapon")
-		all_ok = all_ok and ups.size() == 1 and ups[0].price == Game.UPGRADE_PRICE[ups[0].mode]
+		all_ok = all_ok and ups.size() == 1 and ups[0].price == Shop.UPGRADE_PRICE[ups[0].mode]
 		modes[ups[0].mode] = true
 	expect(all_ok and modes.size() == 3, "every shop has one upgrade, randomly: pick 5 / random 3 / two random 6 gems %s" % str(modes.keys()))
-	expect(Game.UPGRADE_PRICE.pick == 5 and Game.UPGRADE_PRICE.random == 3 and Game.UPGRADE_PRICE.random2 == 6, "the upgrade prices are 5, 3 and 6 gems")
+	expect(Shop.UPGRADE_PRICE.pick == 5 and Shop.UPGRADE_PRICE.random == 3 and Shop.UPGRADE_PRICE.random2 == 6, "the upgrade prices are 5, 3 and 6 gems")
 	# pick a domino
 	g = fresh()
 	g.collection = [make(g, "Slash"), make(g, "Parry"), make(g, "Slash")]

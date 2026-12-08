@@ -1,5 +1,5 @@
 extends RefCounted
-## The relic catalogue: 48 relics. Edit the table to rebalance or add one (see relic.gd for what
+## The relic catalogue: 50 artifacts (the weapons are in WEAPONS below). Edit the table to rebalance or add one (see relic.gd for what
 ## "on", "if" and "do" can be). Each row: {n: name, r: rarity (c, u, r), on: hook, if: condition,
 ## do: action, v: amount, pip: pip number for the "pip" condition, once: once per turn, breaks: true to crumble
 ## after doing its action once, text}.
@@ -76,7 +76,7 @@ const TABLE := [
 	{"n": "Hollow Bone", "r": "c", "on": "play", "if": "pip", "pip": 0, "do": "shield", "v": 2,
 		"text": "Whenever you play a domino with a blank (0) half, gain 2 :shield:."},
 	# ---- end of turn
-	{"n": "Bandage Roll", "r": "u", "on": "turn_end", "if": "halfHp", "do": "heal", "v": 4,
+	{"n": "Bandage Roll", "r": "u", "on": "turn_end", "if": "lowHp", "do": "heal", "v": 4,
 		"text": "If you end your turn with half your HP or less, heal 4 HP."},
 	# ---- lives, cards, gems and the shop
 	{"n": "Time Pendant", "r": "r", "starter": true, "on": "passive", "do": "rewind", "v": 1,
@@ -106,7 +106,7 @@ const TABLE := [
 	# ---- artifacts that break: they do their job once and are gone
 	{"n": "Lizard Tail", "r": "r", "on": "death", "do": "revive", "v": 3, "breaks": true,
 		"text": "Does nothing until you would lose the run. Then gain 3 lives, heal half your max HP, and the Lizard Tail crumbles."},
-	{"n": "Last Meal", "r": "c", "on": "turn", "if": "halfHp", "do": "heal", "v": 8, "breaks": true,
+	{"n": "Last Meal", "r": "c", "on": "turn", "if": "lowHp", "do": "heal", "v": 8, "breaks": true,
 		"text": "At the start of your turn, if you have half your HP or less, heal 8 HP. Then it is eaten and gone."},
 	{"n": "Emergency Bulwark", "r": "c", "on": "battle", "do": "shield", "v": 5, "vc": true, "count": {"mode": "down", "start": 3},
 		"text": "Start every battle with 5 :shield: for each point on its counter (15, then 10, then 5). The counter goes down by 1 every time and it breaks at 0."},
@@ -168,21 +168,6 @@ static func build() -> Array:
 	var out := []
 	for row in TABLE:
 		out.append(make(row))
-	return out
-
-
-## Up to n different artifacts (or weapons) of one rarity that you do not own, picked at random.
-static func roll_of(rarity: String, owned_ids: Array, n: int, rng: RandomNumberGenerator = null, weapons: bool = false) -> Array:
-	var pool := []
-	for r in (build_weapons() if weapons else build()):
-		if r.rarity == rarity and not owned_ids.has(r.id) and not r.starter:
-			pool.append(r)
-	var out := []
-	for i in n:
-		if pool.is_empty():
-			break
-		var at: int = (rng.randi() if rng != null else randi()) % pool.size()
-		out.append(pool.pop_at(at))
 	return out
 
 

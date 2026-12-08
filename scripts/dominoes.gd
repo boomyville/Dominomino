@@ -42,7 +42,7 @@ extends RefCounted
 
 const TY := [
 	{"n": "Slash", "s": "{0}{damage}", "d": "Deal {0} damage.", "r": "c", "c": "", "p": [1, 4], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 2}],
-			"anim": [["move_to_enemy", 24], ["jump", 60], "slash", ["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"], "quick": ["slash"]},
+			"anim": [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"], "quick": ["slash"]},
 	{"n": "Twin Fang", "r": "c", "c": "", "p": [3, 1], "fx": [{"k": "hit", "m": "C", "a": 2, "b": 1, "t": 2}]},
 	{"n": "Triple Thorn", "r": "u", "c": "", "p": [1, 2], "fx": [{"k": "hit", "m": "F", "a": 3, "b": 1, "t": 3}]},
 	{"n": "Iron Guard", "r": "c", "c": "", "p": [3, 3], "fx": [{"k": "shield", "m": "S", "a": 1, "b": 3}]},

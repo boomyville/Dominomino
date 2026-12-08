@@ -1,7 +1,7 @@
 # How the Godot game is put together
 
 ```
-dominoes.gd      the catalogue table (80 dominoes + Garbage) and build(), which turns each row into:
+dominoes.gd      the catalogue table (126 dominoes + Garbage) and build(), which turns each row into:
   domino_data.gd   DominoData   a KIND of domino: title, rarity, condition, effects
     effects/       Effect       one class per kind of effect (damage, shield, draw, ...)
     conditions/    Condition    one class per play condition ("you have no shield", ...)
@@ -17,6 +17,10 @@ foe.gd             Foe        a Combatant with a level, a name and the intents i
 status/          Status       one class per status: Fury (and Impair), Power, Boost
 
 game.gd          Game         the rules and turn flow. No nodes, so tests run it headless
+shop.gd            Shop       what the shop sells, costs and does when you buy (Game.buy, generate_shop ... call it)
+rewards.gd         Rewards    every reward outside a battle (boons, spoils): one slot format, one window
+save_game.gd       SaveGame   the run on disk, checked before anything is touched (also checks the Restart Battle data)
+library.gd         Library    the numbers of the Library window: what was offered, skipped and played
 null_ui.gd       NullUI       stand-in for the screen in tests. game.gd calls ui.refresh(), ui.pause(),
                               ui.pick() ... and main.gd answers them
 main.gd          the board     draws the isometric board, dominoes and characters, handles the board side
@@ -25,7 +29,7 @@ hud.gd           the HUD       scenes/hud.tscn: containers for the top bar, bott
                               floating numbers, toast and the windows. main.gd calls hud.refresh()
 icons.gd         icons: your PNG from img/icons/<name>.png if it exists, else a built-in 8x8 pixel icon
 elements.gd      pip number -> element (1 light, 2 earth, 3 water, 4 fire, 5 lightning, 6 darkness)
-relics/          relics.gd = the 30 relics (a table), relic.gd = what a relic does (hook, condition, action)
+relics/          relics.gd = the 50 artifacts and 8 weapons (two tables), relic.gd = what a relic does (hook, condition, action)
 hp_preview.gd    the dark block on an HP bar that shows HP about to be lost
 ```
 
@@ -96,14 +100,6 @@ anim/fx.gd             Fx           one effect animation playing on a character:
 anim/death_fx.gd       DeathFx      the death types (shaders/death/<type>.gdshader), the frame a shader plays on, the DeathFx.preview switch for testing
 anim/death_layer.gd    DeathLayer   a child of main.gd: draws the dying enemy through its death shader while `progress` goes 0 to 1
 anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts a pose without an animation out from the idle frame)
-anim/actions.gd` picks one from what the domino does (attack, skill,
-summoner). Slash's reads `[["move_to_enemy", 24], ["jump", 60], "slash", ["fx", "slash_hit", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"]` with `["slash"]` as the quick one.
-The steps (moves, poses, `hold` N frames, `damage_enemy`, `effects`) are described at the top of `actions.gd`.
-
-```
-anim/sprite_defs.gd    the sprite sheet of each character (images/sprites/<player|enemy>.png), the cells each pose plays, fps, which poses the enemy may skip
-anim/anim_sprite.gd    AnimSprite   a sheet cut into frames per pose, which frame to draw
-anim/actor.gd          Actor        a character on the board: pose, offset, lift. Draws itself (or acts a pose without frames out from the idle frame)
 anim/actions.gd        Actions      the sequences and the list of steps
 anim/choreographer.gd  Choreographer  plays a sequence step by step (tweens, timers) and runs the effects when a step asks
 anim/fx_cursor.gd      FxCursor     runs the effects of one domino a piece at a time (run_attack / run_rest)
@@ -152,7 +148,7 @@ A `Domino` holds both **core** pips (`specs`, from the kind) and **current** pip
 Rerolls, Uptick and the volatile re-rolls only change the current pips, and a battle works on copies of your collection,
 so they all end with the battle. Dominoes in your collection, the shop and rewards show ranges (`1-6|6`, and effect
 numbers such as `Deal 9-36 damage`) until `roll_all` gives them values at the start of a battle (`Domino.unsettled()`).
-`Domino.shift_core()` changes the core pips for good (for later events). The rewind snapshot stores the current pips.
+`Domino.shift_core()` changes the core pips for good (for later events). The rewind snapshot stores the whole state of each domino (`Domino.get_state`), not just the current pips.
 
 An effect row can take its number from something other than the pip total with `"src"` (`pip_metric.gd`): `sum` (default),
 `max`, `min`, `diff` or `prod`. The effect text says where the number comes from. Add a pip-based effect by giving the row
@@ -185,7 +181,7 @@ corner (`+`, `++`, `+++`, or a red `-`), see `DominoArt.sides`.
 - **Weapons have levels** like dominoes (`Relic.level`, `upgrade()`, `downgrade()`, `display_name()`): a common weapon can go up 3 times
   (level 4), an uncommon one twice, a rare one once, and down to level 0. The dominoes a weapon adds are made at the weapon's level
   (`Game._weapon_dominoes`, as far as they can go; a weapon domino has the tier of its weapon). A shop has a 10% chance of also offering
-  "upgrade a weapon" for 6 gems (`Game.WEAPON_UPGRADE_CHANCE`): you choose from the weapons you own, equipped or stored.
+  "upgrade a weapon" for 6 gems (`Shop.WEAPON_UPGRADE_CHANCE`): you choose from the weapons you own, equipped or stored.
 - **A shop never sells the same domino twice, and the reward screen never offers a domino the shop sells** (nor the same one twice):
   `Dominoes.rand_type(rng, exclude)`, `Game.new_domino(exclude)`.
 - **New hooks and statuses:** `on_death` (called by `Game._death_reason` when HP or lives run out: an artifact can save you),
@@ -246,7 +242,7 @@ report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_va
   shows a toast with the names instead, because the `+` tags on the hand already show the change.
 - **Self Improvement** (uncommon skill, 2|2): level 1 upgrades every other domino in your hand (`upgradeall` with `"w": "hand"`), level 2 also starts every battle on top of
   the stack (`"top": true`, `DominoData.top`; collection dominoes with it are drawn first), level 3 upgrades your hand and your stack (`"w": "hand+stack"`).
-  These upgrades last for the battle (a battle uses copies); restarting a turn puts the levels back (`_states` keeps `lv`).
+  These upgrades last for the battle (a battle uses copies); restarting a turn puts the levels back (`_states` keeps the whole domino state).
 - **Library tools** (`library_window.gd`): Sort (dominoes: name, type, energy cost, highest pip, lowest pip; artifacts and weapons: name, rarity) with an ascending /
   descending button, filters for type and rarity, and a search. The search needs every word to match the name, type, rarity or "ephemeral" of an entry:
   "attack" shows the attack dominoes, "iron" every domino with iron in its name, "rare attack" the rare attacks. Rows are built once per tab and shown, hidden and
@@ -263,7 +259,7 @@ scenes/hud.tscn              Hud (hud.gd)
                                (start_number: big White font, red / green, lobbed away from the other character);
                                StatusPopup (status_popup.gd): a gained effect's icon and text, queued by Hud.queue_status
                                so they pop up one at a time
-  Windows (CenterContainer)    PickWindow               scenes/pick_window.tscn     cards in a grid, Skip
+  Windows (CenterContainer)    PickWindow               scenes/choice_window.tscn   cards in a grid, Skip (choice_window.gd)
                                GameOver                 scenes/game_over_window.tscn  statistics table
 scenes/domino_view.tscn      one hand domino: draws itself, turns mouse/touch into tap / drag signals
 scenes/domino_card.tscn      a choice in the pick window: a flat domino picture + a RichTextLabel

@@ -1,4 +1,4 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 ## Tests for Self Improvement, the window that shows which dominoes were upgraded, and the library's sort, filter and search.
 ## Run:
 ##   godot --headless -s tests/test_improve.gd
@@ -10,17 +10,6 @@ const Relics = preload("res://scripts/relics/relics.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Library = preload("res://scripts/library.gd")
 
-var fails := 0
-var checks := 0
-
-
-func expect(cond: bool, label: String) -> void:
-	checks += 1
-	if cond:
-		print("PASS  ", label)
-	else:
-		fails += 1
-		print("FAIL  ", label)
 
 
 func fresh() -> Game:
@@ -46,8 +35,7 @@ func _initialize() -> void:
 	await test_reports()
 	await test_library_tools()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_library.dat"))
-	print("CHECKS: ", checks, "  FAILURES: ", fails)
-	quit(fails)
+	finish()
 
 
 func test_self_improvement() -> void:

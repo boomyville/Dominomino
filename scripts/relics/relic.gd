@@ -22,7 +22,8 @@ extends "res://scripts/model.gd"
 ##   lowLives       you have fewer lives than you started with
 ##   every3         the battle you just won was the 3rd, 6th, 9th ...
 ##   oneLife        you have exactly 1 life
-##   halfHp         your HP is half or less
+##   lowHp          your HP is half or less
+## Any condition id of conditions/condition_factory.gd also works here (noShield and lowHp are those); the others are checked below.
 ##
 ## Actions ("do" in the row, "v" is the amount):
 ##   energy  shield  max_shield  draw  fury  power  boost  impair (on the enemy)  heal  damage (to the enemy)
@@ -55,6 +56,7 @@ const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const PowerCmd = preload("res://scripts/cmd/power_cmd.gd")
 const DominoData = preload("res://scripts/domino_data.gd")
+const ConditionFactory = preload("res://scripts/conditions/condition_factory.gd")
 
 var title := ""
 var rarity := "c"
@@ -105,10 +107,6 @@ func setup(row: Dictionary, icons) -> void:
 	counter_event = cnt.get("event", "play")
 	counter_reset = cnt.get("reset", "")
 	counter_scales = bool(row.get("vc", false))
-
-
-func is_relic() -> bool:
-	return true
 
 
 func rarity_name() -> String:
@@ -275,11 +273,11 @@ func trigger(game, which: String, ctx: Dictionary = {}) -> void:
 
 
 func _holds(game, ctx: Dictionary) -> bool:
+	if cond != "" and ConditionFactory.IDS.has(cond):      # a condition dominoes use too (noShield, lowHp ...) is written once, there
+		return ConditionFactory.make(cond).met(game, -1)
 	match cond:
 		"":
 			return true
-		"noShield":
-			return game.pl.shield == 0
 		"fullShield":
 			return game.pl.shield == game.pl.max_shield
 		"excessShield":
@@ -300,8 +298,6 @@ func _holds(game, ctx: Dictionary) -> bool:
 			return ctx.has("a") and ctx.get("a") == ctx.get("b")
 		"lowLives":
 			return game.lives < game.START_LIVES
-		"halfHp":
-			return game.pl.hp * 2 <= game.pl.max_hp
 		"every3":
 			return game.battle_no % 3 == 0
 		"oneLife":

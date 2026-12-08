@@ -1,6 +1,9 @@
 extends RefCounted
 ## Turns a row of the catalogue ({k, m, a, b, t}) into an Effect object of the right class.
 
+const GainStatus = preload("res://scripts/effects/effect_gain_status.gd")     # fury, power, boost
+const Impair = preload("res://scripts/effects/effect_impair.gd")               # impS, impE
+
 const KINDS := {
 	"dmg": preload("res://scripts/effects/effect_damage.gd"),
 	"hit": preload("res://scripts/effects/effect_multi_hit.gd"),
@@ -10,14 +13,14 @@ const KINDS := {
 	"discR": preload("res://scripts/effects/effect_discard_random.gd"),
 	"discP": preload("res://scripts/effects/effect_discard_pick.gd"),
 	"tutor": preload("res://scripts/effects/effect_tutor.gd"),
-	"power": preload("res://scripts/effects/effect_power.gd"),
-	"boost": preload("res://scripts/effects/effect_boost.gd"),
+	"power": GainStatus,
+	"boost": GainStatus,
 	"heal": preload("res://scripts/effects/effect_heal.gd"),
 	"rerollA": preload("res://scripts/effects/effect_reroll_all.gd"),
 	"rerollP": preload("res://scripts/effects/effect_reroll_pick.gd"),
-	"fury": preload("res://scripts/effects/effect_fury.gd"),
-	"impS": preload("res://scripts/effects/effect_impair_self.gd"),
-	"impE": preload("res://scripts/effects/effect_impair_enemy.gd"),
+	"fury": GainStatus,
+	"impS": Impair,
+	"impE": Impair,
 	"selfdmg": preload("res://scripts/effects/effect_self_damage.gd"),
 	"gen": preload("res://scripts/effects/effect_generate.gd"),
 	"life": preload("res://scripts/effects/effect_life.gd"),

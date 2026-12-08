@@ -58,10 +58,10 @@ static func write(g) -> bool:
 		"version": VERSION, "seed": g.seed_value, "battle_no": g.battle_no, "gems": g.gems, "uid": g.uid,
 		"max_hp_bonus": g.max_hp_bonus, "relic_chance": g.relic_chance, "foe_lv": g.foe.lv,
 		"doms": doms, "collection": coll,
-		"weapon": _relic(g.weapon) if g.weapon != null else null,
-		"stored_weapons": g.stored_weapons.map(func(r): return _relic(r)),
-		"relics": g.relics.map(func(r): return _relic(r)),
-		"stored_relics": g.stored_relics.map(func(r): return _relic(r)),
+		"weapon": g.weapon.get_state() if g.weapon != null else null,
+		"stored_weapons": g.stored_weapons.map(func(r): return r.get_state()),
+		"relics": g.relics.map(func(r): return r.get_state()),
+		"stored_relics": g.stored_relics.map(func(r): return r.get_state()),
 		"battle_snap": g.battle_snap,
 		"battle_log": g.battle_log.duplicate(true),
 		"snap": {
@@ -122,7 +122,7 @@ static func battle_state_ok(g, st) -> bool:
 	if not (st.dominoes is Array):
 		return false
 	for d in st.dominoes:
-		if not _battle_domino_ok(g, d):
+		if not _domino_state_ok(g, d):
 			return false
 	for name in ["hand", "stack", "discard", "deck"]:
 		if not (st[name] is Array):
@@ -142,8 +142,8 @@ static func battle_state_ok(g, st) -> bool:
 	return true
 
 
-## A domino of a saved battle (Domino.get_state: its pip specs are {lo, hi, stability} dictionaries).
-static func _battle_domino_ok(g, st) -> bool:
+## A domino state (Domino.get_state): a saved domino, or one of a saved battle. Its pip specs are {lo, hi, stability} dictionaries.
+static func _domino_state_ok(g, st) -> bool:
 	if not _has_all(st, ["id", "specs"]) or not _is_int(st.id) or st.id < 0 or st.id >= g.data.size() or g.data[st.id] == null:
 		return false
 	for k in ["lv", "a", "b", "ht"]:
@@ -362,43 +362,20 @@ static func _pile(objs: Array, saved: Array):
 
 
 static func _dom(d) -> Dictionary:
-	var specs := []
-	for sp in d.specs:
-		specs.append([sp.lo, sp.hi, sp.stability])
-	return {"id": d.data.id, "lv": d.level(), "specs": specs, "a": d.a, "b": d.b, "rolled": d.rolled,
-			"ang": d.ang, "origin": d.origin, "ht": d.hand_turn}
+	return d.get_state()
 
 
 ## A domino from its saved form, or null if the save says something that cannot be (a kind that does not exist, bad pips).
 static func _make_dom(g, st):
-	if not _has_all(st, ["id", "lv", "specs", "a", "b", "rolled", "ang", "origin", "ht"]):
+	if not (st is Dictionary):
 		return null
-	if not _is_int(st.id) or st.id < 0 or st.id >= g.data.size() or g.data[st.id] == null:
+	if st.get("specs") is Array:      # the first saves wrote each pip spec as [lo, hi, stability]
+		st["specs"] = st.specs.map(func(sp): return {"lo": sp[0], "hi": sp[1], "stability": sp[2]} if sp is Array and sp.size() == 3 else sp)
+	if not _has_all(st, ["id", "lv", "specs", "a", "b", "rolled", "ang", "origin", "ht"]) or not _domino_state_ok(g, st):
 		return null
-	if not _is_int(st.lv) or not _is_int(st.a) or not _is_int(st.b) or typeof(st.rolled) != TYPE_BOOL or not _is_num(st.ang):
-		return null
-	if not (st.origin is String) or not _is_int(st.ht) or not (st.specs is Array) or st.specs.size() != 2:
-		return null
-	for sp in st.specs:
-		if not (sp is Array) or sp.size() != 3 or not _is_int(sp[0]) or not _is_int(sp[1]):
-			return null
-		if not (sp[2] is String) or not (sp[2] in [PipSpec.STABLE, PipSpec.UNSTABLE, PipSpec.VOLATILE]):
-			return null
 	var d = g.make_domino(st.id)
-	d.set_level(st.lv)
-	for i in 2:
-		d.specs[i] = PipSpec.new(st.specs[i][0], st.specs[i][1], st.specs[i][2])
-	d.a = st.a
-	d.b = st.b
-	d.rolled = st.rolled
-	d.ang = st.ang
-	d.origin = st.origin
-	d.hand_turn = st.ht
+	d.set_state(st)
 	return d
-
-
-static func _relic(r) -> Dictionary:
-	return {"id": r.id, "level": r.level, "counter": r.counter}
 
 
 ## An artifact or weapon from its saved form, or null if it is not in the catalogue any more or the numbers are wrong.
