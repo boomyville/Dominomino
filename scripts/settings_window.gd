@@ -114,12 +114,19 @@ func _build_run_row() -> void:
 	var box := list.get_parent()
 	box.add_child(run_row)
 	box.move_child(run_row, close_b.get_index())
+	# Close and Create a domino share the last row, so the window is no taller than it was (the screen is only 540 high)
+	var end_row := HBoxContainer.new()
+	end_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	end_row.add_theme_constant_override("separation", 10)
+	box.add_child(end_row)
+	box.move_child(end_row, close_b.get_index())
+	box.remove_child(close_b)
+	end_row.add_child(close_b)
 	create_b = Button.new()
 	create_b.text = "Create a domino (dev)"
-	create_b.custom_minimum_size = Vector2(64, 32)
+	create_b.custom_minimum_size = Vector2(120, 32)
 	create_b.pressed.connect(func(): create_domino_pressed.emit())
-	box.add_child(create_b)
-	box.move_child(create_b, close_b.get_index())
+	end_row.add_child(create_b)
 
 
 func _run_button(label: String, sig: Signal) -> Button:

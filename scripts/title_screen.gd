@@ -7,6 +7,7 @@ signal load_game_pressed
 signal achievements_pressed
 signal library_pressed
 signal settings_pressed
+signal create_domino_pressed
 signal quit_pressed
 
 var load_b: Button
@@ -45,6 +46,7 @@ func _ready() -> void:
 	achievements_b.tooltip_text = "Coming soon"
 	_button(box, "Library", library_pressed)
 	_button(box, "Settings", settings_pressed)
+	_button(box, "Create a domino (dev)", create_domino_pressed)
 	var quit_b := _button(box, "Quit game", quit_pressed)
 	quit_b.visible = not OS.has_feature("web")       # a web page cannot close itself
 

@@ -148,6 +148,7 @@ func _ready() -> void:
 	title_screen.load_game_pressed.connect(func(): title_load_game_pressed.emit())
 	title_screen.quit_pressed.connect(func(): quit_pressed.emit())
 	title_screen.settings_pressed.connect(open_settings)
+	title_screen.create_domino_pressed.connect(func(): DominoCreator.of(get_tree()).open(_game))
 	title_screen.library_pressed.connect(open_library)
 	library_window.closed.connect(_sync_modal)
 	upgrade_window.closed.connect(_sync_modal)
