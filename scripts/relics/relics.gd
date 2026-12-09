@@ -46,7 +46,7 @@ const TABLE := [
 		"text": "Start every battle with 3 :fury:."},
 	{"n": "War Drum", "r": "c", "on": "battle", "do": "power", "v": 1,
 		"text": "Start every battle with 1 :power:."},
-	{"n": "Venom Fang", "r": "u", "on": "battle", "do": "impair", "v": 3,
+	{"n": "Venom Fang", "r": "u", "on": "battle", "do": "impE", "v": 3,
 		"text": "Apply 3 :impair: to the enemy at the start of every battle."},
 	{"n": "Gambler's Purse", "r": "u", "on": "passive", "do": "rewards", "v": 1,
 		"text": "Battle rewards offer 1 extra domino."},

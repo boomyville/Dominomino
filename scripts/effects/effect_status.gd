@@ -5,9 +5,11 @@ extends "res://scripts/effects/effect.gd"
 ##   enemy    true when it lands on the enemy (the camera pans there)
 ##   text     the line on the card, %d is the number
 ##   icon     optional: the icon id when it is not the kind (Berserk wears the Fury icon)
-## It always takes part in the damage preview (the change is made to the copies), so a domino that gives itself
-## Impair before its hit shows the lower damage. A status that does not change damage (Berserk) just changes nothing there.
-## To add another of this shape: a row here, the kind in effect_factory.gd and the status in combatant.gd.
+## This table is the one place that gives a status: domino effects (apply, preview) and artifacts (Relic._do, through give())
+## both use it. It also takes part in the damage preview (the change is made to the copies), so a domino that gives itself
+## Impair before its hit shows the lower damage. A status that does not change damage (Berserk) changes nothing there.
+## To add another status: its class in status/ registered in combatant.gd, and a row here. Nothing else: the factory and
+## the artifacts ("do": <kind>) find the kind in this table. A kind may not share its name with another effect or artifact action.
 
 const KINDS := {
 	"fury": {"status": "fury", "sign": 1, "text": "Gain %d Fury"},
@@ -16,7 +18,26 @@ const KINDS := {
 	"impS": {"status": "fury", "sign": -1, "text": "Apply %d Impair to yourself"},
 	"impE": {"status": "fury", "sign": -1, "enemy": true, "text": "Apply %d Impair to the enemy"},
 	"berserk": {"status": "berserk", "sign": 1, "icon": "fury", "text": "Apply %d Berserk to yourself (only attack dominoes can be played)"},
+	"stalwart": {"status": "stalwart", "sign": 1, "text": "Gain %d Stalwart"},
+	"regenerative": {"status": "regenerative", "sign": 1, "text": "Gain %d Regenerative"},
 }
+
+
+## Is this kind a status of the table above?
+static func knows(kind: String) -> bool:
+	return KINDS.has(kind)
+
+
+## Give n of the kind: to you or to the enemy, as its row says (Impair takes Fury away).
+static func give(game, kind: String, n: int) -> void:
+	var row: Dictionary = KINDS[kind]
+	PowerCmd.apply(game, game.foe if row.get("enemy", false) else game.pl, row.status, row.sign * n)
+
+
+## The same on the copies of the fighters (silent), for the damage preview.
+static func give_to_copies(sim: Dictionary, kind: String, n: int) -> void:
+	var row: Dictionary = KINDS[kind]
+	PowerCmd.apply(null, sim.foe if row.get("enemy", false) else sim.pl, row.status, row.sign * n, true)
 
 
 func text(_game, s: int) -> String:
@@ -32,10 +53,8 @@ func targets_enemy() -> bool:
 
 
 func apply(game, _domino, s: int) -> void:
-	var row: Dictionary = KINDS[kind]
-	PowerCmd.apply(game, game.foe if targets_enemy() else game.pl, row.status, row.sign * value(s))
+	give(game, kind, value(s))
 
 
 func preview(_game, _domino, s: int, sim: Dictionary) -> void:
-	var row: Dictionary = KINDS[kind]
-	PowerCmd.apply(null, sim.foe if targets_enemy() else sim.pl, row.status, row.sign * value(s), true)
+	give_to_copies(sim, kind, value(s))

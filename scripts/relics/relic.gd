@@ -26,8 +26,9 @@ extends "res://scripts/model.gd"
 ## Any condition id of conditions/condition_factory.gd also works here (noShield and lowHp are those); the others are checked below.
 ##
 ## Actions ("do" in the row, "v" is the amount):
-##   energy  shield  max_shield  draw  fury  power  boost  impair (on the enemy)  heal  damage (to the enemy)
+##   energy  shield  max_shield  draw  heal  damage (to the enemy)
 ##   restack (shuffle v random discarded dominoes back into the stack)  max_hp  life
+##   any status kind of effects/effect_status.gd: fury  power  boost  impS  impE (Impair on the enemy)  berserk
 ##   stalwart (v turns of doubled shields)  regenerative (v turns of doubled healing)
 ##   revive (gain v lives and heal half your max HP; for the "death" hook)
 ##   death     on_death          you are about to lose (HP 0 or no lives): a chance to be saved
@@ -54,9 +55,9 @@ extends "res://scripts/model.gd"
 
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
-const PowerCmd = preload("res://scripts/cmd/power_cmd.gd")
 const DominoData = preload("res://scripts/domino_data.gd")
 const ConditionFactory = preload("res://scripts/conditions/condition_factory.gd")
+const StatusEffect = preload("res://scripts/effects/effect_status.gd")
 
 var title := ""
 var rarity := "c"
@@ -308,6 +309,9 @@ func _holds(game, ctx: Dictionary) -> bool:
 
 func _do(game) -> void:
 	var n := _amount()
+	if StatusEffect.knows(act):      # fury, power, boost, impE, stalwart ...: the same table the domino effects use
+		StatusEffect.give(game, act, n)
+		return
 	match act:
 		"energy":
 			game.gain_energy(n)
@@ -321,14 +325,6 @@ func _do(game) -> void:
 			else:
 				# turn and battle hooks only count the extra cards: game.gd draws them with the others
 				game.bat.extra_draw += n
-		"fury":
-			PowerCmd.apply(game, game.pl, "fury", n)
-		"power":
-			PowerCmd.apply(game, game.pl, "power", n)
-		"boost":
-			PowerCmd.apply(game, game.pl, "boost", n)
-		"impair":
-			PowerCmd.apply(game, game.foe, "fury", -n)
 		"heal":
 			CreatureCmd.heal(game, game.pl, n)
 		"damage":
@@ -339,10 +335,6 @@ func _do(game) -> void:
 			CreatureCmd.gain_max_hp(game, game.pl, n)
 		"life":
 			game.gain_life(n)
-		"stalwart":
-			PowerCmd.apply(game, game.pl, "stalwart", n)
-		"regenerative":
-			PowerCmd.apply(game, game.pl, "regenerative", n)
 		"revive":
 			game.gain_life(n)
 			CreatureCmd.heal(game, game.pl, ceili(game.pl.max_hp / 2.0))

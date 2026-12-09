@@ -1,7 +1,7 @@
 extends RefCounted
 ## Turns a row of the catalogue ({k, m, a, b, t}) into an Effect object of the right class.
 
-const StatusEffect = preload("res://scripts/effects/effect_status.gd")      # fury, power, boost, impS, impE, berserk
+const StatusEffect = preload("res://scripts/effects/effect_status.gd")      # every status kind: the table is in that file
 
 const KINDS := {
 	"dmg": preload("res://scripts/effects/effect_damage.gd"),
@@ -12,14 +12,9 @@ const KINDS := {
 	"discR": preload("res://scripts/effects/effect_discard_random.gd"),
 	"discP": preload("res://scripts/effects/effect_discard_pick.gd"),
 	"tutor": preload("res://scripts/effects/effect_tutor.gd"),
-	"power": StatusEffect,
-	"boost": StatusEffect,
 	"heal": preload("res://scripts/effects/effect_heal.gd"),
 	"rerollA": preload("res://scripts/effects/effect_reroll_all.gd"),
 	"rerollP": preload("res://scripts/effects/effect_reroll_pick.gd"),
-	"fury": StatusEffect,
-	"impS": StatusEffect,
-	"impE": StatusEffect,
 	"selfdmg": preload("res://scripts/effects/effect_self_damage.gd"),
 	"gen": preload("res://scripts/effects/effect_generate.gd"),
 	"life": preload("res://scripts/effects/effect_life.gd"),
@@ -39,11 +34,10 @@ const KINDS := {
 	"typedmg": preload("res://scripts/effects/effect_typed_damage.gd"),
 	"playeddmg": preload("res://scripts/effects/effect_played_damage.gd"),
 	"scrap": preload("res://scripts/effects/effect_scrap.gd"),
-	"berserk": StatusEffect,
 }
 
 
 static func make(row: Dictionary):
-	var e = KINDS[row.k].new()
+	var e = (StatusEffect if StatusEffect.knows(row.k) else KINDS[row.k]).new()
 	e.setup(row)
 	return e
