@@ -31,7 +31,7 @@ var log_b: Button
 var reset_b: Button
 var menu_b: Button
 var end_b: Button              # debug
-var create_b: Button           # dev tool: only when the game runs from the Godot editor
+var create_b: Button           # dev tool: it can always make an entry to copy, saving into dominoes.gd only works from the editor
 
 
 func _ready() -> void:
@@ -114,13 +114,12 @@ func _build_run_row() -> void:
 	var box := list.get_parent()
 	box.add_child(run_row)
 	box.move_child(run_row, close_b.get_index())
-	if OS.has_feature("editor"):
-		create_b = Button.new()
-		create_b.text = "Create a domino (dev)"
-		create_b.custom_minimum_size = Vector2(64, 32)
-		create_b.pressed.connect(func(): create_domino_pressed.emit())
-		box.add_child(create_b)
-		box.move_child(create_b, close_b.get_index())
+	create_b = Button.new()
+	create_b.text = "Create a domino (dev)"
+	create_b.custom_minimum_size = Vector2(64, 32)
+	create_b.pressed.connect(func(): create_domino_pressed.emit())
+	box.add_child(create_b)
+	box.move_child(create_b, close_b.get_index())
 
 
 func _run_button(label: String, sig: Signal) -> Button:
