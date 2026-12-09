@@ -1,6 +1,8 @@
 extends RefCounted
-## THE DOMINO CATALOGUE. To add or rebalance a domino, edit CATALOGUE below (or use "Create a domino" in the
-## settings menu when you run the game from the editor, it writes the entry for you).
+## THE DOMINO CATALOGUE. To add or rebalance a domino, edit CATALOGUE below, or use the in-game editor: "Create a domino (dev)"
+## on the title screen and in Settings, or "Edit this domino (dev)" in the Library. It has drop-downs, a card preview, a Help
+## button with a long guide to dominoes with several effects, and (when the game runs from the Godot editor) it writes the entry
+## into this file for you.
 ##
 ## ---------------------------------------------------------------------------------------------------------
 ## A DOMINO (copy this, delete what you do not need; only name, rarity and pips are required)

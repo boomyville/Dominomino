@@ -85,6 +85,19 @@ func _tests() -> void:
 	expect(again.p == [1, [1, 3, "u"]] and again.fx[0].k == "dmg", "a written row reads back the same way")
 
 
+	# ---------- replacing an entry ----------
+	var src2 := "\t{\n\t\t\"name\": \"A\",\n\t\t\"levels\": {\n\t\t\t\"2\": {\n\t\t\t},\n\t\t},\n\t},\n\t{\n\t\t\"name\": \"B\",\n\t},\n"
+	var out2 := DominoSchema.replace_in(src2, "A", {"name": "A", "rarity": "rare", "pips": [1, 1]})
+	expect(out2.contains("\"rarity\": \"rare\"") and not out2.contains("levels") and out2.contains("\"name\": \"B\"") and out2.ends_with("\t},\n"), "replace_in() swaps one entry and leaves the next alone")
+	expect(DominoSchema.replace_in(src2, "Nope", {"name": "Nope"}) == "", "no entry of that name, nothing replaced")
+	# every entry of the real file is laid out exactly the way the window writes it, so an edit changes only that entry
+	var real := FileAccess.get_file_as_string("res://scripts/dominoes.gd")
+	var odd := []
+	for r in Dominoes.CATALOGUE:
+		if DominoSchema.replace_in(real, r.name, r) != real:
+			odd.append(r.name)
+	expect(odd.is_empty(), "replacing any domino with its own row changes nothing in dominoes.gd %s" % [odd])
+
 ## The "Create a domino" window.
 func _creator_tests() -> void:
 	var Game = load("res://scripts/game.gd")
@@ -97,7 +110,7 @@ func _creator_tests() -> void:
 	expect(w.is_open(), "open() shows it")
 	var row: Dictionary = w.read_row()
 	expect(row.rarity == "common" and row.pips == [2, 1] and row.condition == "always" and row.effects.size() == 1
-			and row.effects[0] == {"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}, "the form starts as a plain attack: %s" % row)
+			and row.effects[0] == {"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0}, "the form starts as a plain attack: %s" % row)
 	expect(not DominoSchema.validate(row).is_empty(), "...but it has no name yet")
 	w.name_e.text = "Creator Test Jab"
 	w.rarity_o.select(1)     # the second rarity in the list (uncommon)
@@ -122,6 +135,48 @@ func _creator_tests() -> void:
 	var before: int = w._effect_rows.size()
 	w._add_effect()
 	expect(w._effect_rows.size() == before + 1 and w.read_row().effects.size() == before + 1, "Add effect adds a row")
+	# ---------- editing ----------
+	w.open(g, "Slash")
+	expect(w._editing == "Slash" and not w.name_e.editable and w.title_l.text == "Edit a domino: Slash", "open(game, name) starts an edit with the name locked")
+	var orig: Dictionary = w.catalogue_row("Slash")
+	expect(w.read_row() == orig, "an unchanged Slash reads back as the row in dominoes.gd, animation included")
+	w.long_e.text = "Deal {0} damage. (edited)"
+	expect(w.read_row().long_text.ends_with("(edited)") and w.read_row().animation == orig.animation, "a change shows in the row and the hand-written animation stays")
+	w.start("Berserk")
+	expect(w.read_row().has("levels") and w.read_row() == w.catalogue_row("Berserk"), "levels stay as they are")
+	w.start("Nonexistent")
+	expect(w._editing == "" and w.name_e.editable, "an unknown name falls back to a new domino")
+	var bad := []
+	for r in Dominoes.CATALOGUE:
+		w.start(r.name)
+		if w.read_row() != r:
+			bad.append(r.name)
+	expect(bad.is_empty(), "every domino loads into the form and reads back unchanged %s" % [bad])
+	w.start("")
+	expect(w._editing == "" and w.name_e.text == "" and w._effect_rows.size() == 1 and w.title_l.text == "Create a domino", "the form can be cleared for a new domino")
+
+	# ---------- help ----------
+	expect(not w.help_holder.visible, "the help is closed")
+	w._open_help()
+	expect(w.help_holder.visible and w.help_text.get_parsed_text().contains("How to make a domino"), "Help opens the text")
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	w._input(esc)
+	expect(not w.help_holder.visible and w.is_open(), "Escape closes the help first, not the window")
+
+	# ---------- the library's Edit button ----------
+	var lib = load("res://scripts/library_window.gd").new()
+	root.add_child(lib)
+	await process_frame
+	lib.open(g)
+	expect(lib.edit_b.visible and lib._selected != "", "a highlighted domino shows the Edit button")
+	var picked: String = lib._selected
+	lib._edit_pressed()
+	expect(w.is_open() and w._editing == picked, "Edit opens the editor on that domino")
+	lib.show_tab("artifact")
+	expect(not lib.edit_b.visible, "an artifact has no Edit button")
+	lib.queue_free()
 	w.close()
 	expect(not w.is_open(), "close() hides it")
 	w.queue_free()

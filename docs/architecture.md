@@ -390,3 +390,9 @@ Making a domino without typing the table: Settings has **Create a domino (dev)**
 (`scripts/domino_creator.gd`). Drop-downs and fields build the readable row, the card on the right is the preview and anything
 wrong is listed in red. **Save** inserts the entry into `dominoes.gd` above the marker line (after Garbage); **Copy entry** puts the
 same text on the clipboard. The game needs a restart to play with the new domino.
+
+The same window edits a domino that exists: pick one in its "Edit existing" drop-down, or select a domino in the Library and press
+**Edit this domino (dev)**. The name is locked (weapons and other dominoes refer to it by name), **Save** replaces that entry in
+`dominoes.gd` (`DominoSchema.replace_in`), and what the form has no field for (`levels`, a hand-written animation) is kept as it was.
+**Help** opens a long guide (`scripts/domino_help.gd`): scaling, several effects, extras, conditions, texts, levels, animation and a
+worked example. Keep its examples in step with the catalogue when effect types change.

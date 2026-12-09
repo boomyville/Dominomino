@@ -259,6 +259,20 @@ static func row_text(r: Dictionary) -> String:
 			for e in r[key]:
 				lines.append("\t\t\t" + literal(e) + ",")
 			lines.append("\t\t],")
+		elif key == "levels":
+			lines.append("\t\t\"levels\": {")
+			for lv in r[key]:
+				lines.append("\t\t\t%s: {" % literal(lv))
+				for pk in r[key][lv]:
+					if pk == "effects":
+						lines.append("\t\t\t\t\"effects\": [")
+						for e in r[key][lv][pk]:
+							lines.append("\t\t\t\t\t" + literal(e) + ",")
+						lines.append("\t\t\t\t],")
+					else:
+						lines.append("\t\t\t\t%s: %s," % [literal(pk), literal(r[key][lv][pk])])
+				lines.append("\t\t\t},")
+			lines.append("\t\t},")
 		else:
 			lines.append("\t\t%s: %s," % [literal(key), literal(r[key])])
 	lines.append("\t},")
@@ -274,20 +288,38 @@ static func insert_into(source: String, r: Dictionary) -> String:
 	return source.substr(0, line_start) + row_text(r) + "\n" + source.substr(line_start)
 
 
-## Add the row to dominoes.gd. Returns "" when it worked, otherwise what went wrong. Only works from the editor
-## (a running game cannot write into res://).
-static func save_to_file(r: Dictionary) -> String:
+## The text of dominoes.gd with the entry called row_name replaced by this row. "" if there is no such entry.
+static func replace_in(source: String, row_name: String, r: Dictionary) -> String:
+	var head := "\t{\n\t\t\"name\": %s,\n" % literal(row_name)
+	var at := source.find(head)
+	if at < 0:
+		return ""
+	var end := source.find("\n\t},", at)       # the closing line of that entry (the lines of "levels" are indented deeper)
+	if end < 0:
+		return ""
+	return source.substr(0, at) + row_text(r) + source.substr(end + 4)
+
+
+## Add the row to dominoes.gd, or (replace_name is the name of an entry) replace that entry. Returns "" when it worked,
+## otherwise what went wrong. Only works from the editor (a running game cannot write into res://).
+static func save_to_file(r: Dictionary, replace_name: String = "") -> String:
 	if not OS.has_feature("editor"):
-		return "Saving into dominoes.gd only works when the game runs from the Godot editor. Use Copy and paste the entry above the marker line."
+		return "Saving into dominoes.gd only works when the game runs from the Godot editor. Use Copy and paste the entry into dominoes.gd."
 	var errs := validate(r)
 	if not errs.is_empty():
 		return "; ".join(PackedStringArray(errs))
 	var source := FileAccess.get_file_as_string(CATALOGUE_FILE)
 	if source == "":
 		return "Could not read " + CATALOGUE_FILE
-	var out := insert_into(source, r)
-	if out == "":
-		return "The line \"%s\" is missing from dominoes.gd, so there is nowhere to insert." % END_MARKER
+	var out := ""
+	if replace_name != "":
+		out = replace_in(source, replace_name, r)
+		if out == "":
+			return "The entry \"%s\" is not laid out the way the window writes it, so it cannot be replaced. Use Copy and edit dominoes.gd by hand." % replace_name
+	else:
+		out = insert_into(source, r)
+		if out == "":
+			return "The line \"%s\" is missing from dominoes.gd, so there is nowhere to insert." % END_MARKER
 	var f := FileAccess.open(CATALOGUE_FILE, FileAccess.WRITE)
 	if f == null:
 		return "Could not write " + CATALOGUE_FILE

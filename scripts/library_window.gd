@@ -15,6 +15,7 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
 const Library = preload("res://scripts/library.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
+const DominoCreator = preload("res://scripts/domino_creator.gd")
 
 const DOMINO_SORTS := ["Name", "Type", "Energy cost", "Highest pip", "Lowest pip"]
 const OTHER_SORTS := ["Name", "Rarity"]
@@ -31,6 +32,8 @@ var search_e: LineEdit
 var count_l: Label
 var panel = null              # the info panel (domino_info.gd) of the highlighted entry
 var stats_l: Label
+var edit_b: Button            # dominoes: opens the domino editor on the highlighted one
+var _selected := ""           # the name of the highlighted domino
 var kind := "domino"
 var descending := false
 var _game = null
@@ -134,6 +137,12 @@ func _ready() -> void:
 	stats_l = Label.new()
 	stats_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(stats_l)
+	edit_b = Button.new()
+	edit_b.text = "Edit this domino (dev)"
+	edit_b.custom_minimum_size = Vector2(0, 32)
+	edit_b.visible = false
+	edit_b.pressed.connect(_edit_pressed)
+	side_box.add_child(edit_b)
 
 
 func _label(text: String) -> Label:
@@ -260,6 +269,14 @@ func _highlight(r: Dictionary) -> void:
 	panel.visible = true
 	panel.show_item(_game, r.item)
 	stats_l.text = stats_text(r.which, r.id)
+	_selected = r.name if r.which == "domino" else ""
+	edit_b.visible = _selected != ""
+
+
+## The Edit button: the domino editor opens on the highlighted domino (the library stays open under it).
+func _edit_pressed() -> void:
+	if _selected != "":
+		DominoCreator.of(get_tree()).open(_game, _selected)
 
 
 ## Filter, search and sort the rows (they are built once per tab; this shows and orders them).
@@ -291,6 +308,8 @@ func _apply() -> void:
 	if keep.is_empty():
 		panel.visible = false
 		stats_l.text = ""
+		_selected = ""
+		edit_b.visible = false
 	else:
 		_highlight(keep[0])
 

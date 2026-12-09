@@ -1,8 +1,11 @@
 extends CanvasLayer
-## "Create a domino": a window for making a domino without writing the table by hand. Drop-downs and fields on the left, the
+## "Create a domino" / "Edit a domino": a window for making or changing a domino without writing the table by hand. Drop-downs and fields on the left, the
 ## card as it will look on the right (with anything wrong in red). Save writes the entry into dominoes.gd, above the marker line
 ## after Garbage; that only works when the game runs from the Godot editor (a running game cannot write into res://).
 ## Copy puts the same text on the clipboard. A new domino is in the game the next time it starts.
+## Edit mode (open(game, "Slash"), or the Edit button in the library): the form starts as that domino, the name is locked and Save
+## replaces its entry in dominoes.gd. What the form has no field for ("levels", a hand-written animation) is kept as it was.
+## The Help button opens a long text on how to make a domino with several effects (domino_help.gd).
 ##
 ## It is a CanvasLayer in the root of the scene tree, like the domino modal (DominoCreator.of(tree)). The form reads and writes
 ## the readable row format of dominoes.gd, see domino_schema.gd.
@@ -10,18 +13,25 @@ extends CanvasLayer
 const DominoSchema = preload("res://scripts/domino_schema.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Actions = preload("res://scripts/anim/actions.gd")
+const DominoHelp = preload("res://scripts/domino_help.gd")
 const MAIN_THEME: Theme = preload("res://themes/main_theme.tres")
 
 const NO_NUMBER := "(no number)"
 const DEFAULT_PIPS := "(both pips added)"
 const AUTOMATIC := "Automatic (from the effects)"
+const KEEP := "Keep what dominoes.gd has"
 const ANIMATIONS := {
 	AUTOMATIC: null,
 	"Melee attack": "melee",
 	"Melee attack with a sprite effect": "melee_fx",
 	"Cast (skill)": "cast",
 	"Summon": "summon",
+	KEEP: "keep",
 }
+## What the "Add effect" button adds.
+const NEW_EFFECT := {"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0}
+## The keys of an effect the form has a field for. Any other key goes into that effect's extras box.
+const EFFECT_FIELDS := ["type", "scaling", "per_pip", "pips_per_point", "plus", "amount", "hits", "pips_used"]
 const PIP_MODES := ["Fixed", "Unstable (rolled each battle)", "Volatile (rolled each turn)"]
 
 var holder: Control
@@ -33,6 +43,12 @@ var problems_l: RichTextLabel
 var result_l: Label
 var save_b: Button
 var copy_b: Button
+var title_l: Label
+var load_o: OptionButton        # "(new domino)" and every domino, to switch what is being edited
+var help_holder: Control
+var help_text: RichTextLabel
+var _editing := ""              # the name of the domino being edited, "" when making a new one
+var _orig := {}                 # its readable row as dominoes.gd has it (for what the form cannot show)
 
 var name_e: LineEdit
 var rarity_o: OptionButton
@@ -41,6 +57,7 @@ var tier_o: OptionButton
 var pip_mode := []              # OptionButton for each pip
 var pip_lo := []                # SpinBox
 var pip_hi := []                # SpinBox (only for a range)
+var pip_to := []                # the "to" label between them
 var condition_o: OptionButton
 var ephemeral_c: CheckBox
 var top_c: CheckBox
@@ -79,11 +96,11 @@ func _init() -> void:
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
 	margin.add_child(outer)
-	var title := Label.new()
-	title.text = "Create a domino"
-	title.theme_type_variation = &"HeadingText"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	outer.add_child(title)
+	title_l = Label.new()
+	title_l.text = "Create a domino"
+	title_l.theme_type_variation = &"HeadingText"
+	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	outer.add_child(title_l)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 16)
 	outer.add_child(cols)
@@ -109,12 +126,14 @@ func _init() -> void:
 	bar.add_child(save_b)
 	copy_b = _button("Copy entry", _on_copy)
 	bar.add_child(copy_b)
+	bar.add_child(_button("Help", _open_help))
 	bar.add_child(_button("Close", close))
 	result_l = Label.new()
 	result_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_l.custom_minimum_size = Vector2(900, 0)
 	result_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	outer.add_child(result_l)
+	_build_help()
 
 
 ## The shared window (made on first use).
@@ -127,14 +146,52 @@ static func of(tree: SceneTree):
 
 
 ## game: for the preview card (the card reads the game for its numbers). null makes a throwaway one.
-func open(game = null) -> void:
+## edit_name: the name of a domino to change ("" makes a new one).
+func open(game = null, edit_name: String = "") -> void:
 	_game = game if game != null else load("res://scripts/game.gd").new()
-	result_l.text = ""
-	save_b.disabled = not OS.has_feature("editor")
-	save_b.tooltip_text = "" if not save_b.disabled else "Only works when the game runs from the Godot editor"
+	help_holder.visible = false
+	_fill_load_list()
 	holder.visible = true
-	_refresh()
+	start(edit_name)
 	name_e.grab_focus()
+
+
+## Start a new domino ("") or the editing of one (its name).
+func start(edit_name: String = "") -> void:
+	result_l.text = ""
+	save_b.tooltip_text = "" if OS.has_feature("editor") else "Only works when the game runs from the Godot editor"
+	var row := catalogue_row(edit_name) if edit_name != "" else {}
+	if edit_name != "" and row.is_empty():
+		result_l.text = "There is no domino called \"%s\"." % edit_name
+		edit_name = ""
+	_editing = edit_name
+	_orig = row
+	title_l.text = "Edit a domino: " + edit_name if edit_name != "" else "Create a domino"
+	var at := 0
+	for i in load_o.item_count:
+		if edit_name != "" and load_o.get_item_text(i) == edit_name:
+			at = i
+	load_o.select(at)
+	_reset_form()
+	if edit_name != "":
+		_load_row(row)
+	name_e.editable = edit_name == ""
+	_refresh()
+
+
+## The readable row of a domino in dominoes.gd (a copy), {} if there is none of that name.
+func catalogue_row(name_: String) -> Dictionary:
+	for r in Dominoes.CATALOGUE:
+		if r.get("name", "") == name_:
+			return r.duplicate(true)
+	return {}
+
+
+func _fill_load_list() -> void:
+	load_o.clear()
+	load_o.add_item("(new domino)")
+	for r in Dominoes.CATALOGUE:
+		load_o.add_item(str(r.get("name", "?")))
 
 
 func is_open() -> bool:
@@ -147,13 +204,19 @@ func close() -> void:
 
 func _input(event: InputEvent) -> void:
 	if holder.visible and event.is_action_pressed("ui_cancel"):
-		close()
+		if help_holder.visible:
+			help_holder.visible = false
+		else:
+			close()
 		get_viewport().set_input_as_handled()
 
 
 # ---------- the form ----------
 
 func _build_form() -> void:
+	load_o = OptionButton.new()
+	load_o.item_selected.connect(func(i: int): start("" if i == 0 else load_o.get_item_text(i)))
+	form.add_child(_labelled("Edit existing", load_o))
 	name_e = LineEdit.new()
 	name_e.placeholder_text = "Name, e.g. Flame Jab"
 	name_e.text_changed.connect(_on_any)
@@ -182,9 +245,8 @@ func _build_form() -> void:
 		var to := Label.new()
 		to.text = "to"
 		to.visible = false
-		mode.item_selected.connect(func(idx: int):
-			hi.visible = idx > 0
-			to.visible = idx > 0
+		mode.item_selected.connect(func(_idx: int):
+			_pip_vis(i)
 			_on_any())
 		row.add_child(mode)
 		row.add_child(lo)
@@ -193,6 +255,7 @@ func _build_form() -> void:
 		pip_mode.append(mode)
 		pip_lo.append(lo)
 		pip_hi.append(hi)
+		pip_to.append(to)
 		form.add_child(_labelled("Left pip" if i == 0 else "Right pip", row))
 
 	condition_o = _option(DominoSchema.CONDITION.keys(), "always")
@@ -218,12 +281,14 @@ func _build_form() -> void:
 	el.theme_type_variation = &"HeadingText"
 	el.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	eh.add_child(el)
-	eh.add_child(_button("Add effect", func(): _add_effect()))
+	eh.add_child(_button("Add effect", func():
+		_add_effect()
+		_on_any()))
 	form.add_child(eh)
 	effects_box = VBoxContainer.new()
 	effects_box.add_theme_constant_override("separation", 6)
 	form.add_child(effects_box)
-	_add_effect({"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2})
+	_add_effect()
 
 	anim_o = _option(ANIMATIONS.keys(), AUTOMATIC)
 	anim_o.item_selected.connect(func(_i):
@@ -240,7 +305,9 @@ func _build_form() -> void:
 
 
 ## One effect: type, scaling and its numbers. preset fills it in (a readable effect row).
-func _add_effect(preset: Dictionary = {}) -> void:
+func _add_effect(preset = null) -> void:
+	if preset == null:
+		preset = NEW_EFFECT
 	var panel := PanelContainer.new()
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
@@ -248,7 +315,7 @@ func _add_effect(preset: Dictionary = {}) -> void:
 	var r1 := HBoxContainer.new()
 	r1.add_theme_constant_override("separation", 6)
 	var type_o := _option(DominoSchema.EFFECT.keys(), str(preset.get("type", "damage")))
-	var scaling_o := _option([NO_NUMBER] + DominoSchema.SCALING.keys(), str(preset.get("scaling", "linear")))
+	var scaling_o := _option([NO_NUMBER] + DominoSchema.SCALING.keys(), str(preset.get("scaling", NO_NUMBER)))
 	r1.add_child(type_o)
 	r1.add_child(scaling_o)
 	var rm := _button("Remove", Callable())
@@ -257,7 +324,7 @@ func _add_effect(preset: Dictionary = {}) -> void:
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 6)
 	var a_l := Label.new()
-	var a_s := _spin(0, 20, 0.5, float(preset.get("per_pip", preset.get("pips_per_point", 1))))
+	var a_s := _spin(0, 20, 0.01, float(preset.get("per_pip", preset.get("pips_per_point", 1))))
 	var b_l := Label.new()
 	var b_s := _spin(-20, 50, 1, float(preset.get("plus", preset.get("amount", 0))))
 	var hits_l := Label.new()
@@ -273,6 +340,11 @@ func _add_effect(preset: Dictionary = {}) -> void:
 	var used_o := _option([DEFAULT_PIPS] + DominoSchema.PIPS_USED.keys(), str(preset.get("pips_used", DEFAULT_PIPS)))
 	var extra := LineEdit.new()
 	extra.placeholder_text = "extras: key=value, key=value (domino=Phantom Shiv, where=board...)"
+	var rest := []
+	for k in preset:
+		if not EFFECT_FIELDS.has(k):
+			rest.append("%s=%s" % [k, str(preset[k])])
+	extra.text = ", ".join(PackedStringArray(rest))
 	extra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	extra.text_changed.connect(_on_any)
 	r3.add_child(ul)
@@ -307,6 +379,123 @@ func _effect_labels(row: Dictionary) -> void:
 		c.visible = a_used
 	for c in [row.b_l, row.b]:
 		c.visible = b_used
+
+
+func _pip_vis(i: int) -> void:
+	var range_: bool = pip_mode[i].selected > 0
+	pip_hi[i].visible = range_
+	pip_to[i].visible = range_
+
+
+## The form as it is for a brand new domino.
+func _reset_form() -> void:
+	name_e.text = ""
+	_select(rarity_o, "common")
+	_select(tier_o, "common")
+	for i in 2:
+		pip_mode[i].select(0)
+		pip_lo[i].set_value_no_signal(2 if i == 0 else 1)
+		pip_hi[i].set_value_no_signal(4)
+		_pip_vis(i)
+	_select(condition_o, "always")
+	ephemeral_c.set_pressed_no_signal(false)
+	top_c.set_pressed_no_signal(false)
+	short_e.text = ""
+	long_e.text = ""
+	for row in _effect_rows:
+		effects_box.remove_child(row.box)
+		row.box.queue_free()
+	_effect_rows.clear()
+	_add_effect()
+	_select(anim_o, AUTOMATIC)
+	anim_o.set_item_disabled(anim_o.item_count - 1, true)       # "keep" only makes sense for a domino that has an animation
+	fx_e.text = ""
+	fx_e.visible = false
+
+
+## Fill the form from a readable row (a domino of dominoes.gd).
+func _load_row(r: Dictionary) -> void:
+	name_e.text = str(r.get("name", ""))
+	_select(rarity_o, str(r.get("rarity", "common")))
+	_select(tier_o, str(r.get("weapon_tier", "common")))
+	var pips: Array = r.get("pips", [0, 0])
+	for i in 2:
+		var x = pips[i]
+		if x is Dictionary:
+			var key := "unstable" if x.has("unstable") else "volatile"
+			pip_mode[i].select(1 if key == "unstable" else 2)
+			pip_lo[i].set_value_no_signal(x[key][0])
+			pip_hi[i].set_value_no_signal(x[key][1])
+		else:
+			pip_mode[i].select(0)
+			pip_lo[i].set_value_no_signal(x)
+		_pip_vis(i)
+	_select(condition_o, str(r.get("condition", "always")))
+	ephemeral_c.set_pressed_no_signal(r.get("ephemeral", false))
+	top_c.set_pressed_no_signal(r.get("starts_on_top", false))
+	short_e.text = str(r.get("short_text", ""))
+	long_e.text = str(r.get("long_text", ""))
+	for row in _effect_rows:
+		effects_box.remove_child(row.box)
+		row.box.queue_free()
+	_effect_rows.clear()
+	for e in r.get("effects", []):
+		_add_effect(e)
+	if r.has("animation"):
+		_select(anim_o, KEEP)
+		anim_o.set_item_disabled(anim_o.item_count - 1, false)
+
+
+func _select(o: OptionButton, text: String) -> void:
+	for i in o.item_count:
+		if o.get_item_text(i) == text:
+			o.select(i)
+			return
+
+
+# ---------- the help window ----------
+
+func _build_help() -> void:
+	help_holder = Control.new()
+	help_holder.visible = false
+	help_holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	help_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(help_holder)
+	var shade2 := ColorRect.new()
+	shade2.color = Color(0.0, 0.0, 0.0, 0.6)
+	shade2.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade2.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed:
+			help_holder.visible = false)
+	help_holder.add_child(shade2)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	help_holder.add_child(center)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 14)
+	panel.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	margin.add_child(box)
+	help_text = RichTextLabel.new()
+	help_text.bbcode_enabled = true
+	help_text.fit_content = false
+	help_text.scroll_active = true
+	help_text.custom_minimum_size = Vector2(760, 420)
+	help_text.text = DominoHelp.TEXT
+	box.add_child(help_text)
+	var close_h := _button("Close help", func(): help_holder.visible = false)
+	close_h.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(close_h)
+
+
+func _open_help() -> void:
+	help_holder.visible = true
+	help_text.scroll_to_line(0)
 
 
 # ---------- reading the form ----------
@@ -345,6 +534,14 @@ func read_row() -> Dictionary:
 	if steps != null:
 		r["animation"] = steps[0]
 		r["animation_fast"] = steps[1]
+	if _editing != "":
+		# what the form has no field for stays as dominoes.gd has it
+		if _anim_key() == "keep":
+			for key in ["animation", "animation_fast"]:
+				if _orig.has(key):
+					r[key] = _orig[key]
+		if _orig.has("levels"):
+			r["levels"] = _orig["levels"]
 	return r
 
 
@@ -387,7 +584,8 @@ func _parse_value(s: String):
 
 ## A whole number stays a whole number (the spin boxes give floats).
 func _num(v: float):
-	return int(v) if is_equal_approx(v, roundf(v)) else v
+	var r := roundf(v * 100.0) / 100.0          # (the spin boxes work in hundredths)
+	return int(r) if is_equal_approx(r, roundf(r)) else r
 
 
 func _anim_key():
@@ -440,7 +638,7 @@ func _refresh() -> Array:
 		return []
 	var row := read_row()
 	var errs := DominoSchema.validate(row)
-	if Dominoes.index_of(str(row.name)) >= 0:
+	if _editing == "" and Dominoes.index_of(str(row.name)) >= 0:
 		errs.append("a domino called \"%s\" already exists" % row.name)
 	for c in card_holder.get_children():
 		card_holder.remove_child(c)
@@ -463,7 +661,10 @@ func _refresh() -> Array:
 func _on_copy() -> void:
 	var row := read_row()
 	DisplayServer.clipboard_set(DominoSchema.row_text(row))
-	result_l.text = "Copied. Paste it into CATALOGUE in dominoes.gd, above the line \"NEW DOMINOES GO ABOVE THIS LINE\"."
+	if _editing != "":
+		result_l.text = "Copied. In dominoes.gd, replace the whole entry named \"%s\" with it." % _editing
+	else:
+		result_l.text = "Copied. Paste it into CATALOGUE in dominoes.gd, above the line \"NEW DOMINOES GO ABOVE THIS LINE\"."
 
 
 func _on_save() -> void:
@@ -471,11 +672,17 @@ func _on_save() -> void:
 	if not errs.is_empty():
 		return
 	var row := read_row()
-	var problem := DominoSchema.save_to_file(row)
+	var problem := DominoSchema.save_to_file(row, _editing)
 	if problem != "":
 		result_l.text = problem
 		return
 	result_l.text = "Saved \"%s\" into scripts/dominoes.gd. Restart the game to play with it." % row.name
+	if _editing == "":
+		# it is in the file now: the next Save replaces that entry instead of adding it a second time
+		_editing = str(row.name)
+		_orig = row
+		title_l.text = "Edit a domino: " + _editing
+		name_e.editable = false
 
 
 # ---------- small builders ----------
