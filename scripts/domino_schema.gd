@@ -1,0 +1,296 @@
+extends RefCounted
+## Turns the READABLE domino rows in dominoes.gd (CATALOGUE) into the short-key rows the engine uses (Dominoes.TY).
+## Nothing else reads the readable format: the game, upgrades.gd and the tests all keep using the short keys,
+## so this file is the only place that knows both. validate() is also what the "Create a domino" window uses.
+##
+## Readable key        -> engine key        Values
+##   name              -> n                 text
+##   rarity            -> r                 RARITY below
+##   weapon_tier       -> tier              RARITY (common/uncommon/rare), weapons only
+##   pips              -> p                 [left, right], each a number 0-6, {"unstable": [lo, hi]} or {"volatile": [lo, hi]}
+##   condition         -> c                 CONDITION below
+##   ephemeral         -> e                 true / false
+##   starts_on_top     -> top               true / false
+##   short_text        -> s                 text template, see desc_text.gd
+##   long_text         -> d                 text template, see desc_text.gd
+##   effects           -> fx                list of effects (EFFECT_KEYS below)
+##   animation         -> anim              list of steps, see scripts/anim/actions.gd
+##   animation_fast    -> quick             list of steps
+##   levels            -> levels            {"2": {...readable keys to replace...}}
+
+const RARITY := {
+	"common": "c", "uncommon": "u", "rare": "r", "weapon": "w", "junk": "g", "token": "x", "legendary": "l",
+}
+
+const CONDITION := {
+	"always": "", "first_play_this_turn": "first", "no_six_in_hand": "noSix", "hand_has_6_or_more": "hand6",
+	"hand_has_3_or_fewer": "handLe3", "hand_has_4_or_more": "hand4", "no_shield": "noShield",
+	"no_attack_in_hand": "noAtk", "no_hp_lost_this_battle": "noHpLost", "played_9_or_more_this_battle": "played9",
+	"hp_half_or_less": "lowHp", "enemy_has_shield": "enShield", "more_than_1_life": "lives2",
+	"first_turn_of_battle": "turn1", "not_first_turn": "turn2", "only_attacks_played_this_turn": "onlyAttacks",
+	"cannot_be_played": "never",
+}
+
+const EFFECT := {
+	"damage": "dmg", "multi_hit": "hit", "shield": "shield", "max_shield": "maxs", "draw": "draw",
+	"discard_random": "discR", "discard_choice": "discP", "find_in_stack": "tutor", "power": "power",
+	"boost_next_attack": "boost", "heal": "heal", "reroll_all": "rerollA", "reroll_choice": "rerollP",
+	"fury": "fury", "impair_self": "impS", "impair_enemy": "impE", "self_damage": "selfdmg",
+	"generate_dominoes": "gen", "gain_lives": "life", "pay_life": "paylife", "damage_per_pip": "pipdmg",
+	"damage_from_played_pips": "playedpips", "uptick_pips": "uptick", "lose_energy": "energy",
+	"end_turn": "endturn", "gain_energy": "gain", "upgrade_all": "upgradeall", "break_shield": "breakshield",
+	"damage_double_vs_no_shield": "dmgdbl", "add_to_hand": "addhand", "replay_from_hand": "replay",
+	"draw_attacks": "drawattack", "damage_per_type_in_hand": "typedmg", "damage_per_type_played": "playeddmg",
+	"scrap_type": "scrap", "berserk": "berserk",
+}
+
+## How an effect's number follows the pips (s = the pips added up, 0 to 12).
+const SCALING := {
+	"linear": "S",          # per_pip * s + plus
+	"rounded": "L",         # like linear, rounded, at least 1
+	"divided_up": "C",      # ceil(s / pips_per_point) + plus
+	"divided_down": "F",    # floor(s / pips_per_point) + plus
+	"fixed": "K",           # amount, whatever the pips
+}
+
+## Which number the effect starts from instead of the pips added up (see pip_metric.gd).
+const PIPS_USED := {"sum": "sum", "highest": "max", "lowest": "min", "difference": "diff", "product": "prod"}
+
+## Readable effect key -> engine effect key. "scaling", "per_pip", "pips_per_point", "plus" and "amount" are special (see effect_row).
+const EFFECT_KEYS := {
+	"hits": "t", "domino": "d", "domino_type": "ty", "pick": "pick", "count": "n", "times": "times",
+	"pip_number": "p", "where": "w",
+}
+
+## Readable row key -> engine row key, for keys that are copied across as they are.
+const ROW_KEYS := {
+	"name": "n", "ephemeral": "e", "starts_on_top": "top", "short_text": "s", "long_text": "d",
+	"animation": "anim", "animation_fast": "quick",
+}
+
+
+## All readable rows -> engine rows. A bad row is reported with push_error and still converted as well as it can be.
+static func convert_all(catalogue: Array) -> Array:
+	var out := []
+	for i in catalogue.size():
+		for problem in validate(catalogue[i]):
+			push_error("dominoes.gd, domino #%d (%s): %s" % [i, str(catalogue[i].get("name", "?")), problem])
+		out.append(to_row(catalogue[i]))
+	return out
+
+
+## One readable row -> the engine row. partial = true for a level patch (nothing is filled in).
+static func to_row(r: Dictionary, partial: bool = false) -> Dictionary:
+	var out := {}
+	for key in r:
+		var v = r[key]
+		if ROW_KEYS.has(key):
+			out[ROW_KEYS[key]] = v
+		elif key == "rarity":
+			out["r"] = RARITY.get(v, "c")
+		elif key == "weapon_tier":
+			out["tier"] = RARITY.get(v, "c")
+		elif key == "condition":
+			out["c"] = CONDITION.get(v, "")
+		elif key == "pips":
+			var p := []
+			for x in v:
+				p.append(_pip(x))
+			out["p"] = p
+		elif key == "effects":
+			var fx := []
+			for e in v:
+				fx.append(effect_row(e))
+			out["fx"] = fx
+		elif key == "levels":
+			var lv := {}
+			for k in v:
+				lv[k] = to_row(v[k], true)
+			out["levels"] = lv
+	if not partial:
+		if not out.has("c"):
+			out["c"] = ""
+		if not out.has("fx"):
+			out["fx"] = []
+	return out
+
+
+static func _pip(x):
+	if x is Dictionary:
+		if x.has("unstable"):
+			return [x["unstable"][0], x["unstable"][1], "u"]
+		return [x["volatile"][0], x["volatile"][1], "v"]
+	return x
+
+
+## One readable effect -> the engine effect ({"k": ..., "m": ..., "a": ..., "b": ...}).
+static func effect_row(e: Dictionary) -> Dictionary:
+	var out := {"k": EFFECT.get(e.get("type", ""), "dmg")}
+	for key in e:
+		var v = e[key]
+		if key == "scaling":
+			out["m"] = SCALING.get(v, "K")
+		elif key == "per_pip" or key == "pips_per_point":
+			out["a"] = v
+		elif key == "plus":
+			out["b"] = v
+		elif key == "amount":
+			out["b"] = v
+			out["a"] = 0
+		elif key == "pips_used":
+			out["src"] = PIPS_USED.get(v, "sum")
+		elif EFFECT_KEYS.has(key):
+			out[EFFECT_KEYS[key]] = v
+	return out
+
+
+## Problems in one readable row, as readable sentences (an empty list = fine).
+static func validate(r: Dictionary, partial: bool = false) -> Array:
+	var errs := []
+	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "starts_on_top", "short_text",
+			"long_text", "effects", "animation", "animation_fast", "levels"]
+	for key in r:
+		if not allowed.has(key):
+			errs.append("unknown key \"%s\"" % key)
+	if not partial:
+		if str(r.get("name", "")).strip_edges() == "":
+			errs.append("\"name\" is missing")
+		if not r.has("rarity"):
+			errs.append("\"rarity\" is missing")
+		if not r.has("pips"):
+			errs.append("\"pips\" is missing")
+	if r.has("rarity") and not RARITY.has(r["rarity"]):
+		errs.append("rarity \"%s\" is not one of %s" % [r["rarity"], ", ".join(RARITY.keys())])
+	if r.has("weapon_tier") and not RARITY.has(r["weapon_tier"]):
+		errs.append("weapon_tier \"%s\" is not a rarity" % r["weapon_tier"])
+	if r.has("condition") and not CONDITION.has(r["condition"]):
+		errs.append("condition \"%s\" is not one of %s" % [r["condition"], ", ".join(CONDITION.keys())])
+	if r.has("pips"):
+		if not (r["pips"] is Array) or r["pips"].size() != 2:
+			errs.append("\"pips\" needs exactly two entries: [left, right]")
+		else:
+			for x in r["pips"]:
+				errs.append_array(_check_pip(x))
+	if r.has("effects"):
+		if not (r["effects"] is Array):
+			errs.append("\"effects\" must be a list")
+		else:
+			for i in r["effects"].size():
+				for problem in validate_effect(r["effects"][i]):
+					errs.append("effect %d: %s" % [i + 1, problem])
+	if r.has("levels"):
+		for k in r["levels"]:
+			if not str(k).is_valid_int():
+				errs.append("level \"%s\" must be a number" % k)
+			else:
+				for problem in validate(r["levels"][k], true):
+					errs.append("level %s: %s" % [k, problem])
+	return errs
+
+
+static func _check_pip(x) -> Array:
+	if x is Dictionary:
+		var key := "unstable" if x.has("unstable") else "volatile"
+		if not x.has(key) or not (x[key] is Array) or x[key].size() != 2:
+			return ["a pip range must look like {\"unstable\": [lo, hi]} or {\"volatile\": [lo, hi]}"]
+		if x[key][0] < 0 or x[key][1] > 6 or x[key][0] > x[key][1]:
+			return ["a pip range needs 0 <= lo <= hi <= 6"]
+		return []
+	if not (x is int) and not (x is float):
+		return ["a pip must be a number from 0 to 6"]
+	if x < 0 or x > 6:
+		return ["a pip must be from 0 to 6"]
+	return []
+
+
+static func validate_effect(e) -> Array:
+	var errs := []
+	if not (e is Dictionary):
+		return ["an effect must be a {...} with at least a \"type\""]
+	if not EFFECT.has(e.get("type", "")):
+		errs.append("effect type \"%s\" is not one of the known types" % e.get("type", ""))
+	var allowed := ["type", "scaling", "per_pip", "pips_per_point", "plus", "amount", "pips_used"]
+	allowed.append_array(EFFECT_KEYS.keys())
+	for key in e:
+		if not allowed.has(key):
+			errs.append("unknown effect key \"%s\"" % key)
+	if e.has("scaling") and not SCALING.has(e["scaling"]):
+		errs.append("scaling \"%s\" is not one of %s" % [e["scaling"], ", ".join(SCALING.keys())])
+	if e.has("pips_used") and not PIPS_USED.has(e["pips_used"]):
+		errs.append("pips_used \"%s\" is not one of %s" % [e["pips_used"], ", ".join(PIPS_USED.keys())])
+	var sc: String = e.get("scaling", "")
+	if (sc == "divided_up" or sc == "divided_down") and float(e.get("pips_per_point", 0)) <= 0.0:
+		errs.append("%s needs \"pips_per_point\" above 0" % sc)
+	return errs
+
+
+# ---------- writing a readable row back into dominoes.gd ("Create a domino") ----------
+
+const CATALOGUE_FILE := "res://scripts/dominoes.gd"
+const END_MARKER := "# ==== NEW DOMINOES GO ABOVE THIS LINE"
+
+
+## A value as GDScript / JSON text: {"a": 1, "b": [1, 2]}
+static func literal(v) -> String:
+	if v is String:
+		return JSON.stringify(v)
+	if v is Array:
+		var parts := PackedStringArray()
+		for x in v:
+			parts.append(literal(x))
+		return "[" + ", ".join(parts) + "]"
+	if v is Dictionary:
+		var parts := PackedStringArray()
+		for k in v:
+			parts.append("%s: %s" % [literal(k), literal(v[k])])
+		return "{" + ", ".join(parts) + "}"
+	return str(v)
+
+
+## One readable row as the lines to paste into CATALOGUE (one key per line, one effect per line).
+static func row_text(r: Dictionary) -> String:
+	var lines := PackedStringArray(["\t{"])
+	for key in r:
+		if key == "effects":
+			if r[key].is_empty():
+				lines.append("\t\t\"effects\": [],")
+				continue
+			lines.append("\t\t\"effects\": [")
+			for e in r[key]:
+				lines.append("\t\t\t" + literal(e) + ",")
+			lines.append("\t\t],")
+		else:
+			lines.append("\t\t%s: %s," % [literal(key), literal(r[key])])
+	lines.append("\t},")
+	return "\n".join(lines)
+
+
+## The text of dominoes.gd with this row inserted above the end marker (after Garbage). "" if the marker is gone.
+static func insert_into(source: String, r: Dictionary) -> String:
+	var at := source.find(END_MARKER)
+	if at < 0:
+		return ""
+	var line_start := source.rfind("\n", at) + 1
+	return source.substr(0, line_start) + row_text(r) + "\n" + source.substr(line_start)
+
+
+## Add the row to dominoes.gd. Returns "" when it worked, otherwise what went wrong. Only works from the editor
+## (a running game cannot write into res://).
+static func save_to_file(r: Dictionary) -> String:
+	if not OS.has_feature("editor"):
+		return "Saving into dominoes.gd only works when the game runs from the Godot editor. Use Copy and paste the entry above the marker line."
+	var errs := validate(r)
+	if not errs.is_empty():
+		return "; ".join(PackedStringArray(errs))
+	var source := FileAccess.get_file_as_string(CATALOGUE_FILE)
+	if source == "":
+		return "Could not read " + CATALOGUE_FILE
+	var out := insert_into(source, r)
+	if out == "":
+		return "The line \"%s\" is missing from dominoes.gd, so there is nowhere to insert." % END_MARKER
+	var f := FileAccess.open(CATALOGUE_FILE, FileAccess.WRITE)
+	if f == null:
+		return "Could not write " + CATALOGUE_FILE
+	f.store_string(out)
+	f.close()
+	return ""

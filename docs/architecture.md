@@ -1,7 +1,8 @@
 # How the Godot game is put together
 
 ```
-dominoes.gd      the catalogue table (126 dominoes + Garbage) and build(), which turns each row into:
+dominoes.gd      the catalogue: CATALOGUE is written with readable names ("name", "rarity", "effects"...), see its header;
+                 domino_schema.gd turns it into the short-key table TY (n, r, c, p, fx...) and build() turns each TY row into:
   domino_data.gd   DominoData   a KIND of domino: title, rarity, condition, effects
     effects/       Effect       one class per kind of effect (damage, shield, draw, ...)
     conditions/    Condition    one class per play condition ("you have no shield", ...)
@@ -337,6 +338,7 @@ godot --headless -s tests/test_balance.gd        # every domino near its target 
 godot --headless -s tests/test_equipment.gd      # weapon tiers, equipment tag, types, counters, Berserk, type dominoes
 godot --headless -s tests/test_title.gd          # title screen, library numbers, saving and loading, boons, new run, new weapons
 godot --headless -s tests/test_improve.gd        # Self Improvement, the upgrade window, library sort / filter / search
+godot --headless -s tests/test_schema.gd         # the readable catalogue, its converter and validation, the Create a domino window
 ```
 
 ## Rewards, healing and the screen between battles
@@ -374,3 +376,17 @@ elsewhere). A domino row with `"e": true` is ephemeral: unplayed copies go to th
 Start with 9 gems; a win gives 2-3 (+ Jeweler's Loupe). Order after a win: victory screen (`victory_window.gd`) -> reward
 -> screen between battles. After battle 1 (always) and otherwise 30% (`SHOP_CHANCE`) the last button is SHOP: 5 dominoes
 (one rare, all different), 2 artifacts, 1 weapon and 1 upgrade (`generate_shop()`; 1 shop in 10 adds a weapon upgrade), prices: domino c 2-3 / u 4-5 / r 6-8, artifacts x2, weapons x1.5.
+
+## The readable catalogue
+
+`CATALOGUE` in `dominoes.gd` is the file you edit: each domino is `{"name": ..., "rarity": "common", "pips": [1, 4],
+"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}]}`. The header of the file lists every rarity,
+condition, effect type and scaling. `scripts/domino_schema.gd` converts those rows once when the game starts into the short
+rows (`Dominoes.TY`, with `n`, `r`, `c`, `p`, `fx`) that the engine, `upgrades.gd` and the tests read, so nothing else changed.
+Mistakes (an unknown key or type, pips above 6) are printed with the domino's name. New dominoes go at the end, after Garbage:
+saved games remember a domino by its position.
+
+Making a domino without typing the table: Settings has **Create a domino (dev)** when the game runs from the Godot editor
+(`scripts/domino_creator.gd`). Drop-downs and fields build the readable row, the card on the right is the preview and anything
+wrong is listed in red. **Save** inserts the entry into `dominoes.gd` above the marker line (after Garbage); **Copy entry** puts the
+same text on the clipboard. The game needs a restart to play with the new domino.

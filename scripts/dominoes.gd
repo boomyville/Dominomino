@@ -1,191 +1,1420 @@
 extends RefCounted
-## The domino catalogue: 126 dominoes plus Garbage (the last entry). The first 80 come from the web build.
-## Ported from the web build (index.html). Edit the numbers here to rebalance.
-## build() turns this table into DominoData objects (with Effect and Condition objects inside).
+## THE DOMINO CATALOGUE. To add or rebalance a domino, edit CATALOGUE below (or use "Create a domino" in the
+## settings menu when you run the game from the editor, it writes the entry for you).
 ##
-## Each domino: {"n": name, "r": rarity (c, u, r, g), "c": play condition id ("" = always playable), "p": pips, "fx": [effects]}
-## Rarity w is a WEAPON domino (only a weapon adds it; "tier" c, u or r is its weapon's rarity: it sets the highest level and
-## how strong it should be, a little above a regular domino of that rarity). Rarity x is a token that only other dominoes make
-## (Phantom Shiv). A domino is an ATTACK if it has an attack effect and a SKILL if it has none (DominoData.type).
-## "levels": {"0": {...}, "2": {...}} spells a level out by replacing keys of the row (see upgrades.gd).
-## Each effect: {"k": kind, "m": value mode, "a": a, "b": b, "t": hit count, "src": which pip number to use}
+## ---------------------------------------------------------------------------------------------------------
+## A DOMINO (copy this, delete what you do not need; only name, rarity and pips are required)
 ##
-## PIPS ("p") are [left, right]. A pip is a number from 0 to 6 (STABLE: its value never changes, nearly every
-## domino) or [lo, hi, "u"] (UNSTABLE: a value from lo to hi, rolled at the start of every battle and kept all
-## battle) or [lo, hi, "v"] (VOLATILE, extremely rare: rolled again at the start of every turn until the domino is
-## played). The pips are also what the domino costs in energy, so the stronger a domino is, the higher its pips.
-## See pip_spec.gd. "src" picks the number an effect starts from: "sum" (the default: both pips added), "max"
-## (the higher pip), "min" (the lower pip), "diff" (their difference) or "prod" (their product), see pip_metric.gd.
-## "s" / "d": the SHORT text (under a hand domino) and LONG text (domino info) as templates, see desc_text.gd:
-## "s": "{0}{damage}" shows the calculated damage and a sword, "d": "Deal {0} damage." says it in words. Optional.
-## "e": true makes a domino ephemeral. (pipdmg also has "p": which pip counts and "w": "board" or "hand")
-## "anim" / "quick": what the player's character does on screen while the domino resolves, normal speeds and animation speed
-## Fast: a list of steps such as [["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"] and ["slash"].
-## Optional: without them the sequence comes from what the domino does. All the steps are listed in scripts/anim/actions.gd.
-## The effect size comes from the pip total s (0 to 12), so bigger pips mean bigger effects:
-##   S = s*a + b      C = ceil(s/a) + b      F = floor(s/a) + b
-##   K = b (constant) L = max(1, round(a*s + b))      no "m" = the effect has no number
+##   {
+##       "name": "Slash",
+##       "rarity": "common",                    <- see RARITY
+##       "pips": [1, 4],                        <- left and right pip. Also the energy cost.
+##       "condition": "always",                 <- when it can be played, see CONDITION
+##       "short_text": "{0}{damage}",           <- small text under the domino in your hand (optional)
+##       "long_text": "Deal {0} damage.",       <- the sentence on the domino card (optional)
+##       "effects": [                           <- what it does, in order
+##           {"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2},
+##       ],
+##       "animation": [...], "animation_fast": [...],   <- what the character does on screen (optional)
+##   },
 ##
-## Effect kinds:
-##   dmg hit(t hits)  shield  maxs (max shield)  draw  discR (discard random)  discP (discard of your choice)
-##   tutor (find in stack)  power  boost  heal  rerollA (all in hand)  rerollP (one of your choice)
-##   energy (lose energy)  endturn (playing it ends your turn)   [these two are mostly used by downgraded dominoes]
-##   addhand ("d": domino name, b: how many, added to your hand)  replay ("pick": equipment or random, "n", "times": play
-##   dominoes from your hand again and discard them)  typedmg ("ty": damage per attack/skill in your hand)
-##   playeddmg (damage per attack/skill played this turn)  scrap (discard all of a type, shield per domino)
-##   drawattack (draw attack dominoes from the stack)  berserk (a status: only attacks can be played this turn)
-##   upgradeall ("w": hand or hand+stack: upgrade the other dominoes there for the battle)  "top": true on a row or a level = starts on top of the stack
-##   gain (gain energy)  breakshield (remove all of the enemy's shield)  dmgdbl (damage, doubled if the enemy has no shield)
-##   uptick (+1 to both pips of a domino in your hand, max 6, until the battle ends)
-##   fury  impS (impair yourself)  impE (impair the enemy)  selfdmg (lose HP)  gen (add random dominoes to stack)  life
-##   playedpips (damage = pips of every domino you played)  paylife (lose a life, pair with condition "lives2")  pipdmg (damage per pip of one number on the board / in hand)
+## PIPS: a number from 0 to 6, always that number (stable, nearly every domino). Or a range:
+##   {"unstable": [1, 5]}   rolled at the start of every battle and kept for that battle
+##   {"volatile": [0, 6]}   rolled again every turn until the domino is played (extremely rare)
+##   The pips are also the energy cost, so a stronger domino should have higher pips.
+##
+## RARITY:    common  uncommon  rare  legendary (starts a run)
+##            weapon (only a weapon adds it, add "weapon_tier": common/uncommon/rare for its strength)
+##            token (only another domino makes it, such as Phantom Shiv)   junk (Garbage)
+##
+## CONDITION: always  first_play_this_turn  first_turn_of_battle  not_first_turn  only_attacks_played_this_turn
+##            no_six_in_hand  hand_has_6_or_more  hand_has_4_or_more  hand_has_3_or_fewer  no_attack_in_hand
+##            no_shield  enemy_has_shield  hp_half_or_less  more_than_1_life  no_hp_lost_this_battle
+##            played_9_or_more_this_battle  cannot_be_played
+##
+## EFFECT: {"type": ..., "scaling": ..., plus the numbers that scaling needs, plus optional extras}
+##   "scaling" decides the number the effect uses. s = the two pips added up (0 to 12):
+##       linear         per_pip * s + plus          {"scaling": "linear", "per_pip": 1, "plus": 2}
+##       rounded        the same, rounded, at least 1
+##       divided_up     ceil(s / pips_per_point) + plus
+##       divided_down   floor(s / pips_per_point) + plus
+##       fixed          amount (the pips do not matter)   {"scaling": "fixed", "amount": 1}
+##       (no scaling at all = the effect has no number, such as reroll_all)
+##   "pips_used": sum (the default) | highest | lowest | difference | product, the number s is made from
+##
+##   TYPE                          WHAT IT DOES
+##   damage                        deal damage
+##   multi_hit                     damage, "hits": how many times
+##   damage_double_vs_no_shield    damage, doubled when the enemy has no shield
+##   damage_per_pip                damage per pip of "pip_number" (1-6) on the "where": "board" or "hand"
+##   damage_from_played_pips       damage = the pips of every domino you played this turn
+##   damage_per_type_in_hand       damage per attack or skill in your hand, "domino_type"
+##   damage_per_type_played        damage per attack or skill you played this turn, "domino_type"
+##   shield / max_shield           gain shield / raise the shield cap
+##   break_shield                  remove all of the enemy's shield
+##   heal / gain_lives / pay_life  heal HP / gain a life / lose a life (pair pay_life with more_than_1_life)
+##   self_damage                   lose HP
+##   draw / draw_attacks           draw dominoes / draw attack dominoes from the stack
+##   find_in_stack                 look through the stack and take one
+##   discard_random / discard_choice   discard at random / of your choice
+##   power / boost_next_attack / fury  strength: permanent / next attack only / this battle
+##   reroll_all / reroll_choice    roll the pips again (all of the hand / one of your choice)
+##   uptick_pips                   +1 to both pips of a domino in your hand until the battle ends (max 6)
+##   gain_energy / lose_energy     energy
+##   end_turn                      playing it ends your turn
+##   impair_self / impair_enemy    a status on you / on the enemy
+##   generate_dominoes             add random dominoes to the stack
+##   add_to_hand                   "domino": a name from this file, "amount": how many
+##   replay_from_hand              play dominoes from your hand again: "pick": equipment or random, "count", "times"
+##   scrap_type                    discard every domino of a "domino_type", shield for each
+##   upgrade_all                   "where": hand or hand+stack, upgrade those dominoes for the battle
+##   berserk                       only attacks can be played this turn
+##   An ATTACK is a domino with an attack effect, a SKILL has none (DominoData.type).
+##
+## OTHER KEYS
+##   "ephemeral": true       discarded at the end of the turn if you do not play it
+##   "starts_on_top": true   starts on top of the stack
+##   "levels": {"2": {...}}  spell out an upgrade level by replacing keys of the domino (see upgrades.gd). Without
+##                           it, upgrades are generated. Level 1 is the domino itself.
+##   "animation" / "animation_fast": steps like [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8}],
+##                           "damage_enemy", "return_to_base"]. All the steps are in scripts/anim/actions.gd.
+##   "short_text" / "long_text": templates like "{0}{damage}", see desc_text.gd.
+##
+## NOTES
+##   * Add new dominoes at the END (above the marker line). Garbage must stay at index 126: saved games
+##     remember dominoes by their position in this list.
+##   * Tables of every key and value are in scripts/domino_schema.gd, which turns this file into the short
+##     rows the engine uses (Dominoes.TY). A typo is reported in the Godot output with the domino's name.
+## ---------------------------------------------------------------------------------------------------------
 
-const TY := [
-	{"n": "Slash", "s": "{0}{damage}", "d": "Deal {0} damage.", "r": "c", "c": "", "p": [1, 4], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 2}],
-			"anim": [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"], "quick": ["slash"]},
-	{"n": "Twin Fang", "r": "c", "c": "", "p": [3, 1], "fx": [{"k": "hit", "m": "C", "a": 2, "b": 1, "t": 2}]},
-	{"n": "Triple Thorn", "r": "u", "c": "", "p": [1, 2], "fx": [{"k": "hit", "m": "F", "a": 3, "b": 1, "t": 3}]},
-	{"n": "Iron Guard", "r": "c", "c": "", "p": [3, 3], "fx": [{"k": "shield", "m": "S", "a": 1, "b": 3}]},
-	{"n": "Fortify", "r": "u", "c": "", "p": [2, 0], "fx": [{"k": "maxs", "m": "F", "a": 4, "b": 1}, {"k": "shield", "m": "C", "a": 2, "b": 1}]},
-	{"n": "Parry", "r": "c", "c": "", "p": [4, 2], "fx": [{"k": "shield", "m": "S", "a": 1, "b": 1}, {"k": "draw", "m": "K", "a": 0, "b": 1}]},
-	{"n": "Quick Study", "r": "c", "c": "", "p": [0, 2], "fx": [{"k": "draw", "m": "F", "a": 5, "b": 1}]},
-	{"n": "Reckless Strike", "r": "c", "c": "", "p": [1, 4], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 4}, {"k": "discR", "m": "K", "a": 0, "b": 1}]},
-	{"n": "Gambit", "r": "u", "c": "", "p": [2, 3], "fx": [{"k": "dmg", "m": "S", "a": 2, "b": 1}, {"k": "discP", "m": "K", "a": 0, "b": 1}]},
-	{"n": "Scout", "r": "u", "c": "", "p": [2, 0], "fx": [{"k": "tutor", "m": "K", "a": 0, "b": 1}, {"k": "shield", "m": "F", "a": 3, "b": 1}]},
-	{"n": "War Cry", "r": "u", "c": "", "p": [2, 3], "fx": [{"k": "power", "m": "F", "a": 4, "b": 1}]},
-	{"n": "Sharpen", "r": "c", "c": "", "p": [1, 4], "fx": [{"k": "boost", "m": "S", "a": 1, "b": 2}]},
-	{"n": "Mend", "r": "c", "c": "", "p": [2, 1], "fx": [{"k": "heal", "m": "S", "a": 1, "b": 2}]},
-	{"n": "Chaos Dice", "r": "u", "c": "", "p": [2, 1], "fx": [{"k": "rerollA"}, {"k": "shield", "m": "C", "a": 2, "b": 4}]},
-	{"n": "Loaded Dice", "r": "u", "c": "", "p": [1, 1], "fx": [{"k": "rerollP"}, {"k": "draw", "m": "K", "a": 0, "b": 2}]},
-	{"n": "Second Wind", "r": "c", "c": "", "p": [2, 2], "fx": [{"k": "heal", "m": "C", "a": 2, "b": 1}, {"k": "draw", "m": "K", "a": 0, "b": 1}]},
-	{"n": "Battle Trance", "r": "u", "c": "", "p": [3, 1], "fx": [{"k": "dmg", "m": "C", "a": 2, "b": 1}, {"k": "power", "m": "K", "a": 0, "b": 1}]},
-	{"n": "Shield Bash", "r": "c", "c": "", "p": [3, 3], "fx": [{"k": "dmg", "m": "C", "a": 2, "b": 2}, {"k": "shield", "m": "C", "a": 2, "b": 2}]},
-	{"n": "Precision", "r": "u", "c": "", "p": [3, 1], "fx": [{"k": "boost", "m": "C", "a": 2, "b": 3}, {"k": "draw", "m": "K", "a": 0, "b": 1}]},
-	{"n": "Lifesteal", "r": "u", "c": "", "p": [2, 1], "fx": [{"k": "dmg", "m": "C", "a": 2, "b": 2}, {"k": "heal", "m": "F", "a": 3, "b": 1}]},
-	{"n": "Rage Up", "r": "c", "c": "", "p": [2, 1], "fx": [{"k": "fury", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Sting", "r": "c", "c": "", "p": [1, 2], "fx": [{"k": "impE", "m": "L", "a": 0.5, "b": 1}]},
-	{"n": "Blood Ward", "r": "c", "c": "", "p": [1, 5], "fx": [{"k": "shield", "m": "L", "a": 1.2, "b": 4}, {"k": "selfdmg", "m": "L", "a": 0, "b": 2}]},
-	{"n": "Blood Rage", "r": "c", "c": "", "p": [2, 2], "fx": [{"k": "fury", "m": "L", "a": 0.6, "b": 2}, {"k": "selfdmg", "m": "L", "a": 0, "b": 2}]},
-	{"n": "Cheap Shot", "s": "{0}{damage} {first}", "d": "Deal {0} damage.", "r": "c", "c": "first", "p": [2, 4], "fx": [{"k": "dmg", "m": "L", "a": 1.2, "b": 4}]},
-	{"n": "Opening Guard", "s": "{0}{shield} {first}", "d": "Gain {0} shield.", "r": "c", "c": "first", "p": [3, 3], "fx": [{"k": "shield", "m": "L", "a": 1.4, "b": 4}]},
-	{"n": "Desperate Swing", "r": "c", "c": "lowHp", "p": [4, 1], "fx": [{"k": "dmg", "m": "L", "a": 1.25, "b": 2}]},
-	{"n": "Second Skin", "r": "c", "c": "noShield", "p": [4, 2], "fx": [{"k": "shield", "m": "L", "a": 1.4, "b": 5}]},
-	{"n": "Light Hands", "r": "c", "c": "handLe3", "p": [3, 1], "fx": [{"k": "draw", "m": "L", "a": 0, "b": 3}]},
-	{"n": "Clean Hands", "r": "c", "c": "noSix", "p": [1, 4], "fx": [{"k": "dmg", "m": "L", "a": 1, "b": 3}]},
-	{"n": "Full Grip", "r": "c", "c": "hand6", "p": [5, 1], "fx": [{"k": "dmg", "m": "L", "a": 0.75, "b": 2}, {"k": "shield", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Steady Guard", "r": "c", "c": "noAtk", "p": [2, 4], "fx": [{"k": "shield", "m": "L", "a": 1, "b": 3}, {"k": "heal", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Flawless Blow", "r": "c", "c": "noHpLost", "p": [5, 1], "fx": [{"k": "dmg", "m": "L", "a": 1.25, "b": 3}]},
-	{"n": "Taunt", "r": "c", "c": "", "p": [2, 4], "fx": [{"k": "impE", "m": "L", "a": 0.5, "b": 1}, {"k": "shield", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Spite", "r": "c", "c": "", "p": [1, 5], "fx": [{"k": "dmg", "m": "L", "a": 0.5, "b": 1}, {"k": "impE", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Warm Up", "r": "c", "c": "", "p": [1, 5], "fx": [{"k": "fury", "m": "L", "a": 0.4, "b": 1}, {"k": "draw", "m": "L", "a": 0, "b": 1}]},
-	{"n": "Reckless Blow", "r": "c", "c": "", "p": [2, 0], "fx": [{"k": "dmg", "m": "L", "a": 1.25, "b": 5}, {"k": "impS", "m": "L", "a": 0.5, "b": 2}]},
-	{"n": "Quick Patch", "r": "c", "c": "lowHp", "p": [4, 1], "fx": [{"k": "heal", "m": "L", "a": 1.2, "b": 4}]},
-	{"n": "Rummage", "r": "c", "c": "", "p": [3, 1], "fx": [{"k": "draw", "m": "L", "a": 0, "b": 3}, {"k": "discP", "m": "L", "a": 0, "b": 1}]},
-	{"n": "Pile Driver", "r": "c", "c": "", "p": [1, 4], "fx": [{"k": "hit", "m": "L", "a": 0.5, "b": 1, "t": 2}]},
-	{"n": "Reset", "r": "c", "c": "", "p": [2, 1], "fx": [{"k": "rerollA"}, {"k": "draw", "m": "L", "a": 0, "b": 2}]},
-	{"n": "Fury Guard", "r": "c", "c": "", "p": [3, 2], "fx": [{"k": "shield", "m": "L", "a": 0.5, "b": 1}, {"k": "fury", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Sharp Eyes", "s": "{0}{boost} {first}", "d": "Your next attack deals {0} more damage.", "r": "c", "c": "first", "p": [2, 1], "fx": [{"k": "boost", "m": "L", "a": 1, "b": 2}]},
-	{"n": "Jab", "r": "c", "c": "", "p": [3, 3], "fx": [{"k": "dmg", "m": "L", "a": 0.9, "b": 2}, {"k": "draw", "m": "L", "a": 0, "b": 1}]},
-	{"n": "Berserker", "r": "u", "c": "", "p": [3, 5], "fx": [{"k": "fury", "m": "L", "a": 0.5, "b": 2}, {"k": "dmg", "m": "L", "a": 0.5, "b": 2}]},
-	{"n": "Crippling Blow", "r": "u", "c": "", "p": [4, 3], "fx": [{"k": "dmg", "m": "L", "a": 0.75, "b": 2}, {"k": "impE", "m": "L", "a": 0.5, "b": 1}]},
-	{"n": "Hex", "r": "u", "c": "", "p": [4, 4], "fx": [{"k": "impE", "m": "L", "a": 1, "b": 2}]},
-	{"n": "Battle Lust", "r": "u", "c": "", "p": [6, 2], "fx": [{"k": "fury", "m": "L", "a": 0.8, "b": 3}, {"k": "selfdmg", "m": "L", "a": 0, "b": 2}]},
-	{"n": "Iron Resolve", "r": "u", "c": "", "p": [5, 3], "fx": [{"k": "shield", "m": "L", "a": 1, "b": 4}, {"k": "fury", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Hard Bargain", "r": "u", "c": "", "p": [2, 1], "fx": [{"k": "dmg", "m": "L", "a": 1.8, "b": 5}, {"k": "impS", "m": "L", "a": 0.5, "b": 1}]},
-	{"n": "Veteran's Edge", "r": "u", "c": "played9", "p": [4, 3], "fx": [{"k": "dmg", "m": "L", "a": 1.7, "b": 5}]},
-	{"n": "Last Stand", "r": "u", "c": "lowHp", "p": [1, 6], "fx": [{"k": "dmg", "m": "L", "a": 2.2, "b": 6}]},
-	{"n": "Bare Knuckle", "r": "u", "c": "handLe3", "p": [6, 2], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 5}]},
-	{"n": "Meditate", "r": "u", "c": "noAtk", "p": [1, 2], "fx": [{"k": "heal", "m": "L", "a": 0.8, "b": 3}, {"k": "draw", "m": "L", "a": 0, "b": 1}]},
-	{"n": "Siphon Fury", "r": "u", "c": "", "p": [3, 3], "fx": [{"k": "fury", "m": "L", "a": 0.9, "b": 2}, {"k": "heal", "m": "L", "a": 0.4, "b": 1}]},
-	{"n": "Whirlwind", "r": "u", "c": "noShield", "p": [4, 1], "fx": [{"k": "hit", "m": "L", "a": 0.5, "b": 1, "t": 3}]},
-	{"n": "Spare Parts", "r": "u", "c": "", "p": [2, 1], "fx": [{"k": "gen", "m": "L", "a": 0, "b": 1}, {"k": "shield", "m": "L", "a": 1, "b": 3}]},
-	{"n": "Calm Mind", "r": "u", "c": "handLe3", "p": [2, 2], "fx": [{"k": "draw", "m": "L", "a": 0, "b": 5}]},
-	{"n": "Overclock", "r": "u", "c": "", "p": [5, 1], "fx": [{"k": "power", "m": "L", "a": 0.5, "b": 1}, {"k": "selfdmg", "m": "L", "a": 0, "b": 2}]},
-	{"n": "Mulligan", "r": "u", "c": "hand6", "p": [1, 2], "fx": [{"k": "rerollA"}, {"k": "draw", "m": "L", "a": 0, "b": 3}]},
-	{"n": "Shatter", "r": "u", "c": "enShield", "p": [5, 3], "fx": [{"k": "dmg", "m": "L", "a": 1.5, "b": 4}, {"k": "impE", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Patient Strike", "s": "{0}{damage} {first}", "d": "Deal {0} damage.", "r": "u", "c": "first", "p": [4, 4], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 4}]},
-	{"n": "Second Chance", "r": "r", "c": "", "p": [6, 2], "fx": [{"k": "life", "m": "L", "a": 0, "b": 2}, {"k": "gen", "m": "L", "a": 0, "b": 2}]},
-	{"n": "Rampage", "r": "r", "c": "", "p": [5, 4], "fx": [{"k": "hit", "m": "L", "a": 0.6, "b": 2, "t": 3}, {"k": "fury", "m": "L", "a": 0.6, "b": 2}]},
-	{"n": "Annihilate", "r": "r", "c": "", "p": [4, 5], "fx": [{"k": "dmg", "m": "L", "a": 1.5, "b": 4}, {"k": "impE", "m": "L", "a": 0.5, "b": 1}]},
-	{"n": "Bulwark of Ages", "r": "r", "c": "", "p": [6, 1], "fx": [{"k": "shield", "m": "L", "a": 1.5, "b": 5}, {"k": "maxs", "m": "L", "a": 0.5, "b": 2}]},
-	{"n": "Phoenix Draught", "r": "r", "c": "", "p": [5, 4], "fx": [{"k": "heal", "m": "L", "a": 2, "b": 6}, {"k": "draw", "m": "L", "a": 0, "b": 2}, {"k": "shield", "m": "L", "a": 0.5, "b": 2}]},
-	{"n": "Blood Frenzy", "r": "r", "c": "", "p": [1, 6], "fx": [{"k": "fury", "m": "L", "a": 1, "b": 3}, {"k": "dmg", "m": "L", "a": 1, "b": 2}, {"k": "selfdmg", "m": "L", "a": 0, "b": 3}]},
-	{"n": "Time Warp", "r": "r", "c": "", "p": [3, 2], "fx": [{"k": "draw", "m": "L", "a": 0, "b": 3}, {"k": "boost", "m": "L", "a": 1, "b": 3}]},
-	{"n": "Warlord", "r": "r", "c": "", "p": [3, 4], "fx": [{"k": "power", "m": "L", "a": 0.25, "b": 1}, {"k": "fury", "m": "L", "a": 0.5, "b": 1}]},
-	{"n": "Grand Design", "r": "r", "c": "", "p": [2, 2], "fx": [{"k": "tutor"}, {"k": "tutor"}, {"k": "shield", "m": "L", "a": 1, "b": 3}]},
-	{"n": "Soul Rend", "r": "r", "c": "", "p": [3, 4], "fx": [{"k": "dmg", "m": "L", "a": 1, "b": 4}, {"k": "impE", "m": "L", "a": 0.5, "b": 1}, {"k": "heal", "m": "L", "a": 0.25, "b": 1}]},
-	{"n": "Fortress", "r": "r", "c": "noShield", "p": [4, 1], "fx": [{"k": "shield", "m": "L", "a": 2.5, "b": 8}]},
-	{"n": "Pure Heart", "r": "r", "c": "noHpLost", "p": [5, 1], "fx": [{"k": "dmg", "m": "L", "a": 3, "b": 7}]},
-	{"n": "Fortune's Wheel", "r": "r", "c": "", "p": [1, 5], "fx": [{"k": "rerollA"}, {"k": "draw", "m": "L", "a": 0, "b": 3}, {"k": "shield", "m": "L", "a": 1, "b": 3}]},
-	{"n": "Hundred Cuts", "r": "r", "c": "noSix", "p": [4, 1], "fx": [{"k": "hit", "m": "L", "a": 1, "b": 2, "t": 3}]},
-	{"n": "Dominion", "r": "r", "c": "hand6", "p": [5, 3], "fx": [{"k": "dmg", "m": "L", "a": 1.5, "b": 5}, {"k": "shield", "m": "L", "a": 1.25, "b": 3}]},
-	{"n": "Last Gasp", "r": "r", "c": "lowHp", "p": [4, 2], "fx": [{"k": "dmg", "m": "L", "a": 3.5, "b": 8}, {"k": "selfdmg", "m": "L", "a": 0, "b": 4}]},
-	{"n": "Overwhelm", "r": "r", "c": "", "p": [3, 4], "fx": [{"k": "impE", "m": "L", "a": 1, "b": 2}, {"k": "boost", "m": "L", "a": 0.75, "b": 3}]},
-	{"n": "Ascension", "r": "r", "c": "", "p": [3, 3], "fx": [{"k": "fury", "m": "L", "a": 0.5, "b": 2}, {"k": "power", "m": "L", "a": 0.25, "b": 0}, {"k": "maxs", "m": "L", "a": 0, "b": 0}]},
+const CATALOGUE := [
+	{
+		"name": "Slash",
+		"rarity": "common",
+		"pips": [1, 4],
+		"condition": "always",
+		"short_text": "{0}{damage}",
+		"long_text": "Deal {0} damage.",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2},
+		],
+		"animation": [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
+		"animation_fast": ["slash"],
+	},
+	{
+		"name": "Twin Fang",
+		"rarity": "common",
+		"pips": [3, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "multi_hit", "scaling": "divided_up", "pips_per_point": 2, "plus": 1, "hits": 2},
+		],
+	},
+	{
+		"name": "Triple Thorn",
+		"rarity": "uncommon",
+		"pips": [1, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "multi_hit", "scaling": "divided_down", "pips_per_point": 3, "plus": 1, "hits": 3},
+		],
+	},
+	{
+		"name": "Iron Guard",
+		"rarity": "common",
+		"pips": [3, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 3},
+		],
+	},
+	{
+		"name": "Fortify",
+		"rarity": "uncommon",
+		"pips": [2, 0],
+		"condition": "always",
+		"effects": [
+			{"type": "max_shield", "scaling": "divided_down", "pips_per_point": 4, "plus": 1},
+			{"type": "shield", "scaling": "divided_up", "pips_per_point": 2, "plus": 1},
+		],
+	},
+	{
+		"name": "Parry",
+		"rarity": "common",
+		"pips": [4, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 1},
+			{"type": "draw", "scaling": "fixed", "amount": 1},
+		],
+	},
+	{
+		"name": "Quick Study",
+		"rarity": "common",
+		"pips": [0, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "draw", "scaling": "divided_down", "pips_per_point": 5, "plus": 1},
+		],
+	},
+	{
+		"name": "Reckless Strike",
+		"rarity": "common",
+		"pips": [1, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 4},
+			{"type": "discard_random", "scaling": "fixed", "amount": 1},
+		],
+	},
+	{
+		"name": "Gambit",
+		"rarity": "uncommon",
+		"pips": [2, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 1},
+			{"type": "discard_choice", "scaling": "fixed", "amount": 1},
+		],
+	},
+	{
+		"name": "Scout",
+		"rarity": "uncommon",
+		"pips": [2, 0],
+		"condition": "always",
+		"effects": [
+			{"type": "find_in_stack", "scaling": "fixed", "amount": 1},
+			{"type": "shield", "scaling": "divided_down", "pips_per_point": 3, "plus": 1},
+		],
+	},
+	{
+		"name": "War Cry",
+		"rarity": "uncommon",
+		"pips": [2, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "power", "scaling": "divided_down", "pips_per_point": 4, "plus": 1},
+		],
+	},
+	{
+		"name": "Sharpen",
+		"rarity": "common",
+		"pips": [1, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "boost_next_attack", "scaling": "linear", "per_pip": 1, "plus": 2},
+		],
+	},
+	{
+		"name": "Mend",
+		"rarity": "common",
+		"pips": [2, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "heal", "scaling": "linear", "per_pip": 1, "plus": 2},
+		],
+	},
+	{
+		"name": "Chaos Dice",
+		"rarity": "uncommon",
+		"pips": [2, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "reroll_all"},
+			{"type": "shield", "scaling": "divided_up", "pips_per_point": 2, "plus": 4},
+		],
+	},
+	{
+		"name": "Loaded Dice",
+		"rarity": "uncommon",
+		"pips": [1, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "reroll_choice"},
+			{"type": "draw", "scaling": "fixed", "amount": 2},
+		],
+	},
+	{
+		"name": "Second Wind",
+		"rarity": "common",
+		"pips": [2, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "heal", "scaling": "divided_up", "pips_per_point": 2, "plus": 1},
+			{"type": "draw", "scaling": "fixed", "amount": 1},
+		],
+	},
+	{
+		"name": "Battle Trance",
+		"rarity": "uncommon",
+		"pips": [3, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "divided_up", "pips_per_point": 2, "plus": 1},
+			{"type": "power", "scaling": "fixed", "amount": 1},
+		],
+	},
+	{
+		"name": "Shield Bash",
+		"rarity": "common",
+		"pips": [3, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "divided_up", "pips_per_point": 2, "plus": 2},
+			{"type": "shield", "scaling": "divided_up", "pips_per_point": 2, "plus": 2},
+		],
+	},
+	{
+		"name": "Precision",
+		"rarity": "uncommon",
+		"pips": [3, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "boost_next_attack", "scaling": "divided_up", "pips_per_point": 2, "plus": 3},
+			{"type": "draw", "scaling": "fixed", "amount": 1},
+		],
+	},
+	{
+		"name": "Lifesteal",
+		"rarity": "uncommon",
+		"pips": [2, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "divided_up", "pips_per_point": 2, "plus": 2},
+			{"type": "heal", "scaling": "divided_down", "pips_per_point": 3, "plus": 1},
+		],
+	},
+	{
+		"name": "Rage Up",
+		"rarity": "common",
+		"pips": [2, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Sting",
+		"rarity": "common",
+		"pips": [1, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+		],
+	},
+	{
+		"name": "Blood Ward",
+		"rarity": "common",
+		"pips": [1, 5],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 1.2, "plus": 4},
+			{"type": "self_damage", "scaling": "rounded", "per_pip": 0, "plus": 2},
+		],
+	},
+	{
+		"name": "Blood Rage",
+		"rarity": "common",
+		"pips": [2, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.6, "plus": 2},
+			{"type": "self_damage", "scaling": "rounded", "per_pip": 0, "plus": 2},
+		],
+	},
+	{
+		"name": "Cheap Shot",
+		"rarity": "common",
+		"pips": [2, 4],
+		"condition": "first_play_this_turn",
+		"short_text": "{0}{damage} {first}",
+		"long_text": "Deal {0} damage.",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.2, "plus": 4},
+		],
+	},
+	{
+		"name": "Opening Guard",
+		"rarity": "common",
+		"pips": [3, 3],
+		"condition": "first_play_this_turn",
+		"short_text": "{0}{shield} {first}",
+		"long_text": "Gain {0} shield.",
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 1.4, "plus": 4},
+		],
+	},
+	{
+		"name": "Desperate Swing",
+		"rarity": "common",
+		"pips": [4, 1],
+		"condition": "hp_half_or_less",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.25, "plus": 2},
+		],
+	},
+	{
+		"name": "Second Skin",
+		"rarity": "common",
+		"pips": [4, 2],
+		"condition": "no_shield",
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 1.4, "plus": 5},
+		],
+	},
+	{
+		"name": "Light Hands",
+		"rarity": "common",
+		"pips": [3, 1],
+		"condition": "hand_has_3_or_fewer",
+		"effects": [
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
+		],
+	},
+	{
+		"name": "Clean Hands",
+		"rarity": "common",
+		"pips": [1, 4],
+		"condition": "no_six_in_hand",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1, "plus": 3},
+		],
+	},
+	{
+		"name": "Full Grip",
+		"rarity": "common",
+		"pips": [5, 1],
+		"condition": "hand_has_6_or_more",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 0.75, "plus": 2},
+			{"type": "shield", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Steady Guard",
+		"rarity": "common",
+		"pips": [2, 4],
+		"condition": "no_attack_in_hand",
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
+			{"type": "heal", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Flawless Blow",
+		"rarity": "common",
+		"pips": [5, 1],
+		"condition": "no_hp_lost_this_battle",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.25, "plus": 3},
+		],
+	},
+	{
+		"name": "Taunt",
+		"rarity": "common",
+		"pips": [2, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+			{"type": "shield", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Spite",
+		"rarity": "common",
+		"pips": [1, 5],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Warm Up",
+		"rarity": "common",
+		"pips": [1, 5],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.4, "plus": 1},
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 1},
+		],
+	},
+	{
+		"name": "Reckless Blow",
+		"rarity": "common",
+		"pips": [2, 0],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.25, "plus": 5},
+			{"type": "impair_self", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
+		],
+	},
+	{
+		"name": "Quick Patch",
+		"rarity": "common",
+		"pips": [4, 1],
+		"condition": "hp_half_or_less",
+		"effects": [
+			{"type": "heal", "scaling": "rounded", "per_pip": 1.2, "plus": 4},
+		],
+	},
+	{
+		"name": "Rummage",
+		"rarity": "common",
+		"pips": [3, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
+			{"type": "discard_choice", "scaling": "rounded", "per_pip": 0, "plus": 1},
+		],
+	},
+	{
+		"name": "Pile Driver",
+		"rarity": "common",
+		"pips": [1, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "multi_hit", "scaling": "rounded", "per_pip": 0.5, "plus": 1, "hits": 2},
+		],
+	},
+	{
+		"name": "Reset",
+		"rarity": "common",
+		"pips": [2, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "reroll_all"},
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 2},
+		],
+	},
+	{
+		"name": "Fury Guard",
+		"rarity": "common",
+		"pips": [3, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Sharp Eyes",
+		"rarity": "common",
+		"pips": [2, 1],
+		"condition": "first_play_this_turn",
+		"short_text": "{0}{boost} {first}",
+		"long_text": "Your next attack deals {0} more damage.",
+		"effects": [
+			{"type": "boost_next_attack", "scaling": "rounded", "per_pip": 1, "plus": 2},
+		],
+	},
+	{
+		"name": "Jab",
+		"rarity": "common",
+		"pips": [3, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 0.9, "plus": 2},
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 1},
+		],
+	},
+	{
+		"name": "Berserker",
+		"rarity": "uncommon",
+		"pips": [3, 5],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
+			{"type": "damage", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
+		],
+	},
+	{
+		"name": "Crippling Blow",
+		"rarity": "uncommon",
+		"pips": [4, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 0.75, "plus": 2},
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+		],
+	},
+	{
+		"name": "Hex",
+		"rarity": "uncommon",
+		"pips": [4, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 1, "plus": 2},
+		],
+	},
+	{
+		"name": "Battle Lust",
+		"rarity": "uncommon",
+		"pips": [6, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.8, "plus": 3},
+			{"type": "self_damage", "scaling": "rounded", "per_pip": 0, "plus": 2},
+		],
+	},
+	{
+		"name": "Iron Resolve",
+		"rarity": "uncommon",
+		"pips": [5, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 4},
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Hard Bargain",
+		"rarity": "uncommon",
+		"pips": [2, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.8, "plus": 5},
+			{"type": "impair_self", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+		],
+	},
+	{
+		"name": "Veteran's Edge",
+		"rarity": "uncommon",
+		"pips": [4, 3],
+		"condition": "played_9_or_more_this_battle",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.7, "plus": 5},
+		],
+	},
+	{
+		"name": "Last Stand",
+		"rarity": "uncommon",
+		"pips": [1, 6],
+		"condition": "hp_half_or_less",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 2.2, "plus": 6},
+		],
+	},
+	{
+		"name": "Bare Knuckle",
+		"rarity": "uncommon",
+		"pips": [6, 2],
+		"condition": "hand_has_3_or_fewer",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 2, "plus": 5},
+		],
+	},
+	{
+		"name": "Meditate",
+		"rarity": "uncommon",
+		"pips": [1, 2],
+		"condition": "no_attack_in_hand",
+		"effects": [
+			{"type": "heal", "scaling": "rounded", "per_pip": 0.8, "plus": 3},
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 1},
+		],
+	},
+	{
+		"name": "Siphon Fury",
+		"rarity": "uncommon",
+		"pips": [3, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.9, "plus": 2},
+			{"type": "heal", "scaling": "rounded", "per_pip": 0.4, "plus": 1},
+		],
+	},
+	{
+		"name": "Whirlwind",
+		"rarity": "uncommon",
+		"pips": [4, 1],
+		"condition": "no_shield",
+		"effects": [
+			{"type": "multi_hit", "scaling": "rounded", "per_pip": 0.5, "plus": 1, "hits": 3},
+		],
+	},
+	{
+		"name": "Spare Parts",
+		"rarity": "uncommon",
+		"pips": [2, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "generate_dominoes", "scaling": "rounded", "per_pip": 0, "plus": 1},
+			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
+		],
+	},
+	{
+		"name": "Calm Mind",
+		"rarity": "uncommon",
+		"pips": [2, 2],
+		"condition": "hand_has_3_or_fewer",
+		"effects": [
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 5},
+		],
+	},
+	{
+		"name": "Overclock",
+		"rarity": "uncommon",
+		"pips": [5, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "power", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+			{"type": "self_damage", "scaling": "rounded", "per_pip": 0, "plus": 2},
+		],
+	},
+	{
+		"name": "Mulligan",
+		"rarity": "uncommon",
+		"pips": [1, 2],
+		"condition": "hand_has_6_or_more",
+		"effects": [
+			{"type": "reroll_all"},
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
+		],
+	},
+	{
+		"name": "Shatter",
+		"rarity": "uncommon",
+		"pips": [5, 3],
+		"condition": "enemy_has_shield",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.5, "plus": 4},
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Patient Strike",
+		"rarity": "uncommon",
+		"pips": [4, 4],
+		"condition": "first_play_this_turn",
+		"short_text": "{0}{damage} {first}",
+		"long_text": "Deal {0} damage.",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 2, "plus": 4},
+		],
+	},
+	{
+		"name": "Second Chance",
+		"rarity": "rare",
+		"pips": [6, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "gain_lives", "scaling": "rounded", "per_pip": 0, "plus": 2},
+			{"type": "generate_dominoes", "scaling": "rounded", "per_pip": 0, "plus": 2},
+		],
+	},
+	{
+		"name": "Rampage",
+		"rarity": "rare",
+		"pips": [5, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "multi_hit", "scaling": "rounded", "per_pip": 0.6, "plus": 2, "hits": 3},
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.6, "plus": 2},
+		],
+	},
+	{
+		"name": "Annihilate",
+		"rarity": "rare",
+		"pips": [4, 5],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.5, "plus": 4},
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+		],
+	},
+	{
+		"name": "Bulwark of Ages",
+		"rarity": "rare",
+		"pips": [6, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 1.5, "plus": 5},
+			{"type": "max_shield", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
+		],
+	},
+	{
+		"name": "Phoenix Draught",
+		"rarity": "rare",
+		"pips": [5, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "heal", "scaling": "rounded", "per_pip": 2, "plus": 6},
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 2},
+			{"type": "shield", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
+		],
+	},
+	{
+		"name": "Blood Frenzy",
+		"rarity": "rare",
+		"pips": [1, 6],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 1, "plus": 3},
+			{"type": "damage", "scaling": "rounded", "per_pip": 1, "plus": 2},
+			{"type": "self_damage", "scaling": "rounded", "per_pip": 0, "plus": 3},
+		],
+	},
+	{
+		"name": "Time Warp",
+		"rarity": "rare",
+		"pips": [3, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
+			{"type": "boost_next_attack", "scaling": "rounded", "per_pip": 1, "plus": 3},
+		],
+	},
+	{
+		"name": "Warlord",
+		"rarity": "rare",
+		"pips": [3, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "power", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+		],
+	},
+	{
+		"name": "Grand Design",
+		"rarity": "rare",
+		"pips": [2, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "find_in_stack"},
+			{"type": "find_in_stack"},
+			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
+		],
+	},
+	{
+		"name": "Soul Rend",
+		"rarity": "rare",
+		"pips": [3, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1, "plus": 4},
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+			{"type": "heal", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+		],
+	},
+	{
+		"name": "Fortress",
+		"rarity": "rare",
+		"pips": [4, 1],
+		"condition": "no_shield",
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 2.5, "plus": 8},
+		],
+	},
+	{
+		"name": "Pure Heart",
+		"rarity": "rare",
+		"pips": [5, 1],
+		"condition": "no_hp_lost_this_battle",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 3, "plus": 7},
+		],
+	},
+	{
+		"name": "Fortune's Wheel",
+		"rarity": "rare",
+		"pips": [1, 5],
+		"condition": "always",
+		"effects": [
+			{"type": "reroll_all"},
+			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
+			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
+		],
+	},
+	{
+		"name": "Hundred Cuts",
+		"rarity": "rare",
+		"pips": [4, 1],
+		"condition": "no_six_in_hand",
+		"effects": [
+			{"type": "multi_hit", "scaling": "rounded", "per_pip": 1, "plus": 2, "hits": 3},
+		],
+	},
+	{
+		"name": "Dominion",
+		"rarity": "rare",
+		"pips": [5, 3],
+		"condition": "hand_has_6_or_more",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.5, "plus": 5},
+			{"type": "shield", "scaling": "rounded", "per_pip": 1.25, "plus": 3},
+		],
+	},
+	{
+		"name": "Last Gasp",
+		"rarity": "rare",
+		"pips": [4, 2],
+		"condition": "hp_half_or_less",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 3.5, "plus": 8},
+			{"type": "self_damage", "scaling": "rounded", "per_pip": 0, "plus": 4},
+		],
+	},
+	{
+		"name": "Overwhelm",
+		"rarity": "rare",
+		"pips": [3, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 1, "plus": 2},
+			{"type": "boost_next_attack", "scaling": "rounded", "per_pip": 0.75, "plus": 3},
+		],
+	},
+	{
+		"name": "Ascension",
+		"rarity": "rare",
+		"pips": [3, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
+			{"type": "power", "scaling": "rounded", "per_pip": 0.25, "plus": 0},
+			{"type": "max_shield", "scaling": "rounded", "per_pip": 0, "plus": 0},
+		],
+	},
+
 	# ---- elements: damage for every pip of one number (1 light, 2 earth, 3 water, 4 fire, 5 lightning, 6 darkness)
-	{"n": "Sunburst", "s": "{0}{damage}", "d": "Deal {v0} damage for each {light} pip on the board: {0} now.", "r": "c", "c": "", "p": [1, 3], "fx": [{"k": "pipdmg", "p": 1, "w": "board", "m": "K", "a": 0, "b": 2}]},
-	{"n": "Landslide", "s": "{0}{damage}", "d": "Deal {v0} damage for each {earth} pip on the board: {0} now.", "r": "c", "c": "", "p": [2, 3], "fx": [{"k": "pipdmg", "p": 2, "w": "board", "m": "K", "a": 0, "b": 2}]},
-	{"n": "Tidal Crash", "s": "{0}{damage}", "d": "Deal {v0} damage for each {water} pip on the board: {0} now.", "r": "u", "c": "", "p": [3, 3], "fx": [{"k": "pipdmg", "p": 3, "w": "board", "m": "K", "a": 0, "b": 3}]},
-	{"n": "Inferno", "s": "{0}{damage}", "d": "Deal {v0} damage for each {fire} pip on the board: {0} now.", "r": "u", "c": "", "p": [4, 2], "fx": [{"k": "pipdmg", "p": 4, "w": "board", "m": "K", "a": 0, "b": 3}]},
-	{"n": "Fireball", "s": "{0}{damage}", "d": "Deal {v0} damage for each {fire} pip on the board: {0} now.", "r": "r", "c": "", "p": [4, 4], "fx": [{"k": "pipdmg", "p": 4, "w": "board", "m": "K", "a": 0, "b": 6}]},
-	{"n": "Thunderclap", "s": "{0}{damage}", "d": "Deal {v0} damage for each {lightning} pip in your hand: {0} now.", "r": "u", "c": "", "p": [5, 1], "fx": [{"k": "pipdmg", "p": 5, "w": "hand", "m": "K", "a": 0, "b": 4}]},
-	{"n": "Eclipse", "s": "{0}{damage}", "d": "Deal {v0} damage for each {darkness} pip in your hand: {0} now.", "r": "u", "c": "", "p": [6, 1], "fx": [{"k": "pipdmg", "p": 6, "w": "hand", "m": "K", "a": 0, "b": 4}]},
+	{
+		"name": "Sunburst",
+		"rarity": "common",
+		"pips": [1, 3],
+		"condition": "always",
+		"short_text": "{0}{damage}",
+		"long_text": "Deal {v0} damage for each {light} pip on the board: {0} now.",
+		"effects": [
+			{"type": "damage_per_pip", "scaling": "fixed", "amount": 2, "pip_number": 1, "where": "board"},
+		],
+	},
+	{
+		"name": "Landslide",
+		"rarity": "common",
+		"pips": [2, 3],
+		"condition": "always",
+		"short_text": "{0}{damage}",
+		"long_text": "Deal {v0} damage for each {earth} pip on the board: {0} now.",
+		"effects": [
+			{"type": "damage_per_pip", "scaling": "fixed", "amount": 2, "pip_number": 2, "where": "board"},
+		],
+	},
+	{
+		"name": "Tidal Crash",
+		"rarity": "uncommon",
+		"pips": [3, 3],
+		"condition": "always",
+		"short_text": "{0}{damage}",
+		"long_text": "Deal {v0} damage for each {water} pip on the board: {0} now.",
+		"effects": [
+			{"type": "damage_per_pip", "scaling": "fixed", "amount": 3, "pip_number": 3, "where": "board"},
+		],
+	},
+	{
+		"name": "Inferno",
+		"rarity": "uncommon",
+		"pips": [4, 2],
+		"condition": "always",
+		"short_text": "{0}{damage}",
+		"long_text": "Deal {v0} damage for each {fire} pip on the board: {0} now.",
+		"effects": [
+			{"type": "damage_per_pip", "scaling": "fixed", "amount": 3, "pip_number": 4, "where": "board"},
+		],
+	},
+	{
+		"name": "Fireball",
+		"rarity": "rare",
+		"pips": [4, 4],
+		"condition": "always",
+		"short_text": "{0}{damage}",
+		"long_text": "Deal {v0} damage for each {fire} pip on the board: {0} now.",
+		"effects": [
+			{"type": "damage_per_pip", "scaling": "fixed", "amount": 6, "pip_number": 4, "where": "board"},
+		],
+	},
+	{
+		"name": "Thunderclap",
+		"rarity": "uncommon",
+		"pips": [5, 1],
+		"condition": "always",
+		"short_text": "{0}{damage}",
+		"long_text": "Deal {v0} damage for each {lightning} pip in your hand: {0} now.",
+		"effects": [
+			{"type": "damage_per_pip", "scaling": "fixed", "amount": 4, "pip_number": 5, "where": "hand"},
+		],
+	},
+	{
+		"name": "Eclipse",
+		"rarity": "uncommon",
+		"pips": [6, 1],
+		"condition": "always",
+		"short_text": "{0}{damage}",
+		"long_text": "Deal {v0} damage for each {darkness} pip in your hand: {0} now.",
+		"effects": [
+			{"type": "damage_per_pip", "scaling": "fixed", "amount": 4, "pip_number": 6, "where": "hand"},
+		],
+	},
+
 	# ---- paid for with a life (cannot be played when you have only 1 life)
-	{"n": "Blood Pact", "r": "u", "c": "lives2", "p": [3, 5], "fx": [{"k": "paylife", "m": "K", "a": 0, "b": 1}, {"k": "dmg", "m": "L", "a": 2.4, "b": 7}]},
-	{"n": "Soul Tithe", "r": "u", "c": "lives2", "p": [2, 2], "fx": [{"k": "paylife", "m": "K", "a": 0, "b": 1}, {"k": "draw", "m": "L", "a": 0.25, "b": 3}]},
-	{"n": "Hex of Ruin", "r": "u", "c": "lives2", "p": [6, 2], "fx": [{"k": "paylife", "m": "K", "a": 0, "b": 1}, {"k": "impE", "m": "L", "a": 1.75, "b": 6}]},
-	{"n": "Crimson Ritual", "r": "r", "c": "lives2", "p": [4, 3], "fx": [{"k": "paylife", "m": "K", "a": 0, "b": 1}, {"k": "fury", "m": "L", "a": 1.2, "b": 5}, {"k": "power", "m": "L", "a": 0.3, "b": 1}]},
-	{"n": "Sacrificial Blade", "r": "r", "c": "lives2", "p": [6, 2], "fx": [{"k": "paylife", "m": "K", "a": 0, "b": 1}, {"k": "hit", "m": "L", "a": 1.2, "b": 3, "t": 3}]},
+	{
+		"name": "Blood Pact",
+		"rarity": "uncommon",
+		"pips": [3, 5],
+		"condition": "more_than_1_life",
+		"effects": [
+			{"type": "pay_life", "scaling": "fixed", "amount": 1},
+			{"type": "damage", "scaling": "rounded", "per_pip": 2.4, "plus": 7},
+		],
+	},
+	{
+		"name": "Soul Tithe",
+		"rarity": "uncommon",
+		"pips": [2, 2],
+		"condition": "more_than_1_life",
+		"effects": [
+			{"type": "pay_life", "scaling": "fixed", "amount": 1},
+			{"type": "draw", "scaling": "rounded", "per_pip": 0.25, "plus": 3},
+		],
+	},
+	{
+		"name": "Hex of Ruin",
+		"rarity": "uncommon",
+		"pips": [6, 2],
+		"condition": "more_than_1_life",
+		"effects": [
+			{"type": "pay_life", "scaling": "fixed", "amount": 1},
+			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 1.75, "plus": 6},
+		],
+	},
+	{
+		"name": "Crimson Ritual",
+		"rarity": "rare",
+		"pips": [4, 3],
+		"condition": "more_than_1_life",
+		"effects": [
+			{"type": "pay_life", "scaling": "fixed", "amount": 1},
+			{"type": "fury", "scaling": "rounded", "per_pip": 1.2, "plus": 5},
+			{"type": "power", "scaling": "rounded", "per_pip": 0.3, "plus": 1},
+		],
+	},
+	{
+		"name": "Sacrificial Blade",
+		"rarity": "rare",
+		"pips": [6, 2],
+		"condition": "more_than_1_life",
+		"effects": [
+			{"type": "pay_life", "scaling": "fixed", "amount": 1},
+			{"type": "multi_hit", "scaling": "rounded", "per_pip": 1.2, "plus": 3, "hits": 3},
+		],
+	},
+
 	# ---- ephemeral: stronger than the normal kind, but discarded at the end of the turn if you do not play them
-	{"n": "Lunge", "r": "c", "c": "", "e": true, "p": [5, 1], "fx": [{"k": "dmg", "m": "L", "a": 1.25, "b": 3}]},
-	{"n": "Flash Guard", "r": "c", "c": "", "e": true, "p": [3, 3], "fx": [{"k": "shield", "m": "L", "a": 1.6, "b": 5}]},
-	{"n": "Focus", "r": "u", "c": "", "e": true, "p": [5, 3], "fx": [{"k": "fury", "m": "L", "a": 1.0, "b": 3}]},
-	{"n": "Quick Draw", "r": "u", "c": "", "e": true, "p": [3, 3], "fx": [{"k": "draw", "m": "L", "a": 0.5, "b": 5}]},
-	{"n": "Overpower", "r": "r", "c": "", "e": true, "p": [3, 2], "fx": [{"k": "dmg", "m": "L", "a": 3.0, "b": 9}]},
+	{
+		"name": "Lunge",
+		"rarity": "common",
+		"pips": [5, 1],
+		"condition": "always",
+		"ephemeral": true,
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.25, "plus": 3},
+		],
+	},
+	{
+		"name": "Flash Guard",
+		"rarity": "common",
+		"pips": [3, 3],
+		"condition": "always",
+		"ephemeral": true,
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 1.6, "plus": 5},
+		],
+	},
+	{
+		"name": "Focus",
+		"rarity": "uncommon",
+		"pips": [5, 3],
+		"condition": "always",
+		"ephemeral": true,
+		"effects": [
+			{"type": "fury", "scaling": "rounded", "per_pip": 1.0, "plus": 3},
+		],
+	},
+	{
+		"name": "Quick Draw",
+		"rarity": "uncommon",
+		"pips": [3, 3],
+		"condition": "always",
+		"ephemeral": true,
+		"effects": [
+			{"type": "draw", "scaling": "rounded", "per_pip": 0.5, "plus": 5},
+		],
+	},
+	{
+		"name": "Overpower",
+		"rarity": "rare",
+		"pips": [3, 2],
+		"condition": "always",
+		"ephemeral": true,
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 3.0, "plus": 9},
+		],
+	},
+
 	# ---- weapon dominoes (rarity w): only a weapon adds them, they are never offered as rewards
-	{"n": "Quick Strike", "s": "{0}{damage} {first}", "d": "Deal {0} damage.", "r": "w", "tier": "c", "c": "first", "e": true, "p": [1, 1], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 1}]},
-	{"n": "Heavy Blade", "r": "w", "tier": "u", "c": "", "p": [4, 3], "fx": [{"k": "dmg", "m": "L", "a": 2, "b": 5}]},
-	{"n": "En Garde", "r": "w", "tier": "u", "c": "", "e": true, "p": [2, 2], "fx": [{"k": "shield", "m": "L", "a": 1.0, "b": 4}, {"k": "dmg", "m": "L", "a": 1.2, "b": 3}]},
-	{"n": "Rip and Shred", "r": "w", "tier": "u", "c": "", "p": [3, 2], "fx": [{"k": "playedpips", "m": "K", "a": 0, "b": 1}]},
-	{"n": "Cutting Edge", "r": "w", "tier": "r", "c": "", "p": [2, 2], "fx": [{"k": "hit", "m": "K", "a": 0, "b": 4, "t": 3}]},
+	{
+		"name": "Quick Strike",
+		"rarity": "weapon",
+		"weapon_tier": "common",
+		"pips": [1, 1],
+		"condition": "first_play_this_turn",
+		"ephemeral": true,
+		"short_text": "{0}{damage} {first}",
+		"long_text": "Deal {0} damage.",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 2, "plus": 1},
+		],
+	},
+	{
+		"name": "Heavy Blade",
+		"rarity": "weapon",
+		"weapon_tier": "uncommon",
+		"pips": [4, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "rounded", "per_pip": 2, "plus": 5},
+		],
+	},
+	{
+		"name": "En Garde",
+		"rarity": "weapon",
+		"weapon_tier": "uncommon",
+		"pips": [2, 2],
+		"condition": "always",
+		"ephemeral": true,
+		"effects": [
+			{"type": "shield", "scaling": "rounded", "per_pip": 1.0, "plus": 4},
+			{"type": "damage", "scaling": "rounded", "per_pip": 1.2, "plus": 3},
+		],
+	},
+	{
+		"name": "Rip and Shred",
+		"rarity": "weapon",
+		"weapon_tier": "uncommon",
+		"pips": [3, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "damage_from_played_pips", "scaling": "fixed", "amount": 1},
+		],
+	},
+	{
+		"name": "Cutting Edge",
+		"rarity": "weapon",
+		"weapon_tier": "rare",
+		"pips": [2, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "multi_hit", "scaling": "fixed", "amount": 4, "hits": 3},
+		],
+	},
+
 	# ---- unstable pips: a range, rolled at the start of each battle and kept for the whole battle
-	{"n": "Uptick", "r": "c", "c": "", "p": [1, 1], "fx": [{"k": "uptick"}]},
-	{"n": "Wild Swing", "r": "c", "c": "", "p": [[1, 5, "u"], [1, 3, "u"]], "fx": [{"k": "dmg", "src": "max", "m": "S", "a": 2, "b": 1}]},
-	{"n": "Lucky Guard", "r": "c", "c": "", "p": [[2, 6, "u"], [1, 4, "u"]], "fx": [{"k": "shield", "src": "min", "m": "S", "a": 3, "b": 2}]},
-	{"n": "Skew Strike", "r": "u", "c": "", "p": [[0, 6, "u"], [0, 6, "u"]], "fx": [{"k": "dmg", "src": "diff", "m": "S", "a": 3, "b": 3}]},
-	{"n": "Rolling Thunder", "r": "u", "c": "", "p": [[2, 5, "u"], [2, 5, "u"]], "fx": [{"k": "hit", "src": "min", "m": "S", "a": 2, "b": 2, "t": 2}]},
-	{"n": "Chaos Force", "r": "r", "c": "", "p": [[1, 6, "u"], 6], "fx": [{"k": "power", "src": "min", "m": "S", "a": 1, "b": 0}, {"k": "fury", "src": "min", "m": "S", "a": 1, "b": 0}]},
+	{
+		"name": "Uptick",
+		"rarity": "common",
+		"pips": [1, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "uptick_pips"},
+		],
+	},
+	{
+		"name": "Wild Swing",
+		"rarity": "common",
+		"pips": [{"unstable": [1, 5]}, {"unstable": [1, 3]}],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 1, "pips_used": "highest"},
+		],
+	},
+	{
+		"name": "Lucky Guard",
+		"rarity": "common",
+		"pips": [{"unstable": [2, 6]}, {"unstable": [1, 4]}],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "linear", "per_pip": 3, "plus": 2, "pips_used": "lowest"},
+		],
+	},
+	{
+		"name": "Skew Strike",
+		"rarity": "uncommon",
+		"pips": [{"unstable": [0, 6]}, {"unstable": [0, 6]}],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 3, "plus": 3, "pips_used": "difference"},
+		],
+	},
+	{
+		"name": "Rolling Thunder",
+		"rarity": "uncommon",
+		"pips": [{"unstable": [2, 5]}, {"unstable": [2, 5]}],
+		"condition": "always",
+		"effects": [
+			{"type": "multi_hit", "scaling": "linear", "per_pip": 2, "plus": 2, "hits": 2, "pips_used": "lowest"},
+		],
+	},
+	{
+		"name": "Chaos Force",
+		"rarity": "rare",
+		"pips": [{"unstable": [1, 6]}, 6],
+		"condition": "always",
+		"effects": [
+			{"type": "power", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
+			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
+		],
+	},
+
 	# ---- volatile pips (extremely rare): rolled again at the start of every turn, even in the stack and the discard pile
-	{"n": "Risky Manoeuvre", "r": "r", "c": "", "p": [[3, 6, "v"], [3, 6, "v"]], "fx": [{"k": "dmg", "src": "prod", "m": "S", "a": 1, "b": 0}]},
-	{"n": "Flakey Shield", "r": "r", "c": "", "p": [[1, 6, "v"], [1, 6, "v"]], "fx": [{"k": "shield", "src": "diff", "m": "S", "a": 1, "b": 4}, {"k": "maxs", "src": "min", "m": "S", "a": 1, "b": 1}, {"k": "draw", "m": "K", "a": 0, "b": 2}]},
-	{"n": "Product Smash", "r": "r", "c": "", "p": [[4, 6, "v"], [3, 6, "v"]], "fx": [{"k": "dmg", "src": "prod", "m": "S", "a": 1, "b": 0}]},
-	{"n": "Fickle Fury", "r": "r", "c": "", "p": [[1, 5, "v"], [1, 5, "v"]], "fx": [{"k": "fury", "src": "max", "m": "S", "a": 1, "b": 2}, {"k": "draw", "m": "K", "a": 0, "b": 1}]},
+	{
+		"name": "Risky Manoeuvre",
+		"rarity": "rare",
+		"pips": [{"volatile": [3, 6]}, {"volatile": [3, 6]}],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
+		],
+	},
+	{
+		"name": "Flakey Shield",
+		"rarity": "rare",
+		"pips": [{"volatile": [1, 6]}, {"volatile": [1, 6]}],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 4, "pips_used": "difference"},
+			{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 1, "pips_used": "lowest"},
+			{"type": "draw", "scaling": "fixed", "amount": 2},
+		],
+	},
+	{
+		"name": "Product Smash",
+		"rarity": "rare",
+		"pips": [{"volatile": [4, 6]}, {"volatile": [3, 6]}],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
+		],
+	},
+	{
+		"name": "Fickle Fury",
+		"rarity": "rare",
+		"pips": [{"volatile": [1, 5]}, {"volatile": [1, 5]}],
+		"condition": "always",
+		"effects": [
+			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 2, "pips_used": "highest"},
+			{"type": "draw", "scaling": "fixed", "amount": 1},
+		],
+	},
+
 	# ---- equipment, skills and attacks: the weapon domino that replaces Slash, and dominoes that care about types
-	{"n": "Sword Slash", "r": "w", "tier": "c", "c": "", "p": [1, 4], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 3}]},
-	{"n": "Phantom Shiv", "r": "x", "c": "", "e": true, "p": [1, 1], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 2}]},
-	{"n": "Phantom Blades", "r": "u", "c": "", "p": [2, 1], "fx": [{"k": "addhand", "d": "Phantom Shiv", "m": "K", "a": 0, "b": 3}]},
-	{"n": "Dual Wield", "r": "u", "c": "", "p": [1, 2], "fx": [{"k": "replay", "pick": "equipment", "n": 1, "times": 2}]},
-	{"n": "Barrage", "r": "u", "c": "", "p": [2, 2], "fx": [{"k": "replay", "pick": "random", "n": 2, "times": 1}]},
-	{"n": "Berserk", "r": "u", "c": "onlyAttacks", "p": [2, 3], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 1}, {"k": "fury", "m": "K", "a": 0, "b": 5}, {"k": "berserk", "m": "K", "a": 0, "b": 1}], "levels": {"0": {"c": "first"}, "2": {"fx": [{"k": "dmg", "m": "S", "a": 1, "b": 1}, {"k": "fury", "m": "K", "a": 0, "b": 7}, {"k": "berserk", "m": "K", "a": 0, "b": 1}]}, "3": {"fx": [{"k": "dmg", "m": "S", "a": 1, "b": 1}, {"k": "fury", "m": "K", "a": 0, "b": 7}, {"k": "berserk", "m": "K", "a": 0, "b": 1}, {"k": "drawattack", "m": "K", "a": 0, "b": 2}]}}},
-	{"n": "Tactician's Strike", "r": "c", "c": "", "p": [1, 2], "fx": [{"k": "typedmg", "ty": "skill", "m": "K", "a": 0, "b": 2}]},
-	{"n": "Momentum Strike", "r": "c", "c": "", "p": [1, 3], "fx": [{"k": "playeddmg", "ty": "attack", "m": "K", "a": 0, "b": 3}]},
-	{"n": "Scrap Shield", "r": "u", "c": "", "p": [2, 2], "fx": [{"k": "scrap", "ty": "attack", "m": "K", "a": 0, "b": 7}]},
+	{
+		"name": "Sword Slash",
+		"rarity": "weapon",
+		"weapon_tier": "common",
+		"pips": [1, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 3},
+		],
+	},
+	{
+		"name": "Phantom Shiv",
+		"rarity": "token",
+		"pips": [1, 1],
+		"condition": "always",
+		"ephemeral": true,
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2},
+		],
+	},
+	{
+		"name": "Phantom Blades",
+		"rarity": "uncommon",
+		"pips": [2, 1],
+		"condition": "always",
+		"effects": [
+			{"type": "add_to_hand", "scaling": "fixed", "amount": 3, "domino": "Phantom Shiv"},
+		],
+	},
+	{
+		"name": "Dual Wield",
+		"rarity": "uncommon",
+		"pips": [1, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "replay_from_hand", "pick": "equipment", "count": 1, "times": 2},
+		],
+	},
+	{
+		"name": "Barrage",
+		"rarity": "uncommon",
+		"pips": [2, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "replay_from_hand", "pick": "random", "count": 2, "times": 1},
+		],
+	},
+	{
+		"name": "Berserk",
+		"rarity": "uncommon",
+		"pips": [2, 3],
+		"condition": "only_attacks_played_this_turn",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 1},
+			{"type": "fury", "scaling": "fixed", "amount": 5},
+			{"type": "berserk", "scaling": "fixed", "amount": 1},
+		],
+		"levels": {
+			"0": {
+				"condition": "first_play_this_turn",
+			},
+			"2": {
+				"effects": [
+					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 1},
+					{"type": "fury", "scaling": "fixed", "amount": 7},
+					{"type": "berserk", "scaling": "fixed", "amount": 1},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 1},
+					{"type": "fury", "scaling": "fixed", "amount": 7},
+					{"type": "berserk", "scaling": "fixed", "amount": 1},
+					{"type": "draw_attacks", "scaling": "fixed", "amount": 2},
+				],
+			},
+		},
+	},
+	{
+		"name": "Tactician's Strike",
+		"rarity": "common",
+		"pips": [1, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "damage_per_type_in_hand", "scaling": "fixed", "amount": 2, "domino_type": "skill"},
+		],
+	},
+	{
+		"name": "Momentum Strike",
+		"rarity": "common",
+		"pips": [1, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "damage_per_type_played", "scaling": "fixed", "amount": 3, "domino_type": "attack"},
+		],
+	},
+	{
+		"name": "Scrap Shield",
+		"rarity": "uncommon",
+		"pips": [2, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "scrap_type", "scaling": "fixed", "amount": 7, "domino_type": "attack"},
+		],
+	},
+
 	# ---- more weapons, and the legendary domino that starts a run
-	{"n": "Rapier Thrust", "r": "w", "tier": "c", "c": "", "p": [2, 3], "fx": [{"k": "breakshield"}, {"k": "dmg", "m": "S", "a": 1, "b": 2}]},
-	{"n": "Machete Chop", "r": "w", "tier": "c", "c": "", "p": [2, 2], "fx": [{"k": "dmgdbl", "m": "S", "a": 1, "b": 1}]},
-	{"n": "Swift Strike", "r": "w", "tier": "c", "c": "turn1", "p": [2, 2], "fx": [{"k": "dmg", "m": "S", "a": 2, "b": 2}, {"k": "draw", "m": "K", "a": 0, "b": 3}, {"k": "discR", "m": "K", "a": 0, "b": 3}]},
-	{"n": "Beginner's Luck", "r": "l", "c": "", "e": true, "p": [0, 0], "fx": [{"k": "gain", "m": "K", "a": 0, "b": 6}], "levels": {"0": {"fx": [{"k": "gain", "m": "K", "a": 0, "b": 3}]}}},
-	{"n": "Self Improvement", "r": "u", "c": "", "p": [2, 2], "fx": [{"k": "upgradeall", "w": "hand"}], "levels": {"2": {"top": true}, "3": {"top": true, "fx": [{"k": "upgradeall", "w": "hand+stack"}]}}},
-	{"n": "Garbage", "r": "g", "c": "never", "p": [0, 0], "fx": []},
+	{
+		"name": "Rapier Thrust",
+		"rarity": "weapon",
+		"weapon_tier": "common",
+		"pips": [2, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "break_shield"},
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2},
+		],
+	},
+	{
+		"name": "Machete Chop",
+		"rarity": "weapon",
+		"weapon_tier": "common",
+		"pips": [2, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "damage_double_vs_no_shield", "scaling": "linear", "per_pip": 1, "plus": 1},
+		],
+	},
+	{
+		"name": "Swift Strike",
+		"rarity": "weapon",
+		"weapon_tier": "common",
+		"pips": [2, 2],
+		"condition": "first_turn_of_battle",
+		"effects": [
+			{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 2},
+			{"type": "draw", "scaling": "fixed", "amount": 3},
+			{"type": "discard_random", "scaling": "fixed", "amount": 3},
+		],
+	},
+	{
+		"name": "Beginner's Luck",
+		"rarity": "legendary",
+		"pips": [0, 0],
+		"condition": "always",
+		"ephemeral": true,
+		"effects": [
+			{"type": "gain_energy", "scaling": "fixed", "amount": 6},
+		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "gain_energy", "scaling": "fixed", "amount": 3},
+				],
+			},
+		},
+	},
+	{
+		"name": "Self Improvement",
+		"rarity": "uncommon",
+		"pips": [2, 2],
+		"condition": "always",
+		"effects": [
+			{"type": "upgrade_all", "where": "hand"},
+		],
+		"levels": {
+			"2": {
+				"starts_on_top": true,
+			},
+			"3": {
+				"starts_on_top": true,
+				"effects": [
+					{"type": "upgrade_all", "where": "hand+stack"},
+				],
+			},
+		},
+	},
+	{
+		"name": "Garbage",
+		"rarity": "junk",
+		"pips": [0, 0],
+		"condition": "cannot_be_played",
+		"effects": [],
+	},
+	# ==== NEW DOMINOES GO ABOVE THIS LINE (the "Create a domino" window inserts them here) ====
 ]
 
-## Index of Garbage: always the last row of TY.
+## Index of Garbage: always at this position (saved games remember dominoes by position, so new dominoes go after it).
 const GARBAGE := 126
 
 const DominoData = preload("res://scripts/domino_data.gd")
 const PipSpec = preload("res://scripts/pip_spec.gd")
 const EffectFactory = preload("res://scripts/effects/effect_factory.gd")
 const ConditionFactory = preload("res://scripts/conditions/condition_factory.gd")
+const DominoSchema = preload("res://scripts/domino_schema.gd")
+
+## The catalogue as the engine reads it: short keys (n, r, c, p, fx...), made from CATALOGUE by domino_schema.gd.
+static var TY: Array = DominoSchema.convert_all(CATALOGUE)
 
 
 ## Build the catalogue: one DominoData per row of TY (the Garbage entry is the last).

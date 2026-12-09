@@ -35,6 +35,7 @@ const StatusPopup = preload("res://scripts/status_popup.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Icons = preload("res://scripts/icons.gd")
 const Settings = preload("res://scripts/settings.gd")
+const DominoCreator = preload("res://scripts/domino_creator.gd")
 const FlyingDomino = preload("res://scripts/flying_domino.gd")
 const EnergyBadge = preload("res://scripts/energy_badge.gd")
 const LivesView = preload("res://scripts/lives_view.gd")
@@ -133,6 +134,9 @@ func _ready() -> void:
 		settings_window.close()
 		end_battle_pressed.emit())
 	settings_window.log_pressed.connect(open_battle_log)
+	settings_window.create_domino_pressed.connect(func():
+		settings_window.close()
+		DominoCreator.of(get_tree()).open(_game))
 	settings_window.reset_pressed.connect(func():
 		settings_window.close()
 		new_game_pressed.emit())
