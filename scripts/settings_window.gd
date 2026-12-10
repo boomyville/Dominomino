@@ -58,6 +58,7 @@ func _ready() -> void:
 	_build_display_rows()
 	_build_run_row()
 	close_b.pressed.connect(close)
+	get_window().size_changed.connect(_on_window_resized)
 
 
 ## "Animation speed" and one button for each of Slow, Medium, Fast and Instant, under the toggles.
@@ -109,7 +110,7 @@ func _build_camera_row() -> void:
 	box.move_child(col, list.get_index() + 2)
 
 
-## "Window" (Windowed, Fullscreen) and "Size" (1x, 2x, Scale, Pixel perfect). Two rows only: the screen is just 540 high.
+## "Window" (Windowed, Fullscreen) and "Size" (1x, 2x, Custom, Pixel perfect). Two rows only: the screen is just 540 high.
 func _build_display_rows() -> void:
 	display_box = VBoxContainer.new()
 	display_box.add_theme_constant_override("separation", 4)
@@ -191,6 +192,13 @@ func _run_button(label: String, sig: Signal) -> Button:
 	b.pressed.connect(func(): sig.emit())
 	run_row.add_child(b)
 	return b
+
+
+## The player resized the window: 1x / 2x turn into Custom, and the buttons show it if this window is open.
+func _on_window_resized() -> void:
+	Settings.note_window_resized(get_window())
+	if visible:
+		_refresh_display()
 
 
 func _on_window_mode(id: String) -> void:

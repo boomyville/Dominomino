@@ -29,18 +29,20 @@ const CAMERA_MODES := {"play": "When a domino is played", "turn": "At the start 
 const CAMERA_ORDER := ["play", "turn", "never"]
 static var camera_recentre := "turn"
 
-## Display. "windowed" or "fullscreen". In a window the size is "1x" (960 x 540, the game's own pixels), "2x" (1920 x 1080) or
-## "scale" (the window can be any size and the picture grows with it). Fullscreen always scales. Pixel perfect only matters when
+## Display. "windowed" or "fullscreen". A window can always be resized and has its title bar buttons. Its size is "1x" (960 x 540,
+## the game's own pixels), "2x" (1920 x 1080) or "scale" (shown as "Custom": any other size, the picture grows with the window).
+## Resizing a 1x / 2x window by hand makes it Custom (note_window_resized). Fullscreen always scales. Pixel perfect only matters when
 ## scaling: the picture then grows in whole steps (2x, 3x ...) with black bars, so every pixel stays the same size.
 ## The defaults ("windowed", "scale", off) are how the game behaved before these options existed.
 const WINDOW_MODES := {"windowed": "Windowed", "fullscreen": "Fullscreen"}
 const WINDOW_ORDER := ["windowed", "fullscreen"]
-const RESOLUTIONS := {"1x": "1x", "2x": "2x", "scale": "Scale"}
+const RESOLUTIONS := {"1x": "1x", "2x": "2x", "scale": "Custom"}
 const RESOLUTION_ORDER := ["1x", "2x", "scale"]
 const BASE_SIZE := Vector2i(960, 540)
 static var window_mode := "windowed"
 static var resolution := "scale"
 static var pixel_perfect := false
+static var _settle_until := 0      # msec: the game is changing the window size itself, so a resize event is not the player's
 
 
 static func get_value(key: String) -> bool:
@@ -160,19 +162,32 @@ static func apply_display(startup := false) -> void:
 		win.unresizable = false
 		win.mode = Window.MODE_FULLSCREEN
 		return
+	_settle_until = Time.get_ticks_msec() + 500
 	if win.mode != Window.MODE_WINDOWED:
 		win.mode = Window.MODE_WINDOWED
 		await tree.process_frame
-	if not size_supported():
-		return
-	if resolution == "scale":
-		win.unresizable = false
+	win.unresizable = false
+	if not size_supported() or resolution == "scale":
 		return
 	win.size = BASE_SIZE * (2 if resolution == "2x" else 1)
+	# put the whole window, title bar included, on the screen (position is where the picture starts, below the title bar)
 	var area := DisplayServer.screen_get_usable_rect(win.current_screen)
-	var pos := area.position + (area.size - win.size) / 2
-	win.position = Vector2i(maxi(pos.x, area.position.x), maxi(pos.y, area.position.y))
-	win.unresizable = true
+	var frame := win.get_size_with_decorations() - win.size
+	var pos := area.position + (area.size - win.size - frame) / 2 + Vector2i(frame.x / 2, frame.y)
+	win.position = Vector2i(maxi(pos.x, area.position.x + frame.x / 2), maxi(pos.y, area.position.y + frame.y))
+	_settle_until = Time.get_ticks_msec() + 500
+
+
+## The window was resized (by the player dragging it, maximising it ...). A 1x / 2x window that is no longer that size is Custom now.
+static func note_window_resized(win: Window) -> void:
+	if not size_supported() or window_mode != "windowed" or win.mode == Window.MODE_FULLSCREEN:
+		return
+	if Time.get_ticks_msec() < _settle_until or resolution == "scale":
+		return
+	if win.size != BASE_SIZE * (2 if resolution == "2x" else 1):
+		resolution = "scale"
+		save()
+		apply_display()     # Custom may stretch smoothly, a 1x / 2x window never did
 
 
 static func load_settings() -> void:

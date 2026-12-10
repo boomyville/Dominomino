@@ -82,10 +82,11 @@ The **Discard** button next to Stack opens the stack window with only the discar
 options. `Settings.speed_scale()` scales the flights and every wait in `main.pause()`. Medium is the original pacing and
 Instant skips flying and waiting. To animate something new, use `Settings.speed_scale()` (0 means do not animate).
 
-**Display** (Settings window: Window = Windowed / Fullscreen, Size = 1x / 2x / Scale, Pixel perfect) is `Settings.window_mode`,
+**Display** (Settings window: Window = Windowed / Fullscreen, Size = 1x / 2x / Custom, Pixel perfect) is `Settings.window_mode`,
 `Settings.resolution` and `Settings.pixel_perfect`, saved with the other options. `Settings.apply_display()` puts them on the main
-window (called at startup from `hud.gd` and on every change): 1x is 960 x 540, 2x is 1920 x 1080 (fixed, centred, not resizable),
-Scale and Fullscreen stretch the picture to the window. Pixel perfect ON: the game is drawn at 960 x 540 (stretch mode viewport) and enlarged with nearest filtering in whole steps with bars
+window (called at startup from `hud.gd` and on every change): 1x is 960 x 540 and 2x is 1920 x 1080 (the window is set to that size and centred, title bar on the screen), Custom (id `scale`) and
+Fullscreen stretch the picture to the window. A window is always resizable: dragging a 1x / 2x window to another size makes it Custom
+(`Settings.note_window_resized`, called from the Settings window on `size_changed`). Pixel perfect ON: the game is drawn at 960 x 540 (stretch mode viewport) and enlarged with nearest filtering in whole steps with bars
 (`content_scale_stretch` integer, `Settings.integer_scale()`). It only counts when the picture scales. Scaling with it OFF (`Settings.smooth_scale()`):
 stretch mode canvas_items with a linear default texture filter on the window, so any size is smooth. Nodes must not set their own
 `texture_filter` (main.gd and round_button.gd inherit it from the window). Phones and the headless tests skip it all
