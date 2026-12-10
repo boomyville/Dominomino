@@ -342,7 +342,7 @@ func _build_form() -> void:
 
 	condition_o = _option(DominoSchema.CONDITION.keys(), "always")
 	fields_box.add_child(_labelled("Can be played", condition_o))
-	var flags := HBoxContainer.new()
+	var flags := VBoxContainer.new()      # stacked: side by side they made the window wider than the screen
 	ephemeral_c = _check("Ephemeral (discarded at the end of the turn)")
 	top_c = _check("Starts on top of the stack")
 	flags.add_child(ephemeral_c)
