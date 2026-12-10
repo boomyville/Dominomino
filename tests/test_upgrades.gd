@@ -391,9 +391,12 @@ func test_ui() -> void:
 	expect(sw.buy_b.text == "Nothing to upgrade" and sw.buy_b.disabled, "the button says when there is nothing to upgrade")
 	sw.leave_b.pressed.emit()
 	# clicking outside the hand deselects
+	g.in_battle = true  # the hand (tray) is only shown in a battle
 	g.hand = [make(g, "Slash"), make(g, "Slash"), make(g, "Slash")]
+	main._refresh_ui()  # let main see the new hand first, or it drops the selection
 	main.sel = 1
 	main._refresh_ui()
+	await process_frame  # lay out the tray before clicking in it
 	main._press(Vector2(480, 470))
 	expect(main.sel == 1, "a click inside the hand area keeps the selection")
 	main._press(Vector2(100, 100))

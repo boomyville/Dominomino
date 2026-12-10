@@ -60,7 +60,9 @@ jobs:
           godot --version
 
       - name: Import project assets
-        run: godot --headless --editor --path . --quit
+        # In Godot 4.1, --quit exits before the import finishes, which leaves the fonts and theme unloaded.
+        # --quit-after gives the editor enough frames to import everything.
+        run: godot --headless --editor --path . --quit-after 1000
 
       - name: Export Web build
         run: |

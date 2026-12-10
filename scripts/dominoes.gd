@@ -1039,7 +1039,7 @@ const CATALOGUE := [
 		"condition": "always",
 		"ephemeral": true,
 		"effects": [
-			{"type": "fury", "scaling": "rounded", "per_pip": 1.0, "plus": 3},
+			{"type": "fury", "scaling": "rounded", "per_pip": 1, "plus": 3},
 		],
 	},
 	{
@@ -1059,7 +1059,7 @@ const CATALOGUE := [
 		"condition": "always",
 		"ephemeral": true,
 		"effects": [
-			{"type": "damage", "scaling": "rounded", "per_pip": 3.0, "plus": 9},
+			{"type": "damage", "scaling": "rounded", "per_pip": 3, "plus": 9},
 		],
 	},
 
@@ -1095,7 +1095,7 @@ const CATALOGUE := [
 		"condition": "always",
 		"ephemeral": true,
 		"effects": [
-			{"type": "shield", "scaling": "rounded", "per_pip": 1.0, "plus": 4},
+			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 4},
 			{"type": "damage", "scaling": "rounded", "per_pip": 1.2, "plus": 3},
 		],
 	},

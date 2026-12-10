@@ -8,6 +8,7 @@ const Relics = preload("res://scripts/relics/relics.gd")
 const Rewards = preload("res://scripts/rewards.gd")
 const Settings = preload("res://scripts/settings.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
+const Glossary = preload("res://scripts/glossary.gd")  # file level: Godot 4.1 lambdas cannot capture a function-local const
 
 
 
@@ -102,7 +103,6 @@ func test_fixed_height(g: Game) -> void:
 
 ## Unstable, volatile, ephemeral and temporary are cards under the domino, like Fury and Power.
 func test_glossary(g: Game) -> void:
-	const Glossary = preload("res://scripts/glossary.gd")
 	var plain = g.make_named("Slash")
 	expect(not Glossary.for_domino(plain).has("unstable") and not Glossary.for_domino(plain).has("ephemeral") and not Glossary.for_domino(plain).has("temporary"), "a plain domino has none of them")
 	var ranged = null

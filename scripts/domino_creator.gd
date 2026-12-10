@@ -532,13 +532,14 @@ func _fill_levels() -> void:
 	level_o.clear()
 	_level_ids = [1]
 	level_o.add_item("Base domino (level 1)")
-	if top > 1:
+	var legendary: bool = DominoSchema.RARITY.get(rarity_o.get_item_text(rarity_o.selected), "") == "l"
+	if top > 1 or legendary:          # same rule as DominoData.lowest_level(): a legendary can be downgraded
 		_level_ids.append(0)
 		level_o.add_item("Downgrade (level 0)")
-		for lv in range(2, top + 1):
-			_level_ids.append(lv)
-			level_o.add_item("Upgrade (level %d)" % lv)
-	level_o.disabled = top <= 1
+	for lv in range(2, top + 1):
+		_level_ids.append(lv)
+		level_o.add_item("Upgrade (level %d)" % lv)
+	level_o.disabled = _level_ids.size() <= 1
 	for k in _levels.keys():
 		if not _level_ids.has(k):
 			_levels.erase(k)        # a level this rarity does not have any more

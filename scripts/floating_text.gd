@@ -61,9 +61,10 @@ func start_number(txt: String, pos: Vector2, tint: Color, away: float) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	custom_minimum_size = Vector2(NUMBER_W, NUMBER_H)
-	size = Vector2(NUMBER_W, NUMBER_H)
-	pivot_offset = Vector2(NUMBER_W / 2.0, NUMBER_H / 2.0)
-	var origin := pos - Vector2(NUMBER_W / 2.0, NUMBER_H / 2.0)
+	var box := Vector2(NUMBER_W, maxf(NUMBER_H, get_combined_minimum_size().y))  # a tall font makes the label taller
+	size = box
+	pivot_offset = box / 2.0
+	var origin := pos - box / 2.0
 	_origin = origin
 	position = origin
 	scale = Vector2(0.4, 0.4)

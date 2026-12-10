@@ -216,7 +216,7 @@ func _initialize() -> void:
 	expect(hud.player_tag.preview.loss == 0 and not hud.enemy_tag.intent.get_parsed_text().contains("HP"), "damage estimate off: no HP loss on the bar or the intent")
 	Settings.show_damage_taken = true
 	hud.open_settings()
-	expect(hud.modal_layer.visible and hud.settings_window.visible and hud.settings_window.list.get_child_count() == 3, "settings window opens on the modal layer with 3 toggles")
+	expect(hud.modal_layer.visible and hud.settings_window.visible and hud.settings_window.list.get_child_count() == Settings.KEYS.size(), "settings window opens on the modal layer with a toggle per setting")
 	var first = hud.settings_window.list.get_child(0)
 	first.button_pressed = false
 	expect(not Settings.show_damage_taken and first.text.ends_with("OFF"), "toggling a button changes the setting")
@@ -225,6 +225,7 @@ func _initialize() -> void:
 	expect(not hud.modal_layer.visible, "closing the last window hides the modal layer")
 	# ---- domino info + status cards
 	g.hand[0] = g.make_domino(Dominoes_index(g, "Crimson Ritual"), 3, 3)
+	main._refresh_ui()  # let main see the new hand first, or it drops the selection
 	main.sel = 0
 	Settings.show_status_info = false
 	main._refresh_ui()

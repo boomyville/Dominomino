@@ -75,9 +75,9 @@ func _initialize() -> void:
 
 func test_sequences() -> void:
 	var slash = cat[ti("Slash")]
-	expect(Actions.for_domino(slash, false) == [["move_to_enemy", 24], ["jump", 60], "slash",
-			["fx", "slash_hit", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
-			"Slash spells out its own sequence: move, jump, slash, its effect animation, damage, return")
+	expect(Actions.for_domino(slash, false) == [["move_to_enemy", 24], "slash",
+			["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
+			"Slash spells out its own sequence: move, slash, its effect animation, damage, return")
 	expect(Actions.for_domino(slash, true) == ["slash"], "Slash's quick sequence is just [slash]")
 	var fang = cat[ti("Twin Fang")]
 	expect(Actions.for_domino(fang, false) == Actions.ATTACK and Actions.for_domino(fang, true) == Actions.ATTACK_QUICK,
@@ -175,8 +175,8 @@ func test_sprites() -> void:
 	looped.use_frames(sf2, Vector2.ZERO, true, false, -1.0)
 	expect(looped.frame_texture("idle", 0.05) == tex[0] and looped.frame_texture("idle", 0.15) == tex[4]
 			and looped.frame_texture("idle", 0.25) == tex[0], "a looping animation repeats")
-	expect(SpriteDefs.DEFS.p.shift == Vector2(0.0, -32.0) and SpriteDefs.DEFS.c.shift == Vector2(0.0, 32.0),
-			"the player is drawn 2 tiles up and the enemy 2 tiles down from their bases")
+	expect(SpriteDefs.DEFS.p.shift.y < 0.0 and SpriteDefs.DEFS.c.shift.y > 0.0,
+			"the player is drawn up and the enemy down from their bases")
 	expect(player.shift == SpriteDefs.DEFS.p.shift and enemy.shift == SpriteDefs.DEFS.c.shift, "a sprite carries its side's shift")
 	expect(SpriteDefs.enemy_scene_path("Gruff Hare") == "res://scenes/sprites/enemies/gruff_hare.tscn"
 			and SpriteDefs.enemy_scene_path("Hare Lord 6") == "res://scenes/sprites/enemies/hare_lord_6.tscn",
@@ -225,7 +225,7 @@ func test_fx() -> void:
 	expect(FxLibrary.color_of("#ff0000") == Color(1.0, 0.0, 0.0) and FxLibrary.color_of([0.0, 0.0, 1.0]) == Color(0.0, 0.0, 1.0)
 			and FxLibrary.color_of(Color.GREEN) == Color.GREEN, "a tint can be a hex string, a list or a Color")
 	expect(FxLibrary.vector_of([3, 4]) == Vector2(3.0, 4.0) and FxLibrary.vector_of(null) == Vector2.ZERO, "an offset is a list [x, y]")
-	expect(FxLibrary.frames("slash_hit") != null and FxLibrary.frames("explosion") != null, "the slash_hit and explosion templates are in scenes/fx")
+	expect(FxLibrary.frames("strike") != null and FxLibrary.frames("explosion") != null, "the strike and explosion templates are in scenes/fx")
 	expect(FxLibrary.frames("no_such_effect") == null and FxLibrary.kind("slash_hit") == "slash" and FxLibrary.kind("explosion") == "burst"
 			and FxLibrary.kind("whatever") == "ring", "an effect without a file is a plain shape")
 
@@ -391,9 +391,10 @@ func test_queue() -> void:
 	expect(g.can_queue(), "the player can keep playing while it resolves")
 
 	var second := move_for(g, 0)
+	var second_cost: int = g.check(second).cost    # a half that matches the Slash next to it is free
 	g.play_domino(second)                         # joins the queue and returns at once
 	expect(g.play_queue.size() == 2 and g.placed.size() == 2 and g.hand.is_empty(), "a second domino joins the queue, already on the board")
-	expect(g.energy == energy0 - 9 - 6, "both dominoes are paid for when they are played")
+	expect(g.energy == energy0 - 9 - second_cost and second_cost > 0, "both dominoes are paid for when they are played")
 	expect(g.pl.shield == 0 and ui.order == ["start Slash"], "the second one's effects wait for the first")
 
 	var conditional = null

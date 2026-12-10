@@ -223,6 +223,10 @@ func _finish_busy() -> void:
 	var left := float(_busy_end_ms - Time.get_ticks_msec()) / 1000.0
 	if left > 0.0:
 		await get_tree().create_timer(left).timeout
+	for on in _tweens:                        # the timer can fire a frame before a move's last step
+		var tw = _tweens[on]
+		if tw != null and tw.is_valid() and tw.is_running():
+			await tw.finished
 
 
 ## Draw the effect animations that are playing (main.gd calls this after it has drawn the characters).
