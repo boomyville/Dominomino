@@ -8,6 +8,7 @@ signal reset_pressed
 signal menu_pressed
 signal end_battle_pressed
 signal create_domino_pressed
+signal debug_add_pressed(type_id: int, level: int)      # debug: put a domino of this kind and level into the hand
 
 const Settings = preload("res://scripts/settings.gd")
 
@@ -37,14 +38,21 @@ var reset_b: Button
 var menu_b: Button
 var end_b: Button              # debug
 var create_b: Button           # dev tool: it can always make an entry to copy, saving into dominoes.gd only works from the editor
+var debug_row: HBoxContainer   # debug: add any domino of the library to the hand (only during a battle)
+var debug_filter: LineEdit
+var debug_pick: OptionButton
+var debug_level: OptionButton
+var _debug_game = null
 
 
 func _ready() -> void:
 	visible = false
 	battle_l = Label.new()
 	battle_l.modulate.a = 0.75
-	list.get_parent().add_child(battle_l)
-	list.get_parent().move_child(battle_l, list.get_index())
+	# on the seed's line, so the debug "Add to hand" row fits: the window must stay within the 540 high screen
+	var seed_row := seed_edit.get_parent()
+	seed_row.add_child(battle_l)
+	seed_row.move_child(battle_l, 0)
 	for key in Settings.KEYS:
 		var b := Button.new()
 		b.toggle_mode = true
@@ -169,6 +177,7 @@ func _build_run_row() -> void:
 	var box := list.get_parent()
 	box.add_child(run_row)
 	box.move_child(run_row, close_b.get_index())
+	_build_debug_row(box)
 	# Close and Create a domino share the last row, so the window is no taller than it was (the screen is only 540 high)
 	var end_row := HBoxContainer.new()
 	end_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -182,6 +191,70 @@ func _build_run_row() -> void:
 	create_b.custom_minimum_size = Vector2(120, 32)
 	create_b.pressed.connect(func(): create_domino_pressed.emit())
 	end_row.add_child(create_b)
+
+
+## Debug: "filter", a drop-down of every domino in the library, its level and "Add to hand". Only shown during a battle.
+func _build_debug_row(box: Control) -> void:
+	debug_row = HBoxContainer.new()
+	debug_row.add_theme_constant_override("separation", 6)
+	debug_filter = LineEdit.new()
+	debug_filter.placeholder_text = "filter"
+	debug_filter.custom_minimum_size = Vector2(70, 30)
+	debug_filter.text_changed.connect(func(_t): _fill_debug_list())
+	debug_row.add_child(debug_filter)
+	debug_pick = OptionButton.new()
+	debug_pick.custom_minimum_size = Vector2(0, 30)
+	debug_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	debug_pick.clip_text = true
+	debug_pick.item_selected.connect(func(_i): _fill_debug_levels())
+	debug_row.add_child(debug_pick)
+	debug_level = OptionButton.new()
+	debug_level.custom_minimum_size = Vector2(64, 30)
+	debug_level.tooltip_text = "Level: 0 is the downgrade, 1 the normal domino, 2 and up the upgrades"
+	debug_row.add_child(debug_level)
+	var add_b := Button.new()
+	add_b.text = "Add to hand (debug)"
+	add_b.custom_minimum_size = Vector2(64, 30)
+	add_b.pressed.connect(_on_debug_add)
+	debug_row.add_child(add_b)
+	box.add_child(debug_row)
+	box.move_child(debug_row, run_row.get_index() + 1)
+
+
+## The library (the game's kinds of domino), A to Z, narrowed by the filter. Each item's id is the kind's position.
+func _fill_debug_list() -> void:
+	var keep := debug_pick.get_selected_id() if debug_pick.item_count > 0 else -1
+	debug_pick.clear()
+	if _debug_game == null:
+		return
+	var f := debug_filter.text.strip_edges().to_lower()
+	var kinds: Array = _debug_game.data.duplicate()
+	kinds.sort_custom(func(x, y): return x.title.naturalnocasecmp_to(y.title) < 0)
+	for k in kinds:
+		if f != "" and not k.title.to_lower().contains(f):
+			continue
+		debug_pick.add_item("%s (%s)" % [k.title, k.rarity_name()], k.id)
+		if k.id == keep:
+			debug_pick.select(debug_pick.item_count - 1)
+	_fill_debug_levels()
+
+
+func _fill_debug_levels() -> void:
+	debug_level.clear()
+	if _debug_game == null or debug_pick.item_count == 0 or debug_pick.selected < 0:
+		return
+	var kind = _debug_game.data[debug_pick.get_selected_id()]
+	for lv in range(kind.lowest_level(), kind.max_level() + 1):
+		debug_level.add_item("Lv %d" % lv, lv)
+		if lv == 1:
+			debug_level.select(debug_level.item_count - 1)
+
+
+func _on_debug_add() -> void:
+	if debug_pick.item_count == 0 or debug_pick.selected < 0:
+		return
+	var lv := debug_level.get_selected_id() if debug_level.item_count > 0 else 1
+	debug_add_pressed.emit(debug_pick.get_selected_id(), lv)
 
 
 func _run_button(label: String, sig: Signal) -> Button:
@@ -250,7 +323,12 @@ func open(game = null, in_run: bool = true) -> void:
 	battle_l.visible = game != null and in_run and game.in_battle
 	if battle_l.visible:
 		battle_l.text = "Battle %d, turn %d" % [game.battle_no, game.history.turn]
+	seed_edit.get_parent().get_node("SeedLabel").text = "Seed:" if battle_l.visible else "Seed (this run, cannot be changed):"
 	run_row.visible = game != null and in_run
+	_debug_game = game
+	debug_row.visible = game != null and in_run and game.in_battle
+	if debug_row.visible:
+		_fill_debug_list()
 	for id in _camera_buttons:
 		_camera_buttons[id].set_pressed_no_signal(id == Settings.camera_recentre)
 	for key in _buttons:

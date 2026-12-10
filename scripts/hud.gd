@@ -20,6 +20,7 @@ signal quit_pressed
 signal menu_pressed
 signal recentre_pressed
 signal end_battle_pressed
+signal debug_add_to_hand(type_id: int, level: int)
 signal restart_battle_pressed
 signal rewind_turn_pressed
 signal rotate_pressed
@@ -135,6 +136,9 @@ func _ready() -> void:
 		settings_window.close()
 		end_battle_pressed.emit())
 	settings_window.log_pressed.connect(open_battle_log)
+	settings_window.debug_add_pressed.connect(func(type_id: int, level: int):
+		settings_window.close()
+		debug_add_to_hand.emit(type_id, level))
 	settings_window.create_domino_pressed.connect(func():
 		settings_window.close()
 		DominoCreator.of(get_tree()).open(_game))

@@ -1663,6 +1663,20 @@ func debug_end_battle() -> void:
 	await battle_won()
 
 
+## Debug (Settings): put a domino of this kind, at this level, into the hand. It is a created domino, so it is gone after
+## the battle and never joins your collection.
+func debug_add_to_hand(type_id: int, level: int = 1) -> void:
+	if ended or busy != 0 or not in_battle or type_id < 0 or type_id >= data.size():
+		return
+	var d = make_domino(type_id)
+	d.set_level(level)
+	d.origin = "created"
+	d.roll_all(rng)
+	if add_to_hand(d, "top"):
+		say("", "Debug: %s (level %d) was added to your hand." % [d.data.title, d.level()])
+	ui.refresh()
+
+
 var death_pause := 1.0     # the wait before the victory screen: shorter when the death animation played
 
 ## Play the enemy's death and set how long the victory screen waits after it. (A helper of its own, see battle_won.)

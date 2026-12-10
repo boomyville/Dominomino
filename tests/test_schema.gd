@@ -217,9 +217,10 @@ func _creator_tests() -> void:
 	w._switch_level(2)
 	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Slash"), "a level that is worked out by the game is shown greyed out")
 	w.level_custom.button_pressed = true
-	expect(w.long_e.editable and w.read_row().levels == {"2": {}}, "ticking the box starts a level as a copy of the base")
+	var made_l2 := DominoSchema.from_row(load("res://scripts/upgrades.gd").level_row(Dominoes.TY[Dominoes.index_of("Slash")], 2))
+	expect(w.long_e.editable and w.read_row().levels == {"2": {"effects": made_l2.effects}}, "ticking the box starts a level as what the game makes")
 	w.long_e.text = "Level two text"
-	expect(w.read_row().levels == {"2": {"long_text": "Level two text"}}, "only what differs from the base is written")
+	expect(w.read_row().levels == {"2": {"effects": made_l2.effects, "long_text": "Level two text"}}, "only what differs from the base is written")
 	w.level_custom.button_pressed = false
 	expect(not w.read_row().has("levels"), "unticking the box takes the level out again")
 	w._switch_level(1)

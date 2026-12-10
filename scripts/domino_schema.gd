@@ -45,7 +45,8 @@ const EFFECT := {
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
-const NO_NUMBER := ["find_in_stack", "reroll_all", "reroll_choice", "uptick_pips", "replay_from_hand", "break_shield", "upgrade_all"]
+const NO_NUMBER := ["find_in_stack", "reroll_all", "reroll_choice", "uptick_pips", "replay_from_hand", "break_shield", "upgrade_all",
+		"end_turn"]
 
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).
 const SCALING := {
@@ -257,6 +258,108 @@ static func validate_effect(e) -> Array:
 	if (sc == "divided_up" or sc == "divided_down") and not ((per is int or per is float) and per > 0):
 		errs.append("%s needs \"pips_per_point\" above 0" % sc)
 	return errs
+
+
+# ---------- the other way: engine row -> readable row ("Create a domino" shows generated levels with it) ----------
+
+static func _invert(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k in d:
+		out[d[k]] = k
+	return out
+
+
+## A whole float back to an int (1.0 -> 1), anything else as it is.
+static func _n(v):
+	if v is float and is_equal_approx(v, roundf(v)):
+		return int(roundf(v))
+	return v
+
+
+## One engine row (Dominoes.TY, or a level that upgrades.gd worked out) -> the readable row. No "levels" key.
+static func from_row(row: Dictionary) -> Dictionary:
+	var rar := _invert(RARITY)
+	var out := {"name": str(row.get("n", ""))}
+	out["rarity"] = rar.get(row.get("r", "c"), "common")
+	if row.get("r", "") == "w" and row.has("tier"):
+		out["weapon_tier"] = rar.get(row["tier"], "common")
+	var pips := []
+	for x in row.get("p", [0, 0]):
+		if x is Array:
+			var range_ := {}
+			range_["volatile" if str(x[2]) == "v" else "unstable"] = [int(x[0]), int(x[1])]
+			pips.append(range_)
+		else:
+			pips.append(int(x))
+	out["pips"] = pips
+	out["condition"] = _invert(CONDITION).get(row.get("c", ""), "always")
+	if row.get("e", false):
+		out["ephemeral"] = true
+	if row.get("top", false):
+		out["starts_on_top"] = true
+	if str(row.get("s", "")) != "":
+		out["short_text"] = row["s"]
+	if str(row.get("d", "")) != "":
+		out["long_text"] = row["d"]
+	var fx := []
+	for e in row.get("fx", []):
+		fx.append(readable_effect(e))
+	out["effects"] = fx
+	if row.has("anim"):
+		out["animation"] = row["anim"]
+	if row.has("quick"):
+		out["animation_fast"] = row["quick"]
+	return out
+
+
+## One engine effect -> the readable effect (the reverse of effect_row).
+static func readable_effect(e: Dictionary) -> Dictionary:
+	var out := {"type": _invert(EFFECT).get(e.get("k", ""), str(e.get("k", "")))}
+	var m := str(e.get("m", ""))
+	if SCALING.values().has(m):
+		var sc: String = _invert(SCALING)[m]
+		out["scaling"] = sc
+		match sc:
+			"linear", "rounded":
+				out["per_pip"] = _n(e.get("a", 0))
+				out["plus"] = _n(e.get("b", 0))
+			"divided_up", "divided_down":
+				out["pips_per_point"] = _n(e.get("a", 1))
+				out["plus"] = _n(e.get("b", 0))
+			"fixed":
+				out["amount"] = _n(e.get("b", 0))
+	for key in EFFECT_KEYS:
+		if e.has(EFFECT_KEYS[key]):
+			out[key] = _n(e[EFFECT_KEYS[key]])
+	if e.has("src") and str(e["src"]) != "sum":
+		out["pips_used"] = _invert(PIPS_USED).get(e["src"], "sum")
+	return out
+
+
+# ---------- reading an entry typed as text ("Create a domino", Edit as text) ----------
+
+## Text written like an entry of CATALOGUE ({"name": ..., "levels": {...}}, trailing commas and # comments allowed) ->
+## {"row": the readable row} or {"error": what is wrong}. GDScript itself reads it, so anything dominoes.gd accepts works.
+static func parse_text(text: String) -> Dictionary:
+	var t := text.strip_edges()
+	while t.ends_with(","):
+		t = t.substr(0, t.length() - 1).strip_edges()
+	if not t.begins_with("{") or not t.ends_with("}"):
+		return {"error": "The text must be one domino entry, from its opening { to its closing }."}
+	var script := GDScript.new()
+	script.source_code = "extends RefCounted\nconst V = " + t + "\n"
+	if script.reload() != OK:
+		return {"error": "That is not valid GDScript (a missing comma, quote or bracket?). The Godot output panel says where."}
+	var v = script.get_script_constant_map().get("V")
+	if not (v is Dictionary):
+		return {"error": "The text must be one domino entry: { \"name\": ..., \"rarity\": ..., \"pips\": [...] }"}
+	var row: Dictionary = v.duplicate(true)
+	if row.has("levels") and row["levels"] is Dictionary:
+		var lv := {}
+		for k in row["levels"]:
+			lv[str(k)] = row["levels"][k]     # 2 or "2", either works
+		row["levels"] = lv
+	return {"row": row}
 
 
 # ---------- writing a readable row back into dominoes.gd ("Create a domino") ----------

@@ -98,6 +98,7 @@ func _ready() -> void:
 	hud.rewind_turn_pressed.connect(_on_rewind_turn)
 	hud.recentre_pressed.connect(recentre)
 	hud.end_battle_pressed.connect(func(): game.debug_end_battle())
+	hud.debug_add_to_hand.connect(func(type_id: int, level: int): game.debug_add_to_hand(type_id, level))
 	hud.domino_tapped.connect(_on_domino_tapped)
 	hud.rotate_pressed.connect(_on_rotate_button)
 	hud.domino_drag_started.connect(_on_drag_started)
