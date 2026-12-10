@@ -219,9 +219,19 @@ func victory(game_ref, summary: Dictionary) -> void:
 	await hud.victory(game_ref, summary)
 
 
-## The screen between battles (stack, inventory, Next battle). Waits for Next battle.
+## The screen between battles (stack, inventory, Choose path). Waits for Choose path.
 func intermission(game_ref) -> void:
 	await hud.intermission(game_ref)
+
+
+## The map between nodes: returns the id of the node the player chose. (A shop node opens the shop and waits for Leave.)
+func choose_node(game_ref) -> int:
+	var id: int = await hud.choose_node(game_ref)
+	return id
+
+
+func shop(game_ref) -> void:
+	await hud.shop(game_ref)
 
 
 func float_text(who: String, text: String) -> void:

@@ -114,8 +114,8 @@ static func _domino_price(g, r: String) -> int:
 ## 5 dominoes (one of them always rare), 2 artifacts (twice the price of a domino of their rarity) and
 ## 1 weapon (1.5 times). Rarer ones turn up less often (60 / 30 / 10).
 static func generate(g) -> Array:
-	var used := []         # the shop never sells two of the same domino
-	var doms := [g.make_domino(Dominoes.rand_type_of("r", g.rng))]
+	var used: Array = g.reward_ids.duplicate()    # the shop never sells two of the same domino, nor one the last victory offered
+	var doms := [g.make_domino(Dominoes.rand_type_of("r", g.rng, used))]
 	used.append(doms[0].data.id)
 	for i in 4:
 		var d = g.new_domino(used)

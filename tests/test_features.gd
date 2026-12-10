@@ -895,7 +895,9 @@ func _tests() -> void:
 	var vs: Dictionary = g.victory_summary
 	expect(g.ui.log.has("victory") and vs.gems >= 2 and vs.gems <= 3 and g.gems == 9 + vs.gems, "victory: 2-3 gems (+%d, now %d)" % [vs.gems, g.gems])
 	expect(vs.dealt > 0 and vs.lost == 0 and vs.battle == 1, "the victory summary has the damage dealt and the HP lost (%s)" % [vs])
-	expect(g.shop_pending and g.shop.size() >= 9, "after the first battle there is always a shop with 9 things (10 with a weapon upgrade)")
+	expect(g.shop.is_empty() and g.map.available().size() >= 1, "a victory does not open a shop by itself: the map decides")
+	g.enter_shop()
+	expect(g.shop.size() >= 9, "a shop node has 9 things on sale (10 with a weapon upgrade)")
 	var kinds := {"domino": 0, "relic": 0, "weapon": 0, "upgrade": 0}
 	var rare_domino := 0
 	for it in g.shop:
@@ -975,22 +977,20 @@ func _tests() -> void:
 	expect(cheap == -1, "Haggler's Tongue: everything costs 1 gem less")
 	g.shop[0].price = 1
 	expect(g.shop_price(0) == 1, "never below 1 gem")
-	# the shop is a 30% chance after the first battle
-	var shops := 0
-	for i in 400:
-		g = Game.new()
-		g.relic_chance = 0.0
-		g.new_game(1000 + i)
-		g.battle_no = 2
-		g._begin_reward()
-		if g.shop_pending:
-			shops += 1
-	expect(shops > 80 and shops < 160, "about 30%% of later victories offer the shop (%d of 400)" % shops)
+	# a victory never rolls a shop any more: shops are nodes of the map
 	g = Game.new()
 	g.relic_chance = 0.0
 	g.battle_no = 2
 	g._begin_reward()
-	expect(g.shop.is_empty() == not g.shop_pending, "no shop stock when there is no shop")
+	expect(g.shop.is_empty(), "no shop stock until you walk into a shop node")
+	var offered: Array = g.reward_ids.duplicate()
+	var overlap := false
+	for i in 40:
+		g.enter_shop()
+		for it in g.shop:
+			if it.kind == "domino" and offered.has(it.item.data.id):
+				overlap = true
+	expect(offered.size() == 3 and not overlap, "the shop never sells a domino the last victory offered")
 	# gems artifact, extra life artifacts, extra draw
 	g = fresh("jewelers_loupe")
 	g.battle_no = 2

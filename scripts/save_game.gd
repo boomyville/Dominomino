@@ -10,6 +10,7 @@ const Relics = preload("res://scripts/relics/relics.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Combatant = preload("res://scripts/combatant.gd")
 const BattleLog = preload("res://scripts/battle_log.gd")
+const RunMap = preload("res://scripts/run_map.gd")
 
 static var path := "user://save.dat"
 const VERSION := 2      # 2: the board is 16 x 16 with 2 x 2 characters (a version 1 save does not fit it), and the battle log is saved
@@ -64,6 +65,7 @@ static func write(g) -> bool:
 		"stored_relics": g.stored_relics.map(func(r): return r.get_state()),
 		"battle_snap": g.battle_snap,
 		"battle_log": g.battle_log.duplicate(true),
+		"map": g.map.get_state(),
 		"snap": {
 			"deck": deck, "hand": piles.hand, "stack": piles.stack, "discard": piles.discard,
 			"occ": t.occ, "placed": t.placed, "pl": t.pl, "foe": t.foe, "energy": t.energy, "lives": t.lives,
@@ -282,7 +284,17 @@ static func _parse(g, data) -> Dictionary:
 	var stats: Dictionary = g.new_stats()      # an older save may lack counters that were added later
 	stats.merge(s.stats.duplicate(true), true)
 	return {"data": data, "snap": s, "collection": collection, "deck": deck, "piles": piles, "weapon": weapon,
-			"lists": lists, "stats": stats, "log": BattleLog.clean(data.get("battle_log", []))}
+			"lists": lists, "stats": stats, "log": BattleLog.clean(data.get("battle_log", [])), "map": _map(data)}
+
+
+## The saved map. A save from before the map existed (or with a broken one) gets the first act's map with the first battle
+## as the node you are on: the run goes on and the next victory shows the map.
+static func _map(data: Dictionary):
+	if RunMap.state_ok(data.get("map")):
+		return RunMap.from_state(data.map)
+	var m = RunMap.generate(data.seed, 1)
+	m.go(m.available()[0])
+	return m
 
 
 ## Put a parsed save (see _parse) into g.
@@ -326,8 +338,9 @@ static func _apply(g, run: Dictionary) -> void:
 	g.rng.seed = hash("battle:%d:%d" % [g.seed_value, g.battle_no])
 	g.rng.state = s.rng
 	g.shop = []
-	g.shop_pending = false
+	g.reward_ids = []
 	g.shop_note = ""
+	g.map = run.map
 	g.artifact_offered = false
 	g.victory_summary = {}
 	g.ended = false

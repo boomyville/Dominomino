@@ -4,6 +4,7 @@ extends "res://tests/harness.gd"
 const Relics = preload("res://scripts/relics/relics.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Rewards = preload("res://scripts/rewards.gd")
+const RunMap = preload("res://scripts/run_map.gd")
 
 
 
@@ -316,10 +317,10 @@ func _initialize() -> void:
 	iwin.inv_b.pressed.emit()
 	expect(hud.inventory_window.visible, "its inventory button opens the inventory")
 	hud.inventory_window.close()
-	expect(not done[0] and iwin.visible, "still waiting for Next battle")
+	expect(not done[0] and iwin.visible and iwin.next_b.text == "CHOOSE PATH", "still waiting for Choose path")
 	iwin.next_b.pressed.emit()
 	await process_frame
-	expect(done[0] and not iwin.visible and not hud.modal_layer.visible, "Next battle closes the screen and carries on")
+	expect(done[0] and not iwin.visible and not hud.modal_layer.visible, "Choose path closes the screen and carries on")
 	# ---- choice card (domino or artifact)
 	got[0] = -5
 	g.artifact_offered = true
@@ -369,19 +370,52 @@ func _initialize() -> void:
 	vw.continue_b.pressed.emit()
 	await process_frame
 	expect(vdone[0] and not vw.visible and not hud.modal_layer.visible, "Continue closes the victory screen")
-	# ---- shop from the screen between battles
-	g.shop = g.generate_shop()
-	g.shop_pending = true
+	# ---- the map between nodes
+	var mdone := [false]
+	var mchosen := [-99]
+	var mrun := func():
+		mchosen[0] = await hud.choose_node(g)
+		mdone[0] = true
+	mrun.call()
+	await process_frame
+	var mw = hud.map_window
+	expect(mw.visible and hud.modal_layer.visible and not hud.dim.visible, "the map is a screen of its own over the game")
+	expect(mw.buttons.size() == g.map.nodes.size(), "the map has a picture for every node (%d)" % g.map.nodes.size())
+	expect(mw.title_l.text.contains("ACT 1") and mw.info_l.text.contains("Gems"), "it shows the act, your HP, lives and gems")
+	expect(mw.canvas.custom_minimum_size.x > mw.canvas.custom_minimum_size.y, "the map is landscape: wider than tall (%s)" % [mw.canvas.custom_minimum_size])
+	var left_most: float = 1e9
+	var right_most: float = -1.0
+	for id in mw.buttons:
+		left_most = minf(left_most, mw.buttons[id].position.x)
+		right_most = maxf(right_most, mw.buttons[id].position.x)
+	expect(mw.buttons[g.map.in_col(0)[0]].position.x == left_most and mw.buttons[g.map.in_col(RunMap.COLS - 1)[0]].position.x == right_most, "the first column is on the left, the last on the right")
+	expect(mw.legend.get_child_count() == 3 * RunMap.TYPES.size(), "the legend names every kind of node")
+	mw.stack_b.pressed.emit()
+	expect(hud.stack_window.visible, "the map has the stack button")
+	hud.stack_window.close()
+	mw.inv_b.pressed.emit()
+	expect(hud.inventory_window.visible, "and the inventory button")
+	hud.inventory_window.close()
+	var avail: Array = g.map.available()
+	var blocked := -1
+	for n in g.map.nodes:
+		if not avail.has(n.id):
+			blocked = n.id
+	mw.buttons[blocked].pressed.emit()
+	await process_frame
+	expect(not mdone[0] and mw.visible, "a node you cannot go to does nothing")
+	mw.buttons[avail[0]].pressed.emit()
+	await process_frame
+	expect(mdone[0] and mchosen[0] == avail[0] and not mw.visible and not hud.modal_layer.visible, "clicking a node you can go to chooses it and closes the map")
+	# ---- a shop node: the shop opens from the map and Leave shop gives the map back
+	g.enter_shop()
 	g.gems = 50
 	g.stats.dealt = 0
-	var ndone := [false]
-	var nrun := func():
-		await hud.intermission(g)
-		ndone[0] = true
-	nrun.call()
-	await process_frame
-	expect(hud.intermission_window.next_b.text == "SHOP", "the last button is SHOP while a shop waits")
-	hud.intermission_window.next_b.pressed.emit()
+	var sdone := [false]
+	var srun := func():
+		await hud.shop(g)
+		sdone[0] = true
+	srun.call()
 	await process_frame
 	var sh = hud.shop_window
 	expect(sh.visible and sh.grid.get_child_count() >= 9 and sh.gems_l.text == "Gems: 50", "the shop shows 9 things and your gems")
@@ -394,12 +428,10 @@ func _initialize() -> void:
 	sh._rebuild()
 	sh.select(1)
 	expect(sh.buy_b.disabled, "too expensive: the button is disabled")
+	expect(not sdone[0], "still in the shop")
 	sh.leave_b.pressed.emit()
 	await process_frame
-	expect(not g.shop_pending and hud.intermission_window.next_b.text == "NEXT BATTLE" and not ndone[0], "after the shop the button says NEXT BATTLE")
-	hud.intermission_window.next_b.pressed.emit()
-	await process_frame
-	expect(ndone[0], "Next battle carries on")
+	expect(sdone[0] and not sh.visible and not hud.modal_layer.visible, "Leave shop closes it and carries on")
 	# ---- inventory shows the weapon
 	g.stored_weapons.append(Relics.by_id("duelists_blade"))
 	hud.open_inventory(g)

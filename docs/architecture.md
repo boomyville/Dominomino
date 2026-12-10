@@ -18,6 +18,9 @@ foe.gd             Foe        a Combatant with a level, a name and the intents i
 status/          Status       one class per status: Fury (and Impair), Power, Boost
 
 game.gd          Game         the rules and turn flow. No nodes, so tests run it headless
+run_map.gd       RunMap       the map of an act (Slay the Spire style, drawn landscape): nodes (battle, shop), lines, where you are, saved with the run.
+                              To add a node kind (event, mini boss, rest): a row in RunMap.TYPES, an icon in images/map/, a branch in Game._visit
+map_window.gd    the map screen (scenes/map_window.tscn): draws game.map; ask() returns the node you clicked. Game.travel() runs the loop
 shop.gd            Shop       what the shop sells, costs and does when you buy (Game.buy, generate_shop ... call it)
 rewards.gd         Rewards    every reward outside a battle (boons, spoils): one slot format, one window
 save_game.gd       SaveGame   the run on disk, checked before anything is touched (also checks the Restart Battle data)

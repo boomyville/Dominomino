@@ -23,6 +23,7 @@ const SaveGame = preload("res://scripts/save_game.gd")
 const DescText = preload("res://scripts/desc_text.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Rewards = preload("res://scripts/rewards.gd")
+const RunMap = preload("res://scripts/run_map.gd")
 const Shop = preload("res://scripts/shop.gd")
 const BattleLog = preload("res://scripts/battle_log.gd")
 const AbstractModel = preload("res://scripts/model.gd")
@@ -36,7 +37,6 @@ const MAXE := 10            # energy per turn
 const MAXH := 12            # most dominoes your hand can hold
 const START_LIVES := 3
 const START_GEMS := 9
-const SHOP_CHANCE := 0.3    # chance that "Next battle" is replaced by "Shop" (after battle 1 it always is)
 const PLAYER_HP := 50
 const EQUIP_SLOTS := 8      # artifacts you can have equipped at once; the rest wait in the inventory
 const RELIC_CHANCE := 0.2   # chance that a victory offers "a domino or a random artifact"
@@ -77,7 +77,8 @@ var gems := START_GEMS
 var shop := []            # [{kind: domino | relic | weapon | upgrade, item, price, sold}] while a shop is open
 var shop_note := ""       # what the last purchase did (for the shop window)
 var end_turn_after_play := false   # a domino that "ends your turn" sets this; play_domino then ends the turn
-var shop_pending := false # the screen between battles offers a shop instead of Next battle
+var map = null            # RunMap: this act's map and where you are on it (see run_map.gd). You pick the next node on it between battles
+var reward_ids: Array = []  # the kinds of domino the last victory offered: the shop does not sell them again
 var victory_summary := {} # {dealt, lost, gems, battle} for the victory screen
 var battle_snap := {}     # the start of this battle (for Restart battle)
 var turn_snap := {}       # the start of this turn (for the Time Pendant)
@@ -133,7 +134,8 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	gems = START_GEMS
 	shop = []
 	shop_note = ""
-	shop_pending = false
+	reward_ids = []
+	map = RunMap.generate(seed_value, 1)
 	victory_summary = {}
 	battle_snap = {}
 	turn_snap = {}
@@ -157,11 +159,12 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 		weapon = Relics.by_id("short_sword")
 		add_relic(Relics.by_id("time_pendant"))
 	if begin:
+		map.go(map.available()[0])      # (no map screen: the first battle is the first node of the map)
 		start_battle()
 
 
 ## The start of a run (after new_game(-1, false)): choose 1 of 3 random boons, then 3 reward screens that only offer common
-## dominoes, then the first battle begins.
+## dominoes, then the map: you choose the first node (a battle) and the first battle begins.
 func run_intro() -> void:
 	var boons: Array = Boons.pick(rng, 3)
 	var slots := []
@@ -172,8 +175,7 @@ func run_intro() -> void:
 	for round in 3:
 		await Rewards.offer(self, "Starting reward %d of 3" % (round + 1), "", [{"k": "domino", "n": 1, "of": 3, "rarity": "c", "taken": taken,
 				"title": "Starting reward %d of 3" % (round + 1), "sub": "Choose a common domino to add to your stack, or skip."}])
-	start_battle()
-	ui.refresh()
+	await travel(true)
 
 
 static func new_stats() -> Dictionary:
@@ -1700,7 +1702,7 @@ func battle_won() -> void:
 	await ui.victory(self, victory_summary)
 	await _reward_step(opts)
 	await ui.intermission(self)
-	_start_next_battle()
+	await travel()
 	await stuck_check()
 
 
@@ -1738,19 +1740,16 @@ func _begin_reward() -> Array:
 	gems += victory_summary.gems
 	dispatch("on_victory")
 	pl = fresh_player()      # statuses and shield are cleared, HP is kept
-	shop_pending = battle_no == 1 or rng.randf() < SHOP_CHANCE
-	shop = generate_shop() if shop_pending else []
+	shop = []
 	shop_note = ""
 	ui.refresh()
 	var opts := []
-	var taken := []        # a domino offered here is not in the shop, and the choices are all different
-	for it in shop:
-		if it.kind == "domino":
-			taken.append(it.item.data.id)
+	var taken := []        # the choices are all different
 	for i in 3 + relic_sum("rewards"):
 		var d = new_domino(taken)
 		taken.append(d.data.id)
 		opts.append(d)
+	reward_ids = taken.duplicate()      # a shop on the map does not sell these again (see Shop.generate)
 	for d in opts:
 		Library.offer("domino", d.data.title, "reward")
 	reward_note = ""
@@ -1774,8 +1773,42 @@ func take_domino(c: int, opts: Array) -> void:
 		reward_note = "You skipped the reward."
 
 
-func _start_next_battle() -> void:
-	battle_no += 1
+## The map: you choose where to go next. A shop opens, and when you leave it you are back at the map; a battle starts and
+## the map waits for the next victory. A map that is finished (you were on a node of its last column) is replaced by the
+## next act's. first: this is the first battle of the run (battle 1 is already counted).
+func travel(first: bool = false) -> void:
+	var fighting := false
+	while not fighting:
+		if map.finished():
+			map = RunMap.generate(seed_value, map.act + 1)
+		var id: int = await ui.choose_node(self)
+		fighting = await _visit(id, first)
+
+
+## Go to the node you chose. True when it was a battle (it has started), false for a shop (you have been to it) or when you
+## cannot go there (the map is shown again).
+func _visit(id: int, first: bool) -> bool:
+	if not map.go(id):
+		return false
+	if map.type_of(id) == RunMap.SHOP:
+		enter_shop()
+		await ui.shop(self)
+		leave_shop()
+		shop = []
+		return false
+	_begin_battle(first)
+	return true
+
+
+## What a node of the map does (a battle is the default; it is the only node that is not a place you come back from).
+func enter_shop() -> void:
+	shop = generate_shop()
+	shop_note = ""
+
+
+func _begin_battle(first: bool = false) -> void:
+	if not first:
+		battle_no += 1
 	pl = fresh_player()      # again: you may have changed your artifacts since the reward
 	foe = Foe.new(battle_no)
 	start_battle()

@@ -72,6 +72,7 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var stack_window = %StackWindow
 @onready var inventory_window = %InventoryWindow
 @onready var intermission_window = %IntermissionWindow
+@onready var map_window = %MapWindow
 @onready var actions: HBoxContainer = %Actions
 var rotate_b: Button = null
 var _status_queue: Array = []   # [{who, icon, text, plain}] popups waiting for their turn (queue_status, queue_text)
@@ -127,7 +128,6 @@ func _ready() -> void:
 	restart_b.pressed.connect(func(): restart_battle_pressed.emit())
 	rewind_b.pressed.connect(func(): rewind_turn_pressed.emit())
 	shop_window.closed.connect(_on_shop_closed)
-	intermission_window.shop_pressed.connect(func(): open_shop(_game))
 	stack_b.pressed.connect(func(): open_stack(_game, true))
 	discard_b.pressed.connect(func(): open_discard(_game))
 	recentre_b.pressed.connect(func(): recentre_pressed.emit())
@@ -162,6 +162,8 @@ func _ready() -> void:
 		w.closed.connect(_sync_modal)
 	intermission_window.stack_pressed.connect(func(): open_stack(_game, false))
 	intermission_window.inventory_pressed.connect(func(): open_inventory(_game))
+	map_window.stack_pressed.connect(func(): open_stack(_game, false))
+	map_window.inventory_pressed.connect(func(): open_inventory(_game))
 	# A selected domino gets a Rotate button, on every device (clicking / tapping the domino again does the same, but a
 	# finger is not always read as a tap). It lives in the OK / Cancel bar, which shows OK / Cancel for a domino on the board instead.
 	rotate_b = Button.new()
@@ -640,10 +642,14 @@ func open_shop(game) -> void:
 
 
 func _on_shop_closed() -> void:
-	if _game != null:
-		_game.leave_shop()                 # the library notes what you could afford and left
-		_game.shop_pending = false         # you have been to the shop: now it is Next battle
-		intermission_window.show_stats(_game)
+	_sync_modal()
+
+
+## A shop node of the map: the shop window is open until you leave it (Game then notes what you left in the library).
+func shop(game) -> void:
+	_game = game
+	open_shop(game)
+	await shop_window.closed
 	_sync_modal()
 
 
@@ -689,12 +695,22 @@ func intermission(game) -> void:
 	_sync_modal()
 
 
+## The map (game.map): you choose the next node. Returns its id.
+func choose_node(game) -> int:
+	_game = game
+	map_window.visible = true          # (ask() shows it too: this is so the modal layer is right at once)
+	_sync_modal()
+	var id: int = await map_window.ask(game)
+	_sync_modal()
+	return id
+
+
 ## The modal layer is only there (and only blocks the game under it) while a window is open.
 func _sync_modal() -> void:
 	var any: bool = settings_window.visible or stack_window.visible or inventory_window.visible \
-			or intermission_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible or log_window.visible
+			or intermission_window.visible or map_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible or log_window.visible
 	modal_layer.visible = any
-	dim.visible = not intermission_window.visible
+	dim.visible = not (intermission_window.visible or map_window.visible)
 
 
 func _on_settings_changed() -> void:

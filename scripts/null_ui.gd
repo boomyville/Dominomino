@@ -59,6 +59,21 @@ func intermission(_game) -> void:
 	log.append("intermission")
 
 
+var node_picks: Array = []   # queued answers for choose_node(): ids of the map. When empty, the first node you can go to is taken
+
+## The map: choose the next node. Returns its id.
+func choose_node(game) -> int:
+	log.append("map")
+	if node_picks.size() > 0:
+		return node_picks.pop_front()
+	return game.map.available()[0]
+
+
+## The shop (game.shop) is open until you leave it. Here you leave at once.
+func shop(_game) -> void:
+	log.append("shop")
+
+
 func float_text(who: String, text: String) -> void:
 	log.append("%s: %s" % [who, text])
 
