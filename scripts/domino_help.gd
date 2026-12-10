@@ -58,14 +58,15 @@ Fixed is a number. Unstable (a range) is rolled at the start of every battle and
 {damage}   an icon: {damage} {shield} {draw} {heal} {fire} {light} ... (img/icons/README.md)[/code]
 Number the effects from 0 in the order of the list: "{0}{damage} {1}{shield}" for a damage effect and a shield effect. Leave both empty and the game writes them itself from the effects. An effect the text does not mention is added to the text automatically.
 
-[b]8. Upgrade levels[/b]
-Without anything extra, upgrading a domino adds to its numbers automatically. To spell a level out yourself, write a "levels" entry in dominoes.gd, which replaces keys of the domino at that level, for example:
+[b]8. Upgrade levels and the downgrade[/b]
+Every domino has levels: 1 is the domino itself, 2 and up are upgrades (a common one goes up to 4, an uncommon one to 3, a rare one to 2) and 0 is the downgrade. Without anything extra the game works them out by itself (upgrades.gd: numbers rise by about a third per level, level 3 adds a small bonus, the downgrade lowers a number or adds a drawback or a restriction).
+To decide a level yourself, use the [b]Level[/b] drop-down at the top of the form, pick the level and tick [b]Write this level by hand[/b]. The form then shows that level, starting as a copy of the base domino: change what should be different (the effects, the condition, the texts, the pips, ephemeral, starts on top). Only what differs from the base is written, as a "levels" entry:
 [code]"levels": {
-	"0": {"condition": "first_play_this_turn"},      level 0 = downgraded
+	"0": {"condition": "first_play_this_turn"},
 	"2": {"effects": [ ...the whole list again... ]},
 	"3": {"starts_on_top": true},
 },[/code]
-The window keeps the "levels" of a domino you edit exactly as they are. Edit them in dominoes.gd.
+A level you do not tick stays automatic. Name, rarity and animation are the same on every level. Change the base domino and the levels you did not write by hand follow it, but a level you wrote keeps its own numbers (so check them after changing the base).
 
 [b]9. Animation[/b]
 Leave "Automatic" and the character moves and casts according to what the effects do. "Melee attack with a sprite effect" plays a sprite from scenes/fx (strike, explosion...) on the target. "Keep what dominoes.gd has" leaves a hand-written sequence alone. Longer sequences (push, lift, move, wait...) are written in dominoes.gd by hand: every step is listed in scripts/anim/actions.gd.

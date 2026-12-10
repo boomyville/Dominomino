@@ -14,6 +14,7 @@ const DominoSchema = preload("res://scripts/domino_schema.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Actions = preload("res://scripts/anim/actions.gd")
 const DominoHelp = preload("res://scripts/domino_help.gd")
+const DominoData = preload("res://scripts/domino_data.gd")
 const MAIN_THEME: Theme = preload("res://themes/main_theme.tres")
 
 const NO_NUMBER := "(no number)"
@@ -48,7 +49,16 @@ var load_o: OptionButton        # "(new domino)" and every domino, to switch wha
 var help_holder: Control
 var help_text: RichTextLabel
 var _editing := ""              # the name of the domino being edited, "" when making a new one
-var _orig := {}                 # its readable row as dominoes.gd has it (for what the form cannot show)
+# Levels. The form shows one level at a time: _view 1 is the base domino, 0 the downgrade, 2 and up the upgrades.
+var level_o: OptionButton
+var level_custom: CheckBox      # "write this level by hand" (without it the game works the level out by itself)
+var level_note: Label
+var fields_box: VBoxContainer   # everything of the domino itself (the rest of the form is above it)
+var _level_ids := [1]           # the level of each item of level_o
+var _view := 1
+var _base := {}                 # the readable row of the base domino while another level is shown
+var _levels := {}               # level number -> the keys of that level which differ from the base (readable)
+var _keep_anim := {}            # the "animation" keys of the domino as loaded, for the "keep" choice
 
 var name_e: LineEdit
 var rarity_o: OptionButton
@@ -83,56 +93,66 @@ func _init() -> void:
 	shade.color = Color(0.0, 0.0, 0.0, 0.7)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	holder.add_child(shade)
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	holder.add_child(center)
+	# The window fills the screen (the game is only 960 x 540): the header with the buttons stays on top, the form scrolls.
+	var frame := MarginContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		frame.add_theme_constant_override("margin_" + side, 8)
+	holder.add_child(frame)
 	var panel := PanelContainer.new()
-	center.add_child(panel)
+	frame.add_child(panel)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 14)
+		margin.add_theme_constant_override("margin_" + side, 10)
 	panel.add_child(margin)
 	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 8)
+	outer.add_theme_constant_override("separation", 6)
 	margin.add_child(outer)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	outer.add_child(head)
 	title_l = Label.new()
 	title_l.text = "Create a domino"
 	title_l.theme_type_variation = &"HeadingText"
-	title_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	outer.add_child(title_l)
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_l.clip_text = true
+	head.add_child(title_l)
+	save_b = _button("Save", _on_save)
+	save_b.tooltip_text = "Write the domino into scripts/dominoes.gd (only when the game runs from the Godot editor)"
+	head.add_child(save_b)
+	copy_b = _button("Copy entry", _on_copy)
+	head.add_child(copy_b)
+	head.add_child(_button("Help", _open_help))
+	head.add_child(_button("Close", close))
+	result_l = Label.new()
+	result_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result_l.visible = false
+	outer.add_child(result_l)
 	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 16)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 12)
 	outer.add_child(cols)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(600, 520)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cols.add_child(scroll)
 	form = VBoxContainer.new()
 	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	form.add_theme_constant_override("separation", 6)
 	scroll.add_child(form)
+	var side_scroll := ScrollContainer.new()
+	side_scroll.custom_minimum_size = Vector2(290, 0)
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	cols.add_child(side_scroll)
 	preview_box = VBoxContainer.new()
-	preview_box.custom_minimum_size = Vector2(300, 0)
+	preview_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_box.add_theme_constant_override("separation", 8)
-	cols.add_child(preview_box)
+	side_scroll.add_child(preview_box)
 	_build_form()
 	_build_preview()
-	var bar := HBoxContainer.new()
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 10)
-	outer.add_child(bar)
-	save_b = _button("Save into dominoes.gd", _on_save)
-	bar.add_child(save_b)
-	copy_b = _button("Copy entry", _on_copy)
-	bar.add_child(copy_b)
-	bar.add_child(_button("Help", _open_help))
-	bar.add_child(_button("Close", close))
-	result_l = Label.new()
-	result_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result_l.custom_minimum_size = Vector2(900, 0)
-	result_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	outer.add_child(result_l)
 	_build_help()
 
 
@@ -158,14 +178,13 @@ func open(game = null, edit_name: String = "") -> void:
 
 ## Start a new domino ("") or the editing of one (its name).
 func start(edit_name: String = "") -> void:
-	result_l.text = ""
+	_say("")
 	save_b.tooltip_text = "" if OS.has_feature("editor") else "Only works when the game runs from the Godot editor"
 	var row := catalogue_row(edit_name) if edit_name != "" else {}
 	if edit_name != "" and row.is_empty():
-		result_l.text = "There is no domino called \"%s\"." % edit_name
+		_say("There is no domino called \"%s\"." % edit_name)
 		edit_name = ""
 	_editing = edit_name
-	_orig = row
 	title_l.text = "Edit a domino: " + edit_name if edit_name != "" else "Create a domino"
 	var at := 0
 	for i in load_o.item_count:
@@ -173,10 +192,15 @@ func start(edit_name: String = "") -> void:
 			at = i
 	load_o.select(at)
 	_reset_form()
+	_levels = {}
+	_view = 1
 	if edit_name != "":
 		_load_row(row)
-	name_e.editable = edit_name == ""
-	_refresh()
+		for k in row.get("levels", {}):
+			_levels[int(k)] = row["levels"][k]
+	_fill_levels()
+	_base = read_form()
+	_apply_view()
 
 
 ## The readable row of a domino in dominoes.gd (a copy), {} if there is none of that name.
@@ -192,6 +216,12 @@ func _fill_load_list() -> void:
 	load_o.add_item("(new domino)")
 	for r in Dominoes.CATALOGUE:
 		load_o.add_item(str(r.get("name", "?")))
+
+
+## A line of feedback under the header (an empty one hides it).
+func _say(text: String) -> void:
+	result_l.text = text
+	result_l.visible = text != ""
 
 
 func is_open() -> bool:
@@ -217,13 +247,36 @@ func _build_form() -> void:
 	load_o = OptionButton.new()
 	load_o.item_selected.connect(func(i: int): start("" if i == 0 else load_o.get_item_text(i)))
 	form.add_child(_labelled("Edit existing", load_o))
+
+	level_o = OptionButton.new()
+	level_o.item_selected.connect(func(i: int): _switch_level(_level_ids[i]))
+	level_custom = CheckBox.new()
+	level_custom.text = "Write this level by hand"
+	level_custom.toggled.connect(_on_custom_toggled)
+	var lv_row := HBoxContainer.new()
+	lv_row.add_theme_constant_override("separation", 8)
+	lv_row.add_child(level_o)
+	lv_row.add_child(level_custom)
+	level_custom.visible = false
+	form.add_child(_labelled("Level", lv_row))
+	level_note = Label.new()
+	level_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	level_note.visible = false
+	form.add_child(level_note)
+	form.add_child(HSeparator.new())
+	fields_box = VBoxContainer.new()
+	fields_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fields_box.add_theme_constant_override("separation", 6)
+	form.add_child(fields_box)
 	name_e = LineEdit.new()
 	name_e.placeholder_text = "Name, e.g. Flame Jab"
 	name_e.text_changed.connect(_on_any)
-	form.add_child(_labelled("Name", name_e))
+	fields_box.add_child(_labelled("Name", name_e))
 
 	rarity_o = _option(DominoSchema.RARITY.keys(), "common")
 	tier_o = _option(["common", "uncommon", "rare"], "common")
+	rarity_o.item_selected.connect(func(_i): _fill_levels())
+	tier_o.item_selected.connect(func(_i): _fill_levels())
 	var rr := HBoxContainer.new()
 	rr.add_theme_constant_override("separation", 8)
 	rr.add_child(rarity_o)
@@ -233,7 +286,7 @@ func _build_form() -> void:
 	tier_row.add_child(tl)
 	tier_row.add_child(tier_o)
 	rr.add_child(tier_row)
-	form.add_child(_labelled("Rarity", rr))
+	fields_box.add_child(_labelled("Rarity", rr))
 
 	for i in 2:
 		var row := HBoxContainer.new()
@@ -256,24 +309,24 @@ func _build_form() -> void:
 		pip_lo.append(lo)
 		pip_hi.append(hi)
 		pip_to.append(to)
-		form.add_child(_labelled("Left pip" if i == 0 else "Right pip", row))
+		fields_box.add_child(_labelled("Left pip" if i == 0 else "Right pip", row))
 
 	condition_o = _option(DominoSchema.CONDITION.keys(), "always")
-	form.add_child(_labelled("Can be played", condition_o))
+	fields_box.add_child(_labelled("Can be played", condition_o))
 	var flags := HBoxContainer.new()
 	ephemeral_c = _check("Ephemeral (discarded at the end of the turn)")
 	top_c = _check("Starts on top of the stack")
 	flags.add_child(ephemeral_c)
 	flags.add_child(top_c)
-	form.add_child(_labelled("Options", flags))
+	fields_box.add_child(_labelled("Options", flags))
 	short_e = LineEdit.new()
 	short_e.placeholder_text = "optional, e.g. {0}{damage}"
 	short_e.text_changed.connect(_on_any)
-	form.add_child(_labelled("Short text", short_e))
+	fields_box.add_child(_labelled("Short text", short_e))
 	long_e = LineEdit.new()
 	long_e.placeholder_text = "optional, e.g. Deal {0} damage."
 	long_e.text_changed.connect(_on_any)
-	form.add_child(_labelled("Long text", long_e))
+	fields_box.add_child(_labelled("Long text", long_e))
 
 	var eh := HBoxContainer.new()
 	var el := Label.new()
@@ -284,10 +337,10 @@ func _build_form() -> void:
 	eh.add_child(_button("Add effect", func():
 		_add_effect()
 		_on_any()))
-	form.add_child(eh)
+	fields_box.add_child(eh)
 	effects_box = VBoxContainer.new()
 	effects_box.add_theme_constant_override("separation", 6)
-	form.add_child(effects_box)
+	fields_box.add_child(effects_box)
 	_add_effect()
 
 	anim_o = _option(ANIMATIONS.keys(), AUTOMATIC)
@@ -301,7 +354,7 @@ func _build_form() -> void:
 	var ar := VBoxContainer.new()
 	ar.add_child(anim_o)
 	ar.add_child(fx_e)
-	form.add_child(_labelled("Animation", ar))
+	fields_box.add_child(_labelled("Animation", ar))
 
 
 ## One effect: type, scaling and its numbers. preset fills it in (a readable effect row).
@@ -409,6 +462,7 @@ func _reset_form() -> void:
 	_add_effect()
 	_select(anim_o, AUTOMATIC)
 	anim_o.set_item_disabled(anim_o.item_count - 1, true)       # "keep" only makes sense for a domino that has an animation
+	_keep_anim = {}
 	fx_e.text = ""
 	fx_e.visible = false
 
@@ -441,9 +495,17 @@ func _load_row(r: Dictionary) -> void:
 	_effect_rows.clear()
 	for e in r.get("effects", []):
 		_add_effect(e)
+	_keep_anim = {}
+	for key in ["animation", "animation_fast"]:
+		if r.has(key):
+			_keep_anim[key] = r[key]
 	if r.has("animation"):
 		_select(anim_o, KEEP)
 		anim_o.set_item_disabled(anim_o.item_count - 1, false)
+	else:
+		_select(anim_o, AUTOMATIC)
+		anim_o.set_item_disabled(anim_o.item_count - 1, true)
+	fx_e.visible = false
 
 
 func _select(o: OptionButton, text: String) -> void:
@@ -451,6 +513,135 @@ func _select(o: OptionButton, text: String) -> void:
 		if o.get_item_text(i) == text:
 			o.select(i)
 			return
+
+
+# ---------- levels ----------
+
+## The highest level of the domino as the form has it now (its rarity, or the strength of a weapon).
+func _max_level() -> int:
+	var rar := rarity_o.get_item_text(rarity_o.selected)
+	var key: String = DominoSchema.RARITY.get(rar, "c")
+	if rar == "weapon":
+		key = DominoSchema.RARITY.get(tier_o.get_item_text(tier_o.selected), "c")
+	return DominoData.MAX_LEVEL.get(key, 1)
+
+
+## The Level drop-down for the rarity: the base domino, the downgrade (0) and the upgrades. A domino with one level has no choice.
+func _fill_levels() -> void:
+	var top := _max_level()
+	level_o.clear()
+	_level_ids = [1]
+	level_o.add_item("Base domino (level 1)")
+	if top > 1:
+		_level_ids.append(0)
+		level_o.add_item("Downgrade (level 0)")
+		for lv in range(2, top + 1):
+			_level_ids.append(lv)
+			level_o.add_item("Upgrade (level %d)" % lv)
+	level_o.disabled = top <= 1
+	for k in _levels.keys():
+		if not _level_ids.has(k):
+			_levels.erase(k)        # a level this rarity does not have any more
+	level_o.select(maxi(_level_ids.find(_view), 0))
+
+
+## Leave the level being shown: keep what the form says as the base domino or as the changes of that level.
+func _commit_view() -> void:
+	if _view == 1:
+		_base = read_form()
+	elif level_custom.button_pressed:
+		_levels[_view] = _diff(read_form(), _base)
+	else:
+		_levels.erase(_view)
+
+
+func _switch_level(level: int) -> void:
+	_commit_view()
+	_view = level
+	_apply_view()
+
+
+## Show _view in the form: the base domino, or the base with the changes of that level on top.
+func _apply_view() -> void:
+	var on_base := _view == 1
+	level_o.select(maxi(_level_ids.find(_view), 0))
+	level_custom.visible = not on_base
+	level_note.visible = not on_base
+	var custom := _levels.has(_view)
+	if on_base:
+		_load_row(_base)
+	else:
+		level_custom.set_pressed_no_signal(custom)
+		_load_row(_merge(_base, _levels.get(_view, {})))
+	_level_note_text(custom)
+	_enable(fields_box, on_base or custom)
+	# what makes it this domino is the same on every level
+	name_e.editable = on_base and _editing == ""
+	rarity_o.disabled = not on_base
+	tier_o.disabled = not on_base
+	anim_o.disabled = not on_base
+	fx_e.editable = on_base
+	_refresh()
+
+
+func _level_note_text(custom: bool) -> void:
+	var what: String = "the downgrade" if _view == 0 else "level %d" % _view
+	if custom:
+		level_note.text = "You write %s. Change what should be different from the base domino; the rest stays as the base has it." % what
+	else:
+		level_note.text = "The game works %s out by itself from the base domino (see upgrades.gd). Tick the box to write it by hand: it starts as a copy of the base domino." % what
+
+
+func _on_custom_toggled(on: bool) -> void:
+	if on:
+		_levels[_view] = {}
+	else:
+		_levels.erase(_view)
+	_load_row(_merge(_base, _levels.get(_view, {})))
+	_level_note_text(on)
+	_enable(fields_box, on)
+	name_e.editable = false
+	rarity_o.disabled = true
+	tier_o.disabled = true
+	anim_o.disabled = true
+	fx_e.editable = false
+	_refresh()
+
+
+## The base row with the keys of a level on top of it.
+func _merge(base: Dictionary, patch: Dictionary) -> Dictionary:
+	var out := base.duplicate(true)
+	for k in patch:
+		out[k] = patch[k].duplicate(true) if patch[k] is Array or patch[k] is Dictionary else patch[k]
+	return out
+
+
+## The keys of a level's row that differ from the base row. A key the form no longer has is switched off with an empty value.
+func _diff(level: Dictionary, base: Dictionary) -> Dictionary:
+	var out := {}
+	for k in ["pips", "condition", "ephemeral", "starts_on_top", "short_text", "long_text", "effects"]:
+		if level.has(k):
+			if not base.has(k) or base[k] != level[k]:
+				out[k] = level[k]
+		elif base.has(k):
+			match k:
+				"short_text", "long_text":
+					out[k] = ""
+				"ephemeral", "starts_on_top":
+					out[k] = false
+	return out
+
+
+## Switch the inputs under a node on or off.
+func _enable(node: Node, on: bool) -> void:
+	for c in node.get_children():
+		if c is SpinBox:
+			c.editable = on
+		elif c is LineEdit:
+			c.editable = on
+		elif c is BaseButton:
+			c.disabled = not on
+		_enable(c, on)
 
 
 # ---------- the help window ----------
@@ -468,9 +659,11 @@ func _build_help() -> void:
 		if ev is InputEventMouseButton and ev.pressed:
 			help_holder.visible = false)
 	help_holder.add_child(shade2)
-	var center := CenterContainer.new()
+	var center := MarginContainer.new()
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		center.add_theme_constant_override("margin_" + side, 28)
 	help_holder.add_child(center)
 	var panel := PanelContainer.new()
 	center.add_child(panel)
@@ -485,7 +678,7 @@ func _build_help() -> void:
 	help_text.bbcode_enabled = true
 	help_text.fit_content = false
 	help_text.scroll_active = true
-	help_text.custom_minimum_size = Vector2(760, 420)
+	help_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	help_text.text = DominoHelp.TEXT
 	box.add_child(help_text)
 	var close_h := _button("Close help", func(): help_holder.visible = false)
@@ -500,8 +693,27 @@ func _open_help() -> void:
 
 # ---------- reading the form ----------
 
-## The readable row the form describes.
+## The whole domino as readable row, with its levels: the form (of whichever level is shown) and the levels written by hand.
 func read_row() -> Dictionary:
+	var base: Dictionary = read_form() if _view == 1 else _base.duplicate(true)
+	var patches := _levels.duplicate(true)
+	if _view != 1:
+		if level_custom.button_pressed:
+			patches[_view] = _diff(read_form(), base)
+		else:
+			patches.erase(_view)
+	if not patches.is_empty():
+		var ordered := {}
+		var ids := patches.keys()
+		ids.sort()
+		for id in ids:
+			ordered[str(id)] = patches[id]
+		base["levels"] = ordered
+	return base
+
+
+## The readable row the form shows (one level of the domino, no "levels" key).
+func read_form() -> Dictionary:
 	var r := {"name": name_e.text.strip_edges()}
 	var rarity := rarity_o.get_item_text(rarity_o.selected)
 	r["rarity"] = rarity
@@ -534,14 +746,11 @@ func read_row() -> Dictionary:
 	if steps != null:
 		r["animation"] = steps[0]
 		r["animation_fast"] = steps[1]
-	if _editing != "":
-		# what the form has no field for stays as dominoes.gd has it
-		if _anim_key() == "keep":
-			for key in ["animation", "animation_fast"]:
-				if _orig.has(key):
-					r[key] = _orig[key]
-		if _orig.has("levels"):
-			r["levels"] = _orig["levels"]
+	if _anim_key() == "keep":
+		# a hand-written sequence the form has no fields for stays as it was
+		for key in ["animation", "animation_fast"]:
+			if _keep_anim.has(key):
+				r[key] = _keep_anim[key]
 	return r
 
 
@@ -624,7 +833,6 @@ func _build_preview() -> void:
 	problems_l.bbcode_enabled = true
 	problems_l.fit_content = true
 	problems_l.scroll_active = false
-	problems_l.custom_minimum_size = Vector2(300, 0)
 	preview_box.add_child(problems_l)
 
 
@@ -644,7 +852,8 @@ func _refresh() -> Array:
 		card_holder.remove_child(c)
 		c.queue_free()
 	if errs.is_empty():
-		var data = Dominoes.make_data(Dominoes.TY.size(), DominoSchema.to_row(row))
+		# the card of the level being shown (the whole row carries "levels", which the card does not need)
+		var data = Dominoes.make_data(Dominoes.TY.size(), DominoSchema.to_row(read_form()))
 		var d = load("res://scripts/domino.gd").new(data)
 		var info = load("res://scenes/domino_info.tscn").instantiate()
 		info.links_open_popup = false
@@ -662,9 +871,9 @@ func _on_copy() -> void:
 	var row := read_row()
 	DisplayServer.clipboard_set(DominoSchema.row_text(row))
 	if _editing != "":
-		result_l.text = "Copied. In dominoes.gd, replace the whole entry named \"%s\" with it." % _editing
+		_say("Copied. In dominoes.gd, replace the whole entry named \"%s\" with it." % _editing)
 	else:
-		result_l.text = "Copied. Paste it into CATALOGUE in dominoes.gd, above the line \"NEW DOMINOES GO ABOVE THIS LINE\"."
+		_say("Copied. Paste it into CATALOGUE in dominoes.gd, above the line \"NEW DOMINOES GO ABOVE THIS LINE\".")
 
 
 func _on_save() -> void:
@@ -674,13 +883,12 @@ func _on_save() -> void:
 	var row := read_row()
 	var problem := DominoSchema.save_to_file(row, _editing)
 	if problem != "":
-		result_l.text = problem
+		_say(problem)
 		return
-	result_l.text = "Saved \"%s\" into scripts/dominoes.gd. Restart the game to play with it." % row.name
+	_say("Saved \"%s\" into scripts/dominoes.gd. Restart the game to play with it." % row.name)
 	if _editing == "":
 		# it is in the file now: the next Save replaces that entry instead of adding it a second time
 		_editing = str(row.name)
-		_orig = row
 		title_l.text = "Edit a domino: " + _editing
 		name_e.editable = false
 
@@ -702,6 +910,7 @@ func _labelled(text: String, c: Control) -> Control:
 
 func _option(items: Array, selected) -> OptionButton:
 	var o := OptionButton.new()
+	o.item_selected.connect(_on_any)
 	for i in items.size():
 		o.add_item(str(items[i]))
 		if str(items[i]) == str(selected):

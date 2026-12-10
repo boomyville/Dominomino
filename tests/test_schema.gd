@@ -13,6 +13,7 @@ func _initialize() -> void:
 
 
 func _tests() -> void:
+	_hardening_tests()
 	# ---------- the catalogue and the engine table line up ----------
 	expect(Dominoes.CATALOGUE.size() == Dominoes.TY.size(), "one engine row per readable row")
 	expect(Dominoes.CATALOGUE.size() >= 127, "the built-in 127 dominoes are there")
@@ -99,6 +100,61 @@ func _tests() -> void:
 	expect(odd.is_empty(), "replacing any domino with its own row changes nothing in dominoes.gd %s" % [odd])
 
 ## The "Create a domino" window.
+## Rows that are wrong must be reported (never crash), and a row is only written when it is whole.
+func _hardening_tests() -> void:
+	var base := {"name": "Probe", "rarity": "common", "pips": [1, 2]}
+	var fx := func(e: Dictionary) -> Array:
+		var r := base.duplicate(true)
+		r["effects"] = [e]
+		return DominoSchema.validate(r)
+	expect(DominoSchema.validate(base).is_empty(), "hardening: the plain row is fine")
+	var bad := base.duplicate(true)
+	bad["pips"] = [2.5, 3]
+	expect(not DominoSchema.validate(bad).is_empty(), "a fractional pip is refused")
+	bad["pips"] = [{"unstable": ["a", 2]}, 1]
+	expect(not DominoSchema.validate(bad).is_empty(), "a pip range of text is refused, not a crash")
+	bad = base.duplicate(true)
+	bad["name"] = 5
+	expect(not DominoSchema.validate(bad).is_empty(), "a name that is not text is refused")
+	bad = base.duplicate(true)
+	bad["ephemeral"] = "yes"
+	expect(not DominoSchema.validate(bad).is_empty(), "ephemeral must be true or false")
+	bad = base.duplicate(true)
+	bad["short_text"] = 7
+	expect(not DominoSchema.validate(bad).is_empty(), "a text that is not text is refused")
+	expect(not fx.call({"type": "damage"}).is_empty(), "a damage effect with no scaling or amount is refused")
+	expect(fx.call({"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}).is_empty(), "a damage effect with scaling is fine")
+	expect(fx.call({"type": "heal", "amount": 3}).is_empty(), "an amount is a number source too")
+	expect(fx.call({"type": "upgrade_all"}).is_empty() and fx.call({"type": "reroll_all"}).is_empty(), "effects with no number of their own need none")
+	expect(not fx.call({"type": "damage", "scaling": "linear", "per_pip": "1"}).is_empty(), "a per_pip that is text is refused")
+	expect(not fx.call({"type": "damage", "scaling": "divided_up", "pips_per_point": [2]}).is_empty(), "a list as pips_per_point is refused, not a crash")
+	expect(DominoSchema.duplicate_names([{"name": "A"}, {"name": "B"}, {"name": "A"}]) == ["A"], "two rows with one name are found")
+	expect(DominoSchema.duplicate_names(Dominoes.CATALOGUE).is_empty(), "no two dominoes of the catalogue share a name")
+	expect(DominoSchema.literal(1.0) == "1.0" and DominoSchema.literal(3.0) == "3.0" and DominoSchema.literal(1.2) == "1.2" and DominoSchema.literal(3) == "3", "a whole float is written with its .0 on every Godot version")
+	# writing into a copy of the file
+	var tmp := "user://catalogue_test.gd"
+	var real := FileAccess.get_file_as_string("res://scripts/dominoes.gd")
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	f.store_string(real)
+	f.close()
+	var made := {"name": "Test Jab", "rarity": "common", "pips": [1, 2], "condition": "always",
+			"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1.0, "plus": 2}]}
+	expect(DominoSchema.save_to_file(made, "", tmp) == "", "a good new row is written")
+	var written := FileAccess.get_file_as_string(tmp)
+	expect(written.contains("\"name\": \"Test Jab\"") and written.contains("\"per_pip\": 1.0"), "and it is in the file, written the way the window writes it")
+	expect(DominoSchema.save_to_file(made, "", tmp).contains("already exists"), "a second row with that name is refused")
+	var edited := made.duplicate(true)
+	edited["rarity"] = "rare"
+	expect(DominoSchema.save_to_file(edited, "Test Jab", tmp) == "" and FileAccess.get_file_as_string(tmp).contains("\"rarity\": \"rare\""), "an edit replaces the entry")
+	var broken := "const CATALOGUE := [\n\t{\n\t\t\"name\": \"Old\",\n\t},\n\t" + DominoSchema.END_MARKER + " ====\n"      # no closing ]
+	f = FileAccess.open(tmp, FileAccess.WRITE)
+	f.store_string(broken)
+	f.close()
+	var msg := DominoSchema.save_to_file(made, "", tmp)
+	expect(msg.contains("break") and FileAccess.get_file_as_string(tmp) == broken, "text that would not load is refused and the file is left as it was")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+
+
 func _creator_tests() -> void:
 	var Game = load("res://scripts/game.gd")
 	var g = Game.new()
@@ -144,6 +200,40 @@ func _creator_tests() -> void:
 	expect(w.read_row().long_text.ends_with("(edited)") and w.read_row().animation == orig.animation, "a change shows in the row and the hand-written animation stays")
 	w.start("Berserk")
 	expect(w.read_row().has("levels") and w.read_row() == w.catalogue_row("Berserk"), "levels stay as they are")
+	# levels: Berserk has a downgrade and two upgrades written out
+	w.start("Berserk")
+	expect(w._level_ids == [1, 0, 2, 3] and w._levels.keys() == [0, 2, 3] and w.level_o.item_count == 4, "an uncommon domino has the base, the downgrade and levels 2 and 3")
+	w._switch_level(2)
+	expect(w.level_custom.button_pressed and w.level_custom.visible and w._effect_rows[1].b.value == 7 and not w.name_e.editable and w.rarity_o.disabled, "level 2 shows its own numbers with the name and rarity locked")
+	expect(w.read_row() == w.catalogue_row("Berserk"), "looking at a level changes nothing")
+	w._effect_rows[1].b.value = 9
+	var levels9: Dictionary = w.read_row().levels
+	expect(levels9["2"].effects[1].amount == 9 and levels9["3"] == w.catalogue_row("Berserk").levels["3"], "changing a level changes only that level")
+	w._switch_level(0)
+	expect(w.long_e.editable and w.condition_o.get_item_text(w.condition_o.selected) == "first_play_this_turn", "the downgrade shows its condition")
+	w._switch_level(1)
+	expect(w.condition_o.get_item_text(w.condition_o.selected) == "only_attacks_played_this_turn" and w._effect_rows[1].b.value == 5 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
+	w.start("Slash")
+	w._switch_level(2)
+	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Slash"), "a level that is worked out by the game is shown greyed out")
+	w.level_custom.button_pressed = true
+	expect(w.long_e.editable and w.read_row().levels == {"2": {}}, "ticking the box starts a level as a copy of the base")
+	w.long_e.text = "Level two text"
+	expect(w.read_row().levels == {"2": {"long_text": "Level two text"}}, "only what differs from the base is written")
+	w.level_custom.button_pressed = false
+	expect(not w.read_row().has("levels"), "unticking the box takes the level out again")
+	w._switch_level(1)
+	w.start("")
+	w.rarity_o.select(0)
+	w.rarity_o.item_selected.emit(0)
+	expect(w._level_ids == [1, 0, 2, 3, 4], "a common domino has levels up to 4")
+	w.rarity_o.select(2)
+	w.rarity_o.item_selected.emit(2)
+	expect(w._level_ids == [1, 0, 2], "a rare one has levels up to 2")
+	w.rarity_o.select(4)
+	w.rarity_o.item_selected.emit(4)
+	expect(w._level_ids == [1] and w.level_o.disabled, "junk has only the one level")
+
 	w.start("Nonexistent")
 	expect(w._editing == "" and w.name_e.editable, "an unknown name falls back to a new domino")
 	var bad := []

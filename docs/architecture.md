@@ -393,6 +393,9 @@ same text on the clipboard. The game needs a restart to play with the new domino
 
 The same window edits a domino that exists: pick one in its "Edit existing" drop-down, or select a domino in the Library and press
 **Edit this domino (dev)**. The name is locked (weapons and other dominoes refer to it by name), **Save** replaces that entry in
-`dominoes.gd` (`DominoSchema.replace_in`), and what the form has no field for (`levels`, a hand-written animation) is kept as it was.
+`dominoes.gd` (`DominoSchema.replace_in`), and a hand-written animation, which the form has no fields for, is kept as it was.
+The **Level** drop-down edits the upgrades and the downgrade: the form shows one level at a time, and a level ticked "Write this level by
+hand" is saved as a `levels` entry with only the keys that differ from the base domino. The window fills the screen with the buttons in
+its header, and only the form and the preview scroll.
 **Help** opens a long guide (`scripts/domino_help.gd`): scaling, several effects, extras, conditions, texts, levels, animation and a
 worked example. Keep its examples in step with the catalogue when effect types change.

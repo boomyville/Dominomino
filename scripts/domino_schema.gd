@@ -44,6 +44,9 @@ const EFFECT := {
 	"scrap_type": "scrap", "berserk": "berserk",
 }
 
+## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
+const NO_NUMBER := ["find_in_stack", "reroll_all", "reroll_choice", "uptick_pips", "replay_from_hand", "break_shield", "upgrade_all"]
+
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).
 const SCALING := {
 	"linear": "S",          # per_pip * s + plus
@@ -71,12 +74,26 @@ const ROW_KEYS := {
 
 ## All readable rows -> engine rows. A bad row is reported with push_error and still converted as well as it can be.
 static func convert_all(catalogue: Array) -> Array:
+	for name in duplicate_names(catalogue):
+		push_error("dominoes.gd: two dominoes are called \"%s\" (weapons, the Library and saves find a domino by its name)" % name)
 	var out := []
 	for i in catalogue.size():
 		for problem in validate(catalogue[i]):
 			push_error("dominoes.gd, domino #%d (%s): %s" % [i, str(catalogue[i].get("name", "?")), problem])
 		out.append(to_row(catalogue[i]))
 	return out
+
+
+## The names that more than one row of the catalogue has.
+static func duplicate_names(catalogue: Array) -> Array:
+	var seen := {}
+	var dup := []
+	for r in catalogue:
+		var name := str(r.get("name", ""))
+		if seen.has(name) and not dup.has(name):
+			dup.append(name)
+		seen[name] = true
+	return dup
 
 
 ## One readable row -> the engine row. partial = true for a level patch (nothing is filled in).
@@ -152,6 +169,17 @@ static func validate(r: Dictionary, partial: bool = false) -> Array:
 	for key in r:
 		if not allowed.has(key):
 			errs.append("unknown key \"%s\"" % key)
+	if r.has("name") and not (r["name"] is String):
+		errs.append("\"name\" must be text")
+	for key in ["ephemeral", "starts_on_top"]:
+		if r.has(key) and typeof(r[key]) != TYPE_BOOL:
+			errs.append("\"%s\" must be true or false" % key)
+	for key in ["short_text", "long_text"]:
+		if r.has(key) and not (r[key] is String):
+			errs.append("\"%s\" must be text" % key)
+	for key in ["animation", "animation_fast"]:
+		if r.has(key) and not (r[key] is Array):
+			errs.append("\"%s\" must be a list of steps" % key)
 	if not partial:
 		if str(r.get("name", "")).strip_edges() == "":
 			errs.append("\"name\" is missing")
@@ -191,13 +219,13 @@ static func validate(r: Dictionary, partial: bool = false) -> Array:
 static func _check_pip(x) -> Array:
 	if x is Dictionary:
 		var key := "unstable" if x.has("unstable") else "volatile"
-		if not x.has(key) or not (x[key] is Array) or x[key].size() != 2:
-			return ["a pip range must look like {\"unstable\": [lo, hi]} or {\"volatile\": [lo, hi]}"]
+		if not x.has(key) or not (x[key] is Array) or x[key].size() != 2 or not (x[key][0] is int) or not (x[key][1] is int):
+			return ["a pip range must look like {\"unstable\": [lo, hi]} or {\"volatile\": [lo, hi]}, with whole numbers"]
 		if x[key][0] < 0 or x[key][1] > 6 or x[key][0] > x[key][1]:
 			return ["a pip range needs 0 <= lo <= hi <= 6"]
 		return []
-	if not (x is int) and not (x is float):
-		return ["a pip must be a number from 0 to 6"]
+	if not (x is int):
+		return ["a pip must be a whole number from 0 to 6"]
 	if x < 0 or x > 6:
 		return ["a pip must be from 0 to 6"]
 	return []
@@ -218,8 +246,15 @@ static func validate_effect(e) -> Array:
 		errs.append("scaling \"%s\" is not one of %s" % [e["scaling"], ", ".join(SCALING.keys())])
 	if e.has("pips_used") and not PIPS_USED.has(e["pips_used"]):
 		errs.append("pips_used \"%s\" is not one of %s" % [e["pips_used"], ", ".join(PIPS_USED.keys())])
-	var sc: String = e.get("scaling", "")
-	if (sc == "divided_up" or sc == "divided_down") and float(e.get("pips_per_point", 0)) <= 0.0:
+	for key in ["per_pip", "pips_per_point", "plus", "amount"]:
+		if e.has(key) and not (e[key] is int or e[key] is float):
+			errs.append("\"%s\" must be a number" % key)
+	var type := str(e.get("type", ""))
+	if EFFECT.has(type) and not NO_NUMBER.has(type) and not e.has("scaling") and not e.has("amount"):
+		errs.append("%s needs a \"scaling\" (with per_pip or pips_per_point, and plus) or an \"amount\", or it does nothing" % type)
+	var sc := str(e.get("scaling", ""))
+	var per = e.get("pips_per_point", 0)
+	if (sc == "divided_up" or sc == "divided_down") and not ((per is int or per is float) and per > 0):
 		errs.append("%s needs \"pips_per_point\" above 0" % sc)
 	return errs
 
@@ -234,6 +269,8 @@ const END_MARKER := "# ==== NEW DOMINOES GO ABOVE THIS LINE"
 static func literal(v) -> String:
 	if v is String:
 		return JSON.stringify(v)
+	if v is float:
+		return "%.1f" % v if is_equal_approx(v, roundf(v)) else str(v)      # 1.0, not 1: Godot 4.1 prints a whole float without the .0
 	if v is Array:
 		var parts := PackedStringArray()
 		for x in v:
@@ -302,27 +339,34 @@ static func replace_in(source: String, row_name: String, r: Dictionary) -> Strin
 
 ## Add the row to dominoes.gd, or (replace_name is the name of an entry) replace that entry. Returns "" when it worked,
 ## otherwise what went wrong. Only works from the editor (a running game cannot write into res://).
-static func save_to_file(r: Dictionary, replace_name: String = "") -> String:
+## (path is only for the tests; it is the file that is changed.) Nothing is written when the new text would not parse.
+static func save_to_file(r: Dictionary, replace_name: String = "", path: String = CATALOGUE_FILE) -> String:
 	if not OS.has_feature("editor"):
 		return "Saving into dominoes.gd only works when the game runs from the Godot editor. Use Copy and paste the entry into dominoes.gd."
 	var errs := validate(r)
 	if not errs.is_empty():
 		return "; ".join(PackedStringArray(errs))
-	var source := FileAccess.get_file_as_string(CATALOGUE_FILE)
+	var source := FileAccess.get_file_as_string(path)
 	if source == "":
-		return "Could not read " + CATALOGUE_FILE
+		return "Could not read " + path
 	var out := ""
 	if replace_name != "":
 		out = replace_in(source, replace_name, r)
 		if out == "":
 			return "The entry \"%s\" is not laid out the way the window writes it, so it cannot be replaced. Use Copy and edit dominoes.gd by hand." % replace_name
 	else:
+		if source.contains("\t{\n\t\t\"name\": %s,\n" % literal(r.name)):
+			return "A domino called \"%s\" already exists." % r.name
 		out = insert_into(source, r)
 		if out == "":
 			return "The line \"%s\" is missing from dominoes.gd, so there is nowhere to insert." % END_MARKER
-	var f := FileAccess.open(CATALOGUE_FILE, FileAccess.WRITE)
+	var check := GDScript.new()
+	check.source_code = out
+	if check.reload() != OK:
+		return "The new text would break dominoes.gd (it would no longer load), so nothing was written. Use Copy and edit the file by hand."
+	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
-		return "Could not write " + CATALOGUE_FILE
+		return "Could not write " + path
 	f.store_string(out)
 	f.close()
 	return ""
