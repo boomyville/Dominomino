@@ -122,6 +122,11 @@ static func integer_scale() -> bool:
 	return pixel_perfect and is_scaling()
 
 
+## True when the picture is stretched smoothly (anti-aliased) to any size: scaling without Pixel perfect.
+static func smooth_scale() -> bool:
+	return is_scaling() and not pixel_perfect
+
+
 ## The display options make no sense on phones or in the headless tests.
 static func display_supported() -> bool:
 	return not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
@@ -141,8 +146,14 @@ static func apply_display(startup := false) -> void:
 	if tree == null:
 		return
 	var win := tree.root
+	# Pixel perfect (or a fixed 1x / 2x window): the game is drawn at 960 x 540 and the result is enlarged with nearest filtering, in
+	# whole steps when scaling. Smooth: the game is drawn at the window's own resolution with linear filtering, so any size is smooth.
 	# Window.content_scale_stretch: 0 = fractional, 1 = integer (set by name, so an engine without it only logs an error)
+	var smooth := smooth_scale()
+	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if smooth else Window.CONTENT_SCALE_MODE_VIEWPORT
 	win.set("content_scale_stretch", 1 if integer_scale() else 0)
+	win.canvas_item_default_texture_filter = \
+		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR if smooth else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	if window_mode == "fullscreen":
 		if startup and OS.has_feature("web"):
 			return

@@ -58,6 +58,11 @@ func test_settings() -> void:
 	expect(not Settings.integer_scale(), "a 2x window has a fixed size: pixel perfect does not count")
 	Settings.set_resolution("scale")
 	expect(Settings.integer_scale(), "a window set to scale with pixel perfect on grows in whole steps")
+	expect(not Settings.smooth_scale(), "pixel perfect on: no smooth stretch")
+	Settings.pixel_perfect = false
+	expect(Settings.smooth_scale() and not Settings.integer_scale(), "scaling with pixel perfect off: smooth stretch")
+	Settings.resolution = "1x"
+	expect(not Settings.smooth_scale(), "a fixed 1x window is never smoothed")
 	Settings.window_mode = "windowed"
 	Settings.resolution = "scale"
 	Settings.pixel_perfect = false

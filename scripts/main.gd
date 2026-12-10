@@ -70,7 +70,7 @@ func _ready() -> void:
 	randomize()
 	scale = Vector2(ZOOM, ZOOM)
 	_place_board()
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# the filter comes from the window (Settings.apply_display): nearest, or linear when the picture is stretched smoothly
 	tile_tex = _tex("res://images/isometric_tile.png")
 	player_tex = _tex("res://images/player.png")
 	enemy_tex = _tex("res://images/enemy.png")

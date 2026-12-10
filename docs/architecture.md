@@ -85,8 +85,10 @@ Instant skips flying and waiting. To animate something new, use `Settings.speed_
 **Display** (Settings window: Window = Windowed / Fullscreen, Size = 1x / 2x / Scale, Pixel perfect) is `Settings.window_mode`,
 `Settings.resolution` and `Settings.pixel_perfect`, saved with the other options. `Settings.apply_display()` puts them on the main
 window (called at startup from `hud.gd` and on every change): 1x is 960 x 540, 2x is 1920 x 1080 (fixed, centred, not resizable),
-Scale and Fullscreen stretch the picture to the window. Pixel perfect sets the window's `content_scale_stretch` to integer (whole-number
-steps with bars) and only counts when the picture scales (`Settings.integer_scale()`). Phones and the headless tests skip it all
+Scale and Fullscreen stretch the picture to the window. Pixel perfect ON: the game is drawn at 960 x 540 (stretch mode viewport) and enlarged with nearest filtering in whole steps with bars
+(`content_scale_stretch` integer, `Settings.integer_scale()`). It only counts when the picture scales. Scaling with it OFF (`Settings.smooth_scale()`):
+stretch mode canvas_items with a linear default texture filter on the window, so any size is smooth. Nodes must not set their own
+`texture_filter` (main.gd and round_button.gd inherit it from the window). Phones and the headless tests skip it all
 (`Settings.display_supported()`); a browser only gets Fullscreen and Pixel perfect (`size_supported()`).
 
 **Pan to the action** (Settings window: "Pan the camera to the target of an attack or effect", off by default) is `Settings.pan_on_action`.

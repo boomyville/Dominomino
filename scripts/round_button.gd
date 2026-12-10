@@ -22,7 +22,7 @@ var badge := "":
 func _ready() -> void:
 	clip_text = true
 	custom_minimum_size = Vector2(diameter, diameter)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# the filter comes from the window (Settings.apply_display): nearest, or linear when the picture is stretched smoothly
 	for c in FONT_COLORS:
 		add_theme_color_override(c, Color(0, 0, 0, 0))
 	var r := int(diameter / 2.0)
