@@ -85,7 +85,7 @@ Instant skips flying and waiting. To animate something new, use `Settings.speed_
 **Display** (Settings window: Window = Windowed / Fullscreen, Size = 1x / 2x / Custom, Pixel perfect) is `Settings.window_mode`,
 `Settings.resolution` and `Settings.pixel_perfect`, saved with the other options. `Settings.apply_display()` puts them on the main
 window (called at startup from `hud.gd` and on every change): 1x is 960 x 540 and 2x is 1920 x 1080 (the window is set to that size and centred, title bar on the screen), Custom (id `scale`) and
-Fullscreen stretch the picture to the window. A window is always resizable: dragging a 1x / 2x window to another size makes it Custom
+Fullscreen stretch the picture to the window. A window is always resizable: dragging the window to another size makes it Custom, and to exactly 960 x 540 / 1920 x 1080 makes it 1x / 2x
 (`Settings.note_window_resized`, called from the Settings window on `size_changed`). Pixel perfect ON: the game is drawn at 960 x 540 (stretch mode viewport) and enlarged with nearest filtering in whole steps with bars
 (`content_scale_stretch` integer, `Settings.integer_scale()`). It only counts when the picture scales. Scaling with it OFF (`Settings.smooth_scale()`):
 stretch mode canvas_items with a linear default texture filter on the window, so any size is smooth. Nodes must not set their own

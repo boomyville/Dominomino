@@ -139,6 +139,18 @@ static func size_supported() -> bool:
 	return display_supported() and not OS.has_feature("web")
 
 
+## How the picture is stretched to the window.
+static func _apply_scaling(win: Window) -> void:
+	# Pixel perfect (or a fixed 1x / 2x window): the game is drawn at 960 x 540 and the result is enlarged with nearest filtering, in
+	# whole steps when scaling. Smooth: the game is drawn at the window's own resolution with linear filtering, so any size is smooth.
+	# Window.content_scale_stretch: 0 = fractional, 1 = integer (set by name, so an engine without it only logs an error)
+	var smooth := smooth_scale()
+	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if smooth else Window.CONTENT_SCALE_MODE_VIEWPORT
+	win.set("content_scale_stretch", 1 if integer_scale() else 0)
+	win.canvas_item_default_texture_filter = \
+		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR if smooth else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+
+
 ## Put the display options to work on the main window. startup: the game is just starting (a browser does not allow fullscreen
 ## without a click, so it is skipped then).
 static func apply_display(startup := false) -> void:
@@ -148,14 +160,7 @@ static func apply_display(startup := false) -> void:
 	if tree == null:
 		return
 	var win := tree.root
-	# Pixel perfect (or a fixed 1x / 2x window): the game is drawn at 960 x 540 and the result is enlarged with nearest filtering, in
-	# whole steps when scaling. Smooth: the game is drawn at the window's own resolution with linear filtering, so any size is smooth.
-	# Window.content_scale_stretch: 0 = fractional, 1 = integer (set by name, so an engine without it only logs an error)
-	var smooth := smooth_scale()
-	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if smooth else Window.CONTENT_SCALE_MODE_VIEWPORT
-	win.set("content_scale_stretch", 1 if integer_scale() else 0)
-	win.canvas_item_default_texture_filter = \
-		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR if smooth else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	_apply_scaling(win)
 	if window_mode == "fullscreen":
 		if startup and OS.has_feature("web"):
 			return
@@ -178,16 +183,22 @@ static func apply_display(startup := false) -> void:
 	_settle_until = Time.get_ticks_msec() + 500
 
 
-## The window was resized (by the player dragging it, maximising it ...). A 1x / 2x window that is no longer that size is Custom now.
+## The window was resized (by the player dragging it, maximising it ...). Exactly 960 x 540 is 1x, exactly 1920 x 1080 is 2x, any
+## other size is Custom.
 static func note_window_resized(win: Window) -> void:
 	if not size_supported() or window_mode != "windowed" or win.mode == Window.MODE_FULLSCREEN:
 		return
-	if Time.get_ticks_msec() < _settle_until or resolution == "scale":
+	if Time.get_ticks_msec() < _settle_until:
 		return
-	if win.size != BASE_SIZE * (2 if resolution == "2x" else 1):
-		resolution = "scale"
+	var id := "scale"
+	if win.size == BASE_SIZE:
+		id = "1x"
+	elif win.size == BASE_SIZE * 2:
+		id = "2x"
+	if id != resolution:
+		resolution = id
 		save()
-		apply_display()     # Custom may stretch smoothly, a 1x / 2x window never did
+		_apply_scaling(win)     # Custom may stretch smoothly, a 1x / 2x window never did (the window itself is left alone)
 
 
 static func load_settings() -> void:
