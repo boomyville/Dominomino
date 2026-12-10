@@ -28,6 +28,7 @@ var _speed_buttons := {}
 var _camera_buttons := {}
 var _mode_buttons := {}
 var _res_buttons := {}
+var _last_window_size := Vector2i.ZERO
 var display_box: VBoxContainer      # Window and Size rows (not on phones)
 var res_row: HBoxContainer          # the Size row (not in a browser)
 var pixel_b: Button                 # Pixel perfect: only counts when the picture scales to the window
@@ -66,7 +67,7 @@ func _ready() -> void:
 	_build_display_rows()
 	_build_run_row()
 	close_b.pressed.connect(close)
-	get_window().size_changed.connect(_on_window_resized)
+	_last_window_size = get_window().size
 
 
 ## "Animation speed" and one button for each of Slow, Medium, Fast and Instant, under the toggles.
@@ -267,7 +268,16 @@ func _run_button(label: String, sig: Signal) -> Button:
 	return b
 
 
-## The player resized the window: 1x / 2x turn into Custom, and the buttons show it if this window is open.
+## Watch the window's size. The window's size_changed signal is no use: it is about the game's own 960 x 540 picture, which does not
+## change when the window is resized (the picture is only stretched).
+func _process(_delta: float) -> void:
+	var size := get_window().size
+	if size != _last_window_size:
+		_last_window_size = size
+		_on_window_resized()
+
+
+## The window was resized (by the player, or the game itself): 1x / 2x / Custom follow its size, and the buttons show it if this window is open.
 func _on_window_resized() -> void:
 	Settings.note_window_resized(get_window())
 	if visible:
