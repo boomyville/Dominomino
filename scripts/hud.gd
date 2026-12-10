@@ -116,6 +116,7 @@ var _flying := {}                    # Domino -> its FlyingDomino
 
 func _ready() -> void:
 	Settings.load_settings()
+	Settings.apply_display(true)
 	energy_badge = EnergyBadge.new()
 	lives_view = LivesView.new()
 	foe_lives_view = LivesView.new()

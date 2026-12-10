@@ -82,6 +82,13 @@ The **Discard** button next to Stack opens the stack window with only the discar
 options. `Settings.speed_scale()` scales the flights and every wait in `main.pause()`. Medium is the original pacing and
 Instant skips flying and waiting. To animate something new, use `Settings.speed_scale()` (0 means do not animate).
 
+**Display** (Settings window: Window = Windowed / Fullscreen, Size = 1x / 2x / Scale, Pixel perfect) is `Settings.window_mode`,
+`Settings.resolution` and `Settings.pixel_perfect`, saved with the other options. `Settings.apply_display()` puts them on the main
+window (called at startup from `hud.gd` and on every change): 1x is 960 x 540, 2x is 1920 x 1080 (fixed, centred, not resizable),
+Scale and Fullscreen stretch the picture to the window. Pixel perfect sets the window's `content_scale_stretch` to integer (whole-number
+steps with bars) and only counts when the picture scales (`Settings.integer_scale()`). Phones and the headless tests skip it all
+(`Settings.display_supported()`); a browser only gets Fullscreen and Pixel perfect (`size_supported()`).
+
 **Pan to the action** (Settings window: "Pan the camera to the target of an attack or effect", off by default) is `Settings.pan_on_action`.
 `main.choreograph()` / `foe_act()` pan the camera to the target of the action (`DominoData.targets_enemy()`, which asks each
 effect's `targets_enemy()`; the enemy's own attack pans to you, its skills to itself) and back when it has resolved.

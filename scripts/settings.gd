@@ -29,6 +29,19 @@ const CAMERA_MODES := {"play": "When a domino is played", "turn": "At the start 
 const CAMERA_ORDER := ["play", "turn", "never"]
 static var camera_recentre := "turn"
 
+## Display. "windowed" or "fullscreen". In a window the size is "1x" (960 x 540, the game's own pixels), "2x" (1920 x 1080) or
+## "scale" (the window can be any size and the picture grows with it). Fullscreen always scales. Pixel perfect only matters when
+## scaling: the picture then grows in whole steps (2x, 3x ...) with black bars, so every pixel stays the same size.
+## The defaults ("windowed", "scale", off) are how the game behaved before these options existed.
+const WINDOW_MODES := {"windowed": "Windowed", "fullscreen": "Fullscreen"}
+const WINDOW_ORDER := ["windowed", "fullscreen"]
+const RESOLUTIONS := {"1x": "1x", "2x": "2x", "scale": "Scale"}
+const RESOLUTION_ORDER := ["1x", "2x", "scale"]
+const BASE_SIZE := Vector2i(960, 540)
+static var window_mode := "windowed"
+static var resolution := "scale"
+static var pixel_perfect := false
+
 
 static func get_value(key: String) -> bool:
 	match key:
@@ -77,6 +90,80 @@ static func set_speed(id: String) -> void:
 		save()
 
 
+## Change windowed / fullscreen, save it and apply it. An unknown id is ignored.
+static func set_window_mode(id: String) -> void:
+	if WINDOW_MODES.has(id):
+		window_mode = id
+		save()
+		apply_display()
+
+
+## Change 1x / 2x / scale, save it and apply it. An unknown id is ignored.
+static func set_resolution(id: String) -> void:
+	if RESOLUTIONS.has(id):
+		resolution = id
+		save()
+		apply_display()
+
+
+static func set_pixel_perfect(on: bool) -> void:
+	pixel_perfect = on
+	save()
+	apply_display()
+
+
+## True when the picture is stretched to the window (fullscreen, or a window set to "scale"): the only time Pixel perfect counts.
+static func is_scaling() -> bool:
+	return window_mode == "fullscreen" or resolution == "scale"
+
+
+## True when the picture grows in whole steps only.
+static func integer_scale() -> bool:
+	return pixel_perfect and is_scaling()
+
+
+## The display options make no sense on phones or in the headless tests.
+static func display_supported() -> bool:
+	return not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
+
+
+## A browser decides how big its page is: there only fullscreen and pixel perfect can be changed.
+static func size_supported() -> bool:
+	return display_supported() and not OS.has_feature("web")
+
+
+## Put the display options to work on the main window. startup: the game is just starting (a browser does not allow fullscreen
+## without a click, so it is skipped then).
+static func apply_display(startup := false) -> void:
+	if not display_supported():
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	var win := tree.root
+	# Window.content_scale_stretch: 0 = fractional, 1 = integer (set by name, so an engine without it only logs an error)
+	win.set("content_scale_stretch", 1 if integer_scale() else 0)
+	if window_mode == "fullscreen":
+		if startup and OS.has_feature("web"):
+			return
+		win.unresizable = false
+		win.mode = Window.MODE_FULLSCREEN
+		return
+	if win.mode != Window.MODE_WINDOWED:
+		win.mode = Window.MODE_WINDOWED
+		await tree.process_frame
+	if not size_supported():
+		return
+	if resolution == "scale":
+		win.unresizable = false
+		return
+	win.size = BASE_SIZE * (2 if resolution == "2x" else 1)
+	var area := DisplayServer.screen_get_usable_rect(win.current_screen)
+	var pos := area.position + (area.size - win.size) / 2
+	win.position = Vector2i(maxi(pos.x, area.position.x), maxi(pos.y, area.position.y))
+	win.unresizable = true
+
+
 static func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
@@ -87,6 +174,11 @@ static func load_settings() -> void:
 	anim_speed = id if SPEEDS.has(id) else "medium"
 	var cam := str(cfg.get_value("options", "camera_recentre", "turn"))
 	camera_recentre = cam if CAMERA_MODES.has(cam) else "turn"
+	var wm := str(cfg.get_value("options", "window_mode", "windowed"))
+	window_mode = wm if WINDOW_MODES.has(wm) else "windowed"
+	var res := str(cfg.get_value("options", "resolution", "scale"))
+	resolution = res if RESOLUTIONS.has(res) else "scale"
+	pixel_perfect = bool(cfg.get_value("options", "pixel_perfect", false))
 
 
 static func save() -> void:
@@ -95,4 +187,7 @@ static func save() -> void:
 		cfg.set_value("options", k, get_value(k))
 	cfg.set_value("options", "anim_speed", anim_speed)
 	cfg.set_value("options", "camera_recentre", camera_recentre)
+	cfg.set_value("options", "window_mode", window_mode)
+	cfg.set_value("options", "resolution", resolution)
+	cfg.set_value("options", "pixel_perfect", pixel_perfect)
 	cfg.save(PATH)

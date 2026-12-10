@@ -41,6 +41,26 @@ func test_settings() -> void:
 		scales.append(Settings.SPEEDS[id])
 	expect(scales == [1.75, 1.0, 0.5, 0.0], "slow, medium, fast, instant get shorter")
 	Settings.set_speed("medium")
+	# display options: saved, loaded, unknown ids ignored, Pixel perfect only counts when the picture scales
+	Settings.set_window_mode("fullscreen")
+	Settings.set_resolution("2x")
+	Settings.set_pixel_perfect(true)
+	Settings.window_mode = "windowed"
+	Settings.resolution = "scale"
+	Settings.pixel_perfect = false
+	Settings.load_settings()
+	expect(Settings.window_mode == "fullscreen" and Settings.resolution == "2x" and Settings.pixel_perfect, "window mode, size and pixel perfect are saved and loaded again")
+	Settings.set_window_mode("borderless")
+	Settings.set_resolution("3x")
+	expect(Settings.window_mode == "fullscreen" and Settings.resolution == "2x", "an unknown window mode or size is ignored")
+	expect(Settings.integer_scale(), "fullscreen scales, so pixel perfect counts")
+	Settings.set_window_mode("windowed")
+	expect(not Settings.integer_scale(), "a 2x window has a fixed size: pixel perfect does not count")
+	Settings.set_resolution("scale")
+	expect(Settings.integer_scale(), "a window set to scale with pixel perfect on grows in whole steps")
+	Settings.window_mode = "windowed"
+	Settings.resolution = "scale"
+	Settings.pixel_perfect = false
 
 
 func test_game_hooks() -> void:
