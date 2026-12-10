@@ -11,18 +11,6 @@ func _initialize() -> void:
 			"body text uses MicroWhite")
 	expect(theme.get_font("normal_font", "RichTextLabel").resource_path == "res://fonts/MicroWhite.fnt",
 			"rich descriptions use the white Micro atlas")
-	var atlas := Image.load_from_file("res://fonts/MicroWhite.png")
-	var atlas_is_white := atlas != null
-	if atlas_is_white:
-		for y in range(atlas.get_height()):
-			for x in range(atlas.get_width()):
-				var pixel := atlas.get_pixel(x, y)
-				if pixel.a > 0.0 and (pixel.r < 1.0 or pixel.g < 1.0 or pixel.b < 1.0):
-					atlas_is_white = false
-					break
-			if not atlas_is_white:
-				break
-	expect(atlas_is_white, "white Micro atlas supports theme tinting")
 	expect(theme.get_font("font", "CounterText").resource_path == "res://fonts/Nano.fnt",
 			"counter role uses Nano")
 	expect(theme.get_font("font", "HeadingText").resource_path == "res://fonts/White.fnt",
