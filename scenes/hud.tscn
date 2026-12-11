@@ -248,6 +248,9 @@ mouse_filter = 2
 horizontal_alignment = 1
 visible = false
 
+[node name="EventWindow" parent="." instance=ExtResource("evt")]
+unique_name_in_owner = true
+
 [node name="Windows" type="CenterContainer" parent="."]
 layout_mode = 3
 anchors_preset = 15
@@ -294,9 +297,6 @@ color = Color(1, 1, 1, 0.8)
 unique_name_in_owner = true
 
 [node name="MapWindow" parent="ModalLayer" instance=ExtResource("map")]
-unique_name_in_owner = true
-
-[node name="EventWindow" parent="ModalLayer" instance=ExtResource("evt")]
 unique_name_in_owner = true
 
 [node name="Centered" type="CenterContainer" parent="ModalLayer"]

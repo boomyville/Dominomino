@@ -697,18 +697,16 @@ func intermission(game) -> void:
 
 
 ## An event node: the event screen (game.event). Returns the index of the option taken. The screen stays open for the rewards
-## of the option (their windows open over it); event_end() closes it.
+## of the option (their windows open over it); event_end() closes it. It sits BELOW the Windows node in hud.tscn (pick, reward
+## and game over windows), not in the modal layer: the windows a reward opens must be drawn and clickable over the event.
 func event(game) -> int:
 	_game = game
-	event_window.visible = true          # (ask() shows it too: this is so the modal layer is right at once)
-	_sync_modal()
 	var c: int = await event_window.ask(game)
 	return c
 
 
 func event_end(_game_ref) -> void:
 	event_window.close()
-	_sync_modal()
 
 
 ## The map (game.map): you choose the next node. Returns its id.
@@ -724,9 +722,9 @@ func choose_node(game) -> int:
 ## The modal layer is only there (and only blocks the game under it) while a window is open.
 func _sync_modal() -> void:
 	var any: bool = settings_window.visible or stack_window.visible or inventory_window.visible \
-			or intermission_window.visible or map_window.visible or event_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible or log_window.visible
+			or intermission_window.visible or map_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible or log_window.visible
 	modal_layer.visible = any
-	dim.visible = not (intermission_window.visible or map_window.visible or event_window.visible)
+	dim.visible = not (intermission_window.visible or map_window.visible)
 
 
 func _on_settings_changed() -> void:

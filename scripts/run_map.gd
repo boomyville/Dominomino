@@ -29,7 +29,7 @@ const COLS := 10            # floors: how many columns a map is wide (a map is o
 const LANES := 5            # how many nodes a column can hold, top to bottom
 const ROUTES := 4           # routes drawn from the first column (they merge, so there are fewer nodes than 4 per column)
 const SHOP_CHANCE := 0.25   # chance that a node (after the first column) is a shop
-const EVENT_CHANCE := 0.07  # chance that a node that is not a shop is an event: rare (never in the first two columns or the last)
+const EVENT_CHANCE := 0.2   # chance that a node is an event (from the second column on, not in the last): about 1 node in 6 on a map
 
 var act := 1
 var nodes: Array = []
@@ -104,7 +104,7 @@ func _node_at(made: Dictionary, col: int, row: int) -> int:
 
 
 ## The first column and the last are battles. Elsewhere a node is a shop with SHOP_CHANCE, but never straight after another
-## shop, and else (from the third column on) rarely an event. The second column always has a shop (a run always had a shop after its first battle, to spend the starting gems).
+## shop, and an event with EVENT_CHANCE. The second column always has a shop (a run always had a shop after its first battle, to spend the starting gems).
 func _assign_types(rng: RandomNumberGenerator) -> void:
 	var parents := {}
 	for n in nodes:
@@ -133,9 +133,10 @@ func _roll_type(n: Dictionary, parents: Dictionary, rng: RandomNumberGenerator) 
 	for p in parents.get(n.id, []):
 		if nodes[p].type == SHOP:
 			after_shop = true
-	if not after_shop and rng.randf() < SHOP_CHANCE:
+	var r := rng.randf()          # one roll: the first part of it is a shop, the next an event, the rest a battle
+	if not after_shop and r < SHOP_CHANCE:
 		n.type = SHOP
-	elif n.col >= 2 and rng.randf() < EVENT_CHANCE:
+	elif r >= SHOP_CHANCE and r < SHOP_CHANCE + EVENT_CHANCE:
 		n.type = EVENT
 
 

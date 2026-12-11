@@ -69,6 +69,7 @@ static func _option(g, id: String, heal_pct: int, hurt_pct: int) -> Dictionary:
 	var slots := []
 	var name := ""
 	var text := ""
+	var lethal := false           # taking it would kill you: the screen shows it in red, and the run ends if you do
 	match id:
 		"heal":
 			var s := Rewards.prepare(g, {"k": "heal", "v": heal_pct, "pct": true})
@@ -88,11 +89,14 @@ static func _option(g, id: String, heal_pct: int, hurt_pct: int) -> Dictionary:
 			name = "Take a gift"
 			text = "Choose 1 of 3 new dominoes. It is free."
 		"artifact_for_hp":
-			var h := Rewards.prepare(g, {"k": "hurt", "v": hurt_pct, "pct": true})
+			var h := Rewards.prepare(g, {"k": "hurt", "v": hurt_pct, "pct": true, "lethal": true})
 			slots = [h, {"k": "relic", "n": 1, "of": 1, "skip": false, "title": "The shrine's gift", "sub": "Take this artifact."}]
 			name = "Take the artifact"
 			text = "Gain a random artifact, but lose %d%% of your max HP (%d HP)." % [hurt_pct, int(h.hp)]
-	return {"id": id, "name": name, "text": text, "slots": slots}
+			if int(h.hp) >= g.pl.hp:
+				lethal = true
+				text += " This will kill you."
+	return {"id": id, "name": name, "text": text, "slots": slots, "lethal": lethal}
 
 
 static func _available(g, option: Dictionary) -> bool:
@@ -102,7 +106,14 @@ static func _available(g, option: Dictionary) -> bool:
 	return not option.slots.is_empty()
 
 
-## Carry out an option (a slot after the other: the cost comes first).
+## Carry out an option (a slot after the other: the cost comes first). If it leaves you at 0 HP the artifacts get their one
+## chance to save you (Lizard Tail), and if they do not the run is over (Game.finish: the game over screen).
 static func claim(g, option: Dictionary) -> void:
 	for s in option.slots:
 		await Rewards.claim(g, s)
+		if g.pl.hp <= 0:
+			break
+	if g.pl.hp <= 0:
+		var why: String = g._death_reason()
+		if why != "":
+			g.finish(why)

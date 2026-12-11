@@ -8,6 +8,7 @@ signal chosen(index)
 signal _next
 
 const PLAYER_BUST := "res://images/events/player_bust.png"
+const DEADLY := Color(1.0, 0.25, 0.25)       # the colour of an option that would kill you
 
 @onready var splash: TextureRect = %Splash
 @onready var player_bust: TextureRect = %PlayerBust
@@ -62,12 +63,18 @@ func _show_options(options: Array) -> void:
 		b.text = str(o.name)
 		b.custom_minimum_size = Vector2(0, 32)
 		b.tooltip_text = str(o.text)
+		if bool(o.get("lethal", false)):
+			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+				b.add_theme_color_override(k, DEADLY)
 		b.pressed.connect(_on_option.bind(i))
 		options_box.add_child(b)
 		var l := Label.new()
 		l.text = str(o.text)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.modulate = Color(1, 1, 1, 0.8)
+		if bool(o.get("lethal", false)):
+			l.modulate = Color.WHITE
+			l.add_theme_color_override("font_color", DEADLY)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		options_box.add_child(l)
 		option_buttons.append(b)

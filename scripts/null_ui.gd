@@ -59,24 +59,27 @@ func intermission(_game) -> void:
 	log.append("intermission")
 
 
-var node_picks: Array = []   # queued answers for choose_node(): ids of the map. When empty, the first node you can go to is taken
+var node_picks: Array = []   # queued answers for choose_node(): ids of the map. When empty, the first battle you can go to (else the first node)
 
 ## The map: choose the next node. Returns its id.
 func choose_node(game) -> int:
 	log.append("map")
 	if node_picks.size() > 0:
 		return node_picks.pop_front()
+	for id in game.map.available():
+		if game.map.type_of(id) == "battle":      # (a shop or an event would ask for picks of its own)
+			return id
 	return game.map.available()[0]
 
 
-var event_picks: Array = []   # queued answers for event(): the index of the option to take. When empty, the first one
+var event_picks: Array = []   # queued answers for event(): the index of the option to take. When empty, -1: you leave without taking anything
 
 ## The event (game.event): returns the index of the option taken. The screen stays until event_end().
 func event(game) -> int:
 	log.append("event")
 	if event_picks.size() > 0:
 		return event_picks.pop_front()
-	return 0 if not game.event.options.is_empty() else -1
+	return -1
 
 
 func event_end(_game) -> void:

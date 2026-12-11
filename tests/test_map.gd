@@ -78,7 +78,7 @@ func test_shape() -> void:
 					ok_no_pair = false
 			if n.type == RunMap.EVENT:
 				events += 1
-				if n.col < 2 or n.col == RunMap.COLS - 1:
+				if n.col < 1 or n.col == RunMap.COLS - 1:
 					ok_event_cols = false
 			if n.type == RunMap.SHOP:
 				shops += 1
@@ -105,8 +105,8 @@ func test_shape() -> void:
 	expect(ok_no_pair, "a shop never leads straight to a shop")
 	expect(ok_shop2, "the second column always has a shop (the first battle is always followed by a chance to spend gems)")
 	expect(shops > total * 0.1 and shops < total * 0.4, "about a quarter of the nodes are shops (%d of %d)" % [shops, total])
-	expect(ok_event_cols, "an event is never in the first two columns or the last")
-	expect(events > total * 0.02 and events < total * 0.12, "events are rare: about 1 node in 15 (%d of %d)" % [events, total])
+	expect(ok_event_cols, "an event is never in the first column or the last")
+	expect(events > total * 0.11 and events < total * 0.22, "events are about 1 node in 6 (%d of %d)" % [events, total])
 	var starts: Array = m.in_col(0)
 	expect(starts.size() >= 2, "there is a choice at the start (%d nodes)" % starts.size())
 	var kinds_ok := true
@@ -184,6 +184,7 @@ func test_game_flow() -> void:
 		plan.append(after[0])
 	else:
 		plan.append(g.map.available()[0])
+	g.map.nodes[plan[plan.size() - 1]].type = RunMap.BATTLE      # (the end of the plan is the battle, whatever the map made it)
 	g.ui.node_picks = plan.duplicate()
 	g.foe.hp = 1
 	g.pl.hp = 40

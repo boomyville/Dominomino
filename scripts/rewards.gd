@@ -6,6 +6,7 @@ extends RefCounted
 ##   {"k": "upgrade_pick", "n": 2}                    you choose n dominoes to go up (all of them if there are n or fewer)
 ##   {"k": "downgrade_random"/"downgrade_pick", "n"}  the same, down a level
 ##   {"k": "heal"/"maxhp"/"hurt"/"maxhp_loss", "lo": 5, "hi": 10}   an amount from lo to hi (rolled when the slot is shown)
+##   ("lethal": true on a hurt slot: it may take your last HP. The caller then checks for death, see Events.claim)
 ##       "pct": true makes the amount a percent of your max HP, rounded up (heal 25% of 50 = 13)
 ##       "tiers": [10, 20, 30], "lv": 2   the amount of each level: [weaker, normal, stronger]. lv is the normal one
 ##       (default 1). The artifacts Fortune Idol and Devil's Bargain move it up a level for heal / maxhp (and Devil's Bargain
@@ -115,7 +116,7 @@ static func available(g, slot: Dictionary) -> bool:
 		"heal":
 			return g.pl.hp < g.pl.max_hp
 		"hurt":
-			return g.pl.hp > 1
+			return g.pl.hp > 1 or (bool(slot.get("lethal", false)) and g.pl.hp > 0)
 		"maxhp_loss":
 			return g.base_max_hp() > 1
 		"domino":
@@ -253,7 +254,7 @@ static func _text_core(slot: Dictionary) -> String:
 		"downgrade_pick": return "Choose which dominoes in your stack go down a level."
 		"heal": return "Restore %s (up to your maximum)." % _vital_words(slot, v, pct)
 		"maxhp": return "Your maximum HP goes up by %s for the whole run." % _vital_words(slot, v, pct)
-		"hurt": return "You lose %s (never your last HP)." % _vital_words(slot, v, pct)
+		"hurt": return "You lose %s%s." % [_vital_words(slot, v, pct), "" if bool(slot.get("lethal", false)) else " (never your last HP)"]
 		"maxhp_loss": return "Your maximum HP goes down by %s for the whole run." % _vital_words(slot, v, pct)
 		"domino": return "%s new %sdomino%s to add to your stack%s." % [pick, _words(slot), _s(of), times]
 		"remove_random": return "Random dominoes leave your collection for good."
@@ -360,7 +361,7 @@ static func _vital(g, slot: Dictionary) -> void:
 			g.pl.hp = mini(g.pl.max_hp, g.pl.hp + v)
 			text = "Max HP +%d." % v
 		"hurt":
-			var lost: int = mini(v, g.pl.hp - 1)
+			var lost: int = mini(v, g.pl.hp - 1) if not bool(slot.get("lethal", false)) else mini(v, g.pl.hp)
 			g.pl.hp -= lost
 			text = "Lost %d HP." % lost
 		"maxhp_loss":

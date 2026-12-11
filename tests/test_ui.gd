@@ -444,7 +444,9 @@ func _initialize() -> void:
 	erun.call()
 	await process_frame
 	var ew = hud.event_window
-	expect(ew.visible and hud.modal_layer.visible and not hud.dim.visible, "the event is a screen of its own")
+	expect(ew.visible and not hud.modal_layer.visible, "the event is a screen of its own, below the windows a reward opens")
+	# the pick and reward windows must be drawn over the event, or an option that opens one (an artifact, a domino) freezes the game
+	expect(ew.get_parent() == hud.pick_window.get_parent().get_parent() and ew.get_index() < hud.pick_window.get_parent().get_index() and ew.get_index() < hud.modal_layer.get_index(), "the pick and reward windows are drawn over the event")
 	expect(ew.splash.texture != null and ew.player_bust.texture != null and not ew.npc_bust.visible, "a splash picture and your bust, no NPC in this event")
 	expect(ew.title_l.text == g.event.title and ew.text_l.text == g.event.text, "the dialogue box shows the description first")
 	expect(ew.continue_b.visible and ew.option_buttons.is_empty(), "with Continue, and no options yet")
@@ -456,8 +458,37 @@ func _initialize() -> void:
 	await process_frame
 	expect(edone[0] and epick[0] == 1 and ew.visible, "taking an option returns its index and the screen stays for the rewards")
 	hud.event_end(g)
-	expect(not ew.visible and not hud.modal_layer.visible, "event_end closes the screen")
+	expect(not ew.visible, "event_end closes the screen")
 	g.event = {}
+	# an option that would kill is red
+	g.pl.hp = 2
+	g.pl.max_hp = 50
+	g.event = Events.make(g, "woods_shrine", 3)
+	var deadly_i := -1
+	for node in 200:
+		g.seed_value = node
+		g.event = Events.make(g, "woods_shrine", 3)
+		for i in g.event.options.size():
+			if g.event.options[i].lethal:
+				deadly_i = i
+		if deadly_i >= 0:
+			break
+	var edone2 := [false]
+	var erun2 := func():
+		await hud.event(g)
+		edone2[0] = true
+	erun2.call()
+	await process_frame
+	ew.continue_b.pressed.emit()
+	await process_frame
+	expect(deadly_i >= 0 and ew.option_buttons[deadly_i].get_theme_color("font_color") == ew.DEADLY, "an option that would kill you is shown in red")
+	var calm_i := 1 - deadly_i
+	expect(ew.option_buttons[calm_i].get_theme_color("font_color") != ew.DEADLY, "and the other is not")
+	ew.option_buttons[calm_i].pressed.emit()
+	await process_frame
+	hud.event_end(g)
+	g.event = {}
+	g.pl.hp = g.pl.max_hp
 
 	# ---- inventory shows the weapon
 	g.stored_weapons.append(Relics.by_id("duelists_blade"))

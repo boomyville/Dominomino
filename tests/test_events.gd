@@ -92,12 +92,20 @@ func test_available() -> void:
 				all_full = false
 	expect(all_full, "at full HP the heal is not offered")
 	g.pl.hp = 1
-	var all_one := true
+	var seen_fatal := false
+	var fatal_flag_ok := true
 	for node in 60:
 		for o in Events.make(g, "woods_shrine", node).options:
 			if o.id == "artifact_for_hp":
-				all_one = false
-	expect(all_one, "at 1 HP the artifact that costs HP is not offered")
+				seen_fatal = true
+				fatal_flag_ok = fatal_flag_ok and o.lethal and o.text.ends_with("This will kill you.")
+	expect(seen_fatal and fatal_flag_ok, "at 1 HP the artifact is still offered, marked as lethal (the screen shows it in red)")
+	g.pl.hp = g.pl.max_hp
+	var safe_ok := true
+	for node in 60:
+		for o in Events.make(g, "woods_shrine", node).options:
+			safe_ok = safe_ok and not o.lethal and not o.text.contains("kill you")
+	expect(safe_ok, "with plenty of HP no option is lethal")
 	g.pl.hp = 10
 	g.collection = g.collection.filter(func(d): return not d.can_upgrade())
 	var none_up := true
@@ -149,12 +157,22 @@ func test_options() -> void:
 	expect(o.text.contains("15%") and o.text.contains("8 HP"), "it says what it costs: %s" % o.text)
 	await Events.claim(g, o)
 	expect(g.pl.hp == 32 and g.relics.size() + g.stored_relics.size() == owned + 1, "Take the artifact: 1 artifact, and 15%% of 50 = 8 HP less (HP %d)" % g.pl.hp)
-	# the cost never kills
+	# a cost that kills ends the run
 	g = _game()
-	g.pl.hp = 3
+	g.pl.hp = 8
 	g.pl.max_hp = 50
-	await Events.claim(g, _opt(g, "artifact_for_hp"))
-	expect(g.pl.hp == 1, "the cost leaves you at 1 HP at least (HP %d)" % g.pl.hp)
+	var deadly := _opt(g, "artifact_for_hp")
+	expect(deadly.lethal and deadly.text.ends_with("This will kill you."), "8 HP and a cost of 8: the option says it will kill you")
+	var relics_before: int = g.relics.size() + g.stored_relics.size()
+	await Events.claim(g, deadly)
+	expect(g.pl.hp == 0 and g.ended and g.reason == "You were defeated", "the run is over: game over (%s)" % g.reason)
+	expect(g.relics.size() + g.stored_relics.size() == relics_before, "and no artifact is given to a dead player")
+	g = _game()
+	g.pl.hp = 9
+	g.pl.max_hp = 50
+	var close := _opt(g, "artifact_for_hp")
+	await Events.claim(g, close)
+	expect(not close.lethal and g.pl.hp == 1 and not g.ended, "1 HP left is alive: not lethal, no game over")
 
 
 func test_node() -> void:
@@ -166,6 +184,25 @@ func test_node() -> void:
 	var fighting: bool = await g._visit(id, false)
 	expect(not fighting and g.ui.log.has("event") and g.ui.log.has("event_end") and g.event.is_empty(), "an event node opens the event, carries out your option and closes (it is not a battle)")
 	expect(g.map.current == id, "you are on that node of the map")
+	# the run ends in an event: no map after it
+	g = _game()
+	g.pl.hp = 3
+	g.pl.max_hp = 50
+	var d: int = g.map.available()[0]
+	g.map.nodes[d].type = RunMap.EVENT
+	var pick := -1
+	for node in 200:
+		g.seed_value = node
+		var ev: Dictionary = Events.make(g, "woods_shrine", d)
+		for i in ev.options.size():
+			if ev.options[i].id == "artifact_for_hp":
+				pick = i
+		if pick >= 0:
+			break
+	g.ui.event_picks = [pick]
+	var maps_before: int = g.ui.log.count("map")
+	await g.travel()
+	expect(g.ended and g.ui.log.count("map") == maps_before + 1 and g.ui.log.has("event_end"), "an event that kills you ends the run: the map is not shown again")
 	# an event never fights, and the map goes on
 	g = _game()
 	g.ui.event_picks = [-1]

@@ -1781,7 +1781,7 @@ func take_domino(c: int, opts: Array) -> void:
 ## next act's. first: this is the first battle of the run (battle 1 is already counted).
 func travel(first: bool = false) -> void:
 	var fighting := false
-	while not fighting:
+	while not fighting and not ended:           # (an event can end the run)
 		if map.finished():
 			map = RunMap.generate(seed_value, map.act + 1)
 		var id: int = await ui.choose_node(self)
