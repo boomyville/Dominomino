@@ -69,6 +69,20 @@ func choose_node(game) -> int:
 	return game.map.available()[0]
 
 
+var event_picks: Array = []   # queued answers for event(): the index of the option to take. When empty, the first one
+
+## The event (game.event): returns the index of the option taken. The screen stays until event_end().
+func event(game) -> int:
+	log.append("event")
+	if event_picks.size() > 0:
+		return event_picks.pop_front()
+	return 0 if not game.event.options.is_empty() else -1
+
+
+func event_end(_game) -> void:
+	log.append("event_end")
+
+
 ## The shop (game.shop) is open until you leave it. Here you leave at once.
 func shop(_game) -> void:
 	log.append("shop")

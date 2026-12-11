@@ -24,6 +24,7 @@ const DescText = preload("res://scripts/desc_text.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Rewards = preload("res://scripts/rewards.gd")
 const RunMap = preload("res://scripts/run_map.gd")
+const Events = preload("res://scripts/events.gd")
 const Shop = preload("res://scripts/shop.gd")
 const BattleLog = preload("res://scripts/battle_log.gd")
 const AbstractModel = preload("res://scripts/model.gd")
@@ -78,6 +79,7 @@ var shop := []            # [{kind: domino | relic | weapon | upgrade, item, pri
 var shop_note := ""       # what the last purchase did (for the shop window)
 var end_turn_after_play := false   # a domino that "ends your turn" sets this; play_domino then ends the turn
 var map = null            # RunMap: this act's map and where you are on it (see run_map.gd). You pick the next node on it between battles
+var event: Dictionary = {}   # the event you are in (see events.gd), empty on the map and in battle
 var reward_ids: Array = []  # the kinds of domino the last victory offered: the shop does not sell them again
 var victory_summary := {} # {dealt, lost, gems, battle} for the victory screen
 var battle_snap := {}     # the start of this battle (for Restart battle)
@@ -135,6 +137,7 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	shop = []
 	shop_note = ""
 	reward_ids = []
+	event = {}
 	map = RunMap.generate(seed_value, 1)
 	victory_summary = {}
 	battle_snap = {}
@@ -1796,6 +1799,9 @@ func _visit(id: int, first: bool) -> bool:
 		leave_shop()
 		shop = []
 		return false
+	if map.type_of(id) == RunMap.EVENT:
+		await _run_event(id)
+		return false
 	_begin_battle(first)
 	return true
 
@@ -1804,6 +1810,17 @@ func _visit(id: int, first: bool) -> bool:
 func enter_shop() -> void:
 	shop = generate_shop()
 	shop_note = ""
+
+
+## An event node: the screen shows the event and returns the option you took, the rewards of that option are carried out
+## (their windows open over the event screen), and then the screen closes and you are back at the map.
+func _run_event(id: int) -> void:
+	event = Events.make(self, Events.pick(self, id), id)
+	var c: int = await ui.event(self)
+	if c >= 0 and c < event.options.size():
+		await Events.claim(self, event.options[c])
+	await ui.event_end(self)
+	event = {}
 
 
 func _begin_battle(first: bool = false) -> void:

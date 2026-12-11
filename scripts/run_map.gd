@@ -16,17 +16,20 @@ extends RefCounted
 
 const BATTLE := "battle"
 const SHOP := "shop"
+const EVENT := "event"
 
 ## Every kind of node: its name, its icon (images/map/<icon>.png) and what the map window says about it.
 const TYPES := {
 	"battle": {"title": "Battle", "icon": "battle", "text": "Fight an enemy. Win to earn gems and a reward."},
 	"shop": {"title": "Shop", "icon": "shop", "text": "Spend your gems on dominoes, artifacts, weapons and upgrades."},
+	"event": {"title": "Event", "icon": "event", "text": "Something is going on here. You may gain something, or pay for it."},
 }
 
 const COLS := 10            # floors: how many columns a map is wide (a map is one act, the next act is a new map)
 const LANES := 5            # how many nodes a column can hold, top to bottom
 const ROUTES := 4           # routes drawn from the first column (they merge, so there are fewer nodes than 4 per column)
 const SHOP_CHANCE := 0.25   # chance that a node (after the first column) is a shop
+const EVENT_CHANCE := 0.07  # chance that a node that is not a shop is an event: rare (never in the first two columns or the last)
 
 var act := 1
 var nodes: Array = []
@@ -101,7 +104,7 @@ func _node_at(made: Dictionary, col: int, row: int) -> int:
 
 
 ## The first column and the last are battles. Elsewhere a node is a shop with SHOP_CHANCE, but never straight after another
-## shop. The second column always has a shop (a run always had a shop after its first battle, to spend the starting gems).
+## shop, and else (from the third column on) rarely an event. The second column always has a shop (a run always had a shop after its first battle, to spend the starting gems).
 func _assign_types(rng: RandomNumberGenerator) -> void:
 	var parents := {}
 	for n in nodes:
@@ -132,6 +135,8 @@ func _roll_type(n: Dictionary, parents: Dictionary, rng: RandomNumberGenerator) 
 			after_shop = true
 	if not after_shop and rng.randf() < SHOP_CHANCE:
 		n.type = SHOP
+	elif n.col >= 2 and rng.randf() < EVENT_CHANCE:
+		n.type = EVENT
 
 
 static func _shuffle(arr: Array, rng: RandomNumberGenerator) -> void:

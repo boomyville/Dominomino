@@ -38,6 +38,8 @@ func test_shape() -> void:
 	var ok_shop2 := true
 	var ok_no_pair := true
 	var shops := 0
+	var events := 0
+	var ok_event_cols := true
 	var total := 0
 	for seed_value in 200:
 		var mm = RunMap.generate(seed_value, 1)
@@ -74,6 +76,10 @@ func test_shape() -> void:
 				is_target[to_id] = true
 				if n.type == RunMap.SHOP and t.type == RunMap.SHOP:
 					ok_no_pair = false
+			if n.type == RunMap.EVENT:
+				events += 1
+				if n.col < 2 or n.col == RunMap.COLS - 1:
+					ok_event_cols = false
 			if n.type == RunMap.SHOP:
 				shops += 1
 				if n.col == 0 or n.col == RunMap.COLS - 1:
@@ -99,6 +105,8 @@ func test_shape() -> void:
 	expect(ok_no_pair, "a shop never leads straight to a shop")
 	expect(ok_shop2, "the second column always has a shop (the first battle is always followed by a chance to spend gems)")
 	expect(shops > total * 0.1 and shops < total * 0.4, "about a quarter of the nodes are shops (%d of %d)" % [shops, total])
+	expect(ok_event_cols, "an event is never in the first two columns or the last")
+	expect(events > total * 0.02 and events < total * 0.12, "events are rare: about 1 node in 15 (%d of %d)" % [events, total])
 	var starts: Array = m.in_col(0)
 	expect(starts.size() >= 2, "there is a choice at the start (%d nodes)" % starts.size())
 	var kinds_ok := true

@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Theme" path="res://themes/main_theme.tres" id="theme"]
 [ext_resource type="Script" path="res://scripts/hud.gd" id="hud"]
@@ -20,6 +20,7 @@
 [ext_resource type="Script" path="res://scripts/round_button.gd" id="round"]
 [ext_resource type="PackedScene" path="res://scenes/battle_log_window.tscn" id="blog"]
 [ext_resource type="PackedScene" path="res://scenes/map_window.tscn" id="map"]
+[ext_resource type="PackedScene" path="res://scenes/event_window.tscn" id="evt"]
 
 [sub_resource type="StyleBoxFlat" id="tray_style"]
 bg_color = Color(0.24, 0.25, 0.28, 1)
@@ -293,6 +294,9 @@ color = Color(1, 1, 1, 0.8)
 unique_name_in_owner = true
 
 [node name="MapWindow" parent="ModalLayer" instance=ExtResource("map")]
+unique_name_in_owner = true
+
+[node name="EventWindow" parent="ModalLayer" instance=ExtResource("evt")]
 unique_name_in_owner = true
 
 [node name="Centered" type="CenterContainer" parent="ModalLayer"]

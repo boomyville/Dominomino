@@ -5,6 +5,7 @@ const Relics = preload("res://scripts/relics/relics.gd")
 const Settings = preload("res://scripts/settings.gd")
 const Rewards = preload("res://scripts/rewards.gd")
 const RunMap = preload("res://scripts/run_map.gd")
+const Events = preload("res://scripts/events.gd")
 
 
 
@@ -432,6 +433,32 @@ func _initialize() -> void:
 	sh.leave_b.pressed.emit()
 	await process_frame
 	expect(sdone[0] and not sh.visible and not hud.modal_layer.visible, "Leave shop closes it and carries on")
+	# ---- an event node: splash, busts and a dialogue box; description first, then the options
+	g.pl.hp = 20
+	g.event = Events.make(g, "woods_shrine", 3)
+	var edone := [false]
+	var epick := [-99]
+	var erun := func():
+		epick[0] = await hud.event(g)
+		edone[0] = true
+	erun.call()
+	await process_frame
+	var ew = hud.event_window
+	expect(ew.visible and hud.modal_layer.visible and not hud.dim.visible, "the event is a screen of its own")
+	expect(ew.splash.texture != null and ew.player_bust.texture != null and not ew.npc_bust.visible, "a splash picture and your bust, no NPC in this event")
+	expect(ew.title_l.text == g.event.title and ew.text_l.text == g.event.text, "the dialogue box shows the description first")
+	expect(ew.continue_b.visible and ew.option_buttons.is_empty(), "with Continue, and no options yet")
+	ew.continue_b.pressed.emit()
+	await process_frame
+	expect(not ew.continue_b.visible and ew.option_buttons.size() == g.event.options.size() and g.event.options.size() == 2, "after the description come the 2 options")
+	expect(ew.option_buttons[0].text == g.event.options[0].name, "each option shows its name")
+	ew.option_buttons[1].pressed.emit()
+	await process_frame
+	expect(edone[0] and epick[0] == 1 and ew.visible, "taking an option returns its index and the screen stays for the rewards")
+	hud.event_end(g)
+	expect(not ew.visible and not hud.modal_layer.visible, "event_end closes the screen")
+	g.event = {}
+
 	# ---- inventory shows the weapon
 	g.stored_weapons.append(Relics.by_id("duelists_blade"))
 	hud.open_inventory(g)
