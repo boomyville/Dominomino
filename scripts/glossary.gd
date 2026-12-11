@@ -17,6 +17,20 @@ const ENTRIES := {
 		"text": "Doubles shield gained. Decays per turn"},
 	"regenerative": {"name": "Regenerative", "icon": "heal",
 		"text": "Doubles healing. Decays per turn"},
+	"burn": {"name": "Burn", "icon": "fire",
+		"text": "Take damage (blockable) when attacking. Decays per trigger and per turn"},
+	"poison": {"name": "Poison", "icon": "darkness",
+		"text": "Lose HP (unblockable) at the end of the turn. Decays per turn"},
+	"paralysis": {"name": "Paralysis", "icon": "energy",
+		"text": "Gain less energy at the start of the turn. Decays per turn"},
+	"frozen": {"name": "Frozen", "icon": "water",
+		"text": "Cannot rotate dominoes. Decays per turn"},
+	"enhance": {"name": "Enhance", "icon": "uptick",
+		"text": "The next domino played has all its numbers increased. Used up when a domino is played"},
+	"vigour": {"name": "Vigour", "icon": "energy",
+		"text": "Gain extra energy at the start of the turn. Decays per turn"},
+	"chaotic": {"name": "Chaotic", "icon": "volatile",
+		"text": "Drawn dominoes become volatile. Lasts the whole battle"},
 	"shield": {"name": "Shield", "icon": "shield",
 		"text": "Damage is dealt to shields before health. Lost at start of the turn"},
 	"max_shield": {"name": "Max Shield", "icon": "max_shield",
@@ -41,6 +55,7 @@ const PROPERTIES := ["unstable", "volatile", "ephemeral", "temporary"]
 ## effect kind -> the glossary entries it uses
 const BY_KIND := {
 	"fury": ["fury"], "impS": ["impair"], "impE": ["impair"], "power": ["power"], "boost": ["boost"], "berserk": ["berserk"],
+	"burnE": ["burn"], "poisonE": ["poison"], "paralysisE": ["paralysis"], "frozenE": ["frozen"], "enhance": ["enhance"], "vigour": ["vigour"],
 	"shield": ["shield"], "maxs": ["max_shield"], "paylife": ["life"], "life": ["life"],
 }
 

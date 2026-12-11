@@ -20,6 +20,17 @@ const KINDS := {
 	"berserk": {"status": "berserk", "sign": 1, "icon": "fury", "text": "Apply %d Berserk to yourself (only attack dominoes can be played)"},
 	"stalwart": {"status": "stalwart", "sign": 1, "text": "Gain %d Stalwart"},
 	"regenerative": {"status": "regenerative", "sign": 1, "text": "Gain %d Regenerative"},
+	"enhance": {"status": "enhance", "sign": 1, "text": "Gain %d Enhance"},
+	"vigour": {"status": "vigour", "sign": 1, "text": "Gain %d Vigour"},
+	"burn": {"status": "burn", "sign": 1, "text": "Gain %d Burn"},
+	"poison": {"status": "poison", "sign": 1, "text": "Gain %d Poison"},
+	"paralysis": {"status": "paralysis", "sign": 1, "text": "Gain %d Paralysis"},
+	"frozen": {"status": "frozen", "sign": 1, "text": "Gain %d Frozen"},
+	"chaotic": {"status": "chaotic", "sign": 1, "text": "Become Chaotic"},
+	"burnE": {"status": "burn", "sign": 1, "enemy": true, "text": "Apply %d Burn to the enemy"},
+	"poisonE": {"status": "poison", "sign": 1, "enemy": true, "text": "Apply %d Poison to the enemy"},
+	"paralysisE": {"status": "paralysis", "sign": 1, "enemy": true, "text": "Apply %d Paralysis to the enemy"},
+	"frozenE": {"status": "frozen", "sign": 1, "enemy": true, "text": "Apply %d Frozen to the enemy"},
 }
 
 

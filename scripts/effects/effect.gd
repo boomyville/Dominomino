@@ -13,6 +13,11 @@ const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const PowerCmd = preload("res://scripts/cmd/power_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 
+## Enhance: while a domino's effects run, every number of theirs is this much higher (set by Game._resolve_play).
+## The effects that hurt you (the drawbacks) are not raised.
+static var enhance := 0
+const NOT_ENHANCED := ["selfdmg", "impS", "discR", "discP", "energy", "paylife", "berserk", "endturn"]
+
 var kind := ""       # data id, also the icon id in icons.gd
 var mode := "N"
 var a := 0.0
@@ -35,6 +40,11 @@ func has_number() -> bool:
 
 
 func value(s: int) -> int:
+	var n := _value(s)
+	return n + enhance if enhance > 0 and mode != "N" and not NOT_ENHANCED.has(kind) else n
+
+
+func _value(s: int) -> int:
 	match mode:
 		"S":
 			return int(s * a + b)

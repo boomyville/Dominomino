@@ -560,7 +560,8 @@ func _on_domino_tapped(view) -> void:
 	if not _can_play_now():
 		return
 	if sel == view.index:
-		game.hand[view.index].ang += 90
+		if game.can_rotate():
+			game.hand[view.index].ang += 90
 	else:
 		sel = view.index
 	_refresh_ui()
@@ -568,7 +569,7 @@ func _on_domino_tapped(view) -> void:
 
 ## The Rotate button (touch screens): turns the selected domino.
 func _on_rotate_button() -> void:
-	if not _can_play_now() or sel < 0 or sel >= game.hand.size():
+	if not _can_play_now() or sel < 0 or sel >= game.hand.size() or not game.can_rotate():
 		return
 	game.hand[sel].ang += 90
 	_refresh_ui()
@@ -613,6 +614,8 @@ func _update_drag(pos: Vector2) -> void:
 
 
 func _rotate_drag() -> void:
+	if not game.can_rotate():
+		return
 	drag.rot = (drag.rot + 1) % 4
 	game.hand[drag.i].ang += 90
 	_update_drag(get_viewport().get_mouse_position())

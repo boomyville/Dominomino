@@ -182,6 +182,8 @@ const EFFECT := {
 	"damage_double_vs_no_shield": "dmgdbl", "add_to_hand": "addhand", "replay_from_hand": "replay",
 	"draw_attacks": "drawattack", "damage_per_type_in_hand": "typedmg", "damage_per_type_played": "playeddmg",
 	"scrap_type": "scrap", "berserk": "berserk",
+	"gain_enhance": "enhance", "gain_vigour": "vigour", "apply_burn_enemy": "burnE", "apply_poison_enemy": "poisonE",
+	"apply_paralysis_enemy": "paralysisE", "apply_frozen_enemy": "frozenE",
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).

@@ -9,6 +9,7 @@ const WEIGHT := {
 	"dmg": 1.0, "hit": 1.0, "shield": 0.9, "maxs": 1.5, "heal": 0.8, "draw": 2.0, "tutor": 3.0,
 	"power": 4.0, "boost": 1.0, "fury": 1.8, "impE": 1.5, "impS": -1.5, "selfdmg": -1.2, "discR": -2.0, "discP": -1.0,
 	"energy": -1.5, "gen": 1.0, "life": 10.0, "paylife": -10.0,
+	"enhance": 2.0, "vigour": 3.0, "burnE": 1.0, "poisonE": 1.5, "paralysisE": 2.0, "frozenE": 1.0,
 	"addhand": 2.0, "drawattack": 2.0, "berserk": -2.5, "gain": 1.5,
 }
 ## Flat points for effects with no number.

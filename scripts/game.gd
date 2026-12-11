@@ -997,6 +997,24 @@ func energy_cap() -> int:
 	return MAXE + relic_sum("max_energy")
 
 
+## Damage from a status (Burn, Poison) to its owner. blockable: shield soaks it (Burn); otherwise it is lost HP (Poison).
+func status_damage(target, n: int, label: String, blockable: bool) -> void:
+	if n <= 0:
+		return
+	say(side_of(target), "%s takes %d damage from %s." % [who_name(side_of(target)), n, label])
+	if blockable:
+		DamageCmd.deal(self, target, target, n, false, "status")
+	else:
+		DamageCmd.lose_hp(self, target, n)
+	_cache.clear()
+	ui.refresh()
+
+
+## Frozen: no turning a domino in your hand.
+func can_rotate() -> bool:
+	return pl.value("frozen") <= 0
+
+
 func gain_energy(n: int) -> void:
 	energy += n
 	ui.float_status("p", "energy", "+%d Energy" % n)
@@ -1486,7 +1504,10 @@ func _resolve_play(job: Dictionary) -> void:
 	var ctx: Dictionary = job.ctx
 	await ui.pause(0.25)
 	dispatch("on_domino_played", ctx)
+	var effect_script = load("res://scripts/effects/effect.gd")       # (load, not preload: effect.gd uses cmd scripts that use Game)
+	effect_script.enhance = int(ctx.get("enhance", 0))     # Enhance: every number of this domino is higher
 	await run_fx(d)
+	effect_script.enhance = 0
 
 
 func _pop_play() -> void:
@@ -1554,6 +1575,13 @@ func end_turn() -> void:
 	busy = 1
 	_discard_ephemeral()
 	emit("turn_ended", "on_turn_end", {"hand_empty": hand.is_empty()})
+	var burnt := _death_reason()                  # Poison can finish you (or the enemy) as the turn ends
+	if burnt != "":
+		finish(burnt)
+		return
+	if foe.hp <= 0:
+		await battle_won()
+		return
 	say("p", "Player ends the turn with %d energy unused." % energy)
 	stats.wasted += energy
 	energy = 0

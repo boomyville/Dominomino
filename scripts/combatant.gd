@@ -9,9 +9,17 @@ const StatusBoost = preload("res://scripts/status/status_boost.gd")
 const StatusStalwart = preload("res://scripts/status/status_stalwart.gd")
 const StatusBerserk = preload("res://scripts/status/status_berserk.gd")
 const StatusRegenerative = preload("res://scripts/status/status_regenerative.gd")
+const StatusBurn = preload("res://scripts/status/status_burn.gd")
+const StatusPoison = preload("res://scripts/status/status_poison.gd")
+const StatusParalysis = preload("res://scripts/status/status_paralysis.gd")
+const StatusFrozen = preload("res://scripts/status/status_frozen.gd")
+const StatusEnhance = preload("res://scripts/status/status_enhance.gd")
+const StatusChaotic = preload("res://scripts/status/status_chaotic.gd")
+const StatusVigour = preload("res://scripts/status/status_vigour.gd")
 
 ## Order the statuses are listed in on a tag.
-const STATUS_ORDER := ["fury", "power", "boost", "berserk", "stalwart", "regenerative"]
+const STATUS_ORDER := ["fury", "power", "boost", "enhance", "vigour", "berserk", "stalwart", "regenerative", "burn", "poison",
+		"paralysis", "frozen", "chaotic"]
 
 var hp := 50
 var max_hp := 50
@@ -42,6 +50,20 @@ static func _make_status(id: String):
 			return StatusBerserk.new()
 		"regenerative":
 			return StatusRegenerative.new()
+		"burn":
+			return StatusBurn.new()
+		"poison":
+			return StatusPoison.new()
+		"paralysis":
+			return StatusParalysis.new()
+		"frozen":
+			return StatusFrozen.new()
+		"enhance":
+			return StatusEnhance.new()
+		"chaotic":
+			return StatusChaotic.new()
+		"vigour":
+			return StatusVigour.new()
 	push_error("unknown status: " + id)
 	return null
 
