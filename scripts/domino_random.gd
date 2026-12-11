@@ -62,11 +62,16 @@ const DRAWBACKS := [
 const HARMFUL := ["self_damage", "discard_random", "discard_choice", "impair_self", "lose_energy", "end_turn", "pay_life"]
 ## Play conditions and how much stronger they make the domino. "skill_only": cannot be on an attack.
 const CONDITIONS := {
-	"first_play_this_turn": 1.2, "hand_has_4_or_more": 1.15, "no_shield": 1.2, "hp_half_or_less": 1.5,
-	"first_turn_of_battle": 1.6, "not_first_turn": 1.1, "enemy_has_shield": 1.3, "no_attack_in_hand": 1.25,
-	"only_attacks_played_this_turn": 1.3, "no_hp_lost_this_battle": 1.35,
+	"played_0_or_fewer_this_turn": 1.2, "hand_has_4_or_more": 1.15, "shield_below_1": 1.2, "hp_50_percent_or_less": 1.5,
+	"turn_1_or_earlier": 1.6, "turn_2_or_later": 1.1, "enemy_shield_1_or_more": 1.3, "0_or_fewer_attacks_in_hand": 1.25,
+	"skills_played_0_or_fewer_this_turn": 1.3, "hp_lost_0_or_fewer_times_this_battle": 1.35,
+	"attacks_played_0_or_fewer_this_turn": 1.2, "attacks_played_1_or_more_this_turn": 1.2, "skills_played_1_or_more_this_turn": 1.2,
+	"last_1_played_were_attacks": 1.3, "last_1_played_were_skills": 1.3, "0_or_fewer_skills_in_hand": 1.3,
+	"enemy_shield_below_1": 1.15, "enemy_intends_1_or_more_damage": 1.2, "enemy_hp_50_percent_or_less": 1.4,
+	"played_2_or_more_this_turn": 1.35, "played_1_or_fewer_this_turn": 1.15, "hand_has_2_or_fewer": 1.35,
+	"turn_3_or_later": 1.2, "stack_has_3_or_fewer": 1.5, "shield_5_or_more": 1.25, "hp_lost_2_or_more_times_this_battle": 1.4,
 }
-const SKILL_ONLY_CONDITIONS := ["no_attack_in_hand"]
+const SKILL_ONLY_CONDITIONS := ["0_or_fewer_attacks_in_hand"]
 ## Small extras an upgrade can add.
 const BONUSES := [
 	{"type": "draw", "scaling": "fixed", "amount": 1},
@@ -76,7 +81,7 @@ const BONUSES := [
 	{"type": "max_shield", "scaling": "fixed", "amount": 1},
 ]
 ## Restrictions a downgrade can add, when the domino has no condition yet.
-const RESTRICTIONS := ["hand_has_4_or_more", "not_first_turn", "no_shield", "no_hp_lost_this_battle", "first_play_this_turn"]
+const RESTRICTIONS := ["hand_has_4_or_more", "turn_2_or_later", "shield_below_1", "hp_lost_0_or_fewer_times_this_battle", "played_0_or_fewer_this_turn"]
 
 const ADJECTIVES := ["Iron", "Ember", "Hollow", "Swift", "Grim", "Lucky", "Silent", "Storm", "Thorn", "Gilded", "Feral",
 		"Frost", "Ashen", "Wild", "Crooked", "Bright", "Rusty", "Mirror", "Shadow", "Bone"]

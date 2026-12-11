@@ -68,7 +68,7 @@ func test_short() -> void:
 	expect(g.caps(0)[0].k == "damage" and g.caps(0)[0].num == "3", "Inferno: damage and a sword; it counts its own 4 pip (3 x 1)")
 	g = fresh()
 	var lvl = make(g, "Slash", 3, 4)
-	var cond_data = Dominoes.make_data(lvl.data.id, _with(lvl.data.row, {"c": "first"}))
+	var cond_data = Dominoes.make_data(lvl.data.id, _with(lvl.data.row, {"c": "n:tPlay:le:0"}))
 	lvl.data = cond_data
 	g.hand = [lvl]
 	expect(g.caps(0).size() == 2 and g.caps(0)[1].k == "first", "a level that adds a first-only condition gets the 1st marker even with its own short text")

@@ -233,10 +233,10 @@ func _tests() -> void:
 
 	# ---------- play conditions ----------
 	var cases := [
-		["Clean Hands", [dom("Slash", 6, 1)], [dom("Slash", 2, 1)], "noSix"],
-		["Full Grip", [dom("Slash", 1, 1)], [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)], "hand6"],
-		["Light Hands", [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)], [], "handLe3"],
-		["Steady Guard", [dom("Slash", 1, 1)], [dom("Iron Guard", 1, 1)], "noAtk"],
+		["Clean Hands", [dom("Slash", 6, 1)], [dom("Slash", 2, 1)], "n:pips:le:0:6"],
+		["Full Grip", [dom("Slash", 1, 1)], [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)], "n:hand:ge:6"],
+		["Light Hands", [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)], [], "n:hand:le:3"],
+		["Steady Guard", [dom("Slash", 1, 1)], [dom("Iron Guard", 1, 1)], "n:atkHand:le:0"],
 	]
 	for c in cases:
 		g = fresh()

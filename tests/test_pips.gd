@@ -110,7 +110,7 @@ func test_catalogue() -> void:
 	expect(by["Uptick"].pips[0].text() == "1" and by["Uptick"].pips[1].text() == "1" and not by["Uptick"].has_ranged_pips(), "Uptick is a stable 1|1")
 	var noSix := true
 	for d in cat:
-		if d.condition != null and d.condition.id == "noSix":
+		if d.condition != null and d.condition.id == "n:pips:le:0:6":
 			for p in d.pips:
 				noSix = noSix and p.hi < 6
 	expect(noSix, "a domino that needs a hand without 6s has no 6 itself")

@@ -5,7 +5,7 @@ dominoes.gd      the catalogue: CATALOGUE is written with readable names ("name"
                  domino_schema.gd turns it into the short-key table TY (n, r, c, p, fx...) and build() turns each TY row into:
   domino_data.gd   DominoData   a KIND of domino: title, rarity, condition, effects
     effects/       Effect       one class per kind of effect (damage, shield, draw, ...)
-    conditions/    Condition    one class per play condition ("you have no shield", ...)
+    conditions/    Condition    play conditions: cond_count (a number: "n:sh:lt:1"), cond_status (a status: "s:p:ge:3:fury")
 domino.gd        Domino       one domino you hold: its DominoData plus its own pips (a, b)
 
 model.gd         AbstractModel  the one base class of everything that reacts to combat: Relic, Status, Domino.
@@ -184,8 +184,8 @@ and Garbage have one level. `Domino.level()`, `upgrade()`, `downgrade()` and `di
   number to raise gets an extra effect on every level.
 - **Downgrade** (level 0), chosen from the domino's name so it never changes: usually lower numbers (about 6 in 10); otherwise a
   drawback (lose 1 HP, discard 1 at random, 2 Impair on yourself, lose 1 energy: the effects `selfdmg`, `discR`, `impS`,
-  `energy`) or a restriction (needs 4 dominoes in hand `hand4`, ends your turn `endturn`, ephemeral, not on turn 1 `turn2`,
-  only with no shield `noShield`, only if you lost no HP this battle `noHpLost`).
+  `energy`) or a restriction (needs 4 dominoes in hand `n:hand:ge:4`, ends your turn `endturn`, ephemeral, not on turn 1 `n:turn:ge:2`,
+  only with no shield `n:sh:lt:1`, only if you lost no HP this battle `n:hpLost:le:0`).
 To change how levels work edit `Upgrades.level_row`; to hand-write a level for one domino, return your own row for it there.
 A battle copies your dominoes with their level, so all of this is part of a battle automatically.
 
@@ -299,8 +299,12 @@ edit the matching script. The board stays in `_draw` on purpose: isometric depth
 Override `modify_damage_additive` / `modify_damage_multiplicative` for damage and `after_attack` for ticking.
 
 ## Add a new play condition
-Copy a file in `scripts/conditions/`, register it in `conditions/condition_factory.gd`, and put its id in the
-`"c"` field of a row in `dominoes.gd`.
+Most conditions are a number compared with X: add a measure to `MEASURES` in `conditions/cond_count.gd` and a
+readable pattern (e.g. `hand_has_X_or_more` -> `n:hand:ge:X`) to `PATTERNS` in `domino_schema.gd`; it is then listed in
+"Create a domino" too. A new status in `combatant.gd` (`STATUS_ORDER`, `_make_status`) works in the status conditions
+(`have_at_least_X_condition_S` ...) with no other change; a status that is only on or off returns false from
+`Status.numbered()` and then ignores X. Anything else: copy a file in `scripts/conditions/` and register it in
+`conditions/condition_factory.gd`.
 
 ## A Godot 4.1 to 4.4 gotcha
 Arithmetic written right after an `await` can read a stale value. Keep code after an `await` to plain calls

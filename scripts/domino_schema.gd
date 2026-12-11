@@ -22,14 +22,154 @@ const RARITY := {
 	"common": "c", "uncommon": "u", "rare": "r", "weapon": "w", "junk": "g", "token": "x", "legendary": "l",
 }
 
-const CONDITION := {
-	"always": "", "first_play_this_turn": "first", "no_six_in_hand": "noSix", "hand_has_6_or_more": "hand6",
-	"hand_has_3_or_fewer": "handLe3", "hand_has_4_or_more": "hand4", "no_shield": "noShield",
-	"no_attack_in_hand": "noAtk", "no_hp_lost_this_battle": "noHpLost", "played_9_or_more_this_battle": "played9",
-	"hp_half_or_less": "lowHp", "enemy_has_shield": "enShield", "more_than_1_life": "lives2",
-	"first_turn_of_battle": "turn1", "not_first_turn": "turn2", "only_attacks_played_this_turn": "onlyAttacks",
-	"cannot_be_played": "never",
+## The two conditions without a number. Everything else has one in its name: PATTERNS and STATUS_PATTERNS below.
+const CONDITION := {"always": "", "cannot_be_played": "never"}
+
+## Conditions with a number in their name (cond_count.gd): X is any whole number, Y a pip (0 to 6). The readable name
+## on the left, the engine id on the right. X = 0 or 1 gives the yes / no ones: played_0_or_fewer_this_turn is the
+## first play, 0_or_fewer_attacks_in_hand is no attack in hand, enemy_shield_X_or_more with 1 is "the enemy has shield".
+## The "Create a domino" window lists each pattern once, with a box for X (and Y).
+const PATTERNS := {
+	"played_X_or_fewer_this_turn": "n:tPlay:le:X",
+	"played_X_or_more_this_turn": "n:tPlay:ge:X",
+	"played_X_or_fewer_this_battle": "n:bPlay:le:X",
+	"played_X_or_more_this_battle": "n:bPlay:ge:X",
+	"attacks_played_X_or_fewer_this_turn": "n:atkPlay:le:X",
+	"attacks_played_X_or_more_this_turn": "n:atkPlay:ge:X",
+	"skills_played_X_or_fewer_this_turn": "n:sklPlay:le:X",
+	"skills_played_X_or_more_this_turn": "n:sklPlay:ge:X",
+	"last_X_played_were_attacks": "n:lastAtk:ge:X",
+	"last_X_played_were_skills": "n:lastSkl:ge:X",
+	"turn_X_or_later": "n:turn:ge:X",
+	"turn_X_or_earlier": "n:turn:le:X",
+	"hand_has_X_or_fewer": "n:hand:le:X",
+	"hand_has_X_or_more": "n:hand:ge:X",
+	"X_or_fewer_attacks_in_hand": "n:atkHand:le:X",
+	"X_or_more_attacks_in_hand": "n:atkHand:ge:X",
+	"X_or_fewer_skills_in_hand": "n:sklHand:le:X",
+	"X_or_more_skills_in_hand": "n:sklHand:ge:X",
+	"no_Y_pips_in_hand": "n:pips:le:0:Y",
+	"X_or_more_Y_pips_in_hand": "n:pips:ge:X:Y",
+	"stack_has_X_or_fewer": "n:stack:le:X",
+	"discard_has_X_or_more": "n:disc:ge:X",
+	"shield_below_X": "n:sh:lt:X",
+	"shield_X_or_more": "n:sh:ge:X",
+	"shield_over_max_by_more_than_X": "n:shOver:gt:X",
+	"hp_below_X": "n:hp:lt:X",
+	"hp_above_X": "n:hp:gt:X",
+	"hp_X_percent_or_less": "n:hpPct:le:X",
+	"hp_X_percent_or_more": "n:hpPct:ge:X",
+	"more_than_X_lives": "n:lives:gt:X",
+	"hp_lost_X_or_more_times_this_battle": "n:hpLost:ge:X",
+	"hp_lost_X_or_fewer_times_this_battle": "n:hpLost:le:X",
+	"energy_X_or_more": "n:energy:ge:X",
+	"enemy_hp_below_X": "n:enHp:lt:X",
+	"enemy_hp_X_percent_or_less": "n:enHpPct:le:X",
+	"enemy_hp_X_percent_or_more": "n:enHpPct:ge:X",
+	"enemy_shield_X_or_more": "n:enSh:ge:X",
+	"enemy_shield_below_X": "n:enSh:lt:X",
+	"enemy_intends_X_or_more_damage": "n:enAtk:ge:X",
+	"enemy_intends_X_or_less_damage": "n:enAtk:le:X",
 }
+
+## Conditions about a status (cond_status.gd): S is the status id from combatant.gd (fury, power, boost, berserk,
+## stalwart, regenerative, impair = Fury below 0, and any status added later). A status that is simply on or off
+## ignores X. Not in the "Create a domino" drop-down: write them in dominoes.gd or the text box.
+const STATUS_PATTERNS := {
+	"have_at_least_X_condition_S": "s:p:ge:X:S",
+	"have_less_than_X_condition_S": "s:p:lt:X:S",
+	"enemy_has_at_least_X_condition_S": "s:e:ge:X:S",
+	"enemy_has_less_than_X_condition_S": "s:e:lt:X:S",
+}
+
+
+## A pattern ("hand_has_X_or_more") as a RegEx with one group per letter (X and Y numbers, S a status id), and the
+## letters in order.
+static func _pattern_re(pattern: String) -> Array:
+	var letters := []
+	var src := "^"
+	for i in pattern.length():
+		var ch := pattern[i]
+		if ch == "X" or ch == "Y":
+			letters.append(ch)
+			src += "(\\d+)"
+		elif _is_status_letter(pattern, i):
+			letters.append(ch)
+			src += "([a-z]+(?:_[a-z]+)*)"
+		else:
+			src += ch
+	var re := RegEx.new()
+	re.compile(src + "$")
+	return [re, letters]
+
+
+## The numbers in a readable condition name that fits pattern: {"X": 3, "Y": 4}, or {} when it does not fit.
+static func pattern_values(pattern: String, name: String) -> Dictionary:
+	var got: Array = _pattern_re(pattern)
+	var m: RegExMatch = got[0].search(name)
+	if m == null:
+		return {}
+	var out := {}
+	for k in got[1].size():
+		var t := m.get_string(k + 1)
+		out[got[1][k]] = t if got[1][k] == "S" else int(t)
+	return out
+
+
+## A pattern with its letters filled in.
+static func fill_pattern(pattern: String, values: Dictionary) -> String:
+	var out := ""
+	for i in pattern.length():
+		var ch := pattern[i]
+		out += str(values.get(ch, 0)) if ch == "X" or ch == "Y" or _is_status_letter(pattern, i) else ch
+	return out
+
+
+## The status letter S is only the last letter of a status pattern (…_condition_S, s:p:ge:X:S), never the S of enSh.
+static func _is_status_letter(pattern: String, i: int) -> bool:
+	return pattern[i] == "S" and i == pattern.length() - 1 and i > 0 and (pattern[i - 1] == "_" or pattern[i - 1] == ":")
+
+
+## The pattern a readable condition name fits ("" for a fixed name or one that fits none).
+static func pattern_of(name: String) -> String:
+	if CONDITION.has(name):
+		return ""
+	for p in PATTERNS.keys() + STATUS_PATTERNS.keys():
+		if not pattern_values(p, name).is_empty():
+			return p
+	return ""
+
+
+## The engine template of a pattern (PATTERNS or STATUS_PATTERNS).
+static func _engine_pattern(p: String) -> String:
+	return PATTERNS[p] if PATTERNS.has(p) else STATUS_PATTERNS[p]
+
+
+## Readable condition name -> engine id; null when the name is not a condition (a pip Y must be 0 to 6).
+static func condition_id(name: String):
+	if CONDITION.has(name):
+		return CONDITION[name]
+	var p := pattern_of(name)
+	if p == "":
+		return null
+	var v := pattern_values(p, name)
+	if v.get("Y", 0) > 6:
+		return null
+	if v.has("S") and not load("res://scripts/conditions/cond_status.gd").statuses().has(v.S):
+		return null
+	return fill_pattern(_engine_pattern(p), v)
+
+
+## Engine condition id -> readable name ("always" for "", the id itself when it is unknown).
+static func condition_name(id: String) -> String:
+	for k in CONDITION:
+		if CONDITION[k] == id:
+			return k
+	for p in PATTERNS.keys() + STATUS_PATTERNS.keys():
+		var v := pattern_values(_engine_pattern(p), id)
+		if not v.is_empty():
+			return fill_pattern(p, v)
+	return id
 
 const EFFECT := {
 	"damage": "dmg", "multi_hit": "hit", "shield": "shield", "max_shield": "maxs", "draw": "draw",
@@ -109,7 +249,8 @@ static func to_row(r: Dictionary, partial: bool = false) -> Dictionary:
 		elif key == "weapon_tier":
 			out["tier"] = RARITY.get(v, "c")
 		elif key == "condition":
-			out["c"] = CONDITION.get(v, "")
+			var cid = condition_id(str(v))
+			out["c"] = cid if cid != null else ""
 		elif key == "pips":
 			var p := []
 			for x in v:
@@ -192,8 +333,9 @@ static func validate(r: Dictionary, partial: bool = false) -> Array:
 		errs.append("rarity \"%s\" is not one of %s" % [r["rarity"], ", ".join(RARITY.keys())])
 	if r.has("weapon_tier") and not RARITY.has(r["weapon_tier"]):
 		errs.append("weapon_tier \"%s\" is not a rarity" % r["weapon_tier"])
-	if r.has("condition") and not CONDITION.has(r["condition"]):
-		errs.append("condition \"%s\" is not one of %s" % [r["condition"], ", ".join(CONDITION.keys())])
+	if r.has("condition") and condition_id(str(r["condition"])) == null:
+		errs.append("condition \"%s\" is not one of %s, or of %s (X a number, Y a pip 0-6)" % [r["condition"],
+				", ".join(CONDITION.keys()), ", ".join(PATTERNS.keys())])
 	if r.has("pips"):
 		if not (r["pips"] is Array) or r["pips"].size() != 2:
 			errs.append("\"pips\" needs exactly two entries: [left, right]")
@@ -292,7 +434,7 @@ static func from_row(row: Dictionary) -> Dictionary:
 		else:
 			pips.append(int(x))
 	out["pips"] = pips
-	out["condition"] = _invert(CONDITION).get(row.get("c", ""), "always")
+	out["condition"] = condition_name(str(row.get("c", "")))
 	if row.get("e", false):
 		out["ephemeral"] = true
 	if row.get("top", false):

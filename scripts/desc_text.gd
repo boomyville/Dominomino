@@ -17,7 +17,7 @@ extends RefCounted
 const Icons = preload("res://scripts/icons.gd")
 
 ## play condition id -> marker icon shown in the short text
-const MARKER := {"first": "first"}
+const MARKER := {"n:tPlay:le:0": "first"}     # played_0_or_fewer_this_turn: the first play
 
 static var _re: RegEx = null
 static var _now_re: RegEx = null

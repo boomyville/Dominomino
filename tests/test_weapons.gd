@@ -208,7 +208,7 @@ func test_loose_grip() -> void:
 	var d = null
 	var kind := -1
 	for i in Dominoes.TY.size():
-		if Dominoes.TY[i].c == "hand6":
+		if Dominoes.TY[i].c == "n:hand:ge:6":
 			kind = i
 			break
 	expect(kind >= 0, "there is a domino that needs 6 dominoes in hand")
@@ -219,7 +219,7 @@ func test_loose_grip() -> void:
 	expect(g.cond_ok(0), "Loose Grip: the hand size no longer matters")
 	var shielded = null
 	for i in Dominoes.TY.size():
-		if Dominoes.TY[i].c == "noShield":
+		if Dominoes.TY[i].c == "n:sh:lt:1":
 			shielded = g.make_domino(i)
 			break
 	g.hand = [shielded]
@@ -227,7 +227,7 @@ func test_loose_grip() -> void:
 	expect(not g.cond_ok(0), "other conditions still apply")
 	var fewer = null
 	for i in Dominoes.TY.size():
-		if Dominoes.TY[i].c == "handLe3":
+		if Dominoes.TY[i].c == "n:hand:le:3":
 			fewer = g.make_domino(i)
 			break
 	g.hand = [fewer, fewer, fewer, fewer, fewer]

@@ -342,7 +342,7 @@ func test_berserk() -> void:
 	var l1 = base
 	var l2 = base.at_level(2)
 	var l3 = base.at_level(3)
-	expect(l0.condition.id == "first" and l1.condition.id == "onlyAttacks" and l2.condition.id == "onlyAttacks" and l3.condition.id == "onlyAttacks",
+	expect(l0.condition.id == "n:tPlay:le:0" and l1.condition.id == "n:sklPlay:le:0" and l2.condition.id == "n:sklPlay:le:0" and l3.condition.id == "n:sklPlay:le:0",
 			"level 0: only if no other domino was played; level 1 and up: only if you played no skills this turn")
 	var fury := []
 	for lv in 4:

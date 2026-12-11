@@ -223,15 +223,15 @@ func test_new_effects() -> void:
 	await e.apply(g, d, 0)
 	expect(g.energy == 0, "energy never goes below 0")
 	g.hand = []
-	expect(not ConditionFactory.make("hand4").met(g, 0), "hand4: not with an empty hand")
+	expect(not ConditionFactory.make("n:hand:ge:4").met(g, 0), "hand4: not with an empty hand")
 	for i in 4:
 		g.hand.append(make(g, "Slash"))
-	expect(ConditionFactory.make("hand4").met(g, 0), "hand4: met with 4 dominoes")
-	expect(ConditionFactory.make("hand4").text == "you hold 4 or more dominoes", "hand4 has its own text")
+	expect(ConditionFactory.make("n:hand:ge:4").met(g, 0), "hand4: met with 4 dominoes")
+	expect(ConditionFactory.make("n:hand:ge:4").text == "you hold 4 or more dominoes", "hand4 has its own text")
 	g.history.turn = 1
-	expect(not ConditionFactory.make("turn2").met(g, 0), "turn2: not on the first turn")
+	expect(not ConditionFactory.make("n:turn:ge:2").met(g, 0), "turn2: not on the first turn")
 	g.history.turn = 2
-	expect(ConditionFactory.make("turn2").met(g, 0), "turn2: met on turn 2")
+	expect(ConditionFactory.make("n:turn:ge:2").met(g, 0), "turn2: met on turn 2")
 	# a domino that ends your turn
 	var row := {"n": "Slash", "r": "c", "c": "", "p": [1, 2], "fx": [{"k": "dmg", "m": "S", "a": 1, "b": 2}, {"k": "endturn"}]}
 	var data = Dominoes.make_data(0, row)

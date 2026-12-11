@@ -31,13 +31,13 @@ const TABLE := [
 		"text": "If you end your turn with 4 or more :energy:, gain 10 :shield:."},
 	{"n": "Iron Cloak", "r": "c", "on": "battle", "do": "shield", "v": 6,
 		"text": "Gain 6 :shield: at the start of every battle."},
-	{"n": "Safety Net", "r": "c", "on": "turn_end", "if": "noShield", "do": "shield", "v": 4,
+	{"n": "Safety Net", "r": "c", "on": "turn_end", "if": "n:sh:lt:1", "do": "shield", "v": 4,
 		"text": "If you end your turn with no :shield:, gain 4 :shield:."},
 	{"n": "Brimming Cup", "r": "c", "on": "turn", "if": "fullShield", "do": "draw", "v": 1,
 		"text": "At the start of your turn, if your :shield: equals your max shield, draw 1 extra domino."},
 	{"n": "Bulwark Seed", "r": "r", "on": "battle", "do": "max_shield", "v": 8,
 		"text": "Gain 8 max :shield: at the start of every battle."},
-	{"n": "Seedling Plate", "r": "u", "on": "turn", "if": "noShield", "do": "max_shield", "v": 1,
+	{"n": "Seedling Plate", "r": "u", "on": "turn", "if": "n:sh:lt:1", "do": "max_shield", "v": 1,
 		"text": "At the start of your turn, if you have no :shield:, gain 1 max :shield:."},
 	{"n": "Overflow Valve", "r": "u", "on": "turn", "if": "excessShield", "do": "draw", "v": 1,
 		"text": "At the start of your turn, if your :shield: is above your max shield, draw 1 extra domino."},
@@ -76,7 +76,7 @@ const TABLE := [
 	{"n": "Hollow Bone", "r": "c", "on": "play", "if": "pip", "pip": 0, "do": "shield", "v": 2,
 		"text": "Whenever you play a domino with a blank (0) half, gain 2 :shield:."},
 	# ---- end of turn
-	{"n": "Bandage Roll", "r": "u", "on": "turn_end", "if": "lowHp", "do": "heal", "v": 4,
+	{"n": "Bandage Roll", "r": "u", "on": "turn_end", "if": "n:hpPct:le:50", "do": "heal", "v": 4,
 		"text": "If you end your turn with half your HP or less, heal 4 HP."},
 	# ---- lives, cards, gems and the shop
 	{"n": "Time Pendant", "r": "r", "starter": true, "on": "passive", "do": "rewind", "v": 1,
@@ -106,7 +106,7 @@ const TABLE := [
 	# ---- artifacts that break: they do their job once and are gone
 	{"n": "Lizard Tail", "r": "r", "on": "death", "do": "revive", "v": 3, "breaks": true,
 		"text": "Does nothing until you would lose the run. Then gain 3 lives, heal half your max HP, and the Lizard Tail crumbles."},
-	{"n": "Last Meal", "r": "c", "on": "turn", "if": "lowHp", "do": "heal", "v": 8, "breaks": true,
+	{"n": "Last Meal", "r": "c", "on": "turn", "if": "n:hpPct:le:50", "do": "heal", "v": 8, "breaks": true,
 		"text": "At the start of your turn, if you have half your HP or less, heal 8 HP. Then it is eaten and gone."},
 	{"n": "Emergency Bulwark", "r": "c", "on": "battle", "do": "shield", "v": 5, "vc": true, "count": {"mode": "down", "start": 3},
 		"text": "Start every battle with 5 :shield: for each point on its counter (15, then 10, then 5). The counter goes down by 1 every time and it breaks at 0."},

@@ -46,7 +46,7 @@ Examples from the catalogue (a plain "type": ... line in dominoes.gd):
 {"type": "replay_from_hand", "pick": "equipment", "count": 1, "times": 2}[/code]
 
 [b]5. Play conditions[/b]
-"Can be played" limits when it works: always, first_play_this_turn, first_turn_of_battle, not_first_turn, only_attacks_played_this_turn, no_six_in_hand, hand_has_6_or_more, hand_has_4_or_more, hand_has_3_or_fewer, no_attack_in_hand, no_shield, enemy_has_shield, hp_half_or_less, more_than_1_life, no_hp_lost_this_battle, played_9_or_more_this_battle, cannot_be_played. A domino whose condition is not met is greyed out in the hand. Berserk, for example, can only be played when you have played nothing but attacks this turn, and it makes the rest of the turn attacks only.
+"Can be played" limits when it works: always, played_X_or_fewer_this_turn (X = 0: the first play), played_X_or_more_this_turn, turn_X_or_earlier, turn_X_or_later, hand_has_X_or_more, hand_has_X_or_fewer, shield_below_X, more_than_X_lives and more (the full list is at the top of dominoes.gd). A name with X (or a pip Y) gets a box for the number next to the drop-down. A domino whose condition is not met is greyed out in the hand. Berserk, for example, can only be played when you have played nothing but attacks this turn, and it makes the rest of the turn attacks only.
 
 [b]6. Pips that change[/b]
 Fixed is a number. Unstable (a range) is rolled at the start of every battle and kept. Volatile is rolled again every turn until the domino is played (extremely rare). The window shows "to" for the top of the range. The pips of the range also decide the cost, so unstable dominoes are balanced by their average.
@@ -62,7 +62,7 @@ Number the effects from 0 in the order of the list: "{0}{damage} {1}{shield}" fo
 Every domino has levels: 1 is the domino itself, 2 and up are upgrades (a common one goes up to 4, an uncommon one to 3, a rare one to 2) and 0 is the downgrade. Without anything extra the game works them out by itself (upgrades.gd: numbers rise by about a third per level, level 3 adds a small bonus, the downgrade lowers a number or adds a drawback or a restriction).
 To decide a level yourself, use the [b]Level[/b] drop-down at the top of the form, pick the level and tick [b]Write this level by hand[/b]. The form then shows that level, starting as a copy of the base domino: change what should be different (the effects, the condition, the texts, the pips, ephemeral, starts on top). Only what differs from the base is written, as a "levels" entry:
 [code]"levels": {
-	"0": {"condition": "first_play_this_turn"},
+	"0": {"condition": "played_0_or_fewer_this_turn"},
 	"2": {"effects": [ ...the whole list again... ]},
 	"3": {"starts_on_top": true},
 },[/code]
@@ -72,7 +72,7 @@ A level you do not tick stays automatic. Name, rarity and animation are the same
 Leave "Automatic" and the character moves and casts according to what the effects do. "Melee attack with a sprite effect" plays a sprite from scenes/fx (strike, explosion...) on the target. "Keep what dominoes.gd has" leaves a hand-written sequence alone. Longer sequences (push, lift, move, wait...) are written in dominoes.gd by hand: every step is listed in scripts/anim/actions.gd.
 
 [b]10. A worked example: a domino with three effects[/b]
-1. Name "Ember Volley", rarity uncommon, pips 3 and 2, can be played "not_first_turn".
+1. Name "Ember Volley", rarity uncommon, pips 3 and 2, can be played "turn_2_or_later".
 2. Effect 1: multi_hit, divided_down, pips per point 3, plus 1, hits 2 (it hits twice).
 3. Effect 2: shield, divided_up, pips per point 2, plus 1.
 4. Effect 3: draw, fixed, amount 1.
@@ -83,7 +83,7 @@ It is written into dominoes.gd like this:
 	"name": "Ember Volley",
 	"rarity": "uncommon",
 	"pips": [3, 2],
-	"condition": "not_first_turn",
+	"condition": "turn_2_or_later",
 	"short_text": "{0}{damage}{1}{shield}",
 	"long_text": "Hit twice for {0}. Gain {1}{shield}. Draw {2}{draw}.",
 	"effects": [

@@ -29,10 +29,28 @@ extends RefCounted
 ##            weapon (only a weapon adds it, add "weapon_tier": common/uncommon/rare for its strength)
 ##            token (only another domino makes it, such as Phantom Shiv)   junk (Garbage)
 ##
-## CONDITION: always  first_play_this_turn  first_turn_of_battle  not_first_turn  only_attacks_played_this_turn
-##            no_six_in_hand  hand_has_6_or_more  hand_has_4_or_more  hand_has_3_or_fewer  no_attack_in_hand
-##            no_shield  enemy_has_shield  hp_half_or_less  more_than_1_life  no_hp_lost_this_battle
-##            played_9_or_more_this_battle  cannot_be_played
+## CONDITION: always  cannot_be_played, or a name with a number in it (X any whole number, Y a pip 0-6):
+##   this turn   played_X_or_fewer_this_turn (0: the first play)  played_X_or_more_this_turn
+##               attacks_played_X_or_fewer_this_turn (0: only skills played)  attacks_played_X_or_more_this_turn
+##               skills_played_X_or_fewer_this_turn (0: only attacks played)  skills_played_X_or_more_this_turn
+##               last_X_played_were_attacks  last_X_played_were_skills
+##   battle      played_X_or_fewer_this_battle  played_X_or_more_this_battle  turn_X_or_earlier (1: the first turn)
+##               turn_X_or_later (2: not the first turn)  hp_lost_X_or_more_times_this_battle
+##               hp_lost_X_or_fewer_times_this_battle (0: no HP lost)
+##   hand        hand_has_X_or_fewer  hand_has_X_or_more  X_or_fewer_attacks_in_hand (0: no attack)
+##               X_or_more_attacks_in_hand  X_or_fewer_skills_in_hand  X_or_more_skills_in_hand  no_Y_pips_in_hand
+##               X_or_more_Y_pips_in_hand
+##   piles       stack_has_X_or_fewer  discard_has_X_or_more
+##   you         shield_below_X (1: no shield)  shield_X_or_more  shield_over_max_by_more_than_X  hp_below_X
+##               hp_above_X  hp_X_percent_or_less (50: half or less)  hp_X_percent_or_more  more_than_X_lives
+##               energy_X_or_more
+##   enemy       enemy_hp_below_X  enemy_hp_X_percent_or_less  enemy_hp_X_percent_or_more  enemy_shield_X_or_more
+##               (1: has shield)  enemy_shield_below_X  enemy_intends_X_or_more_damage (1: it attacks)
+##               enemy_intends_X_or_less_damage (0: it does not attack)
+##   statuses    have_at_least_X_condition_S  have_less_than_X_condition_S  enemy_has_at_least_X_condition_S
+##               enemy_has_less_than_X_condition_S, S a status: fury, power, boost, berserk, stalwart, regenerative,
+##               impair (Fury below 0) or any status added to combatant.gd. A status that is only on or off ignores X.
+##               e.g. "have_at_least_3_condition_fury". Not in the "Create a domino" drop-down: type these.
 ##
 ## EFFECT: {"type": ..., "scaling": ..., plus the numbers that scaling needs, plus optional extras}
 ##   "scaling" decides the number the effect uses. s = the two pips added up (0 to 12):
@@ -54,7 +72,7 @@ extends RefCounted
 ##   damage_per_type_played        damage per attack or skill you played this turn, "domino_type"
 ##   shield / max_shield           gain shield / raise the shield cap
 ##   break_shield                  remove all of the enemy's shield
-##   heal / gain_lives / pay_life  heal HP / gain a life / lose a life (pair pay_life with more_than_1_life)
+##   heal / gain_lives / pay_life  heal HP / gain a life / lose a life (pair pay_life with more_than_1_lives)
 ##   self_damage                   lose HP
 ##   draw / draw_attacks           draw dominoes / draw attack dominoes from the stack
 ##   find_in_stack                 look through the stack and take one
@@ -328,7 +346,7 @@ const CATALOGUE := [
 		"name": "Cheap Shot",
 		"rarity": "common",
 		"pips": [2, 4],
-		"condition": "first_play_this_turn",
+		"condition": "played_0_or_fewer_this_turn",
 		"short_text": "{0}{damage} {first}",
 		"long_text": "Deal {0} damage.",
 		"effects": [
@@ -339,7 +357,7 @@ const CATALOGUE := [
 		"name": "Opening Guard",
 		"rarity": "common",
 		"pips": [3, 3],
-		"condition": "first_play_this_turn",
+		"condition": "played_0_or_fewer_this_turn",
 		"short_text": "{0}{shield} {first}",
 		"long_text": "Gain {0} shield.",
 		"effects": [
@@ -350,7 +368,7 @@ const CATALOGUE := [
 		"name": "Desperate Swing",
 		"rarity": "common",
 		"pips": [4, 1],
-		"condition": "hp_half_or_less",
+		"condition": "hp_50_percent_or_less",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 1.25, "plus": 2},
 		],
@@ -359,7 +377,7 @@ const CATALOGUE := [
 		"name": "Second Skin",
 		"rarity": "common",
 		"pips": [4, 2],
-		"condition": "no_shield",
+		"condition": "shield_below_1",
 		"effects": [
 			{"type": "shield", "scaling": "rounded", "per_pip": 1.4, "plus": 5},
 		],
@@ -377,7 +395,7 @@ const CATALOGUE := [
 		"name": "Clean Hands",
 		"rarity": "common",
 		"pips": [1, 4],
-		"condition": "no_six_in_hand",
+		"condition": "no_6_pips_in_hand",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 1, "plus": 3},
 		],
@@ -396,7 +414,7 @@ const CATALOGUE := [
 		"name": "Steady Guard",
 		"rarity": "common",
 		"pips": [2, 4],
-		"condition": "no_attack_in_hand",
+		"condition": "0_or_fewer_attacks_in_hand",
 		"effects": [
 			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
 			{"type": "heal", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
@@ -406,7 +424,7 @@ const CATALOGUE := [
 		"name": "Flawless Blow",
 		"rarity": "common",
 		"pips": [5, 1],
-		"condition": "no_hp_lost_this_battle",
+		"condition": "hp_lost_0_or_fewer_times_this_battle",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 1.25, "plus": 3},
 		],
@@ -455,7 +473,7 @@ const CATALOGUE := [
 		"name": "Quick Patch",
 		"rarity": "common",
 		"pips": [4, 1],
-		"condition": "hp_half_or_less",
+		"condition": "hp_50_percent_or_less",
 		"effects": [
 			{"type": "heal", "scaling": "rounded", "per_pip": 1.2, "plus": 4},
 		],
@@ -503,7 +521,7 @@ const CATALOGUE := [
 		"name": "Sharp Eyes",
 		"rarity": "common",
 		"pips": [2, 1],
-		"condition": "first_play_this_turn",
+		"condition": "played_0_or_fewer_this_turn",
 		"short_text": "{0}{boost} {first}",
 		"long_text": "Your next attack deals {0} more damage.",
 		"effects": [
@@ -592,7 +610,7 @@ const CATALOGUE := [
 		"name": "Last Stand",
 		"rarity": "uncommon",
 		"pips": [1, 6],
-		"condition": "hp_half_or_less",
+		"condition": "hp_50_percent_or_less",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 2.2, "plus": 6},
 		],
@@ -610,7 +628,7 @@ const CATALOGUE := [
 		"name": "Meditate",
 		"rarity": "uncommon",
 		"pips": [1, 2],
-		"condition": "no_attack_in_hand",
+		"condition": "0_or_fewer_attacks_in_hand",
 		"effects": [
 			{"type": "heal", "scaling": "rounded", "per_pip": 0.8, "plus": 3},
 			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 1},
@@ -630,7 +648,7 @@ const CATALOGUE := [
 		"name": "Whirlwind",
 		"rarity": "uncommon",
 		"pips": [4, 1],
-		"condition": "no_shield",
+		"condition": "shield_below_1",
 		"effects": [
 			{"type": "multi_hit", "scaling": "rounded", "per_pip": 0.5, "plus": 1, "hits": 3},
 		],
@@ -678,7 +696,7 @@ const CATALOGUE := [
 		"name": "Shatter",
 		"rarity": "uncommon",
 		"pips": [5, 3],
-		"condition": "enemy_has_shield",
+		"condition": "enemy_shield_1_or_more",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 1.5, "plus": 4},
 			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
@@ -688,7 +706,7 @@ const CATALOGUE := [
 		"name": "Patient Strike",
 		"rarity": "uncommon",
 		"pips": [4, 4],
-		"condition": "first_play_this_turn",
+		"condition": "played_0_or_fewer_this_turn",
 		"short_text": "{0}{damage} {first}",
 		"long_text": "Deal {0} damage.",
 		"effects": [
@@ -803,7 +821,7 @@ const CATALOGUE := [
 		"name": "Fortress",
 		"rarity": "rare",
 		"pips": [4, 1],
-		"condition": "no_shield",
+		"condition": "shield_below_1",
 		"effects": [
 			{"type": "shield", "scaling": "rounded", "per_pip": 2.5, "plus": 8},
 		],
@@ -812,7 +830,7 @@ const CATALOGUE := [
 		"name": "Pure Heart",
 		"rarity": "rare",
 		"pips": [5, 1],
-		"condition": "no_hp_lost_this_battle",
+		"condition": "hp_lost_0_or_fewer_times_this_battle",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 3, "plus": 7},
 		],
@@ -832,7 +850,7 @@ const CATALOGUE := [
 		"name": "Hundred Cuts",
 		"rarity": "rare",
 		"pips": [4, 1],
-		"condition": "no_six_in_hand",
+		"condition": "no_6_pips_in_hand",
 		"effects": [
 			{"type": "multi_hit", "scaling": "rounded", "per_pip": 1, "plus": 2, "hits": 3},
 		],
@@ -851,7 +869,7 @@ const CATALOGUE := [
 		"name": "Last Gasp",
 		"rarity": "rare",
 		"pips": [4, 2],
-		"condition": "hp_half_or_less",
+		"condition": "hp_50_percent_or_less",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 3.5, "plus": 8},
 			{"type": "self_damage", "scaling": "rounded", "per_pip": 0, "plus": 4},
@@ -963,7 +981,7 @@ const CATALOGUE := [
 		"name": "Blood Pact",
 		"rarity": "uncommon",
 		"pips": [3, 5],
-		"condition": "more_than_1_life",
+		"condition": "more_than_1_lives",
 		"effects": [
 			{"type": "pay_life", "scaling": "fixed", "amount": 1},
 			{"type": "damage", "scaling": "rounded", "per_pip": 2.4, "plus": 7},
@@ -973,7 +991,7 @@ const CATALOGUE := [
 		"name": "Soul Tithe",
 		"rarity": "uncommon",
 		"pips": [2, 2],
-		"condition": "more_than_1_life",
+		"condition": "more_than_1_lives",
 		"effects": [
 			{"type": "pay_life", "scaling": "fixed", "amount": 1},
 			{"type": "draw", "scaling": "rounded", "per_pip": 0.25, "plus": 3},
@@ -983,7 +1001,7 @@ const CATALOGUE := [
 		"name": "Hex of Ruin",
 		"rarity": "uncommon",
 		"pips": [6, 2],
-		"condition": "more_than_1_life",
+		"condition": "more_than_1_lives",
 		"effects": [
 			{"type": "pay_life", "scaling": "fixed", "amount": 1},
 			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 1.75, "plus": 6},
@@ -993,7 +1011,7 @@ const CATALOGUE := [
 		"name": "Crimson Ritual",
 		"rarity": "rare",
 		"pips": [4, 3],
-		"condition": "more_than_1_life",
+		"condition": "more_than_1_lives",
 		"effects": [
 			{"type": "pay_life", "scaling": "fixed", "amount": 1},
 			{"type": "fury", "scaling": "rounded", "per_pip": 1.2, "plus": 5},
@@ -1004,7 +1022,7 @@ const CATALOGUE := [
 		"name": "Sacrificial Blade",
 		"rarity": "rare",
 		"pips": [6, 2],
-		"condition": "more_than_1_life",
+		"condition": "more_than_1_lives",
 		"effects": [
 			{"type": "pay_life", "scaling": "fixed", "amount": 1},
 			{"type": "multi_hit", "scaling": "rounded", "per_pip": 1.2, "plus": 3, "hits": 3},
@@ -1069,7 +1087,7 @@ const CATALOGUE := [
 		"rarity": "weapon",
 		"weapon_tier": "common",
 		"pips": [1, 1],
-		"condition": "first_play_this_turn",
+		"condition": "played_0_or_fewer_this_turn",
 		"ephemeral": true,
 		"short_text": "{0}{damage} {first}",
 		"long_text": "Deal {0} damage.",
@@ -1270,7 +1288,7 @@ const CATALOGUE := [
 		"name": "Berserk",
 		"rarity": "uncommon",
 		"pips": [2, 3],
-		"condition": "only_attacks_played_this_turn",
+		"condition": "skills_played_0_or_fewer_this_turn",
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 1},
 			{"type": "fury", "scaling": "fixed", "amount": 5},
@@ -1278,7 +1296,7 @@ const CATALOGUE := [
 		],
 		"levels": {
 			"0": {
-				"condition": "first_play_this_turn",
+				"condition": "played_0_or_fewer_this_turn",
 			},
 			"2": {
 				"effects": [
@@ -1352,7 +1370,7 @@ const CATALOGUE := [
 		"rarity": "weapon",
 		"weapon_tier": "common",
 		"pips": [2, 2],
-		"condition": "first_turn_of_battle",
+		"condition": "turn_1_or_earlier",
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 2},
 			{"type": "draw", "scaling": "fixed", "amount": 3},

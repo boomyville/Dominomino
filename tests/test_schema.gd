@@ -50,8 +50,8 @@ func _tests() -> void:
 	var elem := DominoSchema.effect_row({"type": "damage_per_pip", "pip_number": 1, "where": "board", "scaling": "fixed", "amount": 2})
 	expect(elem == {"k": "pipdmg", "p": 1, "w": "board", "m": "K", "a": 0, "b": 2}, "pip_number and where")
 	var lv := DominoSchema.to_row({"name": "x", "rarity": "uncommon", "pips": [2, 2], "levels": {
-			"2": {"starts_on_top": true}, "0": {"condition": "first_play_this_turn", "effects": [{"type": "gain_energy", "scaling": "fixed", "amount": 3}]}}})
-	expect(lv.levels["2"] == {"top": true} and lv.levels["0"] == {"c": "first", "fx": [{"k": "gain", "m": "K", "a": 0, "b": 3}]},
+			"2": {"starts_on_top": true}, "0": {"condition": "played_0_or_fewer_this_turn", "effects": [{"type": "gain_energy", "scaling": "fixed", "amount": 3}]}}})
+	expect(lv.levels["2"] == {"top": true} and lv.levels["0"] == {"c": "n:tPlay:le:0", "fx": [{"k": "gain", "m": "K", "a": 0, "b": 3}]},
 			"level patches convert and are not filled in")
 
 	# ---------- the engine rows in the game ----------
@@ -210,9 +210,9 @@ func _creator_tests() -> void:
 	var levels9: Dictionary = w.read_row().levels
 	expect(levels9["2"].effects[1].amount == 9 and levels9["3"] == w.catalogue_row("Berserk").levels["3"], "changing a level changes only that level")
 	w._switch_level(0)
-	expect(w.long_e.editable and w.condition_o.get_item_text(w.condition_o.selected) == "first_play_this_turn", "the downgrade shows its condition")
+	expect(w.long_e.editable and w.condition_o.get_item_text(w.condition_o.selected) == "played_X_or_fewer_this_turn" and w.cond_x.value == 0 and w._condition_name() == "played_0_or_fewer_this_turn", "the downgrade shows its condition")
 	w._switch_level(1)
-	expect(w.condition_o.get_item_text(w.condition_o.selected) == "only_attacks_played_this_turn" and w._effect_rows[1].b.value == 5 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
+	expect(w._condition_name() == "skills_played_0_or_fewer_this_turn" and w._effect_rows[1].b.value == 5 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
 	w.start("Slash")
 	w._switch_level(2)
 	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Slash"), "a level that is worked out by the game is shown greyed out")

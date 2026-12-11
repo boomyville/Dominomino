@@ -60,7 +60,7 @@ func _text_tests() -> void:
 			{"type": "damage", "scaling": "rounded", "per_pip": 1.5, "plus": 2},
 		],
 		"levels": {
-			0: {"condition": "no_shield"},
+			0: {"condition": "shield_below_1"},
 			"2": {"effects": [{"type": "damage", "scaling": "rounded", "per_pip": 1.5, "plus": 5},]},
 		},
 	},""")

@@ -890,7 +890,7 @@
 		"r": "c"
 	},
 	{
-		"c": "first",
+		"c": "n:tPlay:le:0",
 		"fx": [
 			{
 				"k": "dmg",
@@ -916,7 +916,7 @@
 		"r": "c"
 	},
 	{
-		"c": "first",
+		"c": "n:tPlay:le:0",
 		"fx": [
 			{
 				"k": "shield",
@@ -942,7 +942,7 @@
 		"r": "c"
 	},
 	{
-		"c": "lowHp",
+		"c": "n:hpPct:le:50",
 		"fx": [
 			{
 				"k": "dmg",
@@ -968,7 +968,7 @@
 		"r": "c"
 	},
 	{
-		"c": "noShield",
+		"c": "n:sh:lt:1",
 		"fx": [
 			{
 				"k": "shield",
@@ -994,7 +994,7 @@
 		"r": "c"
 	},
 	{
-		"c": "handLe3",
+		"c": "n:hand:le:3",
 		"fx": [
 			{
 				"k": "draw",
@@ -1020,7 +1020,7 @@
 		"r": "c"
 	},
 	{
-		"c": "noSix",
+		"c": "n:pips:le:0:6",
 		"fx": [
 			{
 				"k": "dmg",
@@ -1046,7 +1046,7 @@
 		"r": "c"
 	},
 	{
-		"c": "hand6",
+		"c": "n:hand:ge:6",
 		"fx": [
 			{
 				"k": "dmg",
@@ -1091,7 +1091,7 @@
 		"r": "c"
 	},
 	{
-		"c": "noAtk",
+		"c": "n:atkHand:le:0",
 		"fx": [
 			{
 				"k": "shield",
@@ -1136,7 +1136,7 @@
 		"r": "c"
 	},
 	{
-		"c": "noHpLost",
+		"c": "n:hpLost:le:0",
 		"fx": [
 			{
 				"k": "dmg",
@@ -1342,7 +1342,7 @@
 		"r": "c"
 	},
 	{
-		"c": "lowHp",
+		"c": "n:hpPct:le:50",
 		"fx": [
 			{
 				"k": "heal",
@@ -1529,7 +1529,7 @@
 		"r": "c"
 	},
 	{
-		"c": "first",
+		"c": "n:tPlay:le:0",
 		"fx": [
 			{
 				"k": "boost",
@@ -1851,7 +1851,7 @@
 		"r": "u"
 	},
 	{
-		"c": "played9",
+		"c": "n:bPlay:ge:9",
 		"fx": [
 			{
 				"k": "dmg",
@@ -1877,7 +1877,7 @@
 		"r": "u"
 	},
 	{
-		"c": "lowHp",
+		"c": "n:hpPct:le:50",
 		"fx": [
 			{
 				"k": "dmg",
@@ -1903,7 +1903,7 @@
 		"r": "u"
 	},
 	{
-		"c": "handLe3",
+		"c": "n:hand:le:3",
 		"fx": [
 			{
 				"k": "dmg",
@@ -1929,7 +1929,7 @@
 		"r": "u"
 	},
 	{
-		"c": "noAtk",
+		"c": "n:atkHand:le:0",
 		"fx": [
 			{
 				"k": "heal",
@@ -2019,7 +2019,7 @@
 		"r": "u"
 	},
 	{
-		"c": "noShield",
+		"c": "n:sh:lt:1",
 		"fx": [
 			{
 				"k": "hit",
@@ -2090,7 +2090,7 @@
 		"r": "u"
 	},
 	{
-		"c": "handLe3",
+		"c": "n:hand:le:3",
 		"fx": [
 			{
 				"k": "draw",
@@ -2161,7 +2161,7 @@
 		"r": "u"
 	},
 	{
-		"c": "hand6",
+		"c": "n:hand:ge:6",
 		"fx": [
 			{
 				"k": "rerollA",
@@ -2206,7 +2206,7 @@
 		"r": "u"
 	},
 	{
-		"c": "enShield",
+		"c": "n:enSh:ge:1",
 		"fx": [
 			{
 				"k": "dmg",
@@ -2251,7 +2251,7 @@
 		"r": "u"
 	},
 	{
-		"c": "first",
+		"c": "n:tPlay:le:0",
 		"fx": [
 			{
 				"k": "dmg",
@@ -2803,7 +2803,7 @@
 		"r": "r"
 	},
 	{
-		"c": "noShield",
+		"c": "n:sh:lt:1",
 		"fx": [
 			{
 				"k": "shield",
@@ -2829,7 +2829,7 @@
 		"r": "r"
 	},
 	{
-		"c": "noHpLost",
+		"c": "n:hpLost:le:0",
 		"fx": [
 			{
 				"k": "dmg",
@@ -2919,7 +2919,7 @@
 		"r": "r"
 	},
 	{
-		"c": "noSix",
+		"c": "n:pips:le:0:6",
 		"fx": [
 			{
 				"k": "hit",
@@ -2945,7 +2945,7 @@
 		"r": "r"
 	},
 	{
-		"c": "hand6",
+		"c": "n:hand:ge:6",
 		"fx": [
 			{
 				"k": "dmg",
@@ -2990,7 +2990,7 @@
 		"r": "r"
 	},
 	{
-		"c": "lowHp",
+		"c": "n:hpPct:le:50",
 		"fx": [
 			{
 				"k": "dmg",
@@ -3326,7 +3326,7 @@
 		"r": "u"
 	},
 	{
-		"c": "lives2",
+		"c": "n:lives:gt:1",
 		"fx": [
 			{
 				"k": "paylife",
@@ -3371,7 +3371,7 @@
 		"r": "u"
 	},
 	{
-		"c": "lives2",
+		"c": "n:lives:gt:1",
 		"fx": [
 			{
 				"k": "paylife",
@@ -3416,7 +3416,7 @@
 		"r": "u"
 	},
 	{
-		"c": "lives2",
+		"c": "n:lives:gt:1",
 		"fx": [
 			{
 				"k": "paylife",
@@ -3461,7 +3461,7 @@
 		"r": "u"
 	},
 	{
-		"c": "lives2",
+		"c": "n:lives:gt:1",
 		"fx": [
 			{
 				"k": "paylife",
@@ -3525,7 +3525,7 @@
 		"r": "r"
 	},
 	{
-		"c": "lives2",
+		"c": "n:lives:gt:1",
 		"fx": [
 			{
 				"k": "paylife",
@@ -3700,7 +3700,7 @@
 		"r": "r"
 	},
 	{
-		"c": "first",
+		"c": "n:tPlay:le:0",
 		"fx": [
 			{
 				"k": "dmg",
@@ -4315,7 +4315,7 @@
 		"r": "u"
 	},
 	{
-		"c": "onlyAttacks",
+		"c": "n:sklPlay:le:0",
 		"fx": [
 			{
 				"k": "dmg",
@@ -4528,7 +4528,7 @@
 		"r": "w"
 	},
 	{
-		"c": "turn1",
+		"c": "n:turn:le:1",
 		"fx": [
 			{
 				"k": "dmg",

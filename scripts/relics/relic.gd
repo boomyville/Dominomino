@@ -22,8 +22,8 @@ extends "res://scripts/model.gd"
 ##   lowLives       you have fewer lives than you started with
 ##   every3         the battle you just won was the 3rd, 6th, 9th ...
 ##   oneLife        you have exactly 1 life
-##   lowHp          your HP is half or less
-## Any condition id of conditions/condition_factory.gd also works here (noShield and lowHp are those); the others are checked below.
+##   n:hpPct:le:50  your HP is half or less
+## Any condition id of conditions/condition_factory.gd also works here (n:sh:lt:1, no shield, and n:hpPct:le:50, HP half or less, are those); the others are checked below.
 ##
 ## Actions ("do" in the row, "v" is the amount):
 ##   energy  shield  max_shield  draw  heal  damage (to the enemy)
@@ -274,7 +274,7 @@ func trigger(game, which: String, ctx: Dictionary = {}) -> void:
 
 
 func _holds(game, ctx: Dictionary) -> bool:
-	if cond != "" and ConditionFactory.IDS.has(cond):      # a condition dominoes use too (noShield, lowHp ...) is written once, there
+	if cond != "" and ConditionFactory.has(cond):      # a condition dominoes use too (n:sh:lt:1, n:hpPct:le:50 ...) is written once, there
 		return ConditionFactory.make(cond).met(game, -1)
 	match cond:
 		"":

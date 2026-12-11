@@ -4,7 +4,7 @@ extends RefCounted
 ## domino has them without being written out; they are built the first time a level is needed
 ## (DominoData.at_level).
 ##
-## A catalogue row can spell out a level itself with "levels": {"0": {"c": "first"}, "2": {"fx": [...]}}: the keys
+## A catalogue row can spell out a level itself with "levels": {"0": {"c": "n:tPlay:le:0"}, "2": {"fx": [...]}}: the keys
 ## of that level replace the row's (see Berserk). Levels it does not list are worked out as below.
 ## UPGRADE (level 2 and up): every helpful number (damage, shield, heal, draw ...) rises by about a third of its
 ## value per level (6 damage becomes 8, then 10 ...). From level 3 a small extra effect is added too: draw a domino,
@@ -40,7 +40,7 @@ const DRAWBACKS := [
 	{"k": "energy", "m": "K", "a": 0, "b": 1},
 ]
 ## A condition id from condition_factory.gd, "endturn" (an effect) or "ephemeral" (the flag).
-const RESTRICTIONS := ["hand4", "endturn", "ephemeral", "turn2", "noShield", "noHpLost"]
+const RESTRICTIONS := ["n:hand:ge:4", "endturn", "ephemeral", "n:turn:ge:2", "n:sh:lt:1", "n:hpLost:le:0"]
 
 
 static func max_level(rarity: String) -> int:

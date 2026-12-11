@@ -17,6 +17,12 @@ func text() -> String:
 	return ""
 
 
+## false for a status that is simply on or off (a permanent buff or debuff): a play condition about it then ignores
+## its number ("have_at_least_3_condition_x" is met as soon as you have it). Override it in such a status.
+func numbered() -> bool:
+	return true
+
+
 ## The icon shown next to the status (a kind or an icon name, see icons.gd).
 func icon_id() -> String:
 	return id

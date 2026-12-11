@@ -74,6 +74,8 @@ var pip_lo := []                # SpinBox
 var pip_hi := []                # SpinBox (only for a range)
 var pip_to := []                # the "to" label between them
 var condition_o: OptionButton
+var cond_x: SpinBox             # the X of a condition with a number in its name (played_X_or_more_this_turn)
+var cond_y: SpinBox             # the pip Y of X_or_more_Y_pips_in_hand / no_Y_pips_in_hand
 var ephemeral_c: CheckBox
 var top_c: CheckBox
 var short_e: LineEdit
@@ -340,8 +342,22 @@ func _build_form() -> void:
 		pip_to.append(to)
 		fields_box.add_child(_labelled("Left pip" if i == 0 else "Right pip", row))
 
-	condition_o = _option(DominoSchema.CONDITION.keys(), "always")
-	fields_box.add_child(_labelled("Can be played", condition_o))
+	condition_o = _option(DominoSchema.CONDITION.keys() + DominoSchema.PATTERNS.keys(), "always")
+	condition_o.item_selected.connect(func(_i): _cond_vis())
+	cond_x = _spin(0, 5, 1, 1)
+	cond_x.allow_greater = true        # the arrows go 0 to 5, a bigger X can be typed (or written in dominoes.gd)
+	cond_x.prefix = "X"
+	cond_x.tooltip_text = "X in the condition's name"
+	cond_y = _spin(0, 6, 1, 6)
+	cond_y.prefix = "pip"
+	cond_y.tooltip_text = "Y in the condition's name: the pip"
+	var cond_row := HBoxContainer.new()
+	cond_row.add_theme_constant_override("separation", 6)
+	cond_row.add_child(condition_o)
+	cond_row.add_child(cond_x)
+	cond_row.add_child(cond_y)
+	fields_box.add_child(_labelled("Can be played", cond_row))
+	_cond_vis()
 	var flags := VBoxContainer.new()      # stacked: side by side they made the window wider than the screen
 	ephemeral_c = _check("Ephemeral (discarded at the end of the turn)")
 	top_c = _check("Starts on top of the stack")
@@ -477,7 +493,7 @@ func _reset_form() -> void:
 		pip_lo[i].set_value_no_signal(2 if i == 0 else 1)
 		pip_hi[i].set_value_no_signal(4)
 		_pip_vis(i)
-	_select(condition_o, "always")
+	_set_condition("always")
 	ephemeral_c.set_pressed_no_signal(false)
 	top_c.set_pressed_no_signal(false)
 	short_e.text = ""
@@ -511,7 +527,7 @@ func _load_row(r: Dictionary) -> void:
 			pip_mode[i].select(0)
 			pip_lo[i].set_value_no_signal(x)
 		_pip_vis(i)
-	_select(condition_o, str(r.get("condition", "always")))
+	_set_condition(str(r.get("condition", "always")))
 	ephemeral_c.set_pressed_no_signal(r.get("ephemeral", false))
 	top_c.set_pressed_no_signal(r.get("starts_on_top", false))
 	short_e.text = str(r.get("short_text", ""))
@@ -533,6 +549,40 @@ func _load_row(r: Dictionary) -> void:
 		_select(anim_o, AUTOMATIC)
 		anim_o.set_item_disabled(anim_o.item_count - 1, true)
 	fx_e.visible = false
+
+
+## Show a readable condition: a fixed one as it is, one with a number as its pattern plus the X (and Y) boxes.
+func _set_condition(cond: String) -> void:
+	var base := DominoSchema.CONDITION.size() + DominoSchema.PATTERNS.size()
+	while condition_o.item_count > base:       # a typed-in name added below by an earlier domino
+		condition_o.remove_item(condition_o.item_count - 1)
+	var pattern := DominoSchema.pattern_of(cond)
+	if DominoSchema.STATUS_PATTERNS.has(pattern):
+		# Status conditions are not in the drop-down; a domino that has one shows it as it is written, kept unchanged.
+		condition_o.add_item(cond)
+		condition_o.select(condition_o.item_count - 1)
+	elif pattern == "":
+		_select(condition_o, cond)
+	else:
+		_select(condition_o, pattern)
+		var v := DominoSchema.pattern_values(pattern, cond)
+		cond_x.set_value_no_signal(v.get("X", cond_x.value))
+		cond_y.set_value_no_signal(v.get("Y", cond_y.value))
+	_cond_vis()
+
+
+## The condition as the form has it, its number filled in ("played_3_or_more_this_turn").
+func _condition_name() -> String:
+	var t := condition_o.get_item_text(condition_o.selected)
+	if DominoSchema.PATTERNS.has(t):
+		return DominoSchema.fill_pattern(t, {"X": int(cond_x.value), "Y": int(cond_y.value)})
+	return t
+
+
+func _cond_vis() -> void:
+	var t := condition_o.get_item_text(condition_o.selected)
+	cond_x.visible = t.contains("X")
+	cond_y.visible = t.contains("Y")
 
 
 func _select(o: OptionButton, text: String) -> void:
@@ -981,7 +1031,7 @@ func read_form() -> Dictionary:
 			2: pips.append({"volatile": [lo, hi]})
 			_: pips.append(lo)
 	r["pips"] = pips
-	r["condition"] = condition_o.get_item_text(condition_o.selected)
+	r["condition"] = _condition_name()
 	if short_e.text != "":
 		r["short_text"] = short_e.text
 	if long_e.text != "":
