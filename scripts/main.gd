@@ -235,9 +235,13 @@ func shop(game_ref) -> void:
 
 
 ## An event: returns the index of the option the player took (the event screen stays open for its rewards: event_end closes it).
-func event(game_ref) -> int:
-	var c: int = await hud.event(game_ref)
+func event(game_ref, first: bool = true) -> int:
+	var c: int = await hud.event(game_ref, first)
 	return c
+
+
+func event_say(game_ref, text: String) -> void:
+	await hud.event_say(game_ref, text)
 
 
 func event_end(game_ref) -> void:

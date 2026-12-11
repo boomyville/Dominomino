@@ -80,6 +80,7 @@ var shop_note := ""       # what the last purchase did (for the shop window)
 var end_turn_after_play := false   # a domino that "ends your turn" sets this; play_domino then ends the turn
 var map = null            # RunMap: this act's map and where you are on it (see run_map.gd). You pick the next node on it between battles
 var event: Dictionary = {}   # the event you are in (see events.gd), empty on the map and in battle
+var next_event := ""         # an event id: the next event node is this event (tests and debugging), then it is cleared
 var reward_ids: Array = []  # the kinds of domino the last victory offered: the shop does not sell them again
 var victory_summary := {} # {dealt, lost, gems, battle} for the victory screen
 var battle_snap := {}     # the start of this battle (for Restart battle)
@@ -261,13 +262,15 @@ func start_battle() -> void:
 	history.add("battle_started")
 	stack.clear()
 	var top := []
+	var bottom := []
 	for d in collection:
 		var c = d.copy()
-		if c.data.top:
-			top.append(c)            # a domino with "top": true starts the battle on top of the stack
+		if c.data.top or c.pin == "top":
+			top.append(c)            # a domino with "top": true (or one blessed with the top of the stack) starts on top
+		elif c.pin == "bottom":
+			bottom.append(c)         # one pinned to the bottom starts at the bottom
 		else:
 			stack.append(c)
-	var bottom := []
 	for w in _weapon_dominoes("battle"):
 		match w.pos:
 			"bottom":
@@ -277,6 +280,8 @@ func start_battle() -> void:
 			_:
 				stack.append(w.d)
 	rshuffle(stack)
+	rshuffle(top)                # the top dominoes are one pool: drawn first, in a random order
+	rshuffle(bottom)
 	for d in bottom:
 		stack.insert(0, d)       # the bottom of the stack: drawn last
 	for d in top:
@@ -1812,13 +1817,28 @@ func enter_shop() -> void:
 	shop_note = ""
 
 
-## An event node: the screen shows the event and returns the option you took, the rewards of that option are carried out
-## (their windows open over the event screen), and then the screen closes and you are back at the map.
+## An event node: the screen shows the event and returns the option you took, the rewards of that option are carried out (their
+## windows open over the event screen), and what happened is told in the dialogue box. An option may lead to a new choice (the
+## options come back, changed); the screen closes when the event is over and you are back at the map.
 func _run_event(id: int) -> void:
-	event = Events.make(self, Events.pick(self, id), id)
-	var c: int = await ui.event(self)
-	if c >= 0 and c < event.options.size():
-		await Events.claim(self, event.options[c])
+	var which: String = next_event if next_event != "" else Events.pick(self, id)
+	next_event = ""
+	event = Events.make(self, which, id)
+	var first := true
+	while not ended:
+		var c: int = await ui.event(self, first)
+		first = false
+		if c < 0 or c >= event.options.size():
+			break
+		var res: Dictionary = await Events.claim(self, event.options[c])
+		if ended:
+			break
+		if res.next.is_empty():
+			if str(res.text) != "":
+				await ui.event_say(self, str(res.text))
+			break
+		event.options = res.next
+		event.say = str(res.text)
 	await ui.event_end(self)
 	event = {}
 

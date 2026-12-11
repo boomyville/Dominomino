@@ -79,7 +79,7 @@ func test_seed() -> void:
 		if Events.make(g, "woods_shrine", node) != a:
 			differs = true
 	expect(differs, "another node can make another event")
-	expect(Events.pick(g, 4) == "woods_shrine", "the node picks one of the events")
+	expect(Events.LIST.has(Events.pick(g, 4)) and Events.pick(g, 4) == Events.pick(g, 4), "the node picks one of the events, the same one every time")
 
 
 func test_available() -> void:
@@ -181,6 +181,7 @@ func test_node() -> void:
 	var id: int = g.map.available()[0]
 	g.map.nodes[id].type = RunMap.EVENT
 	g.ui.event_picks = [1]
+	g.next_event = "woods_shrine"
 	var fighting: bool = await g._visit(id, false)
 	expect(not fighting and g.ui.log.has("event") and g.ui.log.has("event_end") and g.event.is_empty(), "an event node opens the event, carries out your option and closes (it is not a battle)")
 	expect(g.map.current == id, "you are on that node of the map")
@@ -200,12 +201,14 @@ func test_node() -> void:
 		if pick >= 0:
 			break
 	g.ui.event_picks = [pick]
+	g.next_event = "woods_shrine"
 	var maps_before: int = g.ui.log.count("map")
 	await g.travel()
 	expect(g.ended and g.ui.log.count("map") == maps_before + 1 and g.ui.log.has("event_end"), "an event that kills you ends the run: the map is not shown again")
 	# an event never fights, and the map goes on
 	g = _game()
 	g.ui.event_picks = [-1]
+	g.next_event = "woods_shrine"
 	var e: int = g.map.available()[0]
 	g.map.nodes[e].type = RunMap.EVENT
 	var hp_before: int = g.pl.hp
@@ -219,6 +222,7 @@ func test_node() -> void:
 	g.map.nodes[battle_node].type = RunMap.BATTLE
 	g.ui.node_picks = [ev_node, battle_node]
 	g.ui.event_picks = [0]
+	g.next_event = "woods_shrine"
 	g.foe.hp = 1
 	await g.debug_end_battle()
 	expect(g.ui.log.has("event") and g.in_battle and g.battle_no == 2 and g.map.current == battle_node, "victory, the map, an event, the map again, then the next battle (battle %d)" % g.battle_no)

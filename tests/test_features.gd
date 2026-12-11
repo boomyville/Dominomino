@@ -130,8 +130,8 @@ func _tests() -> void:
 	for r in all:
 		rc[r.rarity] += 1
 		ids[r.id] = true
-	expect(all.size() == 50 and ids.size() == 50, "50 artifacts (43 + 5 new + 2 for boons) with unique ids")
-	expect(rc == {"c": 18, "u": 23, "r": 9}, "artifact rarities 18 common / 23 uncommon / 9 rare %s" % rc)
+	expect(all.size() == 51 and ids.size() == 51, "51 artifacts (43 + 5 new + 2 for boons + 1 only an event gives) with unique ids")
+	expect(rc == {"c": 18, "u": 23, "r": 10}, "artifact rarities 18 common / 23 uncommon / 10 rare (one of them only an event gives) %s" % rc)
 	expect(Relics.by_id("gamblers_purse") != null and Relics.by_id("gamblers_purse").title == "Gambler's Purse", "ids drop apostrophes and spaces")
 	var owned := ids.keys().slice(2)
 	var left := Relics.roll(owned, 3)
@@ -508,7 +508,7 @@ func _tests() -> void:
 	await next_turn(g)
 	expect(g.energy == 11, "once equipped it works (11 energy)")
 	expect(g.relic_ids().size() == 9, "relic_ids lists equipped and unequipped")
-	expect(Relics.roll(g.relic_ids(), 80).size() == Relics.build().size() - 9 - 1, "an offer never repeats any relic you own, equipped or not, nor the starter Time Pendant")
+	expect(Relics.roll(g.relic_ids(), 80).size() == Relics.build().size() - 9 - 1 - 1, "an offer never repeats any relic you own, equipped or not, nor the starter Time Pendant, nor the one only an event gives")
 
 	# ---------- rewards: domino, or 20% a choice of domino / artifact ----------
 	expect(Game.RELIC_CHANCE == 0.2, "20% chance of the artifact choice")

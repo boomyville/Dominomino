@@ -11,6 +11,13 @@ extends RefCounted
 ##       "tiers": [10, 20, 30], "lv": 2   the amount of each level: [weaker, normal, stronger]. lv is the normal one
 ##       (default 1). The artifacts Fortune Idol and Devil's Bargain move it up a level for heal / maxhp (and Devil's Bargain
 ##       for hurt / maxhp_loss too, which are then worse). The card shows the HP you really get (25% of 50 = 13).
+##       "min_level": 2 on a downgrade: only dominoes that have been upgraded at least once
+##   {"k": "gems", "v": 8} / {"k": "gems_loss", "v": 5}   gain gems / pay gems (a slot you cannot pay for is left out)
+##   {"k": "reroll_pick", "n": 2} / {"k": "reroll_random", "n": 3}   the pips of n dominoes are rerolled FOR GOOD (a stable half gets
+##       any pip 0 to 6, a half with a range keeps it): you choose them / random ones
+##   {"k": "uptick_pick", "n": 1, "by": 2}   you choose n dominoes: each pip goes up by 2 for good, never past 6 (3|6 becomes 5|6)
+##   {"k": "pin_pick", "pin": "top" / "bottom", "n": 3, "upto": true}   you choose n dominoes (or up to n) that start every battle on
+##       top of the stack (drawn first) / at the bottom (drawn last), for good
 ##   {"k": "domino", "n": 1, "of": 3, "rarity": "u", "type": "attack"}   n screens, each: pick 1 of "of" new dominoes
 ##   {"k": "remove_random", "n": 1} / {"k": "remove_pick", "n": 2}      dominoes leave your collection for good
 ##   {"k": "equip", "n": 1, "of": 2, "rarity": "c", "wtype": "sword"}   weapons (rarity and weapon type are optional)
@@ -30,9 +37,10 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Library = preload("res://scripts/library.gd")
 
-const NEGATIVE := ["downgrade_random", "downgrade_pick", "hurt", "maxhp_loss", "remove_random"]
+const NEGATIVE := ["downgrade_random", "downgrade_pick", "hurt", "maxhp_loss", "remove_random", "gems_loss"]
 ## Slots that open screens of their own. A window holding only one of them is not shown: its screens are the window.
-const SCREENS := ["upgrade_random", "upgrade_pick", "downgrade_pick", "remove_pick", "domino", "equip", "relic",
+const SCREENS := ["upgrade_random", "upgrade_pick", "downgrade_pick", "remove_pick", "reroll_pick", "reroll_random", "uptick_pick", "pin_pick",
+		"domino", "equip", "relic",
 		"give_domino", "give_equip", "give_relic"]
 const MAX_SLOTS := 5
 const RARITY := {"c": "common", "u": "uncommon", "r": "rare"}
@@ -110,7 +118,17 @@ static func available(g, slot: Dictionary) -> bool:
 		"upgrade_random", "upgrade_pick":
 			return not _eligible(g, true).is_empty()
 		"downgrade_random", "downgrade_pick":
-			return not _eligible(g, false).is_empty()
+			return not _eligible(g, false, int(slot.get("min_level", 0))).is_empty()
+		"reroll_random", "reroll_pick":
+			return not _pip_pool(g, "reroll").is_empty()
+		"uptick_pick":
+			return not _pip_pool(g, "uptick").is_empty()
+		"pin_pick":
+			return not _pip_pool(g, str(slot.get("pin", "top"))).is_empty()
+		"gems":
+			return true
+		"gems_loss":
+			return g.gems >= int(slot.get("v", slot.get("lo", 0)))
 		"remove_random", "remove_pick":
 			return g.collection.size() > 1
 		"heal":
@@ -144,6 +162,12 @@ static func claim(g, slot: Dictionary) -> void:
 			await _change_random(g, slot, false)
 		"upgrade_pick":
 			await _change_pick(g, slot, true)
+		"gems", "gems_loss":
+			_gems(g, slot)
+		"reroll_pick", "uptick_pick", "pin_pick":
+			await _pip_pick(g, slot)
+		"reroll_random":
+			await _pip_random(g, slot)
 		"downgrade_pick":
 			await _change_pick(g, slot, false)
 		"heal", "maxhp", "hurt", "maxhp_loss":
@@ -213,6 +237,12 @@ static func _name(slot: Dictionary) -> String:
 		"hurt": return "Lose %s" % (_hp_text(v, pct) if not slot.has("hp") else "%d HP" % int(slot.hp))
 		"maxhp_loss": return "-%s max HP" % (("%d%%" % v if pct else str(v)) if not slot.has("hp") else str(int(slot.hp)))
 		"domino": return "A %sdomino" % _words(slot) if n == 1 else "%d %sdominoes" % [n, _words(slot)]
+		"gems": return "Gain %d gems" % v
+		"gems_loss": return "Pay %d gems" % v
+		"reroll_pick": return "Reroll %d domino%s" % [n, _s(n)]
+		"reroll_random": return "Reroll %d random domino%s" % [n, _s(n)]
+		"uptick_pick": return "Uptick %d domino%s" % [n, _s(n)]
+		"pin_pick": return "%s of the stack" % ("Top" if str(slot.get("pin", "top")) == "top" else "Bottom")
 		"remove_random": return "Lose %d random domino%s" % [n, _s(n)]
 		"remove_pick": return "Remove %d domino%s" % [n, _s(n)]
 		"equip": return "A %sweapon" % _words(slot) if n == 1 else "%d %sweapons" % [n, _words(slot)]
@@ -257,6 +287,12 @@ static func _text_core(slot: Dictionary) -> String:
 		"hurt": return "You lose %s%s." % [_vital_words(slot, v, pct), "" if bool(slot.get("lethal", false)) else " (never your last HP)"]
 		"maxhp_loss": return "Your maximum HP goes down by %s for the whole run." % _vital_words(slot, v, pct)
 		"domino": return "%s new %sdomino%s to add to your stack%s." % [pick, _words(slot), _s(of), times]
+		"gems": return "Your gems go up by %d." % v
+		"gems_loss": return "You pay %d gems." % v
+		"reroll_pick": return "Choose dominoes: their pips are rerolled for good."
+		"reroll_random": return "Random dominoes: their pips are rerolled for good."
+		"uptick_pick": return "Choose dominoes: every pip goes up by %d for good (never past 6)." % int(slot.get("by", 2))
+		"pin_pick": return "Choose dominoes that start every battle %s." % ("on top of the stack (drawn first)" if str(slot.get("pin", "top")) == "top" else "at the bottom of the stack (drawn last)")
 		"remove_random": return "Random dominoes leave your collection for good."
 		"remove_pick": return "Choose dominoes to take out of your collection for good."
 		"equip": return "%s %sweapon%s. The one you take is equipped%s." % [pick, _words(slot), _s(of), times]
@@ -296,8 +332,8 @@ static func _note(g, text: String) -> void:
 # ---- upgrade and downgrade ---------------------------------------------------------------------------------------
 
 ## The dominoes a level change can touch: yours (from the start of the run, not made by a weapon or an artifact).
-static func _eligible(g, up: bool) -> Array:
-	return g.collection.filter(func(d): return d.is_innate() and (d.can_upgrade() if up else d.can_downgrade()))
+static func _eligible(g, up: bool, min_level: int = 0) -> Array:
+	return g.collection.filter(func(d): return d.is_innate() and (d.can_upgrade() if up else (d.can_downgrade() and d.level() >= min_level)))
 
 
 static func _change(d, up: bool) -> Dictionary:
@@ -311,7 +347,7 @@ static func _change(d, up: bool) -> Dictionary:
 
 
 static func _change_random(g, slot: Dictionary, up: bool) -> void:
-	var pool := _eligible(g, up)
+	var pool := _eligible(g, up, int(slot.get("min_level", 0)))
 	g.rshuffle(pool)
 	var shown := []
 	for d in pool.slice(0, int(slot.get("n", 1))):
@@ -322,7 +358,7 @@ static func _change_random(g, slot: Dictionary, up: bool) -> void:
 static func _change_pick(g, slot: Dictionary, up: bool) -> void:
 	var n := int(slot.get("n", 1))
 	var skip := skippable(slot)
-	var pool := _eligible(g, up)
+	var pool := _eligible(g, up, int(slot.get("min_level", 0)))
 	var shown := []
 	if pool.size() <= n:                       # as many as can change: all of them, nothing to choose
 		for d in pool:
@@ -343,6 +379,104 @@ static func _show_changes(g, shown: Array, up: bool) -> void:
 		return
 	_note(g, "%d domino%s %s." % [shown.size(), _s(shown.size()), "upgraded" if up else "downgraded"])
 	await g.ui.show_upgrades(shown, "UPGRADED" if up else "DOWNGRADED")
+
+
+# ---- pips and the place in the stack, for good ---------------------------------------------------------------------
+
+## Your dominoes this change can touch (what: "reroll", "uptick", "top" or "bottom").
+static func _pip_pool(g, what: String) -> Array:
+	return g.collection.filter(func(d):
+		if not d.is_innate():
+			return false
+		match what:
+			"reroll": return d.can_reroll_core()
+			"uptick": return d.can_uptick_core()
+			"top": return d.pin != "top"
+			"bottom": return d.pin != "bottom"
+		return false)
+
+
+static func _pip_kind(slot: Dictionary) -> String:
+	match slot.k:
+		"reroll_pick", "reroll_random": return "reroll"
+		"uptick_pick": return "uptick"
+	return str(slot.get("pin", "top"))
+
+
+## Change one domino for good; returns the entry the change window shows ({d, before, was}).
+static func _pip_apply(g, d, what: String, slot: Dictionary) -> Dictionary:
+	var before: String = d.display_name()
+	var was = d.copy()
+	match what:
+		"reroll": d.reroll_core(g.rng)
+		"uptick": d.uptick_core(int(slot.get("by", 2)))
+		_: d.pin = what
+	return {"d": d, "before": before, "was": was}
+
+
+static func _pip_pick(g, slot: Dictionary) -> void:
+	var what := _pip_kind(slot)
+	var n := int(slot.get("n", 1))
+	var upto := bool(slot.get("upto", false))
+	var skip := skippable(slot)
+	var pool := _pip_pool(g, what)
+	var shown := []
+	if pool.size() <= n and not upto:                   # as many as can change: all of them, nothing to choose
+		for d in pool:
+			shown.append(_pip_apply(g, d, what, slot))
+		await _show_pips(g, shown, what)
+		return
+	var words: Array = {
+		"reroll": ["Reroll a domino", "Choose a domino: its pips are rerolled for good"],
+		"uptick": ["Uptick a domino", "Choose a domino: every pip goes up by %d for good (never past 6)" % int(slot.get("by", 2))],
+		"top": ["Top of the stack", "Choose a domino that starts every battle on top of the stack (drawn first), for good"],
+		"bottom": ["Bottom of the stack", "Choose a domino that starts every battle at the bottom of the stack (drawn last), for good"],
+	}[what]
+	for i in n:
+		if pool.is_empty():
+			break
+		var can_stop := skip or (upto and i > 0)             # "up to n": you may stop once you have chosen one
+		var c: int = await _ask(g, _title(slot, i, n, words[0]), _sub(slot, words[1], can_stop), pool.duplicate(), can_stop)
+		if c < 0:
+			break
+		shown.append(_pip_apply(g, pool.pop_at(c), what, slot))
+	await _show_pips(g, shown, what)
+
+
+static func _pip_random(g, slot: Dictionary) -> void:
+	var pool := _pip_pool(g, "reroll")
+	g.rshuffle(pool)
+	var shown := []
+	for d in pool.slice(0, int(slot.get("n", 1))):
+		shown.append(_pip_apply(g, d, "reroll", slot))
+	await _show_pips(g, shown, "reroll")
+
+
+static func _show_pips(g, shown: Array, what: String) -> void:
+	if shown.is_empty():
+		_note(g, "Nothing changed.")
+		return
+	var names := PackedStringArray()
+	for e in shown:
+		names.append("%s %s" % [e.d.display_name(), e.d.pips_text()])
+	var verb: String = {"reroll": "Rerolled", "uptick": "Raised", "top": "On top of the stack", "bottom": "At the bottom of the stack"}[what]
+	_note(g, "%s: %s." % [verb, ", ".join(names)])
+	var heading: String = {"reroll": "REROLLED", "uptick": "RAISED", "top": "ON TOP OF THE STACK", "bottom": "AT THE BOTTOM"}[what]
+	await g.ui.show_upgrades(shown, heading)
+
+
+# ---- gems ----------------------------------------------------------------------------------------------------------
+
+static func _gems(g, slot: Dictionary) -> void:
+	var v := int(slot.get("v", slot.get("lo", 0)))
+	if slot.k == "gems":
+		g.gems += v
+		_note(g, "You gained %d gems." % v)
+	else:
+		v = mini(v, g.gems)
+		g.gems -= v
+		_note(g, "You paid %d gems." % v)
+	g.ui.refresh()
 
 
 # ---- HP ----------------------------------------------------------------------------------------------------------
@@ -466,7 +600,7 @@ static func _relic_pool(g, weapons: bool, rarity: String, wtype: String) -> Arra
 	var owned: Array = g.relic_ids()
 	var pool := []
 	for r in (Relics.build_weapons() if weapons else Relics.build()):
-		if owned.has(r.id) or r.starter:
+		if owned.has(r.id) or r.starter or r.event_only:
 			continue
 		if rarity != "" and r.rarity != rarity:
 			continue

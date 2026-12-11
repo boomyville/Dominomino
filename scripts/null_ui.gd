@@ -75,12 +75,20 @@ func choose_node(game) -> int:
 var event_picks: Array = []   # queued answers for event(): the index of the option to take. When empty, -1: you leave without taking anything
 
 ## The event (game.event): returns the index of the option taken. The screen stays until event_end().
-func event(game) -> int:
+func event(game, _first: bool = true) -> int:
 	log.append("event")
 	if event_picks.size() > 0:
 		return event_picks.pop_front()
 	return -1
 
+
+## What happened (the dialogue box, with Continue). Here it is skipped at once.
+func event_say(_game, text: String) -> void:
+	log.append("event_say")
+	event_said.append(text)
+
+
+var event_said: Array = []   # the texts event_say() was given
 
 func event_end(_game) -> void:
 	log.append("event_end")

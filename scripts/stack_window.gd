@@ -89,7 +89,7 @@ func _entry(e: Dictionary) -> Button:
 	row.add_child(flat)
 	flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))
 	var l := Label.new()
-	l.text = d.display_name()
+	l.text = d.display_name() + ("  (top)" if d.pin == "top" else ("  (bottom)" if d.pin == "bottom" else ""))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(l)

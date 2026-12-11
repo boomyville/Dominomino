@@ -27,27 +27,42 @@ func _ready() -> void:
 	continue_b.pressed.connect(func(): _next.emit())
 
 
-## Show the event (game.event) and run its pages. Returns the index of the option you took.
-func ask(game) -> int:
+## Show the event (game.event) and run its pages. Returns the index of the option you took. first: the description (and the
+## conversation) come first; asking again (after an option that leads to a new choice) shows what happened (event.say) and the
+## options as they are now.
+func ask(game, first: bool = true) -> int:
 	var ev: Dictionary = game.event
 	_picked = false
 	_clear_options()
-	splash.texture = _load("res://images/events/%s.png" % ev.splash)
-	player_bust.texture = _load(PLAYER_BUST)
-	npc_bust.texture = _load("res://images/events/%s_bust.png" % ev.npc) if str(ev.npc) != "" else null
-	npc_bust.visible = npc_bust.texture != null
+	if first:
+		splash.texture = _load("res://images/events/%s.png" % ev.splash)
+		player_bust.texture = _load(PLAYER_BUST)
+		npc_bust.texture = _load("res://images/events/%s_bust.png" % ev.npc) if str(ev.npc) != "" else null
+		npc_bust.visible = npc_bust.texture != null
 	title_l.text = str(ev.title)
 	visible = true
-	var pages: Array = [{"text": ev.text}]
-	pages.append_array(ev.talk)                # the conversation: pages of {text} (the tree with decisions comes later)
-	for p in pages:
-		text_l.text = str(p.text)
-		continue_b.visible = true
-		await _next
+	if first:
+		var pages: Array = [{"text": ev.text}]
+		pages.append_array(ev.talk)            # the conversation: pages of {text} (the tree with decisions comes later)
+		for p in pages:
+			text_l.text = str(p.text)
+			continue_b.visible = true
+			await _next
+	else:
+		text_l.text = str(ev.get("say", ""))
 	continue_b.visible = false
 	_show_options(ev.options)
 	var c: int = await chosen
 	return c
+
+
+## Tell what happened and wait for Continue (the screen stays: Game closes it).
+func say(text: String) -> void:
+	_clear_options()
+	text_l.text = text
+	continue_b.visible = true
+	await _next
+	continue_b.visible = false
 
 
 func close() -> void:

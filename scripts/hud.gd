@@ -699,10 +699,15 @@ func intermission(game) -> void:
 ## An event node: the event screen (game.event). Returns the index of the option taken. The screen stays open for the rewards
 ## of the option (their windows open over it); event_end() closes it. It sits BELOW the Windows node in hud.tscn (pick, reward
 ## and game over windows), not in the modal layer: the windows a reward opens must be drawn and clickable over the event.
-func event(game) -> int:
+func event(game, first: bool = true) -> int:
 	_game = game
-	var c: int = await event_window.ask(game)
+	var c: int = await event_window.ask(game, first)
 	return c
+
+
+## What happened, in the dialogue box, with Continue.
+func event_say(_game_ref, text: String) -> void:
+	await event_window.say(text)
 
 
 func event_end(_game_ref) -> void:

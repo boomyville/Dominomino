@@ -33,7 +33,8 @@ static func border_of(d) -> Color:
 ##          written instead of pips. "" when the half shows pips.
 ##   mark   "u" for an unstable half (a small square in its corner) and "v" for a volatile half (a small
 ##          lightning bolt), "" for a stable half.
-##   tag    the upgrade level above the top-right corner: "+", "++", "+++" (upgraded) or "-" (downgraded)
+##   tag    the upgrade level above the top-right corner: "+", "++", "+++" (upgraded) or "-" (downgraded), then "T" for a domino
+##          that always starts on top of the stack or "B" for the bottom (an event did that for good)
 ##   border the colour of the outline (border_of: the rarity)
 static func sides(d) -> Dictionary:
 	var out := []
@@ -46,7 +47,7 @@ static func sides(d) -> Dictionary:
 			if d.unsettled():
 				label = spec.text()
 		out.append({"label": label, "mark": mark})
-	return {"halves": out, "tag": d.level_tag(), "border": border_of(d)}
+	return {"halves": out, "tag": d.level_tag() + d.pin_tag(), "border": border_of(d)}
 
 
 ## A flat 48 x 24 domino centred on c and turned by ang degrees.

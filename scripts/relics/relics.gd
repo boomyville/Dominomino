@@ -1,9 +1,9 @@
 extends RefCounted
-## The relic catalogue: 50 artifacts (the weapons are in WEAPONS below). Edit the table to rebalance or add one (see relic.gd for what
+## The relic catalogue: 51 artifacts (the weapons are in WEAPONS below). Edit the table to rebalance or add one (see relic.gd for what
 ## "on", "if" and "do" can be). Each row: {n: name, r: rarity (c, u, r), on: hook, if: condition,
 ## do: action, v: amount, pip: pip number for the "pip" condition, once: once per turn, breaks: true to crumble
 ## after doing its action once, text}.
-## starter: true means you begin the run with it (it is never offered or sold).
+## starter: true means you begin the run with it (it is never offered or sold). event_only: true means only an event gives it.
 ## WEAPONS (below) are relics that add dominoes; you have exactly one equipped.
 ## In text, :name: shows that icon (:energy: :shield: :fury: :power: :impair: :heal: :draw: ...).
 ## A relic's own picture is img/icons/<its name in lowercase with underscores>.png, for example
@@ -46,6 +46,8 @@ const TABLE := [
 		"text": "Start every battle with 3 :fury:."},
 	{"n": "War Drum", "r": "c", "on": "battle", "do": "power", "v": 1,
 		"text": "Start every battle with 1 :power:."},
+	{"n": "Corrupted Power", "r": "r", "on": "battle", "do": "power", "v": 3, "event_only": true,
+		"text": "Start every battle with 3 :power:. It was paid for with dominoes you will not see again."},
 	{"n": "Venom Fang", "r": "u", "on": "battle", "do": "impE", "v": 3,
 		"text": "Apply 3 :impair: to the enemy at the start of every battle."},
 	{"n": "Gambler's Purse", "r": "u", "on": "passive", "do": "rewards", "v": 1,
@@ -202,7 +204,7 @@ static func roll_weapons(owned_ids: Array, n: int, rng: RandomNumberGenerator = 
 static func _roll_from(all: Array, owned_ids: Array, n: int, rng: RandomNumberGenerator) -> Array:
 	var pool := {"c": [], "u": [], "r": []}
 	for r in all:
-		if not owned_ids.has(r.id) and not r.starter:
+		if not owned_ids.has(r.id) and not r.starter and not r.event_only:
 			pool[r.rarity].append(r)
 	var out := []
 	for i in n:

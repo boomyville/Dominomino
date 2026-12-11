@@ -54,6 +54,7 @@ static func icon_line(rt: RichTextLabel, kind: String, text: String, tint: Color
 
 ## What an upgrade (or downgrade) shown next to the old card is tinted with: green for a level up, red for a level down.
 const UP_TINT := Color(0.45, 0.95, 0.45)
+const PIN_TINT := Color(0.7, 0.85, 1.0)      # the line that says a domino is pinned to the top or bottom of the stack
 const DOWN_TINT := Color(1.0, 0.5, 0.45)
 
 
@@ -128,6 +129,10 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 		rt.append_text("\n")
 	if not panel:             # the panel has no such line: the border says the rarity, the name the level (+ / -)
 		_emit(rt, _rarity_line(d), old, tint)
+	if d.pin != "":           # an event put this domino at the top or the bottom of the stack for good
+		rt.push_color(PIN_TINT)
+		rt.append_text("Starts every battle on top of the stack: drawn first.\n" if d.pin == "top" else "Starts every battle at the bottom of the stack: drawn last.\n")
+		rt.pop()
 	if def.long != "":
 		# the domino's own long text; an effect it does not name (an upgrade added it) still gets its line
 		DescText.append_long(rt, game, d, def.long, changed, tint)

@@ -460,6 +460,32 @@ func _initialize() -> void:
 	hud.event_end(g)
 	expect(not ew.visible, "event_end closes the screen")
 	g.event = {}
+	# a choice that comes back (an option with a follow-up): the text says what happened, then the new options
+	g.pl.hp = 30
+	g.event = Events.make(g, "spiny_treasure", 3)
+	g.event.say = "Under the thorns you see it."
+	var edone3 := [false]
+	var erun3 := func():
+		await hud.event(g, false)
+		edone3[0] = true
+	erun3.call()
+	await process_frame
+	expect(ew.visible and ew.text_l.text == "Under the thorns you see it." and not ew.continue_b.visible and ew.option_buttons.size() == g.event.options.size(), "asking again shows what happened and the options, without the description")
+	ew.option_buttons[0].pressed.emit()
+	await process_frame
+	expect(edone3[0], "and an option can be taken")
+	var said := [false]
+	var srun2 := func():
+		await hud.event_say(g, "You lost: Slash, Block.")
+		said[0] = true
+	srun2.call()
+	await process_frame
+	expect(ew.text_l.text == "You lost: Slash, Block." and ew.continue_b.visible and ew.option_buttons.is_empty() and not said[0], "what happened is told in the dialogue box, with Continue")
+	ew.continue_b.pressed.emit()
+	await process_frame
+	expect(said[0], "Continue goes on")
+	hud.event_end(g)
+	g.event = {}
 	# an option that would kill is red
 	g.pl.hp = 2
 	g.pl.max_hp = 50

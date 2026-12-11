@@ -70,6 +70,7 @@ var pip := -1
 var once := false
 var weapon := false
 var starter := false      # you start the run with it: never offered as a reward or sold
+var event_only := false   # only an event gives it (events.gd): never offered as a reward or sold
 var adds := []
 var breaks := false       # it crumbles after it has done its action once
 var counter := 0                 # the number shown on the icon (see COUNTERS above)
@@ -96,6 +97,7 @@ func setup(row: Dictionary, icons) -> void:
 	weapon = bool(row.get("weapon", false))
 	wtype = str(row.get("wtype", "sword")) if weapon else ""
 	starter = bool(row.get("starter", false))
+	event_only = bool(row.get("event_only", false))
 	adds = row.get("adds", [])
 	hook = row.get("on", "")
 	act = row.get("do", "")

@@ -24,6 +24,10 @@ var rolled := false  # have the unstable / volatile halves been given a value th
 var origin := "collection"
 var hand_turn := 1       # the battle turn it last went into your hand (the library counts how long it waited)
 var ang := 0         # how far it is turned in the hand (degrees, adds up so it never spins backwards)
+## Where THIS domino starts every battle, for good (an event puts it there): "top" (the top of the stack: drawn first, with the
+## other top dominoes in a random order) or "bottom" (drawn last). "" is the normal shuffle. It belongs to this one domino: of
+## three Slashes only the one that was blessed has it. (A kind that always starts on top is DominoData.top.)
+var pin := ""
 
 
 ## pips_a / pips_b: leave them out to use the kind's pips. A number from 0 to 6 makes that half a stable
@@ -179,6 +183,40 @@ func roll_volatile(rng: RandomNumberGenerator) -> void:
 			set_current(i, specs[i].roll(rng))
 
 
+## The pips this domino can still change for good: a reroll needs a stable half (a range keeps its range).
+func can_reroll_core() -> bool:
+	return not specs[0].ranged() or not specs[1].ranged()
+
+
+## The core pips can go up for good (an event): not when every half is a stable 6 already, or a range already at the top.
+func can_uptick_core() -> bool:
+	for i in 2:
+		if specs[i].hi < PipSpec.MAX_PIP:
+			return true
+	return false
+
+
+## An event rerolls the pips of this domino for good: every stable half gets a new pip, 0 to 6 (the same as a reroll effect, but
+## it is the core pip that changes). A half with a range keeps it.
+func reroll_core(rng: RandomNumberGenerator) -> void:
+	for i in 2:
+		if not specs[i].ranged():
+			specs[i] = PipSpec.stable(rng.randi() % (PipSpec.MAX_PIP + 1))
+	reset_to_core()
+
+
+## An event raises the pips for good: each half goes up by n, never past 6 (a 3|6 domino with +2 is 5|6, a 1|2 is 3|4).
+func uptick_core(n: int) -> void:
+	for i in 2:
+		specs[i].shift(n)
+	reset_to_core()
+
+
+## The small mark for the pin: "T" (top of the stack) or "B" (bottom), "" for none.
+func pin_tag() -> String:
+	return "T" if pin == "top" else ("B" if pin == "bottom" else "")
+
+
 ## A reroll effect: a stable half becomes any pip (0 to 6), a half with a range stays in its range.
 ## Temporary: it only changes the current pips.
 func reroll(rng: RandomNumberGenerator) -> void:
@@ -220,7 +258,7 @@ func get_state() -> Dictionary:
 		"id": data.id if data != null else -1,
 		"lv": level(), "a": a, "b": b, "rolled": rolled,
 		"origin": origin, "ht": hand_turn, "ang": ang,
-		"specs": saved_specs,
+		"specs": saved_specs, "pin": pin,
 	}
 
 
@@ -240,6 +278,7 @@ func set_state(s: Dictionary) -> void:
 	origin = str(s.get("origin", origin))
 	hand_turn = int(s.get("ht", hand_turn))
 	ang = int(s.get("ang", ang))
+	pin = str(s.get("pin", "")) if str(s.get("pin", "")) in ["top", "bottom"] else ""
 
 
 func copy():
@@ -252,4 +291,5 @@ func copy():
 	c.origin = origin
 	c.hand_turn = hand_turn
 	c.ang = ang
+	c.pin = pin
 	return c
