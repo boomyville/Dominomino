@@ -4,13 +4,20 @@ extends RefCounted
 ## the same way no matter what caused it.
 
 
+const AbstractModel = preload("res://scripts/model.gd")
+
+
 ## The shield or healing after every model has had its say (Stalwart and Regenerative double it).
 static func scaled(game, target, n: int, shield: bool) -> int:
 	var factor := 1.0
 	for m in game.active_models():
 		factor *= m.modify_shield_multiplicative(n, {"target": target}) if shield \
 				else m.modify_heal_multiplicative(n, {"target": target})
-	return int(floor(n * factor))
+	var out := int(floor(n * factor))
+	if shield:
+		for m in AbstractModel.in_order(game.active_models()):
+			out = m.modify_shield_final(out, {"target": target})
+	return out
 
 
 static func gain_shield(game, target, n: int) -> void:

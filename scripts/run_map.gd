@@ -52,22 +52,43 @@ func _build(rng: RandomNumberGenerator) -> void:
 	nodes.clear()
 	current = -1
 	visited.clear()
+	_grow(rng, -1)
+	_assign_types(rng, 1)
+
+
+## Make the nodes after column `col` (the whole map when col is -1). The routes start from the nodes of that column (all of the
+## map's routes start in the first column), step right one column at a time and are linked up. The nodes up to `col` stay as they
+## are, except that the lines going out of the column `col` are made again.
+func _grow(rng: RandomNumberGenerator, col: int) -> void:
+	var made := {}                        # "col:row" -> id
+	for n in nodes:
+		made["%d:%d" % [n.col, n.row]] = n.id
 	var edges: Array = []                 # edges[c]: the [from_row, to_row] lines between column c and c + 1
 	for c in COLS - 1:
 		edges.append([])
-	var lanes := range(LANES)
-	_shuffle(lanes, rng)
-	var made := {}                        # "col:row" -> id
-	for r in lanes.slice(0, ROUTES):
+	var starts := []
+	if col < 0:
+		var lanes := range(LANES)
+		_shuffle(lanes, rng)
+		starts = lanes.slice(0, ROUTES)
+	else:
+		for id in in_col(col):
+			starts.append(nodes[id].row)
+			nodes[id].next.clear()
+		var rows := starts.duplicate()
+		while starts.size() < ROUTES:
+			starts.append(rows[rng.randi() % rows.size()])
+	var first := maxi(col, 0)
+	for r in starts:
 		var row: int = r
-		_node_at(made, 0, row)
-		for c in COLS - 1:
+		_node_at(made, first, row)
+		for c in range(first, COLS - 1):
 			var to_row := _step(edges[c], row, rng)
 			if not edges[c].has([row, to_row]):
 				edges[c].append([row, to_row])
 			_node_at(made, c + 1, to_row)
 			row = to_row
-	for c in COLS - 1:
+	for c in range(first, COLS - 1):
 		for e in edges[c]:
 			var from_id: int = made["%d:%d" % [c, e[0]]]
 			var to_id: int = made["%d:%d" % [c + 1, e[1]]]
@@ -75,7 +96,6 @@ func _build(rng: RandomNumberGenerator) -> void:
 				nodes[from_id].next.append(to_id)
 	for n in nodes:
 		n.next.sort_custom(func(a, b): return nodes[a].row < nodes[b].row)
-	_assign_types(rng)
 
 
 ## The row a route goes to from `row` into the next column: one up, level or one down, never crossing a line that is
@@ -105,14 +125,14 @@ func _node_at(made: Dictionary, col: int, row: int) -> int:
 
 ## The first column and the last are battles. Elsewhere a node is a shop with SHOP_CHANCE, but never straight after another
 ## shop, and an event with EVENT_CHANCE. The second column always has a shop (a run always had a shop after its first battle, to spend the starting gems).
-func _assign_types(rng: RandomNumberGenerator) -> void:
+func _assign_types(rng: RandomNumberGenerator, from_col: int = 1) -> void:
 	var parents := {}
 	for n in nodes:
 		for to_id in n.next:
 			if not parents.has(to_id):
 				parents[to_id] = []
 			parents[to_id].append(n.id)
-	for c in range(1, COLS - 1):          # column by column, so a node knows what its parents turned out to be
+	for c in range(maxi(1, from_col), COLS - 1):          # column by column, so a node knows what its parents turned out to be
 		for id in in_col(c):
 			_roll_type(nodes[id], parents, rng)
 		if c == 1:
@@ -192,6 +212,49 @@ func type_of(id: int) -> String:
 ## The floor you are on (1 for the first column, 0 before you have chosen anything).
 func floor_no() -> int:
 	return 0 if current < 0 else nodes[current].col + 1
+
+
+# ---- debugging --------------------------------------------------------------
+
+## Debug: make the map after the node you are on again, at random (the lines out of your column too). The nodes you have been to,
+## the one you are on and the ones before them are not touched. Before your first node the whole map is new.
+func reroll_future(rng: RandomNumberGenerator) -> void:
+	var cc: int = -1 if current < 0 else nodes[current].col
+	if cc < 0:
+		_build(rng)
+		return
+	var remap := {}
+	var kept := []
+	for n in nodes:
+		if n.col <= cc:
+			remap[n.id] = kept.size()
+			kept.append(n)
+	for n in kept:
+		var next := []
+		for to_id in n.next:
+			if remap.has(to_id):
+				next.append(remap[to_id])
+		n.next = next
+	for n in kept:
+		n.id = remap[n.id]
+	nodes = kept
+	current = remap[current]
+	var seen := []
+	for id in visited:
+		seen.append(remap[id])
+	visited = seen
+	_grow(rng, cc)
+	_assign_types(rng, cc + 1)
+
+
+## Debug: every node after the one you are on becomes this kind of node (RunMap.BATTLE, SHOP, EVENT ...).
+func set_future_type(type: String) -> void:
+	if not TYPES.has(type):
+		return
+	var cc: int = -1 if current < 0 else nodes[current].col
+	for n in nodes:
+		if n.col > cc:
+			n.type = type
 
 
 # ---- the save ---------------------------------------------------------------

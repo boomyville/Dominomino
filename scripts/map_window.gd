@@ -30,6 +30,10 @@ const COL_HERE := Color(0.45, 0.8, 1.0)          # where you are
 @onready var legend: HBoxContainer = %Legend
 @onready var stack_b: Button = %StackButton
 @onready var inv_b: Button = %InventoryButton
+@onready var reroll_b: Button = %RerollButton           # debug: the nodes after the one you are on at random again
+@onready var all_battles_b: Button = %AllBattlesButton   # debug: every node after the one you are on is a battle ...
+@onready var all_shops_b: Button = %AllShopsButton       # ... a shop ...
+@onready var all_events_b: Button = %AllEventsButton     # ... or an event
 
 var _game = null
 var canvas: Control = null
@@ -86,6 +90,10 @@ func _ready() -> void:
 	scroll.add_child(canvas)
 	stack_b.pressed.connect(func(): stack_pressed.emit())
 	inv_b.pressed.connect(func(): inventory_pressed.emit())
+	reroll_b.pressed.connect(_debug_reroll)
+	all_battles_b.pressed.connect(_debug_all.bind(RunMap.BATTLE))
+	all_shops_b.pressed.connect(_debug_all.bind(RunMap.SHOP))
+	all_events_b.pressed.connect(_debug_all.bind(RunMap.EVENT))
 
 
 ## Show the map and wait for a node to be chosen. Returns its id.
@@ -132,6 +140,24 @@ func show_map(game) -> void:
 	_fill_legend()
 	canvas.queue_redraw()
 	call_deferred("_scroll_to_here")
+
+
+## Debug: make the rest of the map again at random. The nodes you have been to and the one you are on stay.
+func _debug_reroll() -> void:
+	if _game == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	_game.map.reroll_future(rng)
+	show_map(_game)
+
+
+## Debug: every node after the one you are on becomes this kind.
+func _debug_all(type: String) -> void:
+	if _game == null:
+		return
+	_game.map.set_future_type(type)
+	show_map(_game)
 
 
 ## The middle of a node on the canvas: its column left to right, its lane top to bottom.

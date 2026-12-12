@@ -60,3 +60,32 @@ unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(180, 34)
 text = "Inventory"
+
+[node name="DebugButtons" type="HBoxContainer" parent="Margin/Box"]
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="RerollButton" type="Button" parent="Margin/Box/DebugButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 28)
+text = "Randomise the rest (debug)"
+
+[node name="AllBattlesButton" type="Button" parent="Margin/Box/DebugButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 28)
+text = "All battles (debug)"
+
+[node name="AllShopsButton" type="Button" parent="Margin/Box/DebugButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 28)
+text = "All shops (debug)"
+
+[node name="AllEventsButton" type="Button" parent="Margin/Box/DebugButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 28)
+text = "All events (debug)"

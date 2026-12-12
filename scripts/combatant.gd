@@ -15,11 +15,21 @@ const StatusParalysis = preload("res://scripts/status/status_paralysis.gd")
 const StatusFrozen = preload("res://scripts/status/status_frozen.gd")
 const StatusEnhance = preload("res://scripts/status/status_enhance.gd")
 const StatusChaotic = preload("res://scripts/status/status_chaotic.gd")
+const StatusEnfeeble = preload("res://scripts/status/status_enfeeble.gd")
+const StatusVulnerable = preload("res://scripts/status/status_vulnerable.gd")
+const StatusThorns = preload("res://scripts/status/status_thorns.gd")
+const StatusRegen = preload("res://scripts/status/status_regen.gd")
+const StatusInvincibility = preload("res://scripts/status/status_invincibility.gd")
+const StatusHaste = preload("res://scripts/status/status_haste.gd")
+const StatusEncumbered = preload("res://scripts/status/status_encumbered.gd")
+const StatusStun = preload("res://scripts/status/status_stun.gd")
+const StatusEcho = preload("res://scripts/status/status_echo.gd")
 const StatusVigour = preload("res://scripts/status/status_vigour.gd")
 
 ## Order the statuses are listed in on a tag.
 const STATUS_ORDER := ["fury", "power", "boost", "enhance", "vigour", "berserk", "stalwart", "regenerative", "burn", "poison",
-		"paralysis", "frozen", "chaotic"]
+		"paralysis", "frozen", "chaotic", "enfeeble", "vulnerable", "thorns", "regen", "invincibility", "haste", "encumbered",
+		"stun", "echo"]
 
 var hp := 50
 var max_hp := 50
@@ -62,6 +72,24 @@ static func _make_status(id: String):
 			return StatusEnhance.new()
 		"chaotic":
 			return StatusChaotic.new()
+		"enfeeble":
+			return StatusEnfeeble.new()
+		"vulnerable":
+			return StatusVulnerable.new()
+		"thorns":
+			return StatusThorns.new()
+		"regen":
+			return StatusRegen.new()
+		"invincibility":
+			return StatusInvincibility.new()
+		"haste":
+			return StatusHaste.new()
+		"encumbered":
+			return StatusEncumbered.new()
+		"stun":
+			return StatusStun.new()
+		"echo":
+			return StatusEcho.new()
 		"vigour":
 			return StatusVigour.new()
 	push_error("unknown status: " + id)

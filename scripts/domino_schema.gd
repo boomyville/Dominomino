@@ -10,6 +10,7 @@ extends RefCounted
 ##   pips              -> p                 [left, right], each a number 0-6, {"unstable": [lo, hi]} or {"volatile": [lo, hi]}
 ##   condition         -> c                 CONDITION below
 ##   ephemeral         -> e                 true / false
+##   contact           -> ct                false for a ranged attack (left out = contact)
 ##   starts_on_top     -> top               true / false
 ##   short_text        -> s                 text template, see desc_text.gd
 ##   long_text         -> d                 text template, see desc_text.gd
@@ -182,6 +183,8 @@ const EFFECT := {
 	"damage_double_vs_no_shield": "dmgdbl", "add_to_hand": "addhand", "replay_from_hand": "replay",
 	"draw_attacks": "drawattack", "damage_per_type_in_hand": "typedmg", "damage_per_type_played": "playeddmg",
 	"scrap_type": "scrap", "berserk": "berserk",
+	"gain_regen": "regen", "gain_thorns": "thorns", "gain_invincibility": "invincibility", "gain_haste": "haste", "gain_echo": "echo",
+	"apply_enfeeble_enemy": "enfeebleE", "apply_vulnerable_enemy": "vulnerableE", "apply_stun_enemy": "stunE",
 	"gain_enhance": "enhance", "gain_vigour": "vigour", "apply_burn_enemy": "burnE", "apply_poison_enemy": "poisonE",
 	"apply_paralysis_enemy": "paralysisE", "apply_frozen_enemy": "frozenE",
 }
@@ -210,7 +213,7 @@ const EFFECT_KEYS := {
 
 ## Readable row key -> engine row key, for keys that are copied across as they are.
 const ROW_KEYS := {
-	"name": "n", "ephemeral": "e", "starts_on_top": "top", "short_text": "s", "long_text": "d",
+	"name": "n", "contact": "ct", "ephemeral": "e", "starts_on_top": "top", "short_text": "s", "long_text": "d",
 	"animation": "anim", "animation_fast": "quick",
 }
 
@@ -308,14 +311,14 @@ static func effect_row(e: Dictionary) -> Dictionary:
 ## Problems in one readable row, as readable sentences (an empty list = fine).
 static func validate(r: Dictionary, partial: bool = false) -> Array:
 	var errs := []
-	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "starts_on_top", "short_text",
+	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "contact", "starts_on_top", "short_text",
 			"long_text", "effects", "animation", "animation_fast", "levels"]
 	for key in r:
 		if not allowed.has(key):
 			errs.append("unknown key \"%s\"" % key)
 	if r.has("name") and not (r["name"] is String):
 		errs.append("\"name\" must be text")
-	for key in ["ephemeral", "starts_on_top"]:
+	for key in ["ephemeral", "contact", "starts_on_top"]:
 		if r.has(key) and typeof(r[key]) != TYPE_BOOL:
 			errs.append("\"%s\" must be true or false" % key)
 	for key in ["short_text", "long_text"]:
@@ -439,6 +442,8 @@ static func from_row(row: Dictionary) -> Dictionary:
 	out["condition"] = condition_name(str(row.get("c", "")))
 	if row.get("e", false):
 		out["ephemeral"] = true
+	if row.get("ct", true) == false:
+		out["contact"] = false
 	if row.get("top", false):
 		out["starts_on_top"] = true
 	if str(row.get("s", "")) != "":

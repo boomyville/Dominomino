@@ -397,6 +397,37 @@ func _initialize() -> void:
 	mw.inv_b.pressed.emit()
 	expect(hud.inventory_window.visible, "and the inventory button")
 	hud.inventory_window.close()
+	expect(mw.get_combined_minimum_size().y <= 540.0 and mw.get_combined_minimum_size().x <= 960.0, "the map screen fits the 960 x 540 screen with its debug buttons (%s)" % [mw.get_combined_minimum_size()])
+	# debug: randomise the nodes after the one you are on, or make them all one kind. The nodes behind and under you stay.
+	g.map.current = -1
+	g.map.visited = []
+	g.map.go(g.map.in_col(0)[0])
+	g.map.go(g.map.available()[0])
+	mw.show_map(g)
+	var here: Dictionary = g.map.nodes[g.map.current].duplicate(true)
+	var before_walk: Array = g.map.visited.duplicate()
+	var behind: Array = g.map.nodes.filter(func(n): return n.col <= here.col).map(func(n): return [n.col, n.row, n.type])
+	behind.sort()
+	mw.all_shops_b.pressed.emit()
+	var shops_ok := true
+	for n in g.map.nodes:
+		if n.col > here.col and n.type != RunMap.SHOP:
+			shops_ok = false
+	expect(shops_ok and mw.buttons.size() == g.map.nodes.size(), "debug: All shops makes every later node a shop")
+	mw.all_events_b.pressed.emit()
+	mw.all_battles_b.pressed.emit()
+	var battles_ok := true
+	for n in g.map.nodes:
+		if n.col > here.col and n.type != RunMap.BATTLE:
+			battles_ok = false
+	expect(battles_ok, "debug: All battles")
+	mw.reroll_b.pressed.emit()
+	var behind_after: Array = g.map.nodes.filter(func(n): return n.col <= here.col).map(func(n): return [n.col, n.row, n.type])
+	behind_after.sort()
+	expect(behind_after == behind and g.map.nodes[g.map.current].col == here.col and g.map.nodes[g.map.current].row == here.row and g.map.visited.size() == before_walk.size() and mw.buttons.size() == g.map.nodes.size() and not g.map.available().is_empty(), "debug: Randomise the rest keeps the nodes behind you and the one you are on, and the screen shows the new map")
+	g.map.current = -1
+	g.map.visited = []
+	mw.show_map(g)
 	var avail: Array = g.map.available()
 	var blocked := -1
 	for n in g.map.nodes:

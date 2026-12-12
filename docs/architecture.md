@@ -27,6 +27,7 @@ events.gd        Events       the events of the map (a node kind): LIST of event
                               A domino has pin "top"/"bottom" (domino.gd): where THIS domino starts every battle (game.start_battle)
 event_window.gd  the event screen (scenes/event_window.tscn): splash, busts, dialogue box: description, conversation (later), options
 map_window.gd    the map screen (scenes/map_window.tscn): draws game.map; ask() returns the node you clicked. Game.travel() runs the loop
+                              Debug buttons on it: RunMap.reroll_future (the nodes after you at random) and set_future_type (all battles / shops / events)
 shop.gd            Shop       what the shop sells, costs and does when you buy (Game.buy, generate_shop ... call it)
 rewards.gd         Rewards    every reward outside a battle (boons, spoils): one slot format, one window
 save_game.gd       SaveGame   the run on disk, checked before anything is touched (also checks the Restart Battle data)

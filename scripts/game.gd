@@ -95,6 +95,7 @@ var reward_note := ""           # what the last reward was, shown on the screen 
 var pl                 # Combatant: you
 var foe                # Foe: the enemy
 var history = CombatLog.new()   # what has happened this battle: query it instead of keeping counters
+var contact_attack := true      # is the domino being played a contact attack? (Thorns, see DominoData.contact)
 var bat := {}          # only state that is not history: {extra_draw}
 var energy := MAXE
 ## Your lives. They are also copied into pl.lives, so you and the enemy are both read the same way.
@@ -1063,7 +1064,7 @@ func restack_random(n: int = 1) -> int:
 
 ## How many dominoes you draw at the start of a turn.
 func draws_per_turn() -> int:
-	return DRAW_PER_TURN + bat.extra_draw
+	return maxi(0, DRAW_PER_TURN + bat.extra_draw + pl.value("haste") - pl.value("encumbered"))
 
 
 ## How many pips with this number are on the board ("board") or in your hand ("hand").
@@ -1170,6 +1171,8 @@ func check_p(m: Dictionary) -> Dictionary:
 func cond_ok(i: int) -> bool:
 	if pl.value("berserk") > 0 and hand[i].type() != "attack":
 		return false          # Berserk: only attack dominoes this turn
+	if pl.value("stun") > 0:
+		return false          # Stun: no dominoes this turn
 	var c = hand[i].data.condition
 	if c != null and c.hand_size and relic_sum("ignore_hand") > 0:
 		return true           # Loose Grip: "you must hold N dominoes" does not matter
@@ -1506,8 +1509,16 @@ func _resolve_play(job: Dictionary) -> void:
 	dispatch("on_domino_played", ctx)
 	var effect_script = load("res://scripts/effects/effect.gd")       # (load, not preload: effect.gd uses cmd scripts that use Game)
 	effect_script.enhance = int(ctx.get("enhance", 0))     # Enhance: every number of this domino is higher
+	contact_attack = d.data.contact
+	var echoes: bool = pl.value("echo") > 0                # Echo: this domino is played twice (it is used up before the effects run)
+	if echoes:
+		pl.add("echo", -1)
+		say("p", "Echo: %s is played twice." % d.data.title)
 	await run_fx(d)
+	if echoes and foe.hp > 0 and _death_reason() == "":
+		await run_fx(d)
 	effect_script.enhance = 0
+	contact_attack = true
 
 
 func _pop_play() -> void:
@@ -1574,6 +1585,7 @@ func end_turn() -> void:
 		return
 	busy = 1
 	_discard_ephemeral()
+	var was_stunned: bool = pl.value("stun") > 0
 	emit("turn_ended", "on_turn_end", {"hand_empty": hand.is_empty()})
 	var burnt := _death_reason()                  # Poison can finish you (or the enemy) as the turn ends
 	if burnt != "":
@@ -1587,7 +1599,7 @@ func end_turn() -> void:
 	energy = 0
 	_cache.clear()
 	ui.refresh()
-	if not played_this_turn:
+	if not played_this_turn and not was_stunned:
 		# skipped the turn: lose a life
 		ui.flash()
 		lives -= 1
@@ -1600,7 +1612,14 @@ func end_turn() -> void:
 			finish(skipped_dead)
 			return
 	foe.shield = 0
+	var foe_stunned: bool = foe.value("stun") > 0
+	if foe_stunned:
+		ui.float_text("c", "Stunned")
+		say("c", "%s is stunned and skips its action." % foe.title)
+		await ui.pause(0.6)
 	for it in foe.intent.duplicate():
+		if foe_stunned:
+			break
 		await ui.pause(0.5)
 		cpu_play()
 		await ui.foe_act(it, _enemy_act.bind(it))
@@ -1610,6 +1629,9 @@ func end_turn() -> void:
 		if down != "":
 			finish(down)
 			return
+	for st in foe.statuses.values():              # the enemy's Enfeeble, Vulnerable and Stun wear off once it has acted
+		if st.has_method("foe_turn_end"):
+			st.foe_turn_end()
 	await ui.pause(0.45)
 	_new_turn_state()
 	ui.refresh()

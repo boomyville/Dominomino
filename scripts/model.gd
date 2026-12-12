@@ -91,6 +91,17 @@ func modify_damage_cap(n: int, _ctx: Dictionary) -> int:
 	return n
 
 
+## Damage taken, after the multipliers and before the cap, rounded as the status wants (Vulnerable rounds up). ctx: source, target.
+## Return the new damage.
+func modify_damage_received(n: int, _ctx: Dictionary) -> int:
+	return n
+
+
+## Shield being gained, after the factors above, as a whole number (Enfeeble rounds up). ctx: target. Return the new shield.
+func modify_shield_final(n: int, _ctx: Dictionary) -> int:
+	return n
+
+
 ## Shield being gained (ctx: target). Return a factor: 2.0 doubles it. Factors are multiplied.
 func modify_shield_multiplicative(_n: int, _ctx: Dictionary) -> float:
 	return 1.0

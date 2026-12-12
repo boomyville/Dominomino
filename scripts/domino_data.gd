@@ -8,6 +8,7 @@ var rarity := "c"          # c common, u uncommon, r rare, w weapon (only a weap
 var condition = null       # a Condition, or null when it can always be played
 var effects := []          # Effect objects, played in order
 var ephemeral := false     # if it is still in your hand when you end the turn, it goes to the discard pile
+var contact := true        # an attack that touches its target: Thorns hurt the attacker. false = ranged (row key "ct": false)
 var pips := []             # [PipSpec, PipSpec]: the core pips of each half (stable, unstable or volatile)
 var row := {}              # the catalogue row this was built from
 var short := ""            # short text template (icons and numbers under a hand domino), see desc_text.gd

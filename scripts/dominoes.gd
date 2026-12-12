@@ -92,6 +92,7 @@ extends RefCounted
 ##   An ATTACK is a domino with an attack effect, a SKILL has none (DominoData.type).
 ##
 ## OTHER KEYS
+##   "contact": false        a ranged attack: Thorns do not hurt the attacker (leave out for a contact attack, the normal case)
 ##   "ephemeral": true       discarded at the end of the turn if you do not play it
 ##   "starts_on_top": true   starts on top of the stack
 ##   "levels": {"2": {...}}  spell out an upgrade level by replacing keys of the domino (see upgrades.gd). Without
@@ -944,6 +945,7 @@ const CATALOGUE := [
 	},
 	{
 		"name": "Fireball",
+		"contact": false,
 		"rarity": "rare",
 		"pips": [4, 4],
 		"condition": "always",
@@ -1458,6 +1460,7 @@ static func make_data(i: int, row: Dictionary):
 	d.long = row.get("d", "")
 	d.condition = ConditionFactory.make(row.c)
 	d.ephemeral = row.get("e", false)
+	d.contact = row.get("ct", true)
 	var p: Array = row.get("p", [0, 0])
 	d.pips = [PipSpec.parse(p[0]), PipSpec.parse(p[1])]
 	for e in row.fx:

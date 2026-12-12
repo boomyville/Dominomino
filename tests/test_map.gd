@@ -14,6 +14,7 @@ func _initialize() -> void:
 	test_shape()
 	test_walk()
 	test_state()
+	test_debug()
 	await test_game_flow()
 	test_save()
 	finish()
@@ -132,6 +133,122 @@ func test_walk() -> void:
 		m.go(m.available()[0])
 		steps += 1
 	expect(m.finished() and m.visited.size() == RunMap.COLS and m.floor_no() == RunMap.COLS and m.nodes[m.current].col == RunMap.COLS - 1, "the map is finished at the last column after %d nodes" % m.visited.size())
+
+
+## The nodes up to the one you are on as [col, row, type] and where they lead as [col, row], plus the walk.
+func _past(m) -> Dictionary:
+	var cc: int = -1 if m.current < 0 else m.nodes[m.current].col
+	var out := []
+	for n in m.nodes:
+		if n.col <= cc:
+			var links := []
+			if n.col < cc:
+				for t in n.next:
+					links.append([m.nodes[t].col, m.nodes[t].row])
+			out.append([n.col, n.row, n.type, links])
+	out.sort()
+	var walk := []
+	for id in m.visited:
+		walk.append([m.nodes[id].col, m.nodes[id].row, m.nodes[id].type])
+	return {"nodes": out, "walk": walk, "here": [] if m.current < 0 else [m.nodes[m.current].col, m.nodes[m.current].row]}
+
+
+func test_debug() -> void:
+	var rng := RandomNumberGenerator.new()
+	var ok_past := true
+	var ok_future := true
+	var ok_cross := true
+	var ok_links := true
+	var ok_reach := true
+	var ok_shop := true
+	var ok_state := true
+	var changed := 0
+	for seed_value in 120:
+		var m = RunMap.generate(seed_value, 1)
+		var depth: int = seed_value % (RunMap.COLS - 1)          # 0 .. COLS - 2: how many nodes you have walked
+		for i in depth + 1:
+			m.go(m.available()[seed_value % m.available().size()])
+		var before: Dictionary = _past(m)
+		var future_before: Array = m.nodes.filter(func(n): return n.col > m.nodes[m.current].col).map(func(n): return [n.col, n.row, n.type])
+		rng.seed = seed_value * 7 + 1
+		m.reroll_future(rng)
+		if _past(m) != before:
+			ok_past = false
+		var cc: int = m.nodes[m.current].col
+		var future_after: Array = m.nodes.filter(func(n): return n.col > cc).map(func(n): return [n.col, n.row, n.type])
+		future_before.sort()
+		future_after.sort()
+		if future_after != future_before:
+			changed += 1
+		ok_state = ok_state and RunMap.state_ok(m.get_state())
+		var lines := {}
+		var is_target := {}
+		for n in m.nodes:
+			if n.id != m.nodes[n.id].id:
+				ok_state = false
+			if n.col < RunMap.COLS - 1 and n.next.is_empty():
+				ok_future = false
+			for t in n.next:
+				var to: Dictionary = m.nodes[t]
+				if to.col != n.col + 1 or absi(to.row - n.row) > 1:
+					ok_links = false
+				is_target[t] = true
+				if n.col >= cc:
+					if not lines.has(n.col):
+						lines[n.col] = []
+					lines[n.col].append([n.row, to.row])
+					if n.col >= cc and n.type == RunMap.SHOP and to.type == RunMap.SHOP:
+						ok_shop = false
+		for c in lines:
+			for a in lines[c]:
+				for b in lines[c]:
+					if _cross(a, b):
+						ok_cross = false
+		for n in m.nodes:
+			if n.col > 0 and not is_target.has(n.id):
+				ok_reach = false
+		if m.available().is_empty():
+			ok_future = false
+	expect(ok_past, "randomising the rest leaves the nodes up to the one you are on, where you have been and where you are untouched")
+	expect(ok_future and ok_links, "every node still leads on, one column right and one lane at most")
+	expect(ok_cross and ok_reach, "no lines cross and every node can be reached")
+	expect(ok_shop, "no new shop follows a shop")
+	expect(ok_state, "the map is still a valid saved map")
+	expect(changed > 100, "and the rest is different (%d of 120 changed)" % changed)
+	# before the first node the whole map is new
+	var fresh = RunMap.generate(3, 1)
+	var old_state: Dictionary = fresh.get_state()
+	rng.seed = 99
+	fresh.reroll_future(rng)
+	expect(fresh.current == -1 and fresh.get_state() != old_state and RunMap.state_ok(fresh.get_state()), "before you have chosen a node the whole map is new")
+	# at the last column there is nothing to change
+	var done = RunMap.generate(4, 1)
+	while not done.finished():
+		done.go(done.available()[0])
+	var done_state: Dictionary = done.get_state()
+	done.reroll_future(rng)
+	expect(done.get_state() == done_state, "at the end of the map nothing changes")
+	# every node after the one you are on becomes one kind
+	var s = RunMap.generate(11, 1)
+	s.go(s.available()[0])
+	s.go(s.available()[0])
+	var past: Dictionary = _past(s)
+	var cc2: int = s.nodes[s.current].col
+	for kind in [RunMap.SHOP, RunMap.EVENT, RunMap.BATTLE]:
+		s.set_future_type(kind)
+		var all_kind := true
+		for n in s.nodes:
+			if n.col > cc2 and n.type != kind:
+				all_kind = false
+		expect(all_kind and _past(s) == past, "every later node is a %s and the earlier ones are not touched" % kind)
+	s.set_future_type("volcano")
+	expect(RunMap.state_ok(s.get_state()), "a kind that does not exist changes nothing")
+	var s2 = RunMap.generate(12, 1)
+	s2.set_future_type(RunMap.EVENT)
+	var from_start := true
+	for n in s2.nodes:
+		from_start = from_start and n.type == RunMap.EVENT
+	expect(from_start, "before the first node all nodes change")
 
 
 func test_state() -> void:

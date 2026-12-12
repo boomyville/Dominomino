@@ -23,6 +23,8 @@ static func calculate(models: Array, base: int, ctx: Dictionary) -> int:
 		factor *= m.modify_damage_multiplicative(n, ctx)
 	n = int(floor(n * factor))
 	for m in ordered:
+		n = m.modify_damage_received(n, ctx)
+	for m in ordered:
 		n = m.modify_damage_cap(n, ctx)
 	return maxi(0, n)
 
@@ -38,11 +40,22 @@ static func attack_value(game, source, target, base: int) -> int:
 ## Work out the damage of an attack and deal it. Returns {absorbed, taken}.
 static func attack(game, source, target, base: int, silent: bool = false) -> Dictionary:
 	var n := attack_value(game, source, target, base)
-	return deal(game, source, target, n, silent, "attack")
+	var r := deal(game, source, target, n, silent, "attack")
+	# Thorns: a contact attack hurts the attacker (the enemy's attacks always count; yours only if the domino is contact)
+	var thorns: int = target.value("thorns")
+	if thorns > 0 and not silent and game != null and (source != game.pl or game.contact_attack):
+		game.say(game.side_of(target), "%s's Thorns hurt %s." % [game.who_name(game.side_of(target)), game.who_name(game.side_of(source))])
+		deal(game, target, source, thorns, false, "thorns")
+	return r
 
 
 ## Deal a final amount (no modifiers). Shield soaks first. Returns {absorbed, taken}.
 static func deal(game, source, target, amount: int, silent: bool = false, kind: String = "direct") -> Dictionary:
+	if kind == "attack" and target.value("invincibility") > 0:
+		target.add("invincibility", -1)           # Invincibility: this hit does nothing, and uses up 1
+		amount = 0
+		if not silent and game != null:
+			game.ui.float_text(game.side_of(target), "Invincible")
 	var r: Dictionary = target.take_damage(amount)
 	if silent or game == null:
 		return r

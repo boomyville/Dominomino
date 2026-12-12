@@ -77,6 +77,7 @@ var condition_o: OptionButton
 var cond_x: SpinBox             # the X of a condition with a number in its name (played_X_or_more_this_turn)
 var cond_y: SpinBox             # the pip Y of X_or_more_Y_pips_in_hand / no_Y_pips_in_hand
 var ephemeral_c: CheckBox
+var contact_c: CheckBox
 var top_c: CheckBox
 var short_e: LineEdit
 var long_e: LineEdit
@@ -361,6 +362,9 @@ func _build_form() -> void:
 	var flags := VBoxContainer.new()      # stacked: side by side they made the window wider than the screen
 	ephemeral_c = _check("Ephemeral (discarded at the end of the turn)")
 	top_c = _check("Starts on top of the stack")
+	contact_c = _check("Contact attack (Thorns hurt the attacker; untick for ranged)")
+	contact_c.set_pressed_no_signal(true)
+	flags.add_child(contact_c)
 	flags.add_child(ephemeral_c)
 	flags.add_child(top_c)
 	fields_box.add_child(_labelled("Options", flags))
@@ -495,6 +499,7 @@ func _reset_form() -> void:
 		_pip_vis(i)
 	_set_condition("always")
 	ephemeral_c.set_pressed_no_signal(false)
+	contact_c.set_pressed_no_signal(true)
 	top_c.set_pressed_no_signal(false)
 	short_e.text = ""
 	long_e.text = ""
@@ -529,6 +534,7 @@ func _load_row(r: Dictionary) -> void:
 		_pip_vis(i)
 	_set_condition(str(r.get("condition", "always")))
 	ephemeral_c.set_pressed_no_signal(r.get("ephemeral", false))
+	contact_c.set_pressed_no_signal(r.get("contact", true))
 	top_c.set_pressed_no_signal(r.get("starts_on_top", false))
 	short_e.text = str(r.get("short_text", ""))
 	long_e.text = str(r.get("long_text", ""))
@@ -729,7 +735,7 @@ func _load_whole(row: Dictionary) -> void:
 ## The keys of a level's row that differ from the base row. A key the form no longer has is switched off with an empty value.
 func _diff(level: Dictionary, base: Dictionary) -> Dictionary:
 	var out := {}
-	for k in ["pips", "condition", "ephemeral", "starts_on_top", "short_text", "long_text", "effects"]:
+	for k in ["pips", "condition", "ephemeral", "contact", "starts_on_top", "short_text", "long_text", "effects"]:
 		if level.has(k):
 			if not base.has(k) or base[k] != level[k]:
 				out[k] = level[k]
@@ -739,6 +745,8 @@ func _diff(level: Dictionary, base: Dictionary) -> Dictionary:
 					out[k] = ""
 				"ephemeral", "starts_on_top":
 					out[k] = false
+				"contact":
+					out[k] = true
 	return out
 
 
@@ -1038,6 +1046,8 @@ func read_form() -> Dictionary:
 		r["long_text"] = long_e.text
 	if ephemeral_c.button_pressed:
 		r["ephemeral"] = true
+	if not contact_c.button_pressed:
+		r["contact"] = false
 	if top_c.button_pressed:
 		r["starts_on_top"] = true
 	var fx := []
