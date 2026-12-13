@@ -423,3 +423,13 @@ hand" is saved as a `levels` entry with only the keys that differ from the base 
 its header, and only the form and the preview scroll.
 **Help** opens a long guide (`scripts/domino_help.gd`): scaling, several effects, extras, conditions, texts, levels, animation and a
 worked example. Keep its examples in step with the catalogue when effect types change.
+
+## The hint button
+
+`solver/solver.gd` answers "how should I play this turn" four ways; `hint_window.gd` shows it and `main.gd` (show_hint) lays a plan on the board.
+It plays the real rules in a private copy of the battle (`solver/sim_game.gd`), so a new effect, status or artifact counts without
+any change to the solver. `solver/search.gd` is a beam search over one turn; the solver then looks one turn further with a shuffled
+draw pile and made-up enemy plans. Things to keep in mind:
+- new state on Game that a turn can change must be copied in SimGame.load_from and save_point / go_back
+- anything that writes to disk or to the Library during a play needs an override in SimGame (see Game._note_use)
+- it is not exhaustive: it keeps the best lines at each step (Search.width, spots, node_limit; Solver.TIME_LIMIT)

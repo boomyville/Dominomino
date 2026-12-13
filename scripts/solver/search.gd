@@ -1,0 +1,337 @@
+extends RefCounted
+## Beam search over one turn of a simulated battle: which dominoes to play, in which order, where and with which choices.
+## Every line it finds is finished with the real end of turn, so "taken" includes what the enemy does next. Work is done in
+## small pieces (step) so the screen does not freeze.
+
+const Game = preload("res://scripts/game.gd")
+
+const RANKS := ["attack", "defend", "balanced", "tempo", "potential"]
+
+var sim
+var root: Dictionary          # the save_point the search starts from
+var base: Dictionary          # the numbers at the start, to measure from
+var width := 40               # lines kept after each domino
+var spots := 3                # places tried for each domino
+var max_depth := 12
+var node_limit := 6000        # plays tried before the search stops looking deeper
+var lines: Array = []         # every finished line: {steps, m (numbers)}
+var nodes := 0
+var done := false
+var cut_short := false        # it ran into node_limit
+
+var _frontier: Array = []
+var _next: Array = []
+var _seen := {}
+var _jobs: Array = []         # [node, sid] still to expand at this depth
+var _depth := 0
+
+
+## known: the sids of the dominoes the player can see and so plan with.
+func begin(game_sim, start: Dictionary, known: Dictionary) -> void:
+	sim = game_sim
+	root = start
+	sim.go_back(root)
+	base = measure_base(sim)
+	var node := {"save": root, "steps": [], "known": known, "random": false}
+	lines.append({"steps": [], "m": _finish(node)})      # play nothing
+	_frontier = [node]
+	_queue_jobs()
+
+
+static func foe_health(g) -> int:
+	return maxi(0, g.foe.lives - 1) * g.foe.max_hp + g.foe.hp
+
+
+static func measure_base(g) -> Dictionary:
+	return {"foe": foe_health(g), "hurt": g.stats.taken + g.stats.selfdmg, "lost": g.stats.lost,
+			"healed": g.stats.healed, "spent": g.stats.spent, "played": g.stats.played, "blocked": g.stats.absorbed}
+
+
+## Do work for about msec milliseconds. True when the search is over.
+func step(msec: int) -> bool:
+	var until := Time.get_ticks_msec() + msec
+	while not done:
+		if _jobs.is_empty():
+			_next_depth()
+		else:
+			_expand(_jobs.pop_back())
+		if Time.get_ticks_msec() >= until:
+			break
+	return done
+
+
+func _queue_jobs() -> void:
+	_jobs.clear()
+	for node in _frontier:
+		sim.go_back(node.save)
+		var alike := {}
+		for d in sim.hand:
+			var sid := int(d.get_meta("sid", -1))
+			var key := "%d,%d,%d,%d,%d" % [d.data.id, d.level(), d.a, d.b, d.ang if not sim.can_rotate() else 0]
+			if node.known.has(sid) and not alike.has(key):     # two identical dominoes: trying one is enough
+				alike[key] = true
+				_jobs.append([node, sid])
+	_jobs.reverse()
+
+
+func _next_depth() -> void:
+	_depth += 1
+	if _next.is_empty() or _depth >= max_depth or nodes >= node_limit:
+		cut_short = cut_short or (not _next.is_empty() and nodes >= node_limit)
+		done = true
+		return
+	# keep the best lines by each way of looking at them, so that a slow defence is not dropped for a fast attack
+	var keep := {}
+	var each := maxi(1, int(ceil(width / float(RANKS.size()))))
+	for rank in RANKS:
+		var sorted := _next.duplicate()
+		var me = get_script()        # (a lambda cannot call a static function by its bare name in Godot 4.1)
+		sorted.sort_custom(func(p, q): return me.better(p.rank[rank], q.rank[rank]))
+		var added := 0
+		for n in sorted:
+			if added >= each:
+				break
+			if not keep.has(n.key):
+				keep[n.key] = n
+				added += 1
+	_frontier = keep.values()
+	_next = []
+	_queue_jobs()
+
+
+func _index_of(sid: int) -> int:
+	for i in sim.hand.size():
+		if int(sim.hand[i].get_meta("sid", -1)) == sid:
+			return i
+	return -1
+
+
+func _expand(job: Array) -> void:
+	var node: Dictionary = job[0]
+	var sid: int = job[1]
+	sim.go_back(node.save)
+	var i := _index_of(sid)
+	if i < 0 or not sim.cond_ok(i):
+		return
+	var places := placements(sim, i, spots)
+	for m in places:
+		# try the play once, then once more for every other domino it could have chosen
+		var tried := [[]]
+		var t := 0
+		while t < tried.size() and t < 14:
+			var want: Array = tried[t]
+			t += 1
+			sim.go_back(node.save)
+			var played := play(sim, sid, m, want, node.known)
+			if played.is_empty():
+				continue
+			nodes += 1
+			if want.is_empty() and sim.ui.asked.size() > 0:      # only the first choice of a domino is varied
+				var alike := {}
+				for d in sim.ui.asked[0].list:
+					var key := "%d,%d,%d,%d" % [d.data.id, d.level(), d.a, d.b]
+					var other := int(d.get_meta("sid", -1))
+					if not alike.has(key):
+						alike[key] = true
+						if other != sim.ui.asked[0].sid:
+							tried.append([other])
+			_record(node, played)
+
+
+func _record(node: Dictionary, played: Dictionary) -> void:
+	var child := {"steps": node.steps + [played.step], "known": played.known, "random": node.random or played.random}
+	if sim.turn_closed:          # the battle ended, or the domino ended your turn
+		lines.append({"steps": child.steps, "m": _numbers(child.random)})
+		return
+	child["save"] = sim.save_point()
+	var ids := []
+	for s in child.steps:
+		ids.append(s.sid)
+	ids.sort()
+	var potential := _potential(sim)
+	var held := []
+	for d in sim.hand:
+		held.append("%d:%d:%d" % [int(d.get_meta("sid", -1)), d.a, d.b])
+	child["key"] = str([ids, sim.energy, sim.pl.get_state(), sim.foe.hp, sim.foe.shield, sim.foe.get_state().statuses, held])
+	var numbers := _finish(child)       # ends the turn: the simulation is changed after this
+	lines.append({"steps": child.steps, "m": numbers})
+	if _seen.has(child.key):
+		return
+	_seen[child.key] = true
+	var rank := {}
+	for r in RANKS:
+		rank[r] = score(numbers, r)
+	rank["potential"] = [potential + numbers.dealt - numbers.taken]
+	child["rank"] = rank
+	_next.append(child)
+
+
+## End the turn of a node and read the numbers.
+func _finish(node: Dictionary) -> Dictionary:
+	if not sim.turn_closed:
+		sim.busy = 0
+		sim.end_turn()
+	return _numbers(node.random)
+
+
+func _numbers(random: bool) -> Dictionary:
+	return {
+		"dealt": base.foe - foe_health(sim),
+		"taken": sim.stats.taken + sim.stats.selfdmg - base.hurt,
+		"lives": sim.stats.lost - base.lost,
+		"healed": sim.stats.healed - base.healed,
+		"blocked": sim.stats.absorbed - base.blocked,
+		"spent": sim.stats.spent - base.spent,
+		"played": sim.stats.played - base.played,
+		"shield": sim.pl.shield,
+		"won": sim.foe.hp <= 0,
+		"dead": sim.ended or sim.pl.hp <= 0 or sim.lives <= 0,
+		"random": random,
+	}
+
+
+## What a half finished turn has set up and not used yet: only for choosing which lines to look further into.
+static func _potential(g) -> int:
+	return g.pl.value("fury") * 4 + g.pl.value("power") * 5 + g.pl.value("boost") * 2 + g.pl.value("echo") * 6 \
+			+ g.pl.value("enhance") * 3 + g.foe.value("vulnerable") * 4 + g.energy - g.foe.shield
+
+
+## Plays the domino sid at m. Returns {} when it cannot be played there, else {step, known, random}.
+static func play(g, sid: int, m: Dictionary, want: Array, known: Dictionary) -> Dictionary:
+	var i := -1
+	for k in g.hand.size():
+		if int(g.hand[k].get_meta("sid", -1)) == sid:
+			i = k
+	if i < 0:
+		return {}
+	var d = g.hand[i]
+	var move := {"x": m.x, "y": m.y, "rot": m.rot, "a": d.a, "b": d.b, "i": i}
+	g.busy = 0
+	var ck: Dictionary = g.check_p(move)
+	if not ck.ok:
+		return {}
+	var step := {"sid": sid, "name": d.display_name(), "pips": "%d|%d" % [d.a, d.b], "cost": ck.cost,
+			"m": move, "want": [], "choices": [], "real": d.get_meta("real") if d.has_meta("real") else null, "title": d.data.title, "a": d.a, "b": d.b}
+	var rng_before: int = g.rng.state
+	var stack_before: int = g.stack.size()
+	var pips_before := {}
+	for h in g.hand:
+		pips_before[h] = h.a * 7 + h.b
+	g.ui.want = want
+	g.ui.asked = []
+	g.play_domino(move)
+	var picked := {}
+	for asked in g.ui.asked:
+		step.want.append(asked.sid)
+		for c in asked.list:
+			if int(c.get_meta("sid", -1)) == asked.sid:
+				step.choices.append("%s %d|%d" % [c.display_name(), c.a, c.b])
+				picked[asked.sid] = true
+	var rolled: bool = g.rng.state != rng_before
+	var random: bool = rolled or (g.stack.size() != stack_before and picked.is_empty())
+	var now := known.duplicate()
+	now.erase(sid)
+	for h in g.hand:
+		if not h.has_meta("sid"):              # a domino that was just made: you know what it is
+			h.set_meta("sid", g.next_sid)
+			g.next_sid += 1
+			now[h.get_meta("sid")] = true
+		elif picked.has(int(h.get_meta("sid"))):
+			now[h.get_meta("sid")] = true
+		elif rolled and pips_before.has(h) and pips_before[h] != h.a * 7 + h.b:
+			now.erase(h.get_meta("sid"))       # rerolled: nobody knows what it will be
+	return {"step": step, "known": now, "random": random}
+
+
+## Up to n places for the hand domino i: the cheapest one with the most room around it, another cheap one somewhere else,
+## and the dearest one you can pay (for spending energy).
+static func placements(g, i: int, n: int) -> Array:
+	var d = g.hand[i]
+	var edge := {}
+	for pile in [g.chars, g.occ]:
+		for c in pile:
+			var mine: bool = (pile[c] == "p") if pile == g.chars else (pile[c].owner == "p")
+			if not mine:
+				continue
+			for dir in Game.DIRS:
+				var nb: Vector2 = c + dir
+				if nb.x >= 0 and nb.y >= 0 and nb.x < Game.N and nb.y < Game.N and not g.occ.has(nb) and not g.chars.has(nb):
+					edge[nb] = true
+	var rots := [0, 1, 2, 3] if g.can_rotate() else [posmod(int(d.ang / 90.0), 4)]
+	var found := []
+	var tried := {}
+	for rot in rots:
+		var zero: Array = Game.cells_of({"x": 0, "y": 0, "rot": rot})
+		var size: Vector2 = Game.dims(rot)
+		for cell in edge:
+			for half in 2:
+				var x := int(cell.x - zero[half].x)
+				var y := int(cell.y - zero[half].y)
+				var key := Vector3i(x, y, rot)
+				if tried.has(key) or x < 0 or y < 0 or x + size.x > Game.N or y + size.y > Game.N:
+					continue
+				tried[key] = true
+				var m := {"x": x, "y": y, "rot": rot, "a": d.a, "b": d.b}
+				var ck: Dictionary = g.check(m)
+				if not ck.ok:
+					continue
+				var cells: Array = Game.cells_of(m)
+				var room := 0
+				for c in cells:
+					for dir in Game.DIRS:
+						var nb: Vector2 = c + dir
+						if nb.x >= 0 and nb.y >= 0 and nb.x < Game.N and nb.y < Game.N and nb != cells[0] and nb != cells[1] \
+								and not g.occ.has(nb) and not g.chars.has(nb):
+							room += 1
+				m["cost"] = ck.cost
+				m["room"] = room
+				found.append(m)
+	if found.is_empty():
+		return []
+	found.sort_custom(func(p, q):
+		if p.cost != q.cost:
+			return p.cost < q.cost
+		if p.room != q.room:
+			return p.room > q.room
+		return p.x * 1000 + p.y * 10 + p.rot < q.x * 1000 + q.y * 10 + q.rot)
+	var out := [found[0]]
+	if n >= 3 and found.back().cost > found[0].cost:
+		out.append(found.back())
+	for m in found:
+		if out.size() >= n:
+			break
+		var near := false
+		for o in out:
+			if absi(m.x - o.x) + absi(m.y - o.y) < 3:
+				near = true
+		if not near:
+			out.append(m)
+	return out
+
+
+# ---- what "best" means --------------------------------------------------------
+
+## The four ways of judging a finished turn, as lists compared left to right (bigger is better). Staying alive comes first
+## and winning the battle second in all of them. future is what the next turn is expected to be worth.
+static func score(m: Dictionary, mode: String, future: float = 0.0) -> Array:
+	var head := [0 if m.dead else 1, 1 if m.won else 0]
+	match mode:
+		"attack":
+			return head + [m.dealt, -m.lives, -m.taken, future, -m.played]
+		"defend":
+			return head + [-m.lives, -m.taken, m.dealt, m.shield, future, -m.played]
+		"tempo":
+			return head + [-m.lives, m.spent + m.played, m.played, value(m) + future]
+		_:
+			return head + [value(m) + 0.7 * future, -m.played]
+
+
+static func value(m: Dictionary) -> float:
+	return m.dealt - 1.5 * m.taken - 30.0 * m.lives + 1.5 * m.healed + 0.2 * m.shield
+
+
+static func better(p: Array, q: Array) -> bool:
+	for i in mini(p.size(), q.size()):
+		if p[i] != q[i]:
+			return p[i] > q[i]
+	return false

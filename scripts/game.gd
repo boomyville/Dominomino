@@ -48,6 +48,10 @@ const DIRS := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 ## other through the board centre, on the same row (the same y) with a gap between them.
 const CHAR_SIZE := 2
 const CH := {"p": Vector2(11, 7), "c": Vector2(3, 7)}
+## Conditional tiles: squares of the board that only take one kind of domino. "skill" tiles (light green) only take skill
+## dominoes, "attack" tiles (pink) only take attack dominoes. TILES_EACH of each kind appear at the start of a battle.
+const TILES_EACH := 6
+const TILE_NAMES := {"skill": "Green tile: skills only", "attack": "Pink tile: attacks only"}
 
 var ui = NullUI.new()
 ## What happened in this run, in words (see battle_log.gd): {b: battle, t: turn, who: "p" / "c" / "", text}.
@@ -62,6 +66,7 @@ var data: Array = Dominoes.build()    # the catalogue: one DominoData per kind o
 
 # board
 var occ := {}          # Vector2 cell -> {id, owner, pip}
+var tiles := {}        # Vector2 cell -> "skill" | "attack": the conditional tiles of this battle (see TILES_EACH)
 var chars := {}        # Vector2 cell -> "p" | "c"
 var placed := []       # every domino on the board: {x, y, rot, a, b, owner}
 # dominoes. Played dominoes stay on the board and discarded ones stay in the discard pile:
@@ -199,6 +204,7 @@ func leave_battle() -> void:
 	in_battle = false
 	_strip_temporary_dominoes()
 	occ.clear()
+	tiles.clear()
 	chars.clear()
 	placed.clear()
 	stack.clear()
@@ -256,6 +262,7 @@ func start_battle() -> void:
 		for i in CHAR_SIZE:
 			for j in CHAR_SIZE:
 				chars[CH[who] + Vector2(i, j)] = who
+	roll_tiles()
 	energy = energy_cap()
 	played_this_turn = false
 	bat = {"extra_draw": 0, "dealt0": stats.dealt, "taken0": stats.taken, "self0": stats.selfdmg}
@@ -758,6 +765,7 @@ func restore_battle_state(state: Dictionary) -> void:
 	occ = state.occ.duplicate(true)
 	placed = state.placed.duplicate(true)
 	chars = state.get("chars", {}).duplicate(true)
+	roll_tiles()                 # the tiles come from the battle seed, so a loaded battle has the same ones
 	uid = int(state.get("uid", 0))
 	energy = int(state.energy)
 	played_this_turn = bool(state.played_this_turn)
@@ -1113,6 +1121,33 @@ static func clamp_m(m: Dictionary) -> void:
 
 # ---- board rules ----------------------------------------------------------
 
+## Scatter the conditional tiles for this battle. They come from their own generator seeded by the battle, so the main
+## random numbers are untouched and the same battle always gets the same tiles (a saved battle needs no extra data).
+## Never on or right next to a character, so the first domino of a turn is never held back by a tile.
+func roll_tiles() -> void:
+	tiles.clear()
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("tiles:%d:%d" % [seed_value, battle_no])
+	var free := []
+	for y in N:
+		for x in N:
+			var c := Vector2(x, y)
+			var near := false
+			for who in CH:
+				var o: Vector2 = CH[who]
+				if c.x >= o.x - 1 and c.x <= o.x + CHAR_SIZE and c.y >= o.y - 1 and c.y <= o.y + CHAR_SIZE:
+					near = true
+			if not near:
+				free.append(c)
+	for i in range(free.size() - 1, 0, -1):          # Fisher-Yates with the tiles' own generator
+		var j := r.randi_range(0, i)
+		var t = free[i]
+		free[i] = free[j]
+		free[j] = t
+	for i in TILES_EACH * 2:
+		tiles[free[i]] = "skill" if i < TILES_EACH else "attack"
+	_cache.clear()
+
 ## Returns {ok, cost, why}. who is "p" or "c". free ignores the energy limit (CPU).
 func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 	var cs := cells_of(m)
@@ -1123,6 +1158,11 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 	for c in cs:
 		if occ.has(c) or chars.has(c):
 			return {"ok": false, "why": "Space taken"}
+	var ty := str(m.get("type", "")) if who == "p" else ""      # "attack" / "skill" of the hand domino ("" = unknown: no tile rule)
+	if ty != "":
+		for c in cs:
+			if tiles.has(c) and tiles[c] != ty:
+				return {"ok": false, "why": TILE_NAMES[tiles[c]]}
 	for k in 2:
 		var touched := false
 		for d in DIRS:
@@ -1164,6 +1204,8 @@ func check_p(m: Dictionary) -> Dictionary:
 			if c.id == "never":
 				return {"ok": false, "why": "Garbage cannot be played"}
 			return {"ok": false, "why": "Needs: " + c.text}
+		m = m.duplicate()
+		m["type"] = hand[m.i].type()
 	return check(m)
 
 
@@ -1180,8 +1222,8 @@ func cond_ok(i: int) -> bool:
 
 
 ## Is there a legal spot on the board for these pips? Cached until the board or energy changes.
-func _board_can(a: int, b: int) -> bool:
-	var key := "%d,%d" % [a, b]
+func _board_can(a: int, b: int, type := "") -> bool:
+	var key := "%d,%d,%s" % [a, b, type]
 	if _cache.has(key):
 		return _cache[key]
 	var result := false
@@ -1189,7 +1231,7 @@ func _board_can(a: int, b: int) -> bool:
 		var dm := dims(r)
 		for x in range(0, N - int(dm.x) + 1):
 			for y in range(0, N - int(dm.y) + 1):
-				if check({"x": x, "y": y, "rot": r, "a": a, "b": b}).ok:
+				if check({"x": x, "y": y, "rot": r, "a": a, "b": b, "type": type}).ok:
 					result = true
 					break
 			if result:
@@ -1202,7 +1244,7 @@ func _board_can(a: int, b: int) -> bool:
 
 ## Can the hand domino at index i be played at all right now?
 func can_play(i: int) -> bool:
-	return queue_block(hand[i]) == "" and cond_ok(i) and _board_can(hand[i].a, hand[i].b)
+	return queue_block(hand[i]) == "" and cond_ok(i) and _board_can(hand[i].a, hand[i].b, hand[i].type())
 
 
 ## Can the player play a domino or end the turn now? Yes while the game waits for you, and also while earlier plays are only
@@ -1472,7 +1514,7 @@ func play_domino(m: Dictionary) -> void:
 	var d = hand[m.i]
 	hand.remove_at(m.i)
 	say("p", "Player plays %s (%d|%d) for %d energy (%d left)." % [d.display_name(), m.a, m.b, ck.cost, energy])
-	Library.use(d.data.title, history.turn - d.hand_turn)       # the library: how long it waited in your hand
+	_note_use(d)
 	var played := history.add("domino_played", {"a": m.a, "b": m.b, "cost": ck.cost,
 			"attack": d.data.has_attack()})
 	var ctx := played.duplicate()
@@ -1485,6 +1527,11 @@ func play_domino(m: Dictionary) -> void:
 	if _draining:
 		return
 	await _drain_queue()
+
+
+## The library notes how long the domino waited in your hand. (The hint solver overrides this: thinking is not playing.)
+func _note_use(d) -> void:
+	Library.use(d.data.title, history.turn - d.hand_turn)
 
 
 ## Resolve the queued plays one after another, then do what the last of them leaves to do (see _after_plays).
@@ -1632,6 +1679,11 @@ func end_turn() -> void:
 	for st in foe.statuses.values():              # the enemy's Enfeeble, Vulnerable and Stun wear off once it has acted
 		if st.has_method("foe_turn_end"):
 			st.foe_turn_end()
+	await _next_turn()
+
+
+## The enemy is done: your next turn starts. (The hint solver stops here, see solver/sim_game.gd.)
+func _next_turn() -> void:
 	await ui.pause(0.45)
 	_new_turn_state()
 	ui.refresh()

@@ -325,6 +325,7 @@ static func _apply(g, run: Dictionary) -> void:
 		for i in g.CHAR_SIZE:
 			for j in g.CHAR_SIZE:
 				g.chars[g.CH[who] + Vector2(i, j)] = who
+	g.roll_tiles()           # the conditional tiles come from the battle seed
 	g.pl = g.fresh_player()
 	g.pl.set_state(s.pl)
 	g.foe = Foe.new(data.foe_lv)

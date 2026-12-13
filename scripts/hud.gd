@@ -23,6 +23,7 @@ signal end_battle_pressed
 signal debug_add_to_hand(type_id: int, level: int)
 signal restart_battle_pressed
 signal rewind_turn_pressed
+signal hint_chosen(steps: Array)
 signal rotate_pressed
 signal domino_tapped(view)
 signal domino_drag_started(view)
@@ -53,6 +54,8 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var hint_l: Label = %HintLabel
 @onready var restart_b = %RestartButton
 @onready var rewind_b = %RewindButton
+@onready var hint_b = %HintButton
+@onready var hint_window = %HintWindow
 @onready var victory_window = %VictoryWindow
 @onready var shop_window = %ShopWindow
 @onready var info_window = %InfoWindow
@@ -131,6 +134,8 @@ func _ready() -> void:
 	shop_window.closed.connect(_on_shop_closed)
 	stack_b.pressed.connect(func(): open_stack(_game, true))
 	discard_b.pressed.connect(func(): open_discard(_game))
+	hint_b.pressed.connect(func(): open_hint(_game))
+	hint_window.show_pressed.connect(func(steps: Array): hint_chosen.emit(steps))
 	recentre_b.pressed.connect(func(): recentre_pressed.emit())
 	inventory_b.pressed.connect(func(): open_inventory(_game, true))
 	settings_window.end_battle_pressed.connect(func():
@@ -159,7 +164,7 @@ func _ready() -> void:
 	library_window.closed.connect(_sync_modal)
 	upgrade_window.closed.connect(_sync_modal)
 	settings_window.changed.connect(_on_settings_changed)
-	for w in [settings_window, stack_window, inventory_window]:
+	for w in [settings_window, stack_window, inventory_window, hint_window]:
 		w.closed.connect(_sync_modal)
 	intermission_window.stack_pressed.connect(func(): open_stack(_game, false))
 	intermission_window.inventory_pressed.connect(func(): open_inventory(_game))
@@ -194,6 +199,7 @@ func refresh(game, st: Dictionary) -> void:
 	restart_b.disabled = game.busy != 0 and not game.ended
 	rewind_b.visible = game.has_rewind()
 	rewind_b.disabled = not game.can_rewind_turn() or st.pending
+	hint_b.disabled = game.busy != 0 or game.ended or st.pending
 	stack_b.text = "Stack %d" % game.stack.size()
 	stack_b.badge = str(game.stack.size())
 	discard_b.text = "Discard %d" % game.discard.size()
@@ -240,7 +246,7 @@ func refresh(game, st: Dictionary) -> void:
 ## the shop, the screen between battles). Lives and the settings button stay.
 func _sync_battle_visible(game) -> void:
 	var on: bool = game.in_battle
-	for c in [hint_l, energy_badge, end_b, tray, discard_b, stack_b, inventory_b, restart_b, enemy_tag, player_tag, foe_lives_view]:
+	for c in [hint_l, hint_b, energy_badge, end_b, tray, discard_b, stack_b, inventory_b, restart_b, enemy_tag, player_tag, foe_lives_view]:
 		c.visible = on
 	if not on:
 		actions.visible = false
@@ -679,6 +685,14 @@ func open_discard(game) -> void:
 	_sync_modal()
 
 
+## The best ways to play this turn (only while the game waits for you).
+func open_hint(game) -> void:
+	if game == null or not game.in_battle or game.busy != 0 or game.ended:
+		return
+	hint_window.open(game)
+	_sync_modal()
+
+
 ## read_only: during a battle you can look at your equipment but not change it (the screen between battles can).
 func open_inventory(game, read_only: bool = false) -> void:
 	if game == null:
@@ -727,7 +741,7 @@ func choose_node(game) -> int:
 ## The modal layer is only there (and only blocks the game under it) while a window is open.
 func _sync_modal() -> void:
 	var any: bool = settings_window.visible or stack_window.visible or inventory_window.visible \
-			or intermission_window.visible or map_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible or log_window.visible
+			or intermission_window.visible or map_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible or log_window.visible or hint_window.visible
 	modal_layer.visible = any
 	dim.visible = not (intermission_window.visible or map_window.visible)
 

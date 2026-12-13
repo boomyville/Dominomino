@@ -96,6 +96,7 @@ func _ready() -> void:
 	hud.new_game_pressed.connect(_on_new_game)
 	hud.restart_battle_pressed.connect(_on_restart_battle)
 	hud.rewind_turn_pressed.connect(_on_rewind_turn)
+	hud.hint_chosen.connect(show_hint)
 	hud.recentre_pressed.connect(recentre)
 	hud.end_battle_pressed.connect(func(): game.debug_end_battle())
 	hud.debug_add_to_hand.connect(func(type_id: int, level: int): game.debug_add_to_hand(type_id, level))
@@ -412,6 +413,7 @@ func _refresh_ui() -> void:
 	_follow_hand()
 	if sel >= game.hand.size():
 		sel = -1
+	_sync_hint()
 	hud.refresh(game, {
 		"sel": sel,
 		"pending": pending != null,
@@ -484,9 +486,89 @@ func _stats_rows() -> Array:
 	]
 
 
+# ---- the hint on the board ------------------------------------------------
+# "Show on board" in the hint window: every step of the plan is outlined and numbered, and the next one is set down
+# ready for OK. It follows what you do, and is dropped as soon as you play something else or the turn ends.
+
+var hint = null        # {steps, turn, battle, offered}: the steps still to play (see solver/search.gd play())
+
+
+func show_hint(steps: Array) -> void:
+	sel = -1
+	drag = null
+	pending = null
+	pdrag = null
+	hint = {"steps": steps.duplicate(true), "turn": game.history.turn, "battle": game.battle_no, "offered": false}
+	_refresh_ui()
+
+
+## The hand index of the domino of a step, -1 when it is not there (yet).
+func _hint_index(step: Dictionary) -> int:
+	for i in game.hand.size():
+		var d = game.hand[i]
+		var same: bool = d == step.real if step.real != null else d.data.title == step.title
+		if same and d.a == step.a and d.b == step.b:
+			return i
+	return -1
+
+
+func _sync_hint() -> void:
+	if hint == null:
+		return
+	if not game.in_battle or game.ended or hint.turn != game.history.turn or hint.battle != game.battle_no:
+		hint = null
+		return
+	while not hint.steps.is_empty():
+		var m: Dictionary = hint.steps[0].m
+		var there := false
+		for p in game.placed:
+			if p.owner == "p" and p.x == m.x and p.y == m.y and p.rot == m.rot and p.a == m.a and p.b == m.b:
+				there = true
+		if not there:
+			break
+		hint.steps.pop_front()
+		hint.offered = false
+	if hint.steps.is_empty():
+		hint = null
+		return
+	if game.busy != 0 or pending != null or drag != null or hint.offered:
+		return
+	var step: Dictionary = hint.steps[0]
+	var i := _hint_index(step)
+	if i < 0:
+		hint = null        # you played something else
+		return
+	var move: Dictionary = step.m.duplicate()
+	move.i = i
+	if not game.check_p(move).ok:
+		hint = null
+		return
+	pending = move
+	hint.offered = true
+	sel = -1
+	if not step.choices.is_empty():
+		toast("Hint: choose %s" % ", ".join(step.choices))
+
+
+## The steps still to play, lying flat on the board as pale dominoes, numbered in order.
+func _draw_hint() -> void:
+	if hint == null or game.busy != 0:
+		return
+	for k in hint.steps.size():
+		var m: Dictionary = hint.steps[k].m
+		if pending != null and pending.x == m.x and pending.y == m.y and pending.rot == m.rot:
+			continue          # this one is set down, waiting for OK
+		_draw_iso(m, 0.0, 2.0, "hint")
+		var d := Game.dims(m.rot)
+		var at := _P(m.x + d.x / 2.0, m.y + d.y / 2.0, 2.0) + Vector2(-3, 4)      # the step number, on the divider
+		draw_string_outline(font, at, str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
+		draw_string(font, at, str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
+
+
 # ---- buttons and the hand -------------------------------------------------
 
 func _on_cancel_pressed() -> void:
+	hint = null
 	pending = null
 	_refresh_ui()
 
@@ -529,6 +611,7 @@ func _on_new_game() -> void:
 ## Forget any half-made move (selection, drag, placed-but-not-confirmed domino).
 func _clear_input() -> void:
 	hud.cancel_animations()
+	hint = null
 	sel = -1
 	drag = null
 	pending = null
@@ -768,6 +851,11 @@ func _draw() -> void:
 			else:
 				var q := PackedVector2Array([p, _P(i + 1, j), _P(i + 1, j + 1), _P(i, j + 1), p])
 				draw_polyline(q, Color(0.8, 0.8, 0.8), 1.0)
+	for cell in game.tiles:       # conditional tiles: light green takes skills only, pink takes attacks only
+		var tc := Color(0.62, 0.92, 0.6, 0.75) if game.tiles[cell] == "skill" else Color(1.0, 0.65, 0.82, 0.75)
+		var tp := PackedVector2Array([_P(cell.x, cell.y), _P(cell.x + 1, cell.y), _P(cell.x + 1, cell.y + 1), _P(cell.x, cell.y + 1)])
+		draw_colored_polygon(tp, tc)
+		draw_polyline(PackedVector2Array([tp[0], tp[1], tp[2], tp[3], tp[0]]), tc.darkened(0.4), 1.0)
 	var edge := PackedVector2Array([_P(0, 0), _P(n, 0), _P(n, n), _P(0, n), _P(0, 0)])
 	draw_polyline(edge, Color.BLACK, 2.0)
 
@@ -794,6 +882,7 @@ func _draw() -> void:
 		else:
 			_draw_iso(it, 0.0, PLACED_THICK, "player" if it.owner == "p" else "cpu")
 	chor.draw_fx(self)          # effect animations (scenes/fx/) on top of the characters
+	_draw_hint()
 
 	if act != null:
 		var lift := LIFT if act == drag else PEND_LIFT
@@ -814,7 +903,7 @@ func _draw_highlight(m: Dictionary, ok: bool) -> void:
 		draw_line(poly[1], poly[3], Color.BLACK, 2.0)
 
 
-## style: "active" (black), "player" (white), "cpu" (grey)
+## style: "active" (black), "player" (white), "cpu" (grey), "hint" (pale yellow)
 func _draw_iso(m: Dictionary, z: float, t: float, style: String) -> void:
 	var d := Game.dims(m.rot)
 	var x: int = m.x
@@ -829,6 +918,10 @@ func _draw_iso(m: Dictionary, z: float, t: float, style: String) -> void:
 		left_c = Color(0.25, 0.25, 0.25)
 		right_c = Color(0.4, 0.4, 0.4)
 		pip_white = true
+	elif style == "hint":
+		top_c = Color(1.0, 0.9, 0.45, 0.85)
+		left_c = Color(0.8, 0.7, 0.3, 0.85)
+		right_c = Color(0.65, 0.55, 0.2, 0.85)
 	elif style == "cpu":
 		top_c = Color(0.72, 0.72, 0.72)
 		left_c = Color(0.5, 0.5, 0.5)
