@@ -3,19 +3,26 @@ extends "res://scripts/game.gd"
 ## artifacts, the enemy's turn), so its numbers are the game's numbers. Only these differ:
 ##   - nothing is shown, logged, saved or noted in the library, and winning gives no rewards
 ##   - it never peeks: the draw pile is shuffled again, the random numbers are its own and so are the enemy's later plans
+##     (unless foresight is on, see load_from: then it uses the real draw pile, the real random numbers and the real plans)
 ##   - the computer places no domino, and the turn stops after the enemy has acted (advance_turn starts the next one)
+##     (with foresight it does place them, because that is what uses up the random numbers in the real game)
 
 const SilentUI = preload("res://scripts/solver/silent_ui.gd")
 
 var turn_closed := false     # this turn is over (the enemy has acted, or the battle is won or lost)
 var next_sid := 0
+var foresight := false       # true: the simulation knows what the real game will do (see load_from)
 
 
 func _init() -> void:        # (no new_game: everything is copied from the real battle by load_from)
 	ui = SilentUI.new()
 
 
-func load_from(g) -> void:
+## foresight: the simulation peeks. It keeps the real order of the draw pile, continues from the real random numbers
+## (every random effect, reroll, shuffle and the enemy's moves) and keeps the real seed, from which the enemy's plans of every
+## later turn come. So what it shows is what will happen if you play in that order. Without it, all of these are made up.
+func load_from(g, look := false) -> void:
+	foresight = look
 	data = g.data
 	seed_value = g.seed_value
 	battle_no = g.battle_no
@@ -26,6 +33,7 @@ func load_from(g) -> void:
 	occ = g.occ.duplicate(true)
 	chars = g.chars.duplicate(true)
 	placed = g.placed.duplicate(true)
+	tiles = g.tiles.duplicate(true)          # the conditional tiles are rules of the board: a plan has to follow them too
 	next_sid = 0
 	var copies := {}
 	var clone := func(d):
@@ -64,11 +72,16 @@ func load_from(g) -> void:
 	played_this_turn = g.played_this_turn
 	end_turn_after_play = false
 	turn_closed = false
+	if foresight:
+		rng.state = g.rng.state
 	_cache.clear()
 
 
 ## One possible future: its own random numbers, its own order of the draw pile and its own enemy plans.
 func deal_sample(n: int) -> void:
+	if foresight:                # the one real future: nothing is shuffled and no numbers are made up
+		_cache.clear()
+		return
 	rng.seed = hash("hint:%d" % n)
 	seed_value = hash("hint-plan:%d" % n)
 	stack.sort_custom(func(p, q): return int(p.get_meta("sid", 0)) < int(q.get_meta("sid", 0)))
@@ -185,6 +198,8 @@ func say(_who: String, _text: String) -> void:
 
 
 func cpu_play() -> bool:
+	if foresight:                # the real game's enemy uses random numbers for this, so the real order has to be followed
+		return super.cpu_play()
 	return false
 
 

@@ -27,6 +27,7 @@ func fresh() -> Game:
 
 
 func _initialize() -> void:
+	Game.board_tiles = true
 	var g := fresh()
 	g.seed_value = 12345
 	g.battle_no = 2

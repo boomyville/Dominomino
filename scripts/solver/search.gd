@@ -44,7 +44,31 @@ static func foe_health(g) -> int:
 
 static func measure_base(g) -> Dictionary:
 	return {"foe": foe_health(g), "hurt": g.stats.taken + g.stats.selfdmg, "lost": g.stats.lost,
-			"healed": g.stats.healed, "spent": g.stats.spent, "played": g.stats.played, "blocked": g.stats.absorbed}
+			"healed": g.stats.healed, "spent": g.stats.spent, "played": g.stats.played, "blocked": g.stats.absorbed,
+			"pl_st": status_values(g.pl), "foe_st": status_values(g.foe)}
+
+
+## {status id: value} of a combatant, for what changed.
+static func status_values(c) -> Dictionary:
+	var out := {}
+	for id in c.statuses:
+		var v: int = c.statuses[id].value
+		if v != 0:
+			out[id] = v
+	return out
+
+
+## {status id: change} between two status_values: only what is different.
+static func status_change(before: Dictionary, after: Dictionary) -> Dictionary:
+	var out := {}
+	for id in after:
+		var d: int = after[id] - int(before.get(id, 0))
+		if d != 0:
+			out[id] = d
+	for id in before:
+		if not after.has(id):
+			out[id] = -int(before[id])
+	return out
 
 
 ## Do work for about msec milliseconds. True when the search is over.
@@ -186,7 +210,9 @@ func _numbers(random: bool) -> Dictionary:
 		"shield": sim.pl.shield,
 		"won": sim.foe.hp <= 0,
 		"dead": sim.ended or sim.pl.hp <= 0 or sim.lives <= 0,
-		"random": random,
+		"random": random and not sim.foresight,          # with foresight nothing is a surprise
+		"pl_change": status_change(base.pl_st, status_values(sim.pl)),
+		"foe_change": status_change(base.foe_st, status_values(sim.foe)),
 	}
 
 
@@ -231,6 +257,14 @@ static func play(g, sid: int, m: Dictionary, want: Array, known: Dictionary) -> 
 	var random: bool = rolled or (g.stack.size() != stack_before and picked.is_empty())
 	var now := known.duplicate()
 	now.erase(sid)
+	if g.foresight:                    # the solver knows every domino that will come, and what a reroll makes of it
+		now = {}
+		for h in g.hand:
+			if not h.has_meta("sid"):
+				h.set_meta("sid", g.next_sid)
+				g.next_sid += 1
+			now[h.get_meta("sid")] = true
+		return {"step": step, "known": now, "random": false}
 	for h in g.hand:
 		if not h.has_meta("sid"):              # a domino that was just made: you know what it is
 			h.set_meta("sid", g.next_sid)

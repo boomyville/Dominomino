@@ -17,6 +17,10 @@ static var pan_on_action := false
 
 const KEYS := ["show_damage_taken", "show_status_names", "show_status_info", "pan_on_action"]
 
+## The hint window's Foresight switch: the hint knows the real draws, random numbers and enemy plans (solver/sim_game.gd).
+## It lives in the hint window, not in the Settings window, so it is not one of KEYS.
+static var hint_foresight := false
+
 ## Animation speed: how long dominoes take to fly (draw, discard, added to hand) and how long the game
 ## waits between steps. "medium" is the original pacing, "instant" skips the flying and the waiting.
 const SPEEDS := {"slow": 1.75, "medium": 1.0, "fast": 0.5, "instant": 0.0}
@@ -216,6 +220,7 @@ static func load_settings() -> void:
 	var res := str(cfg.get_value("options", "resolution", "scale"))
 	resolution = res if RESOLUTIONS.has(res) else "scale"
 	pixel_perfect = bool(cfg.get_value("options", "pixel_perfect", false))
+	hint_foresight = bool(cfg.get_value("options", "hint_foresight", false))
 
 
 static func save() -> void:
@@ -227,4 +232,5 @@ static func save() -> void:
 	cfg.set_value("options", "window_mode", window_mode)
 	cfg.set_value("options", "resolution", resolution)
 	cfg.set_value("options", "pixel_perfect", pixel_perfect)
+	cfg.set_value("options", "hint_foresight", hint_foresight)
 	cfg.save(PATH)

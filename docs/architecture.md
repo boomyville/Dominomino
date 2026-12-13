@@ -432,4 +432,12 @@ any change to the solver. `solver/search.gd` is a beam search over one turn; the
 draw pile and made-up enemy plans. Things to keep in mind:
 - new state on Game that a turn can change must be copied in SimGame.load_from and save_point / go_back
 - anything that writes to disk or to the Library during a play needs an override in SimGame (see Game._note_use)
-- it is not exhaustive: it keeps the best lines at each step (Search.width, spots, node_limit; Solver.TIME_LIMIT)
+- it is not exhaustive: it keeps the best lines at each step (Search.width, spots, node_limit; Solver.TIME_LIMITS)
+- the window has three tabs, a 1, 3 and 5 turn outlook (`Solver.begin(game, horizon, foresight)`). After the turn of a line the solver
+  plays the next turns itself, each with its best line, and judges the line by where that leads. A tab starts when it is first shown
+- Foresight (a switch in the hint window, `Settings.hint_foresight`) makes the simulation keep the real draw pile order, the real random
+  numbers and the real seed (the enemy's plans of later turns come from it), and let the enemy place its dominoes, because that uses
+  random numbers too. Then there is a single future and nothing is "random". Anything new that uses `rng` or the seed in a way the
+  simulation does not copy (see SimGame.load_from) will make foresight inexact: tests/test_foresight.gd plays a plan in the real game
+  and compares
+- each plan lists the status changes of the turn for you and for the enemy (`pl_change`, `foe_change` of the numbers in search.gd)

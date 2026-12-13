@@ -62,6 +62,9 @@ var seed_value := 0
 var rng := RandomNumberGenerator.new()
 ## A new game starts with the Short Sword and the Time Pendant. (Tests turn this off.)
 static var starter_gear := true
+## false: no conditional tiles are scattered. The tests turn them off, so that a random tile never gets in the way of a domino
+## they place (that made some of them fail now and then); test_tiles.gd turns them on.
+static var board_tiles := true
 var data: Array = Dominoes.build()    # the catalogue: one DominoData per kind of domino
 
 # board
@@ -1126,6 +1129,8 @@ static func clamp_m(m: Dictionary) -> void:
 ## Never on or right next to a character, so the first domino of a turn is never held back by a tile.
 func roll_tiles() -> void:
 	tiles.clear()
+	if not board_tiles:
+		return
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("tiles:%d:%d" % [seed_value, battle_no])
 	var free := []
