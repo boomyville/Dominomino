@@ -238,6 +238,12 @@ func pick_change(title: String, sub: String, list: Array, skip: String = "", cha
 	return r
 
 
+## Choose several of the dominoes in list, up to max_count (Ascendency). Returns the indexes, [] for none.
+func pick_many(title: String, sub: String, list: Array, max_count: int, change: String = "") -> Array:
+	var r: Array = await hud.pick_many(game, title, sub, list, max_count, change)
+	return r
+
+
 ## The REWARD window (see rewards.gd): the slots as cards, the player takes one. Returns its index, or -1 for skip.
 func reward(title: String, sub: String, list: Array, skip: String = "") -> int:
 	var r: int = await hud.reward(game, title, sub, list, skip)

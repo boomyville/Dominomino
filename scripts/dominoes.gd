@@ -88,6 +88,8 @@ extends RefCounted
 ##   replay_from_hand              play dominoes from your hand again: "pick": equipment or random, "count", "times"
 ##   scrap_type                    discard every domino of a "domino_type", shield for each
 ##   upgrade_all                   "where": hand or hand+stack, upgrade those dominoes for the battle
+##   upgrade_choice                "pick": choose (up to "count"), random ("count" of them) or any (as many as you like): upgrade
+##                                 dominoes of your hand for the battle, in a window that shows each before and after
 ##   berserk                       only attacks can be played this turn
 ##   An ATTACK is a domino with an attack effect, a SKILL has none (DominoData.type).
 ##
@@ -1422,6 +1424,32 @@ const CATALOGUE := [
 		"pips": [0, 0],
 		"condition": "cannot_be_played",
 		"effects": [],
+	},
+	{
+		"name": "Ascendency",
+		"rarity": "uncommon",
+		"pips": [1, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "upgrade_choice", "pick": "choose", "count": 2},
+		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "upgrade_choice", "pick": "random", "count": 1},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "upgrade_choice", "pick": "choose", "count": 4},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "upgrade_choice", "pick": "any"},
+				],
+			},
+		},
 	},
 	# ==== NEW DOMINOES GO ABOVE THIS LINE (the "Create a domino" window inserts them here) ====
 ]

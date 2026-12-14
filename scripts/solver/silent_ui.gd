@@ -20,6 +20,14 @@ func pick(_title: String, _sub: String, list: Array, _skip: String = "") -> int:
 	return c
 
 
+## The simulation takes the first dominoes offered (it does not try different ones).
+func pick_many(_title: String, _sub: String, list: Array, max_count: int, _change: String = "") -> Array:
+	var out := []
+	for i in mini(max_count, list.size()):
+		out.append(i)
+	return out
+
+
 func float_text(_who: String, _text: String) -> void:
 	pass
 

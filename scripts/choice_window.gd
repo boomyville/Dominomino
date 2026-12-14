@@ -33,6 +33,10 @@ const InfoScript = preload("res://scripts/domino_info.gd")
 var cards_mode := false
 var change := ""          # "upgrade", "downgrade" or "uptick": a domino is about to change, so a second card shows it after
 var highlighted := -1
+var multi := false        # choosing several (ask_many): a click ticks a row, Choose confirms the ticked ones
+var multi_max := 0
+var picked: Array = []    # the rows ticked (ask_many)
+var multi_verb := "Choose"
 var _game = null
 var _items: Array = []
 var _touch := false
@@ -82,6 +86,72 @@ func ask(game, title: String, sub: String, items: Array, skip_text: String = "",
 	return r
 
 
+## Choose several dominoes, up to max_count (Ascendency): the list on the left scrolls, a click ticks or unticks a row, and the
+## card of the domino now and after the change (change: "upgrade" ...) is next to it. Choose confirms. Returns the indexes ticked
+## in the order they were ticked, [] for Skip.
+func ask_many(game, title: String, sub: String, items: Array, max_count: int, what: String = "") -> Array:
+	_game = game
+	_items = items
+	change = what
+	multi = true
+	multi_max = max_count
+	picked = []
+	multi_verb = what.capitalize() if what != "" else "Choose"
+	list_scroll.custom_minimum_size.x = 250.0 if change != "" else 380.0
+	info_scroll.custom_minimum_size.x = 430.0 if change != "" else 230.0
+	info_after.visible = false
+	title_l.text = title
+	sub_l.text = sub
+	for c in list.get_children():
+		list.remove_child(c)
+		c.queue_free()
+	for c in card_row.get_children():
+		card_row.remove_child(c)
+		c.queue_free()
+	cards_mode = false
+	body.visible = true
+	card_row.visible = false
+	for i in items.size():
+		list.add_child(_row(i, items[i]))
+	skip_b.visible = true
+	skip_b.text = "Skip"
+	_select(0 if not items.is_empty() else -1)
+	_update_multi()
+	visible = true
+	var r = await chosen
+	visible = false
+	multi = false
+	return r if r is Array else []
+
+
+## The rows show a tick, and Choose says how many are ticked (and is off while none is).
+func _update_multi() -> void:
+	for j in list.get_child_count():
+		var b: Button = list.get_child(j)
+		var l: Label = b.get_meta("label")
+		l.text = ("[x] " if picked.has(j) else "[ ] ") + str(b.get_meta("name"))
+	choose_b.text = "%s (%d/%d)" % [multi_verb, picked.size(), multi_max]
+	choose_b.disabled = picked.is_empty()
+	_tint()
+
+
+## The highlighted row is lighter, the ticked rows green.
+func _tint() -> void:
+	for j in list.get_child_count():
+		var c := Color(1.25, 1.25, 1.4) if j == highlighted else Color.WHITE
+		if multi and picked.has(j):
+			c = Color(0.75, 1.3, 0.8) if j != highlighted else Color(0.9, 1.45, 0.95)
+		list.get_child(j).self_modulate = c
+
+
+func _toggle(i: int) -> void:
+	if picked.has(i):
+		picked.erase(i)
+	elif picked.size() < multi_max:
+		picked.append(i)
+	_update_multi()
+
+
 ## One row: the picture (a flat domino, an artifact icon) and the name.
 func _row(i: int, item) -> Button:
 	var b := Button.new()
@@ -115,6 +185,8 @@ func _row(i: int, item) -> Button:
 	else:
 		l.text = str(item.get("text", "")).split("\n")[0].replace("[b]", "").replace("[/b]", "")
 	row.add_child(l)
+	b.set_meta("label", l)
+	b.set_meta("name", l.text)
 	return b
 
 
@@ -139,6 +211,10 @@ func _card(i: int, item) -> Button:
 
 
 func _pressed(i: int) -> void:
+	if multi:
+		_select(i)
+		_toggle(i)
+		return
 	if _touch and highlighted != i:
 		_select(i)
 	else:
@@ -153,9 +229,12 @@ func _hover(i: int) -> void:
 ## Highlight row i: its info panel is shown (with the numbers of the hand when it is a domino of your hand).
 func _select(i: int) -> void:
 	highlighted = i
-	choose_b.disabled = i < 0
-	for j in list.get_child_count():
-		list.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
+	if multi:
+		_tint()
+	else:
+		choose_b.disabled = i < 0
+		for j in list.get_child_count():
+			list.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
 	for j in card_row.get_child_count():       # only the frame of the card (not the status cards under it) lights up
 		card_row.get_child(j).get_child(0).card.self_modulate = Color(1.3, 1.3, 1.45) if j == i else Color.WHITE
 	if cards_mode:
@@ -172,4 +251,7 @@ func _select(i: int) -> void:
 
 
 func _choose(index: int) -> void:
+	if multi:                                        # Choose: the ticked ones, Skip: none
+		chosen.emit(picked.duplicate() if index != -1 else [])
+		return
 	chosen.emit(index)

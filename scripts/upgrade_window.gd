@@ -13,6 +13,9 @@ const InfoScene = preload("res://scenes/domino_info.tscn")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
 
+## Headings whose cards are labelled BEFORE and AFTER (the others say NOW).
+const AFTER_HEADINGS := ["UPGRADED", "REROLLED"]
+
 var list: VBoxContainer
 var ok_b: Button
 var title_l: Label
@@ -98,7 +101,7 @@ func open(game, items: Array, heading: String = "UPGRADED") -> void:
 		list.remove_child(c)
 		c.queue_free()
 	title_l.text = "%s (%d)" % [heading, items.size()]
-	after_l.text = "AFTER" if heading == "UPGRADED" else "NOW"
+	after_l.text = "AFTER" if AFTER_HEADINGS.has(heading) else "NOW"
 	for i in items.size():
 		list.add_child(_row(i, items[i]))
 	list_scroll.visible = items.size() > 1
@@ -133,7 +136,7 @@ func _row(i: int, it: Dictionary) -> Button:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	l.text = "%s to %s" % [it.before, it.d.display_name()]
+	l.text = str(it.label) if it.has("label") else "%s to %s" % [it.before, it.d.display_name()]
 	row.add_child(l)
 	return b
 

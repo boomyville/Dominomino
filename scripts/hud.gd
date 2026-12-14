@@ -585,6 +585,13 @@ func pick(game, title: String, sub: String, list: Array, skip: String = "", chan
 	return r
 
 
+## Choose several dominoes (up to max_count): rows to tick, the card now and after the change next to them. Returns the
+## indexes ticked, [] for Skip.
+func pick_many(game, title: String, sub: String, list: Array, max_count: int, change: String = "") -> Array:
+	var r: Array = await pick_window.ask_many(game, title, sub, list, max_count, change)
+	return r
+
+
 ## The REWARD window: one card per slot (see rewards.gd). Returns the slot taken, or -1 for Skip.
 func reward(game, title: String, sub: String, list: Array, skip: String = "") -> int:
 	var r: int = await reward_window.ask(game, title, sub, list, skip)

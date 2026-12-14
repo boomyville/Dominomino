@@ -52,6 +52,8 @@ static func effect_score(e, d, a: int, b: int) -> float:
 		"pipdmg":
 			var own: int =  (1 if a == e.pip else 0) + (1 if b == e.pip else 0)
 			return e.value(s) * (own + 2)
+		"upgradechoice":
+			return 22.0 if e.pick == "any" else (4.0 if e.pick == "random" else 4.5) * e.count     # each upgrade is worth about 4 to 5
 		"upgradeall":
 			return 16.0 if e.scope == "hand+stack" else 8.0               # about 4 hand dominoes (and the stack) each a bit better
 		"dmgdbl":

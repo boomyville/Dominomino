@@ -35,6 +35,18 @@ func pick(title: String, _sub: String, _list: Array, _skip: String = "") -> int:
 	return 0
 
 
+## Choose several of the dominoes in list, up to max_count (Ascendency). Returns the indexes chosen, [] for none. Here: the
+## indexes a test queued in `picks` (an Array), or else the first max_count dominoes.
+func pick_many(title: String, _sub: String, list: Array, max_count: int, _change: String = "") -> Array:
+	log.append("pick_many: " + title)
+	if picks.size() > 0 and picks[0] is Array:
+		return picks.pop_front()
+	var out := []
+	for i in mini(max_count, list.size()):
+		out.append(i)
+	return out
+
+
 ## Like pick, for choosing a domino that is about to change: change is "upgrade", "downgrade" or "uptick", and the real UI
 ## shows the domino as it is next to the domino as it would be. (Here it is a plain pick.)
 func pick_change(title: String, sub: String, list: Array, skip: String = "", _change: String = "") -> int:

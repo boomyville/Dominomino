@@ -7,4 +7,4 @@ func text(_game, _s: int) -> String:
 
 
 func apply(game, _domino, _s: int) -> void:
-	game.reroll_hand()
+	await game.reroll_hand()

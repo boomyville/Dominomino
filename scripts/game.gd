@@ -494,21 +494,40 @@ func discard_hand_card(index: int) -> void:
 
 
 ## Reroll effects change only the current pips, so they end with the battle (see domino.gd).
+## A window then shows each rerolled domino before and after (the list scrolls when the whole hand was rerolled).
 func reroll_hand() -> void:
+	var shown := []
 	for d in hand:
-		d.reroll(rng)
+		shown.append(_reroll_one(d))
 	stats.rerolls += hand.size()
 	_cache.clear()
 	ui.float_text("p", "Rerolled hand")
+	await _show_rerolled(shown)
 
 
 func reroll_card(index: int) -> void:
 	if index < 0 or index >= hand.size():
 		return
-	var d = hand[index]
-	d.reroll(rng)
+	var shown := [_reroll_one(hand[index])]
 	stats.rerolls += 1
 	_cache.clear()
+	await _show_rerolled(shown)
+
+
+## Reroll one domino: the entry for the window ({d, before, was, label}).
+func _reroll_one(d) -> Dictionary:
+	var was = d.copy()
+	d.reroll(rng)
+	return {"d": d, "before": was.display_name(), "was": was,
+			"label": "%s %s to %s" % [d.display_name(), was.pips_text(), d.pips_text()]}
+
+
+func _show_rerolled(shown: Array) -> void:
+	if shown.is_empty():
+		return
+	history.add("dominoes_rerolled", {"n": shown.size()})
+	ui.refresh()
+	await ui.show_upgrades(shown, "REROLLED")
 
 
 ## Uptick: both current pips of a domino in hand go up by 1 (max 6) until the battle ends.

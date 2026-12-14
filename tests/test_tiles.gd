@@ -67,6 +67,8 @@ func _initialize() -> void:
 	var y := int(o.y)
 	var m0 := {"i": 0, "x": x, "y": y, "rot": 0, "a": 0, "b": 0}
 	var m1 := {"i": 1, "x": x, "y": y, "rot": 0, "a": 0, "b": 0}
+	g.tiles.clear()
+	g.specials.clear()
 	expect(g.check_p(m0).ok and g.check_p(m1).ok, "no tiles: both can go there")
 	g.tiles[Vector2(x, y)] = "skill"
 	expect(not g.check_p(m0).ok and g.check_p(m0).why == "Green tile: skills only", "an attack cannot cover a green tile")

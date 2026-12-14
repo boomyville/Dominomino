@@ -26,6 +26,7 @@ const KINDS := {
 	"endturn": preload("res://scripts/effects/effect_end_turn.gd"),
 	"gain": preload("res://scripts/effects/effect_gain_energy.gd"),
 	"upgradeall": preload("res://scripts/effects/effect_upgrade_all.gd"),
+	"upgradechoice": preload("res://scripts/effects/effect_upgrade_choice.gd"),
 	"breakshield": preload("res://scripts/effects/effect_break_shield.gd"),
 	"dmgdbl": preload("res://scripts/effects/effect_damage_double.gd"),
 	"addhand": preload("res://scripts/effects/effect_add_hand.gd"),
