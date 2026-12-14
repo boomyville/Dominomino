@@ -10,6 +10,7 @@ extends Node2D
 
 const Game = preload("res://scripts/game.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
+const Marks = preload("res://scripts/marks.gd")
 const HudScene = preload("res://scenes/hud.tscn")
 const Settings = preload("res://scripts/settings.gd")
 const Special = preload("res://scripts/special_tiles.gd")
@@ -58,6 +59,8 @@ var chor                   # the Choreographer: plays the characters' action seq
 var death_layer            # draws the enemy through its death shader (scripts/anim/death_layer.gd)
 var _seen_hand: Array = []       # the hand as of the last refresh (see _follow_hand)
 var last_full := -100000
+var mark_tip := ""               # the line about the mark of the board domino under the pointer
+var mark_tip_pos := Vector2.ZERO  # where the pointer was (screen)
 var pan := Vector2.ZERO          # how far the board was dragged from its place (screen px)
 var panning = null               # {start, pan0} while an empty part of the screen is dragged
 var recentre_tween = null
@@ -790,6 +793,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				recentre_tween = null
 			pan = (panning.pan0 + event.position - panning.start).clamp(-PAN_LIMIT, PAN_LIMIT)
 			_place_board()
+		var mtip := _hover_mark_text(event.position)
+		if mtip != mark_tip:
+			mark_tip = mtip
+			mark_tip_pos = event.position
+			queue_redraw()
 		_motion(event.position)
 	elif event is InputEventScreenTouch:
 		if event.pressed and event.index >= 1 and drag != null:
@@ -956,6 +964,7 @@ func _draw() -> void:
 		else:
 			_draw_iso(it, 0.0, PLACED_THICK, "player" if it.owner == "p" else "cpu")
 	_draw_tile_tip()
+	_draw_mark_tip()
 	chor.draw_fx(self)          # effect animations (scenes/fx/) on top of the characters
 	_draw_hint()
 
@@ -965,6 +974,19 @@ func _draw() -> void:
 		var d := Game.dims(act.rot)
 		var c := _P(act.x + d.x / 2.0, act.y + d.y / 2.0, LIFT + THICK + 6)
 		_label_box(c + Vector2(0, -16), ("-%d" % res.cost) if res.ok else res.why, res.ok)
+
+
+func _draw_mark_tip() -> void:
+	if mark_tip == "":
+		return
+	var f: Font = ThemeDB.fallback_font
+	var fs := 8
+	var w := f.get_string_size(mark_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0
+	var top_left := (to_local(mark_tip_pos) + Vector2(-w / 2.0, -34.0)).round()
+	var r := Rect2(top_left, Vector2(w, fs + 8.0))
+	draw_rect(r, Color.WHITE)
+	draw_rect(r, Color.BLACK, false, 1.0)
+	draw_string(f, r.position + Vector2(4.0, fs + 3.0), mark_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.BLACK)
 
 
 func _draw_highlight(m: Dictionary, ok: bool) -> void:
@@ -988,6 +1010,11 @@ func _draw_iso(m: Dictionary, z: float, t: float, style: String) -> void:
 	var left_c := Color(0.8, 0.8, 0.8)
 	var right_c := Color(0.6, 0.6, 0.6)
 	var pip_white := false
+	var mk := _mark_of(m)
+	if Marks.valid(mk.k) and style != "active":
+		top_c = Marks.COLORS[mk.k]
+		left_c = top_c.darkened(0.2)
+		right_c = top_c.darkened(0.4)
 	if style == "active":
 		top_c = Color(0.05, 0.05, 0.05)
 		left_c = Color(0.25, 0.25, 0.25)
@@ -1020,6 +1047,27 @@ func _draw_iso(m: Dictionary, z: float, t: float, style: String) -> void:
 			var gx: float = cs[k].x + 0.27 + (idx % 3) * 0.23
 			var gy: float = cs[k].y + 0.27 + int(idx / 3.0) * 0.23
 			DominoArt.dot(self, _P(gx, gy, z1) - Vector2(1, 1), pip_white, dot_tex)
+	if Marks.valid(mk.k):
+		DominoArt.draw_badge(self, _P(x, y + d.y, z1) + Vector2(9, -3), mk.k, mk.n, 7.0)
+
+
+## The mark of a domino being drawn: a placed domino has it, the one being moved takes it from the hand.
+func _mark_of(m: Dictionary) -> Dictionary:
+	if m.has("mark"):
+		return {"k": str(m.mark), "n": int(m.get("mark_n", 0))}
+	if m.has("i") and m.i >= 0 and m.i < game.hand.size():
+		return {"k": game.hand[m.i].mark, "n": game.hand[m.i].mark_n}
+	return {"k": "", "n": 0}
+
+
+## The cell the pointer is over -> a line about the mark of the domino there ("" if none): shown by _draw.
+func _hover_mark_text(pos: Vector2) -> String:
+	var g := _to_grid(to_local(pos))
+	var cell := Vector2(floor(g.x), floor(g.y))
+	if not game.occ.has(cell):
+		return ""
+	var pm: Dictionary = game.placed_mark(int(game.occ[cell].id))
+	return Marks.short(pm.k, pm.n)
 
 
 func _poly(pts: Array, fill: Color) -> void:

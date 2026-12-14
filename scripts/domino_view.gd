@@ -17,6 +17,7 @@ signal drag_released(view, pos)
 signal rotate_requested(view)
 
 const DominoArt = preload("res://scripts/domino_art.gd")
+const Marks = preload("res://scripts/marks.gd")
 const Icons = preload("res://scripts/icons.gd")
 const DRAG_DISTANCE := 8.0
 ## A finger is not a mouse: it wobbles a few pixels in any tap, so on a touch screen the pointer has to move further before
@@ -65,6 +66,7 @@ func update_view(d, i: int, is_selected: bool, can_play: bool, new_chips: Array,
 	playable = can_play
 	chips = new_chips
 	hidden_in_drag = hide_it
+	tooltip_text = Marks.tooltip_of(d) if d != null else ""
 	set_process(playable)     # only a playable domino needs to redraw for the blinking ring
 	queue_redraw()
 

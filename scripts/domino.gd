@@ -28,6 +28,9 @@ var ang := 0         # how far it is turned in the hand (degrees, adds up so it 
 ## other top dominoes in a random order) or "bottom" (drawn last). "" is the normal shuffle. It belongs to this one domino: of
 ## three Slashes only the one that was blessed has it. (A kind that always starts on top is DominoData.top.)
 var pin := ""
+## A mark on this domino for the battle (see marks.gd): "" or burned / electrified / frostbite / petrified, and its number.
+var mark := ""
+var mark_n := 0
 
 
 ## pips_a / pips_b: leave them out to use the kind's pips. A number from 0 to 6 makes that half a stable
@@ -258,7 +261,7 @@ func get_state() -> Dictionary:
 		"id": data.id if data != null else -1,
 		"lv": level(), "a": a, "b": b, "rolled": rolled,
 		"origin": origin, "ht": hand_turn, "ang": ang,
-		"specs": saved_specs, "pin": pin,
+		"specs": saved_specs, "pin": pin, "mk": mark, "mn": mark_n,
 	}
 
 
@@ -279,6 +282,11 @@ func set_state(s: Dictionary) -> void:
 	hand_turn = int(s.get("ht", hand_turn))
 	ang = int(s.get("ang", ang))
 	pin = str(s.get("pin", "")) if str(s.get("pin", "")) in ["top", "bottom"] else ""
+	mark = str(s.get("mk", ""))
+	mark_n = int(s.get("mn", 0))
+	if mark_n <= 0 or not ["burned", "electrified", "frostbite", "petrified"].has(mark):
+		mark = ""
+		mark_n = 0
 
 
 func copy():

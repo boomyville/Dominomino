@@ -51,7 +51,7 @@ static func attack(game, source, target, base: int, silent: bool = false) -> Dic
 
 ## Deal a final amount (no modifiers). Shield soaks first. Returns {absorbed, taken}.
 static func deal(game, source, target, amount: int, silent: bool = false, kind: String = "direct") -> Dictionary:
-	if kind == "attack" and target.value("invincibility") > 0:
+	if (kind == "attack" or kind == "burned") and target.value("invincibility") > 0:
 		target.add("invincibility", -1)           # Invincibility: this hit does nothing, and uses up 1
 		amount = 0
 		if not silent and game != null:

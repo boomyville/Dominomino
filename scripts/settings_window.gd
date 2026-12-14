@@ -11,6 +11,7 @@ signal create_domino_pressed
 signal debug_add_pressed(type_id: int, level: int)      # debug: put a domino of this kind and level into the hand
 
 const Settings = preload("res://scripts/settings.gd")
+const Marks = preload("res://scripts/marks.gd")
 
 const LABELS := {
 	"show_damage_taken": "Show estimated damage taken",
@@ -43,6 +44,9 @@ var debug_row: HBoxContainer   # debug: add any domino of the library to the han
 var debug_filter: LineEdit
 var debug_pick: OptionButton
 var debug_level: OptionButton
+var mark_row: HBoxContainer      # debug: put a mark (marks.gd) on every unmarked domino in the hand
+var mark_kind: OptionButton
+var mark_n: SpinBox
 var _debug_game = null
 
 
@@ -188,10 +192,12 @@ func _build_run_row() -> void:
 	box.remove_child(close_b)
 	end_row.add_child(close_b)
 	create_b = Button.new()
-	create_b.text = "Create a domino (dev)"
-	create_b.custom_minimum_size = Vector2(120, 32)
+	create_b.text = "Create (dev)"
+	create_b.tooltip_text = "Create a domino"
+	create_b.custom_minimum_size = Vector2(90, 32)
 	create_b.pressed.connect(func(): create_domino_pressed.emit())
 	end_row.add_child(create_b)
+	end_row.add_child(mark_row)
 
 
 ## Debug: "filter", a drop-down of every domino in the library, its level and "Add to hand". Only shown during a battle.
@@ -220,6 +226,27 @@ func _build_debug_row(box: Control) -> void:
 	debug_row.add_child(add_b)
 	box.add_child(debug_row)
 	box.move_child(debug_row, run_row.get_index() + 1)
+	mark_row = HBoxContainer.new()   # filled and placed beside Close (see _build_run_row) so the window stays short
+	mark_row.add_theme_constant_override("separation", 6)
+	mark_kind = OptionButton.new()
+	mark_kind.custom_minimum_size = Vector2(90, 30)
+	for k in Marks.KINDS:
+		mark_kind.add_item(Marks.NAMES[k])
+	mark_row.add_child(mark_kind)
+	mark_n = SpinBox.new()
+	mark_n.min_value = 1
+	mark_n.max_value = 9
+	mark_n.value = 3
+	mark_n.custom_minimum_size = Vector2(56, 30)
+	mark_row.add_child(mark_n)
+	var mark_b := Button.new()
+	mark_b.text = "Mark hand"
+	mark_b.custom_minimum_size = Vector2(64, 30)
+	mark_b.tooltip_text = "Put this mark and number on every unmarked domino in your hand"
+	mark_b.pressed.connect(func():
+		if _debug_game != null:
+			_debug_game.debug_mark_hand(Marks.KINDS[mark_kind.selected], int(mark_n.value)))
+	mark_row.add_child(mark_b)
 
 
 ## The library (the game's kinds of domino), A to Z, narrowed by the filter. Each item's id is the kind's position.
@@ -337,6 +364,7 @@ func open(game = null, in_run: bool = true) -> void:
 	run_row.visible = game != null and in_run
 	_debug_game = game
 	debug_row.visible = game != null and in_run and game.in_battle
+	mark_row.visible = debug_row.visible
 	if debug_row.visible:
 		_fill_debug_list()
 	for id in _camera_buttons:

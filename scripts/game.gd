@@ -29,6 +29,7 @@ const Shop = preload("res://scripts/shop.gd")
 const BattleLog = preload("res://scripts/battle_log.gd")
 const AbstractModel = preload("res://scripts/model.gd")
 const CombatLog = preload("res://scripts/combat_log.gd")
+const Marks = preload("res://scripts/marks.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 const Special = preload("res://scripts/special_tiles.gd")
@@ -1258,6 +1259,8 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 	var touches := {}
 	var cost := 0
 	var stem := false
+	var mark := str(m.get("mark", "")) if who == "p" else ""
+	var mark_n := int(m.get("mark_n", 0)) if mark != "" else 0
 	for c in cs:
 		if occ.has(c) or chars.has(c):
 			return {"ok": false, "why": "Space taken"}
@@ -1291,9 +1294,73 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 			cost += pips[k]
 	if not stem:
 		return {"ok": false, "why": "Connect to your character"}
+	if mark == "frostbite" and touches.size() > 1:
+		return {"ok": false, "why": "Frostbite: touches 1 domino at most"}
+	var burn_in := 0       # the numbers of the burned dominoes it touches
+	var elec_in := 0       # the numbers of the electrified dominoes it touches
+	for id in touches:
+		var pm: Dictionary = placed_mark(id)
+		if pm.k == "frostbite":
+			return {"ok": false, "why": "Cannot go next to a frostbitten domino"}
+		elif pm.k == "burned":
+			burn_in += pm.n
+		elif pm.k == "electrified":
+			elec_in += pm.n
+	var unlock := mark_n if mark == "electrified" else 0     # electrified: this much extra energy to play it
+	cost += unlock
 	if cost > energy and not free:
 		return {"ok": false, "why": "Needs %d energy" % cost, "cost": cost}
-	return {"ok": true, "cost": cost}
+	return {"ok": true, "cost": cost, "unlock": unlock, "burn_in": burn_in, "elec_in": elec_in, "touches": touches.keys()}
+
+
+## The mark of a domino on the board, by its id: {k, n} ("" and 0 when it has none).
+func placed_mark(id: int) -> Dictionary:
+	for p in placed:
+		if p.get("id", -1) == id:
+			return {"k": str(p.get("mark", "")), "n": int(p.get("mark_n", 0))}
+	return {"k": "", "n": 0}
+
+
+## Mark a domino with a kind (see marks.gd) and a number. A domino that already has a mark keeps it (the new one does not
+## apply), and so does a number of 0 or less. d is a Domino (in hand, stack or discard). Returns true if it was marked.
+func mark_domino(d, kind: String, n: int) -> bool:
+	if d == null or n <= 0 or not Marks.valid(kind) or d.mark != "":
+		return false
+	d.mark = kind
+	d.mark_n = n
+	say("", "%s is %s %d." % [d.display_name(), Marks.NAMES[kind], n])
+	_cache.clear()
+	ui.refresh()
+	return true
+
+
+## The same for a domino that is on the board (by its id). Not for one that already has a mark.
+func mark_placed(id: int, kind: String, n: int) -> bool:
+	if n <= 0 or not Marks.valid(kind):
+		return false
+	for p in placed:
+		if p.get("id", -1) == id and str(p.get("mark", "")) == "":
+			p["mark"] = kind
+			p["mark_n"] = n
+			_cache.clear()
+			return true
+	return false
+
+
+## The start of your turn: every mark goes down by 1 (dominoes in your hand and on the board), and is gone at 0.
+func _tick_marks() -> void:
+	for d in hand:
+		if d != null and d.mark != "":
+			d.mark_n -= 1
+			if d.mark_n <= 0:
+				d.mark = ""
+				d.mark_n = 0
+	for p in placed:
+		if str(p.get("mark", "")) != "":
+			p["mark_n"] = int(p.get("mark_n", 0)) - 1
+			if p["mark_n"] <= 0:
+				p["mark"] = ""
+				p["mark_n"] = 0
 
 
 ## Board check plus the domino's own play condition. m.i is the index of the domino in hand.
@@ -1303,17 +1370,36 @@ func check_p(m: Dictionary) -> Dictionary:
 		if wait != "":
 			return {"ok": false, "why": wait}
 		if not cond_ok(m.i):
-			var c = hand[m.i].data.condition
-			if c.id == "never":
-				return {"ok": false, "why": "Garbage cannot be played"}
-			return {"ok": false, "why": "Needs: " + c.text}
+			return {"ok": false, "why": block_reason(m.i)}
 		m = m.duplicate()
 		m["type"] = hand[m.i].type()
+		if not m.has("mark"):
+			m["mark"] = hand[m.i].mark
+			m["mark_n"] = hand[m.i].mark_n
 	return check(m)
+
+
+## Why the hand domino at index i cannot be played whatever the board looks like ("" if it can).
+func block_reason(i: int) -> String:
+	var d = hand[i]
+	if d.mark == "petrified":
+		return "Petrified: cannot be played"
+	if pl.value("stun") > 0:
+		return "Stunned: no dominoes this turn"
+	if pl.value("berserk") > 0 and d.type() != "attack":
+		return "Berserk: attacks only"
+	var c = d.data.condition
+	if c != null and c.id == "never":
+		return "Garbage cannot be played"
+	if c != null and not cond_ok(i):
+		return "Needs: " + c.text
+	return ""
 
 
 ## Does the hand domino at index i meet its play condition right now?
 func cond_ok(i: int) -> bool:
+	if hand[i].mark == "petrified":
+		return false          # Petrified: cannot be played
 	if pl.value("berserk") > 0 and hand[i].type() != "attack":
 		return false          # Berserk: only attack dominoes this turn
 	if pl.value("stun") > 0:
@@ -1325,8 +1411,8 @@ func cond_ok(i: int) -> bool:
 
 
 ## Is there a legal spot on the board for these pips? Cached until the board or energy changes.
-func _board_can(a: int, b: int, type := "") -> bool:
-	var key := "%d,%d,%s" % [a, b, type]
+func _board_can(a: int, b: int, mark := "", mark_n := 0, type := "") -> bool:
+	var key := "%d,%d,%s,%d,%s" % [a, b, mark, mark_n, type]
 	if _cache.has(key):
 		return _cache[key]
 	var result := false
@@ -1334,7 +1420,7 @@ func _board_can(a: int, b: int, type := "") -> bool:
 		var dm := dims(r)
 		for x in range(0, N - int(dm.x) + 1):
 			for y in range(0, N - int(dm.y) + 1):
-				if check({"x": x, "y": y, "rot": r, "a": a, "b": b, "type": type}).ok:
+				if check({"x": x, "y": y, "rot": r, "a": a, "b": b, "mark": mark, "mark_n": mark_n, "type": type}).ok:
 					result = true
 					break
 			if result:
@@ -1347,7 +1433,7 @@ func _board_can(a: int, b: int, type := "") -> bool:
 
 ## Can the hand domino at index i be played at all right now?
 func can_play(i: int) -> bool:
-	return queue_block(hand[i]) == "" and cond_ok(i) and _board_can(hand[i].a, hand[i].b, hand[i].type())
+	return queue_block(hand[i]) == "" and cond_ok(i) and _board_can(hand[i].a, hand[i].b, hand[i].mark, hand[i].mark_n, hand[i].type())
 
 
 ## Can the player play a domino or end the turn now? Yes while the game waits for you, and also while earlier plays are only
@@ -1378,13 +1464,17 @@ func playable_any() -> bool:
 	return false
 
 
-func place(m: Dictionary, who: String) -> void:
+func place(m: Dictionary, who: String, d = null) -> void:
 	uid += 1
 	var cs := cells_of(m)
 	var pips := [m.a, m.b]
 	for k in 2:
 		occ[cs[k]] = {"id": uid, "owner": who, "pip": pips[k]}
-	placed.append({"x": m.x, "y": m.y, "rot": m.rot, "a": m.a, "b": m.b, "owner": who})
+	var entry := {"x": m.x, "y": m.y, "rot": m.rot, "a": m.a, "b": m.b, "owner": who, "id": uid}
+	if d != null and d.mark != "":
+		entry["mark"] = d.mark                     # a marked domino keeps its mark on the board
+		entry["mark_n"] = d.mark_n
+	placed.append(entry)
 	_cache.clear()
 
 
@@ -1600,7 +1690,8 @@ func play_domino(m: Dictionary) -> void:
 	if not ck.ok:
 		ui.toast(ck.why)
 		return
-	place(m, "p")
+	var played_d = hand[m.i]
+	place(m, "p", played_d)
 	energy -= ck.cost
 	stats.played += 1
 	stats.spent += ck.cost
@@ -1616,6 +1707,7 @@ func play_domino(m: Dictionary) -> void:
 	# the played domino stays on the board: it does not go to the discard pile
 	var d = hand[m.i]
 	hand.remove_at(m.i)
+	_play_marks(d, ck)
 	say("p", "Player plays %s (%d|%d) for %d energy (%d left)." % [d.display_name(), m.a, m.b, ck.cost, energy])
 	_note_use(d)
 	_trigger_specials(m)
@@ -1636,6 +1728,21 @@ func play_domino(m: Dictionary) -> void:
 ## The library notes how long the domino waited in your hand. (The hint solver overrides this: thinking is not playing.)
 func _note_use(d) -> void:
 	Library.use(d.data.title, history.turn - d.hand_turn)
+
+
+## What the marks do when a domino is played: Burned costs HP (its own number and its burned neighbours'), and an unmarked
+## domino catches the burn of its neighbours; electrified neighbours drain energy afterwards (never below 0).
+func _play_marks(d, ck: Dictionary) -> void:
+	var burn_total: int = ck.get("burn_in", 0) + (d.mark_n if d.mark == "burned" else 0)
+	if d.mark == "" and ck.get("burn_in", 0) > 0:
+		mark_placed(uid, "burned", ck.burn_in)       # (uid: the domino just placed)
+	if burn_total > 0:
+		say("p", "Burned: Player pays %d HP to play %s." % [burn_total, d.display_name()])
+		DamageCmd.deal(self, pl, pl, burn_total, false, "burned")
+	var tax: int = ck.get("elec_in", 0)
+	if tax > 0:
+		say("p", "Electrified: Player loses %d energy for playing next to it." % tax)
+		lose_energy(tax)
 
 
 ## Resolve the queued plays one after another, then do what the last of them leaves to do (see _after_plays).
@@ -1840,6 +1947,7 @@ func _enemy_act(it: Dictionary) -> void:
 func _new_turn_state() -> void:
 	stats.turn += 1
 	history.next_turn()
+	_tick_marks()
 	bat.extra_draw = 0
 	_roll_volatile_pips()
 	energy = energy_cap()
@@ -1882,6 +1990,12 @@ func debug_end_battle() -> void:
 
 ## Debug (Settings): put a domino of this kind, at this level, into the hand. It is a created domino, so it is gone after
 ## the battle and never joins your collection.
+## Debug (Settings): mark every unmarked domino in the hand.
+func debug_mark_hand(kind: String, n: int) -> void:
+	for d in hand:
+		mark_domino(d, kind, n)
+
+
 func debug_add_to_hand(type_id: int, level: int = 1) -> void:
 	if ended or busy != 0 or not in_battle or type_id < 0 or type_id >= data.size():
 		return

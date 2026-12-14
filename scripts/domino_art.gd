@@ -17,6 +17,7 @@ static func dot(ci: CanvasItem, pos: Vector2, white: bool, dot_tex: Texture2D = 
 ## The outline of a domino shows its rarity: black for common, royal blue for uncommon, gold for rare (and legendary).
 const BORDER_UNCOMMON := Color(0.16, 0.32, 0.88)
 const BORDER_RARE := Color(0.92, 0.72, 0.1)
+const Marks = preload("res://scripts/marks.gd")
 
 
 static func border_of(d) -> Color:
@@ -47,7 +48,20 @@ static func sides(d) -> Dictionary:
 			if d.unsettled():
 				label = spec.text()
 		out.append({"label": label, "mark": mark})
-	return {"halves": out, "tag": d.level_tag() + d.pin_tag(), "border": border_of(d)}
+	return {"halves": out, "tag": d.level_tag() + d.pin_tag(), "border": border_of(d), "mark": d.mark, "mark_n": d.mark_n}
+
+
+## The number in a circle that shows a mark (see marks.gd): centred on c, in the colour of the mark.
+static func draw_badge(ci: CanvasItem, c: Vector2, kind: String, n: int, radius: float) -> void:
+	if not Marks.valid(kind) or n <= 0:
+		return
+	ci.draw_circle(c, radius, Marks.BADGE[kind])
+	ci.draw_arc(c, radius, 0.0, TAU, 20, Color.BLACK, 1.0)
+	var font: Font = ThemeDB.fallback_font       # (the board is a Node2D with no theme)
+	var fs := maxi(8, roundi(radius * 1.3))
+	var txt := str(n)
+	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	ci.draw_string(font, Vector2(c.x - w / 2.0, c.y + fs * 0.34), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 
 ## A flat 48 x 24 domino centred on c and turned by ang degrees.
@@ -57,7 +71,8 @@ static func sides(d) -> Dictionary:
 static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, inverted: bool, dot_tex: Texture2D = null, look: Dictionary = {}, zoom: float = 1.0) -> void:
 	var halves: Array = look.get("halves", [])
 	ci.draw_set_transform(c, deg_to_rad(ang), Vector2(zoom, zoom))
-	var body := Color.BLACK if inverted else Color.WHITE
+	var mark: String = look.get("mark", "")
+	var body: Color = Color.BLACK if inverted else (Marks.COLORS[mark] if Marks.valid(mark) else Color.WHITE)
 	var ink := Color.WHITE if inverted else Color.BLACK
 	ci.draw_rect(Rect2(-24, -12, 48, 24), body)
 	var edge: Color = look.get("border", Color.BLACK)
@@ -74,6 +89,10 @@ static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, in
 			_pips(ci, x0, n, inverted, dot_tex)
 		_mark(ci, x0, half.mark, ink)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if Marks.valid(mark):
+		var hw := (Vector2(12, 24) if posmod(roundi(ang / 90.0), 2) == 1 else Vector2(24, 12)) * zoom
+		var r := maxf(6.0, 5.0 * zoom)
+		draw_badge(ci, c - hw + Vector2(r * 0.4, r * 0.4), mark, int(look.get("mark_n", 0)), r)
 	var tag: String = look.get("tag", "")
 	if tag != "" and zoom > 1.0:
 		# the big picture: a small white badge on the bottom-right corner (it needs no room above the domino)

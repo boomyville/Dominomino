@@ -40,6 +40,8 @@ func load_from(g, look := false) -> void:
 	var clone := func(d):
 		if not copies.has(d):
 			var c = d.copy()
+			c.mark = d.mark                  # a mark (Burned, Electrified ...) is part of the domino: the plan has to pay for it
+			c.mark_n = d.mark_n
 			c.set_meta("sid", next_sid)
 			c.set_meta("real", d)
 			next_sid += 1
@@ -144,7 +146,7 @@ func keep_point() -> Dictionary:
 func _light(pile: Array) -> Array:
 	var out := []
 	for d in pile:
-		out.append([d, d.data, d.a, d.b, d.specs.duplicate(), d.origin, d.rolled, d.hand_turn, d.ang])
+		out.append([d, d.data, d.a, d.b, d.specs.duplicate(), d.origin, d.rolled, d.hand_turn, d.ang, d.mark, d.mark_n])
 	return out
 
 
@@ -160,6 +162,8 @@ func _unlight(states: Array) -> Array:
 		d.rolled = s[6]
 		d.hand_turn = s[7]
 		d.ang = s[8]
+		d.mark = s[9]
+		d.mark_n = s[10]
 		out.append(d)
 	return out
 

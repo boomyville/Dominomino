@@ -60,6 +60,14 @@ const ENTRIES := {
 		"text": "Randomise pip value at the start of battle"},
 	"volatile": {"name": "Volatile", "icon": "volatile",
 		"text": "Randomise pip value at the start of the turn"},
+	"burned": {"name": "Burned", "icon": "fire",
+		"text": "Costs HP to play (shield blocks it). Dominoes played next to it cost its number in HP and catch it. Decays per turn"},
+	"electrified": {"name": "Electrified", "icon": "lightning",
+		"text": "Costs extra energy to play. Dominoes played next to it lose its number in energy afterwards. Decays per turn"},
+	"frostbite": {"name": "Frostbite", "icon": "water",
+		"text": "Can only touch 1 other domino when played, and no domino can be played next to it. Decays per turn, also on the board"},
+	"petrified": {"name": "Petrified", "icon": "earth",
+		"text": "Cannot be played. Decays per turn"},
 	"ephemeral": {"name": "Ephemeral", "icon": "ephemeral",
 		"text": "Discarded at the end of the turn"},
 	"temporary": {"name": "Temporary", "icon": "temporary",
@@ -68,7 +76,7 @@ const ENTRIES := {
 
 ## What a domino itself is. These cards always show under a domino: the explanation used to be a line of its text, and a
 ## player needs it. The statuses (Fury, Power ...) show only with the "status effect information" setting.
-const PROPERTIES := ["unstable", "volatile", "ephemeral", "temporary"]
+const PROPERTIES := ["burned", "electrified", "frostbite", "petrified", "unstable", "volatile", "ephemeral", "temporary"]
 
 ## effect kind -> the glossary entries it uses
 const BY_KIND := {
@@ -88,6 +96,8 @@ static func for_domino(d) -> Array:
 		for id in BY_KIND.get(e.kind, []):
 			if not out.has(id):
 				out.append(id)
+	if d.mark != "":
+		out.append(d.mark)
 	var volatile := false
 	var unstable := false
 	for spec in d.specs:
