@@ -12,6 +12,7 @@ const Game = preload("res://scripts/game.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const HudScene = preload("res://scenes/hud.tscn")
 const Settings = preload("res://scripts/settings.gd")
+const Special = preload("res://scripts/special_tiles.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Library = preload("res://scripts/library.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
@@ -63,6 +64,10 @@ var recentre_tween = null
 var _focus_who := "c"            # whom the camera is zoomed in on
 var _focus_t := 0.0              # 0 the board at rest, 1 panned to _focus_who
 var _focus_tween = null
+var _focus_cell := Vector2.ZERO  # the square the camera looks at while _focus_who is "cell" (a new effect tile appearing)
+var tile_tip := ""               # the tooltip of the tile under the mouse
+var tile_tip_pos := Vector2.ZERO
+var shown_special := Vector2(-1, -1)   # an effect tile that is dropping in right now (drawn bigger for a moment)
 var _focus_depth := 0            # actions inside actions (Dual Wield): only the outer one moves the camera
 
 
@@ -121,7 +126,7 @@ func _place_board() -> void:
 	if _focus_t <= 0.0:
 		position = rest
 		return
-	var off := (FOCUS_SCREEN - char_center(_focus_who) * ZOOM) - rest      # what it takes to put the character at FOCUS_SCREEN
+	var off := (FOCUS_SCREEN - _focus_point() * ZOOM) - rest      # what it takes to put the character at FOCUS_SCREEN
 	position = rest + off.clamp(-PAN_LIMIT, PAN_LIMIT) * _focus_t
 
 
@@ -140,6 +145,27 @@ func _focus_to(who: String, t: float) -> void:
 	_focus_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_focus_tween.tween_method(_set_focus, _focus_t, t, sec)
 	await get_tree().create_timer(sec).timeout
+
+
+## The point the camera pans to: the middle of a character, or of a square.
+func _focus_point() -> Vector2:
+	if _focus_who == "cell":
+		return _P(_focus_cell.x + 0.5, _focus_cell.y + 0.5)
+	return char_center(_focus_who)
+
+
+## An effect tile is about to appear (called by the game): pan to its square, put it there, and return to the middle.
+func spawn_special(cell: Vector2, kind: String) -> void:
+	_focus_cell = cell
+	pan = Vector2.ZERO
+	await _focus_to("cell", 1.0)
+	await pause(0.4)
+	game.specials[cell] = kind
+	queue_redraw()
+	await pause(0.9)
+	await _focus_to("cell", 0.0)
+	game.specials.erase(cell)         # the game puts it down for good once this returns
+	queue_redraw()
 
 
 func _set_focus(v: float) -> void:
@@ -753,6 +779,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			panning = null
 			_release()
 	elif event is InputEventMouseMotion:
+		var tip := _hover_tile_text(event.position)
+		if tip != tile_tip:
+			tile_tip = tip
+			tile_tip_pos = event.position
+			queue_redraw()
 		if panning != null:
 			if recentre_tween != null:
 				recentre_tween.kill()
@@ -766,6 +797,47 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey:
 		if event.pressed and event.keycode == KEY_R and drag != null:
 			_rotate_drag()
+
+
+## The tooltip of the empty tile under the mouse: "Green tile: skills only", "Heal tile: heals 5 HP" ...
+func _hover_tile_text(pos: Vector2) -> String:
+	if not game.in_battle:
+		return ""
+	var g := _to_grid(to_local(pos))
+	var cell := Vector2(floor(g.x), floor(g.y))
+	if game.occ.has(cell):
+		return ""
+	if game.specials.has(cell):
+		return Special.tooltip(game.specials[cell])
+	return Game.TILE_NAMES.get(game.tiles.get(cell, ""), "")
+
+
+func _draw_tile_tip() -> void:
+	if tile_tip == "":
+		return
+	var f: Font = ThemeDB.fallback_font
+	var fs := 8
+	var w := f.get_string_size(tile_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0
+	var top_left := (to_local(tile_tip_pos) + Vector2(-w / 2.0, -34.0)).round()
+	var r := Rect2(top_left, Vector2(w, fs + 8.0))
+	draw_rect(r, Color.WHITE)
+	draw_rect(r, Color.BLACK, false, 1.0)
+	draw_string(f, r.position + Vector2(4.0, fs + 3.0), tile_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.BLACK)
+
+
+## An effect tile: a coloured diamond inside its square with a short mark.
+func _draw_special(cell: Vector2, kind: String) -> void:
+	var k: Dictionary = Special.KINDS[kind]
+	var col: Color = k.color
+	var m := 0.16
+	var pts := PackedVector2Array([_P(cell.x + 0.5, cell.y + m), _P(cell.x + 1 - m, cell.y + 0.5), _P(cell.x + 0.5, cell.y + 1 - m), _P(cell.x + m, cell.y + 0.5)])
+	draw_colored_polygon(pts, col)
+	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), col.darkened(0.55), 1.0)
+	var f: Font = ThemeDB.fallback_font
+	var fs := 8
+	var c := _P(cell.x + 0.5, cell.y + 0.5)
+	var w := f.get_string_size(k.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(f, c + Vector2(-w / 2.0, 3.0), k.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.BLACK)
 
 
 func _to_grid(p: Vector2) -> Vector2:
@@ -856,6 +928,8 @@ func _draw() -> void:
 		var tp := PackedVector2Array([_P(cell.x, cell.y), _P(cell.x + 1, cell.y), _P(cell.x + 1, cell.y + 1), _P(cell.x, cell.y + 1)])
 		draw_colored_polygon(tp, tc)
 		draw_polyline(PackedVector2Array([tp[0], tp[1], tp[2], tp[3], tp[0]]), tc.darkened(0.4), 1.0)
+	for cell in game.specials:    # effect tiles: heal, Fury, Impair, damage, draw, discard (special_tiles.gd)
+		_draw_special(cell, game.specials[cell])
 	var edge := PackedVector2Array([_P(0, 0), _P(n, 0), _P(n, n), _P(0, n), _P(0, 0)])
 	draw_polyline(edge, Color.BLACK, 2.0)
 
@@ -881,6 +955,7 @@ func _draw() -> void:
 			_draw_char(it.ch)
 		else:
 			_draw_iso(it, 0.0, PLACED_THICK, "player" if it.owner == "p" else "cpu")
+	_draw_tile_tip()
 	chor.draw_fx(self)          # effect animations (scenes/fx/) on top of the characters
 	_draw_hint()
 

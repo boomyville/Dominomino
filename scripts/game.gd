@@ -31,6 +31,7 @@ const AbstractModel = preload("res://scripts/model.gd")
 const CombatLog = preload("res://scripts/combat_log.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
+const Special = preload("res://scripts/special_tiles.gd")
 const FxCursor = preload("res://scripts/anim/fx_cursor.gd")
 
 const N := 16
@@ -62,14 +63,15 @@ var seed_value := 0
 var rng := RandomNumberGenerator.new()
 ## A new game starts with the Short Sword and the Time Pendant. (Tests turn this off.)
 static var starter_gear := true
-## false: no conditional tiles are scattered. The tests turn them off, so that a random tile never gets in the way of a domino
-## they place (that made some of them fail now and then); test_tiles.gd turns them on.
+## false: no conditional or effect tiles are scattered (the tests turn them off so a random tile never gets in the way of a
+## domino they place; test_tiles.gd and test_effect_tiles.gd turn them on)
 static var board_tiles := true
 var data: Array = Dominoes.build()    # the catalogue: one DominoData per kind of domino
 
 # board
 var occ := {}          # Vector2 cell -> {id, owner, pip}
 var tiles := {}        # Vector2 cell -> "skill" | "attack": the conditional tiles of this battle (see TILES_EACH)
+var specials := {}     # Vector2 cell -> kind of special_tiles.gd: the effect tiles lying on the board right now
 var chars := {}        # Vector2 cell -> "p" | "c"
 var placed := []       # every domino on the board: {x, y, rot, a, b, owner}
 # dominoes. Played dominoes stay on the board and discarded ones stay in the discard pile:
@@ -208,6 +210,7 @@ func leave_battle() -> void:
 	_strip_temporary_dominoes()
 	occ.clear()
 	tiles.clear()
+	specials.clear()
 	chars.clear()
 	placed.clear()
 	stack.clear()
@@ -266,6 +269,7 @@ func start_battle() -> void:
 			for j in CHAR_SIZE:
 				chars[CH[who] + Vector2(i, j)] = who
 	roll_tiles()
+	roll_specials()
 	energy = energy_cap()
 	played_this_turn = false
 	bat = {"extra_draw": 0, "dealt0": stats.dealt, "taken0": stats.taken, "self0": stats.selfdmg}
@@ -610,7 +614,7 @@ func snapshot_turn() -> void:
 	turn_snap = {
 		"hand": _states(hand), "stack": _states(stack), "discard": _states(discard),
 		"deck": battle_deck.duplicate(),
-		"occ": occ.duplicate(true), "placed": placed.duplicate(true),
+		"occ": occ.duplicate(true), "placed": placed.duplicate(true), "specials": specials.duplicate(true),
 		"pl": pl.get_state(), "foe": foe.get_state(),
 		"energy": energy, "lives": lives, "played": played_this_turn,
 		"bat": bat.duplicate(true), "history": history.save(), "stats": stats.duplicate(true), "rng": rng.state,
@@ -655,6 +659,7 @@ func restart_turn() -> bool:
 	battle_deck = t.deck.duplicate()
 	occ = t.occ.duplicate(true)
 	placed = t.placed.duplicate(true)
+	specials = t.get("specials", specials).duplicate(true)
 	pl.set_state(t.pl)
 	foe.set_state(t.foe)
 	energy = t.energy
@@ -709,6 +714,7 @@ func capture_battle_state() -> Dictionary:
 		"deck": snapshot_pile.call(battle_deck),
 		"occ": occ.duplicate(true),
 		"placed": placed.duplicate(true),
+		"specials": specials.duplicate(true),
 		"chars": chars.duplicate(true),
 		"uid": uid,
 		"energy": energy,
@@ -769,6 +775,7 @@ func restore_battle_state(state: Dictionary) -> void:
 	placed = state.placed.duplicate(true)
 	chars = state.get("chars", {}).duplicate(true)
 	roll_tiles()                 # the tiles come from the battle seed, so a loaded battle has the same ones
+	specials = state.get("specials", {}).duplicate(true)       # effect tiles change during a battle: they are saved
 	uid = int(state.get("uid", 0))
 	energy = int(state.energy)
 	played_this_turn = bool(state.played_this_turn)
@@ -1123,6 +1130,97 @@ static func clamp_m(m: Dictionary) -> void:
 
 
 # ---- board rules ----------------------------------------------------------
+
+## Cells where an effect tile may appear: empty, not under a character or near one, no conditional tile on it, no effect tile yet.
+func special_spots() -> Array:
+	var out := []
+	for y in N:
+		for x in N:
+			var c := Vector2(x, y)
+			if occ.has(c) or chars.has(c) or tiles.has(c) or specials.has(c):
+				continue
+			var near := false
+			for who in CH:
+				var o: Vector2 = CH[who]
+				if c.x >= o.x - Special.MARGIN and c.x < o.x + CHAR_SIZE + Special.MARGIN and c.y >= o.y - Special.MARGIN and c.y < o.y + CHAR_SIZE + Special.MARGIN:
+					near = true
+			if not near:
+				out.append(c)
+	return out
+
+
+## The effect tiles of the start of a battle: START_MIN to START_MAX of them, from a generator of their own (seeded by the
+## battle, so the main random numbers are untouched).
+func roll_specials() -> void:
+	specials.clear()
+	if not board_tiles:
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("specials:%d:%d" % [seed_value, battle_no])
+	var spots := special_spots()
+	var n := r.randi_range(Special.START_MIN, Special.START_MAX)
+	for i in n:
+		if spots.is_empty():
+			break
+		var c: Vector2 = spots.pop_at(r.randi() % spots.size())
+		specials[c] = Special.ORDER[r.randi() % Special.ORDER.size()]
+
+
+## Add an effect tile (false if the cell is not free or the kind is unknown).
+func add_special(cell: Vector2, kind: String) -> bool:
+	if not Special.valid(kind) or not special_spots().has(cell):
+		return false
+	specials[cell] = kind
+	return true
+
+
+## At the start of each turn there is a small chance that a new effect tile appears on a free square. The game waits while the
+## camera pans to the square, the tile appears, and the camera goes back to the middle.
+func _maybe_spawn_special() -> void:
+	if specials.size() >= Special.MAX_ON_BOARD or rng.randf() >= Special.TURN_CHANCE:
+		return
+	var spots := special_spots()
+	if spots.is_empty():
+		return
+	var cell: Vector2 = spots[rng.randi() % spots.size()]
+	var kind: String = Special.ORDER[rng.randi() % Special.ORDER.size()]
+	say("", "A %s appears on the board." % Special.KINDS[kind].name.to_lower())
+	if ui.has_method("spawn_special"):
+		await ui.spawn_special(cell, kind)
+	specials[cell] = kind
+	_cache.clear()
+	ui.refresh()
+
+
+## Put the effect of every effect tile under a domino that was just played by the player; the tile is used up.
+## (A normal function on purpose, see announce_new_card.)
+func _trigger_specials(m: Dictionary) -> void:
+	for c in cells_of(m):
+		if not specials.has(c):
+			continue
+		var kind: String = specials[c]
+		specials.erase(c)
+		var k: Dictionary = Special.KINDS[kind]
+		var n := int(k.n)
+		say("p", "Player steps on a %s." % k.name.to_lower())
+		match kind:
+			"heal":
+				CreatureCmd.heal(self, pl, n)
+			"fury":
+				load("res://scripts/effects/effect_status.gd").give(self, "fury", n)
+			"impair":
+				load("res://scripts/effects/effect_status.gd").give(self, "impS", n)
+			"hurt":
+				ui.float_text("p", "Spike tile")
+				DamageCmd.deal(self, pl, pl, n, false, "tile")
+			"draw":
+				if draw_one():
+					announce_new_card()
+			"discard":
+				if discard_random_from_hand():
+					ui.float_text("p", "Domino discarded")
+	_cache.clear()
+
 
 ## Scatter the conditional tiles for this battle. They come from their own generator seeded by the battle, so the main
 ## random numbers are untouched and the same battle always gets the same tiles (a saved battle needs no extra data).
@@ -1520,6 +1618,7 @@ func play_domino(m: Dictionary) -> void:
 	hand.remove_at(m.i)
 	say("p", "Player plays %s (%d|%d) for %d energy (%d left)." % [d.display_name(), m.a, m.b, ck.cost, energy])
 	_note_use(d)
+	_trigger_specials(m)
 	var played := history.add("domino_played", {"a": m.a, "b": m.b, "cost": ck.cost,
 			"attack": d.data.has_attack()})
 	var ctx := played.duplicate()
@@ -1692,6 +1791,7 @@ func _next_turn() -> void:
 	await ui.pause(0.45)
 	_new_turn_state()
 	ui.refresh()
+	await _maybe_spawn_special()
 	var drawn := 0
 	for i in draws_per_turn():
 		if draw_one():

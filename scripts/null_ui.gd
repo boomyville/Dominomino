@@ -183,6 +183,11 @@ func log_added(_entry: Dictionary) -> void:
 
 
 ## The game says when the camera could centre again: kind is "play" (a domino is being played) or "turn" (a turn starts).
+## A new effect tile is about to appear at this cell: the real UI pans the camera to it, and back to the middle afterwards.
+func spawn_special(_cell: Vector2, _kind: String) -> void:
+	pass
+
+
 func camera_event(_kind: String) -> void:
 	pass
 

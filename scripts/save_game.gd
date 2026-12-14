@@ -68,7 +68,7 @@ static func write(g) -> bool:
 		"map": g.map.get_state(),
 		"snap": {
 			"deck": deck, "hand": piles.hand, "stack": piles.stack, "discard": piles.discard,
-			"occ": t.occ, "placed": t.placed, "pl": t.pl, "foe": t.foe, "energy": t.energy, "lives": t.lives,
+			"occ": t.occ, "placed": t.placed, "specials": t.get("specials", {}), "pl": t.pl, "foe": t.foe, "energy": t.energy, "lives": t.lives,
 			"played": t.played, "bat": t.bat, "history": t.history, "stats": t.stats, "rng": t.rng,
 		},
 	}
@@ -320,6 +320,7 @@ static func _apply(g, run: Dictionary) -> void:
 	g.discard = run.piles.discard
 	g.occ = s.occ.duplicate(true)
 	g.placed = s.placed.duplicate(true)
+	g.specials = s.get("specials", {}).duplicate(true)
 	g.chars.clear()
 	for who in g.CH:
 		for i in g.CHAR_SIZE:

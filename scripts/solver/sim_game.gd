@@ -33,6 +33,7 @@ func load_from(g, look := false) -> void:
 	occ = g.occ.duplicate(true)
 	chars = g.chars.duplicate(true)
 	placed = g.placed.duplicate(true)
+	specials = g.specials.duplicate(true)    # the effect tiles: a plan that steps on one gets what it does
 	tiles = g.tiles.duplicate(true)          # the conditional tiles are rules of the board: a plan has to follow them too
 	next_sid = 0
 	var copies := {}
@@ -95,7 +96,7 @@ func save_point() -> Dictionary:
 	for r in relics:
 		relic_states.append(r.get_state())
 	return {"hand": _light(hand), "stack": _light(stack), "discard": _light(discard), "occ": occ.duplicate(),
-			"placed": placed.duplicate(), "pl": pl.get_state(), "foe": foe.get_state(), "energy": energy, "lives": lives,
+			"specials": specials.duplicate(), "placed": placed.duplicate(), "pl": pl.get_state(), "foe": foe.get_state(), "energy": energy, "lives": lives,
 			"played": played_this_turn, "bat": bat.duplicate(), "events": history.events.size(), "turn": history.turn,
 			"stats": stats.duplicate(), "rng": rng.state, "relics": relics.duplicate(), "relic_states": relic_states,
 			"uid": uid, "ended": ended, "closed": turn_closed, "end_after": end_turn_after_play, "sid": next_sid}
@@ -107,6 +108,7 @@ func go_back(s: Dictionary) -> void:
 	stack = _unlight(s.stack)
 	discard = _unlight(s.discard)
 	occ = s.occ.duplicate()
+	specials = s.specials.duplicate()
 	placed = s.placed.duplicate()
 	pl.set_state(s.pl)
 	foe.set_state(s.foe)

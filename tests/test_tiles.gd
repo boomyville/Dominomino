@@ -9,6 +9,7 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 
 func fresh() -> Game:
 	var g := Game.new()
+	g.specials.clear()           # the battle may have put an effect tile where these tests place their dominoes
 	g.foe = Foe.new(1)
 	g.foe.hp = 500
 	g.foe.max_hp = 500
