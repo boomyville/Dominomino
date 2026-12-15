@@ -78,6 +78,9 @@ var cond_x: SpinBox             # the X of a condition with a number in its name
 var cond_y: SpinBox             # the pip Y of X_or_more_Y_pips_in_hand / no_Y_pips_in_hand
 var ephemeral_c: CheckBox
 var contact_c: CheckBox
+var melee_c: CheckBox
+var retired_c: CheckBox
+var _cats_mode := true          # the row has "categories" (a row written the old way has only "contact": false for a ranged attack)
 var top_c: CheckBox
 var short_e: LineEdit
 var long_e: LineEdit
@@ -362,9 +365,14 @@ func _build_form() -> void:
 	var flags := VBoxContainer.new()      # stacked: side by side they made the window wider than the screen
 	ephemeral_c = _check("Ephemeral (discarded at the end of the turn)")
 	top_c = _check("Starts on top of the stack")
-	contact_c = _check("Contact attack (Thorns hurt the attacker; untick for ranged)")
+	contact_c = _check("Contact attack (category: Thorns hurt the attacker)")
 	contact_c.set_pressed_no_signal(true)
+	melee_c = _check("Melee (category: a close combat domino)")
+	retired_c = _check("Retired (out of the game: never offered, kept so saves still load)")
+	melee_c.toggled.connect(func(_on): _cats_mode = true)
 	flags.add_child(contact_c)
+	flags.add_child(melee_c)
+	flags.add_child(retired_c)
 	flags.add_child(ephemeral_c)
 	flags.add_child(top_c)
 	fields_box.add_child(_labelled("Options", flags))
@@ -428,10 +436,10 @@ func _add_effect(preset = null) -> void:
 	var a_l := Label.new()
 	var a_s := _spin(0, 20, 0.01, float(preset.get("per_pip", preset.get("pips_per_point", 1))))
 	var b_l := Label.new()
-	var b_s := _spin(-20, 50, 1, float(preset.get("plus", preset.get("amount", 0))))
+	var b_s := _spin(-20, 999, 1, float(preset.get("plus", preset.get("amount", 0))))
 	var hits_l := Label.new()
 	hits_l.text = "hits"
-	var hits_s := _spin(0, 12, 1, float(preset.get("hits", 0)))
+	var hits_s := _spin(0, 99, 1, float(preset.get("hits", 0)))
 	for c in [a_l, a_s, b_l, b_s, hits_l, hits_s]:
 		r2.add_child(c)
 	v.add_child(r2)
@@ -500,6 +508,9 @@ func _reset_form() -> void:
 	_set_condition("always")
 	ephemeral_c.set_pressed_no_signal(false)
 	contact_c.set_pressed_no_signal(true)
+	melee_c.set_pressed_no_signal(false)
+	retired_c.set_pressed_no_signal(false)
+	_cats_mode = true
 	top_c.set_pressed_no_signal(false)
 	short_e.text = ""
 	long_e.text = ""
@@ -534,7 +545,14 @@ func _load_row(r: Dictionary) -> void:
 		_pip_vis(i)
 	_set_condition(str(r.get("condition", "always")))
 	ephemeral_c.set_pressed_no_signal(r.get("ephemeral", false))
-	contact_c.set_pressed_no_signal(r.get("contact", true))
+	_cats_mode = r.has("categories")
+	if _cats_mode:
+		contact_c.set_pressed_no_signal(r["categories"].has("contact"))
+		melee_c.set_pressed_no_signal(r["categories"].has("melee"))
+	else:
+		contact_c.set_pressed_no_signal(r.get("contact", true))
+		melee_c.set_pressed_no_signal(false)
+	retired_c.set_pressed_no_signal(r.get("retired", false))
 	top_c.set_pressed_no_signal(r.get("starts_on_top", false))
 	short_e.text = str(r.get("short_text", ""))
 	long_e.text = str(r.get("long_text", ""))
@@ -1046,8 +1064,17 @@ func read_form() -> Dictionary:
 		r["long_text"] = long_e.text
 	if ephemeral_c.button_pressed:
 		r["ephemeral"] = true
-	if not contact_c.button_pressed:
+	if _cats_mode:
+		var cats := []
+		if contact_c.button_pressed:
+			cats.append("contact")
+		if melee_c.button_pressed:
+			cats.append("melee")
+		r["categories"] = cats
+	elif not contact_c.button_pressed:
 		r["contact"] = false
+	if retired_c.button_pressed:
+		r["retired"] = true
 	if top_c.button_pressed:
 		r["starts_on_top"] = true
 	var fx := []

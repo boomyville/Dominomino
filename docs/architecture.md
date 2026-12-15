@@ -20,6 +20,12 @@ status/          Status       one class per status: Fury (and Impair), Power, Bo
 game.gd          Game         the rules and turn flow. No nodes, so tests run it headless
 run_map.gd       RunMap       the map of an act (Slay the Spire style, drawn landscape): nodes (battle, shop), lines, where you are, saved with the run.
                               To add a node kind (event, mini boss, rest): a row in RunMap.TYPES, an icon in images/map/, a branch in Game._visit
+new effect types (domino_schema.gd EFFECT): discard_for_shield, damage_equal_shield, lose_all_shield, fury_per_hp_lost, shield_if_first_play,
+                              damage_less_per_hand, gain_shield_percent, discard_any_draw, damage_unless_fatal_lose_lives, copy_self, uptick_hand,
+                              reroll_random, fury_to_shield, damage_grows_while_held, discard_hand. New statuses: Double Damage, Fortitude.
+domino categories: a row's "categories" (domino_schema.gd CATEGORIES: contact, melee). Only a "contact" attack triggers Thorns; the info cards
+                              under a domino show its categories, and what events did to it (Uptick +N, top/bottom of the stack). A domino
+                              with "retired": true is out of the game (never rolled, never in the starting deck) but keeps its place in the list
 events.gd        Events       the events of the map (a node kind): LIST of events, the options they offer (reward slots, see rewards.gd), claim().
                               Numbers are rolled from the seed. To add an event: a row in LIST + images/events/<splash>.png (+ an NPC bust)
                               5 events now (shrine, Spiny Treasure, Corrupted Waters, Madness, Blessing). An event is picked at random from

@@ -74,15 +74,15 @@ func _initialize() -> void:
 
 
 func test_sequences() -> void:
-	var slash = cat[ti("Slash")]
+	var slash = cat[ti("Sword Slash")]
 	expect(Actions.for_domino(slash, false) == [["move_to_enemy", 24], "slash",
 			["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
 			"Slash spells out its own sequence: move, slash, its effect animation, damage, return")
 	expect(Actions.for_domino(slash, true) == ["slash"], "Slash's quick sequence is just [slash]")
-	var fang = cat[ti("Twin Fang")]
+	var fang = cat[ti("Twin Strike")]
 	expect(Actions.for_domino(fang, false) == Actions.ATTACK and Actions.for_domino(fang, true) == Actions.ATTACK_QUICK,
 			"an attack without its own sequence gets the default attack")
-	var guard = cat[ti("Iron Guard")]
+	var guard = cat[ti("Guard")]
 	expect(Actions.for_domino(guard, false) == Actions.SKILL and Actions.for_domino(guard, true) == Actions.SKILL_QUICK,
 			"a skill gets cast and then its effects")
 	var maker = null
@@ -113,7 +113,7 @@ func test_sequences() -> void:
 			"a step is a name or [name, number]")
 	expect(Actions.number(null, 7.0) == 7.0 and Actions.number(60, 7.0) == 60.0, "a missing number takes the default")
 	# a level of a domino keeps its sequence
-	var lv2 = cat[ti("Slash")].at_level(2)
+	var lv2 = cat[ti("Sword Slash")].at_level(2)
 	expect(Actions.for_domino(lv2, false) == Actions.for_domino(slash, false), "an upgraded Slash keeps its sequence")
 
 
@@ -329,27 +329,27 @@ func test_moves() -> void:
 func test_cursors() -> void:
 	var g := Game.new()
 	g.foe.hp = 200
-	var d = dom("Battle Trance", 3, 1)        # damage, then Power
+	var d = dom("Dominion", 3, 1)        # damage, then shield
 	var cur := FxCursor.new(g, d)
 	await cur.run_attack()
-	expect(g.foe.hp < 200 and g.pl.value("power") == 0 and cur.next == 1 and not cur.finished(),
+	expect(g.foe.hp < 200 and g.pl.shield == 0 and cur.next == 1 and not cur.finished(),
 			"run_attack runs up to and including the attack, and stops")
 	await cur.run_rest()
-	expect(g.pl.value("power") == 1 and cur.finished(), "run_rest runs what is left")
+	expect(g.pl.shield > 0 and cur.finished(), "run_rest runs what is left")
 	await cur.run_rest()
-	expect(g.pl.value("power") == 1, "nothing runs twice")
+	expect(g.pl.shield > 0, "nothing runs twice")
 
 	g = Game.new()
 	g.foe.hp = 200
-	await g.run_fx(dom("Battle Trance", 3, 1))
-	expect(g.foe.hp < 200 and g.pl.value("power") == 1, "run_fx without a real ui still runs every effect")
+	await g.run_fx(dom("Dominion", 3, 1))
+	expect(g.foe.hp < 200 and g.pl.shield > 0, "run_fx without a real ui still runs every effect")
 
 	g = Game.new()
 	g.foe.hp = 1
-	var killer := FxCursor.new(g, dom("Battle Trance", 3, 1))
+	var killer := FxCursor.new(g, dom("Dominion", 3, 1))
 	await killer.run_attack()
 	await killer.run_rest()
-	expect(g.foe.hp <= 0 and g.pl.value("power") == 0, "a domino stops when the enemy is dead, as before")
+	expect(g.foe.hp <= 0 and g.pl.shield == 0, "a domino stops when the enemy is dead, as before")
 
 	var count := [0]
 	var act := ActCursor.new(func(): count[0] += 1)
@@ -361,7 +361,7 @@ func test_cursors() -> void:
 func test_hits() -> void:
 	var g := Game.new()
 	g.foe.hp = 200
-	await g.run_fx(dom("Twin Fang", 3, 1))
+	await g.run_fx(dom("Twin Strike", 3, 1))
 	var ui = g.ui
 	expect(ui.hits.size() == 2 and ui.hits.all(func(h): return h.who == "c" and h.taken > 0),
 			"a double hit tells the ui about two hits on the enemy")
@@ -382,12 +382,12 @@ func test_queue() -> void:
 	g.ui = ui
 	g.foe.hp = 200
 	g.energy = 30
-	g.hand = [dom("Slash", 3, 6), dom("Iron Guard", 3, 3)]
+	g.hand = [dom("Sword Slash", 3, 6), dom("Spare Parts", 3, 3)]
 	var energy0 := g.energy
 	g.play_domino(move_for(g, 0))                 # waits at the gate in its animation
 	expect(g.busy == 2 and g.play_queue.size() == 1 and g.placed.size() == 1 and g.hand.size() == 1,
 			"a played domino is placed and leaves the hand at once")
-	expect(g.foe.hp == 200 and ui.order == ["start Slash"], "...but its effects wait for its animation")
+	expect(g.foe.hp == 200 and ui.order == ["start Sword Slash"], "...but its effects wait for its animation")
 	expect(g.can_queue(), "the player can keep playing while it resolves")
 
 	var second := move_for(g, 0)
@@ -395,7 +395,7 @@ func test_queue() -> void:
 	g.play_domino(second)                         # joins the queue and returns at once
 	expect(g.play_queue.size() == 2 and g.placed.size() == 2 and g.hand.is_empty(), "a second domino joins the queue, already on the board")
 	expect(g.energy == energy0 - 9 - second_cost and second_cost > 0, "both dominoes are paid for when they are played")
-	expect(g.pl.shield == 0 and ui.order == ["start Slash"], "the second one's effects wait for the first")
+	expect(g.pl.shield == 0 and ui.order == ["start Sword Slash"], "the second one's effects wait for the first")
 
 	var conditional = null
 	for d in cat:
@@ -410,10 +410,10 @@ func test_queue() -> void:
 
 	ui.release.emit()                             # the Slash animation ends: its damage lands, Iron Guard starts
 	expect(g.foe.hp < 200 and g.pl.shield == 0 and g.play_queue.size() == 1 and g.busy == 2
-			and ui.order == ["start Slash", "end Slash", "start Iron Guard"], "the first domino resolves, then the second one starts")
+			and ui.order == ["start Sword Slash", "end Sword Slash", "start Spare Parts"], "the first domino resolves, then the second one starts")
 	ui.release.emit()
 	expect(g.pl.shield > 0 and g.play_queue.is_empty() and g.busy == 0 and ui.order.size() == 4
-			and ui.order[3] == "end Iron Guard", "the second resolves and the queue is done")
+			and ui.order[3] == "end Spare Parts", "the second resolves and the queue is done")
 	expect(ui.hits.size() == 1 and ui.hits[0].who == "c", "only the Slash hit the enemy")
 
 
@@ -423,7 +423,7 @@ func test_queued_end_turn() -> void:
 	g.ui = ui
 	g.foe.hp = 200
 	g.energy = 30
-	g.hand = [dom("Slash", 3, 6)]
+	g.hand = [dom("Sword Slash", 3, 6)]
 	var turn0: int = g.history.turn
 	g.play_domino(move_for(g, 0))
 	g.end_turn()
@@ -440,7 +440,7 @@ func test_queued_end_turn() -> void:
 	g.foe.hp = 1
 	g.energy = 30
 	g.relic_chance = 0.0
-	g.hand = [dom("Slash", 3, 6), dom("Iron Guard", 3, 3)]
+	g.hand = [dom("Sword Slash", 3, 6), dom("Spare Parts", 3, 3)]
 	g.play_domino(move_for(g, 0))
 	g.play_domino(move_for(g, 0))
 	expect(g.play_queue.size() == 2, "two plays are waiting")

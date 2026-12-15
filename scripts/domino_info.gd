@@ -158,7 +158,7 @@ func _status_cards(ids: Array) -> void:
 		cards.remove_child(c)
 		c.queue_free()
 	for id in ids:
-		if not Settings.show_status_info and not Glossary.PROPERTIES.has(id):
+		if not Settings.show_status_info and not Glossary.always(id):
 			continue
 		var card := PanelContainer.new()
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -43,13 +43,13 @@ func test_self_improvement() -> void:
 	var si = make(g, "Self Improvement")
 	expect(si.type() == "skill" and si.data.rarity == "u" and si.max_level() == 3 and si.total() == 4, "Self Improvement: an uncommon skill, 2|2, levels 0 to 3")
 	expect(not si.data.top and g.fx_lines(si)[0] == "Upgrade every other domino in your hand", "level 1 upgrades every other domino in your hand: %s" % g.fx_lines(si)[0])
-	var slash = make(g, "Slash")
-	var parry = make(g, "Parry")
+	var slash = make(g, "Twin Strike")
+	var parry = make(g, "Brace")
 	var maxed = make(g, "Risky Manoeuvre")
 	maxed.upgrade()
 	var sword = make(g, "Sword Slash")
 	sword.origin = "equipment"
-	var in_stack = make(g, "Jab")
+	var in_stack = make(g, "Twin Strike")
 	g.hand = [slash, parry, maxed, sword, si]
 	g.stack = [in_stack]
 	await g.run_fx(si)
@@ -67,7 +67,7 @@ func test_self_improvement() -> void:
 		b.battle_no = round + 1
 		b.collection = [l2.copy()]
 		for i in 14:
-			b.collection.append(make(b, "Slash"))
+			b.collection.append(make(b, "Twin Strike"))
 		b.weapon = null
 		b.start_battle()
 		var in_hand := false
@@ -81,7 +81,7 @@ func test_self_improvement() -> void:
 		b.battle_no = round + 1
 		b.collection = [make(b, "Self Improvement")]
 		for i in 14:
-			b.collection.append(make(b, "Slash"))
+			b.collection.append(make(b, "Twin Strike"))
 		b.weapon = null
 		b.start_battle()
 		for d in b.hand:
@@ -93,12 +93,12 @@ func test_self_improvement() -> void:
 	l3.set_level(3)
 	expect(l3.data.top and g.fx_lines(l3)[0] == "Upgrade every other domino in your hand and in your stack", "level 3: the hand and the draw pile")
 	var h := fresh()
-	var a1 = make(h, "Slash")
-	var a2 = make(h, "Slash")
-	var a3 = make(h, "Parry")
+	var a1 = make(h, "Twin Strike")
+	var a2 = make(h, "Twin Strike")
+	var a3 = make(h, "Brace")
 	h.hand = [a1, l3]
 	h.stack = [a2, a3]
-	h.discard = [make(h, "Slash")]
+	h.discard = [make(h, "Twin Strike")]
 	await h.run_fx(l3)
 	expect(a1.level() == 2 and a2.level() == 2 and a3.level() == 2 and h.discard[0].level() == 1, "level 3 upgrades the hand and the stack, not the discard pile")
 	# level 0 is worse
@@ -108,7 +108,7 @@ func test_self_improvement() -> void:
 	expect(worse, "the downgrade is worse in some way")
 	# rewind undoes upgrades made during the turn
 	var r := fresh()
-	var x = make(r, "Slash")
+	var x = make(r, "Twin Strike")
 	r.hand = [x]
 	var states: Array = r._states(r.hand)
 	x.upgrade()
@@ -128,7 +128,7 @@ func test_reports() -> void:
 		ok = ok and it.d.level() == 2 and it.before == it.d.data.title and it.d.display_name() == it.d.data.title + "+"
 	expect(ui.shown_upgrades.size() == 1 and ok, "the Upgrade 3 dominoes boon shows which three went up")
 	var h := fresh()
-	h.collection = [make(h, "Slash"), make(h, "Parry"), make(h, "Jab")]
+	h.collection = [make(h, "Twin Strike"), make(h, "Brace"), make(h, "Twin Strike")]
 	h.shop = [{"kind": "upgrade", "mode": "random2", "item": {"text": ""}, "price": 6, "sold": false}]
 	h.gems = 10
 	h.buy(0)
@@ -149,19 +149,19 @@ func test_reports() -> void:
 	await create_timer(1.5).timeout
 	var hud = main.hud
 	var gg = main.game
-	var a = gg.make_domino(Dominoes.index_of("Slash"))
+	var a = gg.make_domino(Dominoes.index_of("Twin Strike"))
 	a.upgrade()
-	var b = gg.make_domino(Dominoes.index_of("Parry"))
+	var b = gg.make_domino(Dominoes.index_of("Brace"))
 	b.upgrade()
 	var was_a = a.copy()
 	was_a.downgrade()
-	hud.show_upgrades([{"d": a, "before": "Slash", "was": was_a}, {"d": b, "before": "Parry"}])
+	hud.show_upgrades([{"d": a, "before": "Twin Strike", "was": was_a}, {"d": b, "before": "Brace"}])
 	var uw = hud.upgrade_window
 	expect(uw.visible and uw.list.get_child_count() == 2 and hud.modal_layer.visible, "the window lists each upgraded domino")
-	expect(uw.list.get_child(0).get_child(0).get_child(1).text == "Slash to Slash+", "with its old and new name")
-	expect(uw.before_box.visible and uw.before_panel.title.text == "Slash" and uw.after_panel.title.text == "Slash+", "the old card and the new card are side by side")
+	expect(uw.list.get_child(0).get_child(0).get_child(1).text == "Twin Strike to Twin Strike+", "with its old and new name")
+	expect(uw.before_box.visible and uw.before_panel.title.text == "Twin Strike" and uw.after_panel.title.text == "Twin Strike+", "the old card and the new card are side by side")
 	uw._show(1)
-	expect(not uw.before_box.visible and uw.after_panel.title.text == "Parry+", "an entry without an old card shows only the new one")
+	expect(not uw.before_box.visible and uw.after_panel.title.text == "Brace+", "an entry without an old card shows only the new one")
 	uw.ok_b.pressed.emit()
 	await process_frame
 	expect(not uw.visible and not hud.modal_layer.visible, "OK closes it")
@@ -203,7 +203,7 @@ func test_library_tools() -> void:
 	lib.search_e.text = "iron"
 	lib.search_e.text_changed.emit("iron")
 	found = lib.shown_names()
-	expect(found == ["Iron Guard", "Iron Resolve"], "searching a word in a name finds those dominoes %s" % str(found))
+	expect(found == ["Iron Will"], "searching a word in a name finds those dominoes %s" % str(found))
 	lib.search_e.text = "ROOT"
 	lib.search_e.text_changed.emit("ROOT")
 	expect(lib.shown() == 0 and lib.count_l.text == "0 shown", "a word nothing has shows nothing")

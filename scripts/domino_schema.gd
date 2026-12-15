@@ -10,7 +10,11 @@ extends RefCounted
 ##   pips              -> p                 [left, right], each a number 0-6, {"unstable": [lo, hi]} or {"volatile": [lo, hi]}
 ##   condition         -> c                 CONDITION below
 ##   ephemeral         -> e                 true / false
-##   contact           -> ct                false for a ranged attack (left out = contact)
+##   contact           -> ct                false for a ranged attack (left out = contact). Old way: see categories
+##   categories        -> cat               list of CATEGORIES (contact, melee). With it, only a domino that lists "contact" triggers
+##                                          Thorns. Without it an attack is contact unless "contact": false, as before
+##   retired           -> ret               true: out of the game (never rolled, never in the starting deck) but kept in the list, because
+##                                          saved games remember dominoes by position
 ##   starts_on_top     -> top               true / false
 ##   short_text        -> s                 text template, see desc_text.gd
 ##   long_text         -> d                 text template, see desc_text.gd
@@ -187,11 +191,21 @@ const EFFECT := {
 	"apply_enfeeble_enemy": "enfeebleE", "apply_vulnerable_enemy": "vulnerableE", "apply_stun_enemy": "stunE",
 	"gain_enhance": "enhance", "gain_vigour": "vigour", "apply_burn_enemy": "burnE", "apply_poison_enemy": "poisonE",
 	"apply_paralysis_enemy": "paralysisE", "apply_frozen_enemy": "frozenE",
+	"discard_for_shield": "discShield", "damage_equal_shield": "shieldDmg", "fury_per_hp_lost": "furyHit",
+	"shield_if_first_play": "shieldFirst", "damage_less_per_hand": "handDmg", "gain_shield_percent": "shieldPct",
+	"discard_any_draw": "discDraw", "lose_all_shield": "loseShield", "damage_unless_fatal_lose_lives": "unlessFatal",
+	"copy_self": "copySelf", "uptick_hand": "upHand", "reroll_random": "rerollR", "fury_to_shield": "furyShield",
+	"damage_grows_while_held": "waitDmg", "discard_hand": "discH", "gain_doubled": "doubled", "gain_fortitude": "fortitude",
+	"apply_vulnerable_self": "vulnerableS",
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
 const NO_NUMBER := ["find_in_stack", "reroll_all", "reroll_choice", "uptick_pips", "replay_from_hand", "break_shield", "upgrade_all",
-		"upgrade_choice", "discard_enemy", "end_turn"]
+		"upgrade_choice", "discard_enemy", "end_turn", "damage_equal_shield", "lose_all_shield", "discard_hand", "reroll_random"]
+
+## The categories a domino can have (the row key "categories"). Contact: an attack that touches its target, so Thorns hurt the
+## attacker (only a domino with this category triggers Thorns). Melee: a close combat domino (nothing uses it yet).
+const CATEGORIES := ["contact", "melee"]
 
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).
 const SCALING := {
@@ -213,7 +227,7 @@ const EFFECT_KEYS := {
 
 ## Readable row key -> engine row key, for keys that are copied across as they are.
 const ROW_KEYS := {
-	"name": "n", "contact": "ct", "ephemeral": "e", "starts_on_top": "top", "short_text": "s", "long_text": "d",
+	"name": "n", "contact": "ct", "categories": "cat", "retired": "ret", "ephemeral": "e", "starts_on_top": "top", "short_text": "s", "long_text": "d",
 	"animation": "anim", "animation_fast": "quick",
 }
 
@@ -311,14 +325,21 @@ static func effect_row(e: Dictionary) -> Dictionary:
 ## Problems in one readable row, as readable sentences (an empty list = fine).
 static func validate(r: Dictionary, partial: bool = false) -> Array:
 	var errs := []
-	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "contact", "starts_on_top", "short_text",
+	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "contact", "categories", "retired", "starts_on_top", "short_text",
 			"long_text", "effects", "animation", "animation_fast", "levels"]
 	for key in r:
 		if not allowed.has(key):
 			errs.append("unknown key \"%s\"" % key)
 	if r.has("name") and not (r["name"] is String):
 		errs.append("\"name\" must be text")
-	for key in ["ephemeral", "contact", "starts_on_top"]:
+	if r.has("categories"):
+		if not (r["categories"] is Array):
+			errs.append("\"categories\" must be a list such as [\"contact\", \"melee\"]")
+		else:
+			for c in r["categories"]:
+				if not CATEGORIES.has(c):
+					errs.append("category \"%s\" is not one of %s" % [c, ", ".join(CATEGORIES)])
+	for key in ["ephemeral", "contact", "retired", "starts_on_top"]:
 		if r.has(key) and typeof(r[key]) != TYPE_BOOL:
 			errs.append("\"%s\" must be true or false" % key)
 	for key in ["short_text", "long_text"]:
@@ -444,6 +465,10 @@ static func from_row(row: Dictionary) -> Dictionary:
 		out["ephemeral"] = true
 	if row.get("ct", true) == false:
 		out["contact"] = false
+	if row.has("cat"):
+		out["categories"] = row["cat"].duplicate()
+	if row.get("ret", false):
+		out["retired"] = true
 	if row.get("top", false):
 		out["starts_on_top"] = true
 	if str(row.get("s", "")) != "":

@@ -72,18 +72,47 @@ const ENTRIES := {
 		"text": "Discarded at the end of the turn"},
 	"temporary": {"name": "Temporary", "icon": "temporary",
 		"text": "Removed permanently when the battle ends"},
+	"doubled": {"name": "Double Damage", "icon": "damage",
+		"text": "Your next attack deals double damage. Each attack you make uses up 1 stack"},
+	"fortitude": {"name": "Fortitude", "icon": "shield",
+		"text": "Every time you gain shield it is higher by the Fortitude. Lasts the whole battle"},
+	# categories (domino_schema.gd CATEGORIES)
+	"contact": {"name": "Contact", "icon": "damage",
+		"text": "An attack that touches its target. Thorns hurt the attacker"},
+	"melee": {"name": "Melee", "icon": "damage",
+		"text": "A close combat domino"},
+	# enhancements: what an event did to this one domino for good ("uptick:N" is made by entry())
+	"pin_top": {"name": "Top of the stack", "icon": "uptick",
+		"text": "Starts every battle on top of the stack: drawn first"},
+	"pin_bottom": {"name": "Bottom of the stack", "icon": "impair",
+		"text": "Starts every battle at the bottom of the stack: drawn last"},
 }
 
 ## What a domino itself is. These cards always show under a domino: the explanation used to be a line of its text, and a
 ## player needs it. The statuses (Fury, Power ...) show only with the "status effect information" setting.
 const PROPERTIES := ["burned", "electrified", "frostbite", "petrified", "unstable", "volatile", "ephemeral", "temporary"]
+## Categories and the enhancements of this one domino (uptick, top or bottom of the stack) show under it too, always.
+const CATEGORY_IDS := ["contact", "melee"]
+
+
+## The entry for a glossary id ("uptick:2" is made here: its amount is the domino's own).
+static func entry(id: String) -> Dictionary:
+	if id.begins_with("uptick:"):
+		var n := int(id.substr(7))
+		return {"name": "Uptick +%d" % n, "icon": "uptick", "text": "Every pip was raised by %d for good (never past 6)" % n}
+	return ENTRIES[id]
+
+
+## Does this card always show (without the "status effect information" setting)?
+static func always(id: String) -> bool:
+	return PROPERTIES.has(id) or CATEGORY_IDS.has(id) or id.begins_with("uptick:") or id.begins_with("pin_")
 
 ## effect kind -> the glossary entries it uses
 const BY_KIND := {
 	"fury": ["fury"], "impS": ["impair"], "impE": ["impair"], "power": ["power"], "boost": ["boost"], "berserk": ["berserk"],
 	"regen": ["regen"], "thorns": ["thorns"], "invincibility": ["invincibility"], "haste": ["haste"], "echo": ["echo"],
 	"enfeebleE": ["enfeeble"], "vulnerableE": ["vulnerable"], "stunE": ["stun"],
-	"burnE": ["burn"], "poisonE": ["poison"], "paralysisE": ["paralysis"], "frozenE": ["frozen"], "enhance": ["enhance"], "vigour": ["vigour"],
+	"doubled": ["doubled"], "fortitude": ["fortitude"], "vulnerableS": ["vulnerable"], "burnE": ["burn"], "poisonE": ["poison"], "paralysisE": ["paralysis"], "frozenE": ["frozen"], "enhance": ["enhance"], "vigour": ["vigour"],
 	"shield": ["shield"], "maxs": ["max_shield"], "paylife": ["life"], "life": ["life"],
 }
 
@@ -98,6 +127,13 @@ static func for_domino(d) -> Array:
 				out.append(id)
 	if d.mark != "":
 		out.append(d.mark)
+	for c in d.data.categories:                  # what kind of domino it is
+		if ENTRIES.has(c) and not out.has(c):
+			out.append(c)
+	if d.uptick_total > 0:                       # what events did to this one domino
+		out.append("uptick:%d" % d.uptick_total)
+	if d.pin != "":
+		out.append("pin_" + d.pin)
 	var volatile := false
 	var unstable := false
 	for spec in d.specs:
@@ -109,7 +145,7 @@ static func for_domino(d) -> Array:
 		out.append("unstable")
 	if volatile:
 		out.append("volatile")
-	if d.data.ephemeral:
+	if d.data.ephemeral or d.extra_ephemeral:
 		out.append("ephemeral")
 	if d.origin == "equipment" or d.origin == "created":
 		out.append("temporary")

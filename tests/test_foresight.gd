@@ -64,7 +64,7 @@ func _initialize() -> void:
 	expect(not r.balanced.steps.is_empty(), "and is planned again once the tiles are gone")
 
 	# --- status changes
-	g = fresh([["Fury Guard", 3, 2], ["Hex", 4, 4]])
+	g = fresh([["Seething Rage", 3, 2], ["Debilitate", 4, 4]])
 	r = solve(g)
 	var saw_fury := false
 	var saw_foe := false
@@ -74,15 +74,15 @@ func _initialize() -> void:
 			saw_fury = true
 		if not m.foe_change.is_empty():
 			saw_foe = true
-	expect(saw_fury, "a plan that plays Fury Guard reports + Fury for you")
-	expect(saw_foe, "a plan that plays Hex reports a status change for the enemy")
+	expect(saw_fury, "a plan that plays Seething Rage reports + Fury for you")
+	expect(saw_foe, "a plan that plays Debilitate reports a status change for the enemy")
 	var text := HintWindow.describe(r.balanced)
 	expect(text.find("You:") >= 0 or text.find("Enemy:") >= 0, "the preview text lists the status changes")
 	expect(HintWindow.status_text({"fury": 3, "burn": -1}) == "Burn -1, Fury +3", "status changes are named and signed")
 	expect(HintWindow.changes_text({}, {}) == "", "nothing changed: nothing said")
 
 	# --- 3 and 5 turn outlooks
-	g = fresh([["Slash", 1, 4], ["Iron Guard", 2, 3]])
+	g = fresh([["Slash", 1, 4], ["Guard", 2, 3]])
 	var r3 := solve(g, 3)
 	expect(r3.balanced.has("outlook") and r3.balanced.outlook.size() == 2, "the 3 turn outlook describes turns 2 and 3")
 	var r5 := solve(g, 5, false, 8000)
@@ -134,7 +134,7 @@ func _initialize() -> void:
 	# --- foresight is exact: playing the plan in the real game gives what the simulation said
 	var exact := 0
 	for seed_try in [11, 22, 33, 44]:
-		g = fresh([["Slash", 1, 4], ["Fury Guard", 3, 2], ["Reset", 2, 3], ["Iron Guard", 2, 3]], seed_try)
+		g = fresh([["Slash", 1, 4], ["Seething Rage", 3, 2], ["Reset", 2, 3], ["Guard", 2, 3]], seed_try)
 		var plan: Dictionary = solve(g, 1, true).attack
 		var choosing := false
 		for s in plan.steps:

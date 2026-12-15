@@ -28,12 +28,12 @@ func _tests() -> void:
 
 	# ---------- readable -> engine, row by row ----------
 	var slash := DominoSchema.to_row({
-		"name": "Slash", "rarity": "common", "pips": [1, 4], "condition": "always",
+		"name": "Sword Slash", "rarity": "common", "pips": [1, 4], "condition": "always",
 		"short_text": "{0}{damage}", "long_text": "Deal {0} damage.",
 		"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}],
 		"animation_fast": ["slash"],
 	})
-	expect(slash == {"n": "Slash", "r": "c", "p": [1, 4], "c": "", "s": "{0}{damage}", "d": "Deal {0} damage.",
+	expect(slash == {"n": "Sword Slash", "r": "c", "p": [1, 4], "c": "", "s": "{0}{damage}", "d": "Deal {0} damage.",
 			"fx": [{"k": "dmg", "m": "S", "a": 1, "b": 2}], "quick": ["slash"]}, "Slash converts to its engine row")
 	var fang := DominoSchema.to_row({"name": "Twin Fang", "rarity": "common", "pips": [3, 1], "condition": "always",
 			"effects": [{"type": "multi_hit", "scaling": "divided_up", "pips_per_point": 2, "plus": 1, "hits": 2}]})
@@ -55,8 +55,8 @@ func _tests() -> void:
 			"level patches convert and are not filled in")
 
 	# ---------- the engine rows in the game ----------
-	var s: Dictionary = Dominoes.TY[Dominoes.index_of("Slash")]
-	expect(s.n == "Slash" and s.r == "c" and s.p == [1, 4] and s.fx[0].k == "dmg", "Dominoes.TY holds the converted Slash")
+	var s: Dictionary = Dominoes.TY[Dominoes.index_of("Sword Slash")]
+	expect(s.n == "Sword Slash" and s.r == "w" and s.p == [1, 4] and s.fx[0].k == "dmg", "Dominoes.TY holds the converted Slash")
 	expect(Dominoes.build().size() == Dominoes.CATALOGUE.size(), "build() makes a DominoData for every row")
 
 	# ---------- validation ----------
@@ -192,9 +192,9 @@ func _creator_tests() -> void:
 	w._add_effect()
 	expect(w._effect_rows.size() == before + 1 and w.read_row().effects.size() == before + 1, "Add effect adds a row")
 	# ---------- editing ----------
-	w.open(g, "Slash")
-	expect(w._editing == "Slash" and not w.name_e.editable and w.title_l.text == "Edit a domino: Slash", "open(game, name) starts an edit with the name locked")
-	var orig: Dictionary = w.catalogue_row("Slash")
+	w.open(g, "Sword Slash")
+	expect(w._editing == "Sword Slash" and not w.name_e.editable and w.title_l.text == "Edit a domino: Sword Slash", "open(game, name) starts an edit with the name locked")
+	var orig: Dictionary = w.catalogue_row("Sword Slash")
 	expect(w.read_row() == orig, "an unchanged Slash reads back as the row in dominoes.gd, animation included")
 	w.long_e.text = "Deal {0} damage. (edited)"
 	expect(w.read_row().long_text.ends_with("(edited)") and w.read_row().animation == orig.animation, "a change shows in the row and the hand-written animation stays")
@@ -213,11 +213,11 @@ func _creator_tests() -> void:
 	expect(w.long_e.editable and w.condition_o.get_item_text(w.condition_o.selected) == "played_X_or_fewer_this_turn" and w.cond_x.value == 0 and w._condition_name() == "played_0_or_fewer_this_turn", "the downgrade shows its condition")
 	w._switch_level(1)
 	expect(w._condition_name() == "skills_played_0_or_fewer_this_turn" and w._effect_rows[1].b.value == 5 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
-	w.start("Slash")
+	w.start("Sword Slash")
 	w._switch_level(2)
-	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Slash"), "a level that is worked out by the game is shown greyed out")
+	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Sword Slash"), "a level that is worked out by the game is shown greyed out")
 	w.level_custom.button_pressed = true
-	var made_l2 := DominoSchema.from_row(load("res://scripts/upgrades.gd").level_row(Dominoes.TY[Dominoes.index_of("Slash")], 2))
+	var made_l2 := DominoSchema.from_row(load("res://scripts/upgrades.gd").level_row(Dominoes.TY[Dominoes.index_of("Sword Slash")], 2))
 	expect(w.long_e.editable and w.read_row().levels == {"2": {"effects": made_l2.effects}}, "ticking the box starts a level as what the game makes")
 	w.long_e.text = "Level two text"
 	expect(w.read_row().levels == {"2": {"effects": made_l2.effects, "long_text": "Level two text"}}, "only what differs from the base is written")

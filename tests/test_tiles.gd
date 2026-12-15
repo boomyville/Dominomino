@@ -59,7 +59,7 @@ func _initialize() -> void:
 	# the rule: a move that covers a tile of the other kind is refused
 	g = fresh()
 	var slash = g.make_domino(Dominoes.index_of("Slash"), 0, 0)       # an attack
-	var guard = g.make_domino(Dominoes.index_of("Iron Guard"), 0, 0)       # a skill (no damage)
+	var guard = g.make_domino(Dominoes.index_of("Guard"), 0, 0)       # a skill (no damage)
 	g.hand = [slash, guard]
 	expect(slash.type() == "attack" and guard.type() == "skill", "Slash is an attack and Guard a skill")
 	var o: Vector2 = Game.CH["p"]

@@ -123,12 +123,12 @@ func _debug_add_tests() -> void:
 	g.stack = []
 	g.discard = []
 	g.in_battle = false
-	var slash := Dominoes.index_of("Slash")
+	var slash := Dominoes.index_of("Sword Slash")
 	g.debug_add_to_hand(slash, 3)
 	expect(g.hand.is_empty(), "debug add does nothing outside a battle")
 	g.in_battle = true
 	g.debug_add_to_hand(slash, 3)
-	expect(g.hand.size() == 1 and g.hand[0].data.title == "Slash" and g.hand[0].level() == 3 and g.hand[0].origin == "created",
+	expect(g.hand.size() == 1 and g.hand[0].data.title == "Sword Slash" and g.hand[0].level() == 3 and g.hand[0].origin == "created",
 			"debug add puts a created Slash of level 3 in the hand")
 	g.debug_add_to_hand(Dominoes.index_of("Beginner's Luck"), 0)
 	expect(g.hand.size() == 2 and g.hand[1].level() == 0, "a level 0 (downgraded) domino can be added")
@@ -142,9 +142,9 @@ func _creator_tests() -> void:
 	g.new_game(-1, false)
 	var w = load("res://scripts/domino_creator.gd").of(self)
 	await process_frame
-	w.open(g, "Slash")
+	w.open(g, "Sword Slash")
 	w._show_text(true)
-	expect(w.text_e.text.begins_with("{") and w.text_e.text.contains("\"name\": \"Slash\""), "Edit as text shows the entry")
+	expect(w.text_e.text.begins_with("{") and w.text_e.text.contains("\"name\": \"Sword Slash\""), "Edit as text shows the entry")
 	# write a level 2 by hand in the text
 	var t: String = w.text_e.text
 	t = t.trim_suffix("}") + "\t\"levels\": {\"2\": {\"effects\": [{\"type\": \"damage\", \"scaling\": \"linear\", \"per_pip\": 1, \"plus\": 9}]}},\n}"
@@ -152,7 +152,7 @@ func _creator_tests() -> void:
 	w._apply_text()
 	var row: Dictionary = w.read_row()
 	expect(row.has("levels") and row.levels.has("2") and row.levels["2"].effects[0].plus == 9, "Apply text puts a hand-written level into the form: %s" % [row.get("levels", {})])
-	expect(row.name == "Slash" and row.effects[0].plus == 2, "the base domino stays as the text has it")
+	expect(row.name == "Sword Slash" and row.effects[0].plus == 2, "the base domino stays as the text has it")
 	w._write_out_levels()
 	row = w.read_row()
 	expect(row.levels.keys().size() == 4 and row.levels.has("0") and row.levels.has("3") and row.levels.has("4"),
@@ -160,10 +160,10 @@ func _creator_tests() -> void:
 	expect(row.levels["2"].effects[0].plus == 9, "...and keeps the one written by hand")
 	expect(w.text_e.text.contains("\"4\": {"), "the text box shows the written-out levels")
 	# a level not written by hand shows what the game makes
-	w.start("Iron Guard")
+	w.start("Spare Parts")
 	w._switch_level(2)
 	var shown: Dictionary = w.read_form()
-	var expected := DominoSchema.from_row(Upgrades.level_row(Dominoes.TY[Dominoes.index_of("Iron Guard")], 2))
+	var expected := DominoSchema.from_row(Upgrades.level_row(Dominoes.TY[Dominoes.index_of("Spare Parts")], 2))
 	expect(shown.effects == expected.effects, "a worked-out level shows its own numbers, not the base's: %s" % [shown.effects])
 	w.level_custom.button_pressed = true
 	expect(w._levels.has(2) and w.read_form().effects == expected.effects, "ticking 'write by hand' starts from what the game makes")

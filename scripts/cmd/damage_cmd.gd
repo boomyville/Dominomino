@@ -40,6 +40,8 @@ static func attack_value(game, source, target, base: int) -> int:
 ## Work out the damage of an attack and deal it. Returns {absorbed, taken}.
 static func attack(game, source, target, base: int, silent: bool = false) -> Dictionary:
 	var n := attack_value(game, source, target, base)
+	if not silent and game != null and target == game.pl and source == game.foe:
+		game.bat["attacked"] = int(game.bat.get("attacked", 0)) + 1          # (Vengeance counts the times you were attacked)
 	var r := deal(game, source, target, n, silent, "attack")
 	# Thorns: a contact attack hurts the attacker (the enemy's attacks always count; yours only if the domino is contact)
 	var thorns: int = target.value("thorns")

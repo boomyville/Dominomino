@@ -66,6 +66,11 @@ static func level_row(row: Dictionary, level: int) -> Dictionary:
 		custom.erase("levels")
 		for k in patches[str(level)]:
 			custom[k] = patches[str(level)][k]
+		for k in ["e", "top"]:                    # a flag a level switches off is simply not in its row (false is the default)
+			if custom.get(k, true) == false:
+				custom.erase(k)
+		if custom.get("ct", false) == true:
+			custom.erase("ct")
 		return custom
 	var out: Dictionary = row.duplicate(true)
 	var fx: Array = out.fx

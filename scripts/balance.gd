@@ -70,6 +70,42 @@ static func effect_score(e, d, a: int, b: int) -> float:
 			return 0.9 * e.value(s) * 2.0 - 6.0                          # about 2 attacks in hand, and they are lost
 		"replay":
 			return 5.5 * e.count * e.times * (0.7 if e.pick == "equipment" else 0.9)
+		"discShield":
+			return e.value(s) * mini(e.hits, 5) * WEIGHT["shield"] * 0.6       # you discard dominoes for it (at most about 5 are worth discarding)
+		"shieldDmg":
+			return 8.0                                                    # about the shield you have
+		"loseShield":
+			return -4.0
+		"furyHit":
+			return e.value(s) * 2.0 * WEIGHT["fury"]                      # about 2 times you were hit
+		"shieldFirst":
+			return e.value(s) * WEIGHT["shield"] * 0.6                    # the first domino of the turn about 60% of the time it is played
+		"handDmg":
+			return maxf(0.0, e.value(s) - 3.0)                            # about 3 other dominoes in your hand
+		"shieldPct":
+			return e.value(s) / 100.0 * 7.0 * WEIGHT["shield"]            # about 7 shield to start with
+		"doubled":
+			return 7.0 * e.value(s)                                       # the next attack hits twice as hard (about 7 more damage)
+		"fortitude":
+			return 3.0 * e.value(s)                                       # every shield you gain from now on
+		"vulnerableS":
+			return -1.0 * minf(e.value(s), 4.0)
+		"furyShield":
+			return 7.0 * WEIGHT["shield"] * e.value(s) * 0.8              # about 7 Fury turned into shield
+		"waitDmg":
+			return e.value(s) + e.per_turn * 1.5                          # it waits about 1.5 turns
+		"copySelf":
+			return 1.5 * e.copies
+		"upHand":
+			return 2.0 * e.value(s) * (2.5 if e.which == "all" else 1.0)
+		"rerollR":
+			return 0.5
+		"discH":
+			return -2.0
+		"discDraw":
+			return 1.5 * (2.0 * (1.0 if e.draws > 0 else 0.0) + 1.5 * e.value(s))
+		"unlessFatal":
+			return -20.0 if e.value(s) >= 99 else -2.5 * e.value(s)
 		_:
 			if FLAT.has(e.kind):
 				return FLAT[e.kind]

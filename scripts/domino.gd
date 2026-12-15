@@ -31,6 +31,9 @@ var pin := ""
 ## A mark on this domino for the battle (see marks.gd): "" or burned / electrified / frostbite / petrified, and its number.
 var mark := ""
 var mark_n := 0
+var uptick_total := 0      # how much this domino's pips have been raised for good by events (shown in its info; the pips themselves hold the change)
+var extra_ephemeral := false   # a copy made ephemeral by an effect (Rampage): discarded if it is in your hand when the turn ends
+var played_first := false   # it was the first domino played this turn (set when it is played; Opening Guard style effects read it)
 
 
 ## pips_a / pips_b: leave them out to use the kind's pips. A number from 0 to 6 makes that half a stable
@@ -212,6 +215,7 @@ func reroll_core(rng: RandomNumberGenerator) -> void:
 func uptick_core(n: int) -> void:
 	for i in 2:
 		specs[i].shift(n)
+	uptick_total += n
 	reset_to_core()
 
 
@@ -261,7 +265,7 @@ func get_state() -> Dictionary:
 		"id": data.id if data != null else -1,
 		"lv": level(), "a": a, "b": b, "rolled": rolled,
 		"origin": origin, "ht": hand_turn, "ang": ang,
-		"specs": saved_specs, "pin": pin, "mk": mark, "mn": mark_n,
+		"specs": saved_specs, "pin": pin, "mk": mark, "mn": mark_n, "uptick": uptick_total, "xe": extra_ephemeral,
 	}
 
 
@@ -287,6 +291,8 @@ func set_state(s: Dictionary) -> void:
 	if mark_n <= 0 or not ["burned", "electrified", "frostbite", "petrified"].has(mark):
 		mark = ""
 		mark_n = 0
+	uptick_total = maxi(0, int(s.get("uptick", 0)))
+	extra_ephemeral = bool(s.get("xe", false))
 
 
 func copy():
@@ -300,4 +306,6 @@ func copy():
 	c.hand_turn = hand_turn
 	c.ang = ang
 	c.pin = pin
+	c.uptick_total = uptick_total
+	c.extra_ephemeral = extra_ephemeral
 	return c

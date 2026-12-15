@@ -65,19 +65,19 @@ func test_weapon_dominoes() -> void:
 	g.weapon = Relics.by_id("short_sword")
 	g.weapon.upgrade()
 	g.weapon.upgrade()
-	g.collection = [make(g, "Parry")]
+	g.collection = [make(g, "Brace")]
 	g.start_battle()
 	var kinds := {}
 	for d in g.stack + g.hand:
 		kinds[d.data.title] = d.level()
-	expect(kinds.get("Sword Slash", -1) == 3 and kinds.get("Quick Strike", -1) == 3 and kinds.get("Parry", -1) == 1, "a level 3 Short Sword adds level 3 dominoes (your own stay as they are): %s" % str(kinds))
+	expect(kinds.get("Slash", -1) == 3 and kinds.get("Quick Strike", -1) == 3 and kinds.get("Brace", -1) == 1, "a level 3 Short Sword adds level 3 dominoes (your own stay as they are): %s" % str(kinds))
 	g.weapon = Relics.by_id("short_sword")
 	g.weapon.downgrade()
 	g.start_battle()
 	var low := true
 	var count := 0
 	for d in g.stack + g.hand:
-		if d.data.title == "Sword Slash" or d.data.title == "Quick Strike":
+		if d.data.title == "Slash" or d.data.title == "Quick Strike":
 			low = low and d.level() == 0
 			count += 1
 	expect(low and count == 5, "a downgraded weapon adds downgraded dominoes")
@@ -96,7 +96,7 @@ func test_weapon_dominoes() -> void:
 	g2.start_battle()
 	var s1 = null
 	for d in g2.stack + g2.hand:
-		if d.data.title == "Sword Slash":
+		if d.data.title == "Slash":
 			s1 = d
 	var low_damage := 0
 	for e in s1.data.effects:
@@ -108,7 +108,7 @@ func test_weapon_dominoes() -> void:
 	g2.start_battle()
 	var s4 = null
 	for d in g2.stack + g2.hand:
-		if d.data.title == "Sword Slash":
+		if d.data.title == "Slash":
 			s4 = d
 	var high_damage := 0
 	for e in s4.data.effects:
@@ -120,7 +120,7 @@ func test_weapon_dominoes() -> void:
 	g3.weapon = Relics.by_id("duelists_blade")
 	g3.weapon.upgrade()
 	g3._weapon_turn()
-	expect(g3.hand.size() == 1 and g3.hand[0].data.title == "En Garde" and g3.hand[0].level() == 2, "a Rapier adds its En Garde at the Rapier's level every turn")
+	expect(g3.hand.size() == 1 and g3.hand[0].data.title == "Guard Stance" and g3.hand[0].level() == 2, "a Rapier adds its Guard Stance at the Rapier's level every turn")
 
 
 func shop_with_weapons(g: Game, n: int) -> int:

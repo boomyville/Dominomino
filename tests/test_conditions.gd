@@ -105,7 +105,7 @@ func _count_tests() -> void:
 	g.history.next_turn()
 	expect(met(g, "played_0_or_fewer_this_turn") and met(g, "played_2_or_more_this_battle") and not met(g, "played_1_or_fewer_this_battle"), "a new turn starts the turn count again, not the battle count")
 	expect(met(g, "turn_2_or_later") and not met(g, "turn_3_or_later") and met(g, "turn_2_or_earlier"), "turn number")
-	g.hand = [dom("Slash", 4, 4), dom("Slash", 4, 1), dom("Iron Guard", 6, 2)]
+	g.hand = [dom("Slash", 4, 4), dom("Slash", 4, 1), dom("Spare Parts", 6, 2)]
 	expect(met(g, "hand_has_3_or_more") and not met(g, "hand_has_4_or_more") and met(g, "hand_has_3_or_fewer"), "hand size counts this one too")
 	expect(met(g, "3_or_more_4_pips_in_hand", 2) and not met(g, "3_or_more_4_pips_in_hand", 0), "pips: a double counts twice, this domino does not count")
 	expect(not met(g, "no_6_pips_in_hand", 0) and met(g, "no_6_pips_in_hand", 2), "no 6 pips in the other dominoes")
@@ -148,7 +148,7 @@ func _flag_tests() -> void:
 	expect(not met(g, "last_1_played_were_attacks") and not met(g, "attacks_played_1_or_more_this_turn"), "a new turn forgets last turn's plays")
 	g.hand = [dom("Slash", 1, 1), dom("Slash", 2, 2)]
 	expect(met(g, "0_or_fewer_skills_in_hand", 0) and met(g, "1_or_more_attacks_in_hand", 0) and not met(g, "2_or_more_attacks_in_hand", 0), "only attacks in hand: no skill (this one does not count)")
-	g.hand.append(dom("Iron Guard", 3, 3))
+	g.hand.append(dom("Spare Parts", 3, 3))
 	expect(not met(g, "0_or_fewer_skills_in_hand", 0) and met(g, "0_or_fewer_skills_in_hand", 2), "a skill in hand (the domino itself does not count)")
 	g.foe.shield = 0
 	expect(met(g, "enemy_shield_below_1") and not met(g, "enemy_shield_1_or_more"), "enemy shield")

@@ -97,12 +97,12 @@ func test_pool() -> void:
 
 func test_domino_changes() -> void:
 	var g := _game()
-	var d = g.make_named("Slash")
+	var d = g.make_named("Guard")
 	d.pin = "top"
 	var c = d.copy()
 	expect(c.pin == "top", "a copy keeps its pin")
 	var st: Dictionary = d.get_state()
-	var e = g.make_named("Slash")
+	var e = g.make_named("Guard")
 	e.set_state(st)
 	expect(e.pin == "top" and e.pin_tag() == "T", "the pin is saved and restored (tag T)")
 	st.pin = "sideways"
@@ -111,17 +111,17 @@ func test_domino_changes() -> void:
 	d.pin = "bottom"
 	expect(d.pin_tag() == "B", "bottom is B")
 	# uptick for good: each pip +2, never past 6
-	var a = g.make_domino(Dominoes_index("Slash"), 3, 6)
+	var a = g.make_domino(Dominoes_index("Guard"), 3, 6)
 	a.uptick_core(2)
 	expect(a.a == 5 and a.b == 6 and a.specs[0].lo == 5 and a.specs[1].lo == 6, "a 3|6 domino with +2 is 5|6 (the core pips changed, not only the current ones)")
-	var b = g.make_domino(Dominoes_index("Slash"), 1, 2)
+	var b = g.make_domino(Dominoes_index("Guard"), 1, 2)
 	b.uptick_core(2)
 	expect(b.a == 3 and b.b == 4, "a 1|2 domino becomes 3|4")
-	var six = g.make_domino(Dominoes_index("Slash"), 6, 6)
+	var six = g.make_domino(Dominoes_index("Guard"), 6, 6)
 	expect(not six.can_uptick_core() and a.can_uptick_core(), "a 6|6 cannot go up")
 	# the change belongs to this domino
-	var x = g.make_domino(Dominoes_index("Slash"), 2, 2)
-	var y = g.make_domino(Dominoes_index("Slash"), 2, 2)
+	var x = g.make_domino(Dominoes_index("Guard"), 2, 2)
+	var y = g.make_domino(Dominoes_index("Guard"), 2, 2)
 	x.uptick_core(2)
 	expect(x.a == 4 and y.a == 2, "of two Slashes only the one that was upticked has changed")
 	# reroll for good
@@ -129,7 +129,7 @@ func test_domino_changes() -> void:
 	rng.seed = 5
 	var moved := false
 	for i in 20:
-		var z = g.make_domino(Dominoes_index("Slash"), 3, 3)
+		var z = g.make_domino(Dominoes_index("Guard"), 3, 3)
 		z.reroll_core(rng)
 		moved = moved or z.a != 3 or z.b != 3
 		expect(z.a == z.specs[0].lo and z.b == z.specs[1].lo and z.a >= 0 and z.a <= 6, "a rerolled domino shows its new core pips (%d|%d)" % [z.a, z.b]) if i == 0 else null
@@ -218,12 +218,8 @@ func test_pins() -> void:
 	expect(pins[0] == "top" and pins[1] == "bottom" and pins.count("") == pins.size() - 2, "the pins of the collection come back")
 	SaveGame.delete()
 	# the info panel tells it
-	var rt := RichTextLabel.new()
-	rt.bbcode_enabled = true
-	var DominoText = load("res://scripts/domino_text.gd")
-	DominoText.fill(rt, g, g.collection[0], -1, true, false)
-	expect(rt.get_parsed_text().contains("top of the stack"), "the domino's text says it starts on top of the stack")
-	rt.free()
+	var Glossary = load("res://scripts/glossary.gd")
+	expect(Glossary.for_domino(g.collection[0]).has("pin_top") and Glossary.entry("pin_top").text.contains("drawn first"), "the info cards under the domino say it starts on top of the stack")
 
 
 func test_spiny() -> void:
@@ -380,7 +376,7 @@ func test_madness() -> void:
 	var b0: int = target.specs[1].lo
 	var changed := false
 	for i in 30:
-		var t2 = g.make_domino(Dominoes_index("Slash"), 3, 3)
+		var t2 = g.make_domino(Dominoes_index("Guard"), 3, 3)
 		g.collection[3] = t2
 		g.ui.picks = [3]
 		await Events.claim(g, one)
@@ -417,20 +413,20 @@ func test_madness() -> void:
 	# gain 6-8 gems and uptick 1 by 2
 	var u := _game()
 	u.gems = 0
-	var d1 = u.make_domino(Dominoes_index("Slash"), 3, 6)
-	u.collection = [d1, u.make_domino(Dominoes_index("Slash"), 6, 6)]
+	var d1 = u.make_domino(Dominoes_index("Guard"), 3, 6)
+	u.collection = [d1, u.make_domino(Dominoes_index("Guard"), 6, 6)]
 	var gain := Events._option(u, "mad_gems", 0, 0, {"rolls": {"pay": 5, "gain": 7}, "state": {}})
 	u.ui.picks = [0]
 	await Events.claim(u, gain)
 	expect(u.gems == 7 and u.collection[0].a == 5 and u.collection[0].b == 6, "Take the payment: 7 gems, and the 3|6 domino is now 5|6 (%d|%d)" % [u.collection[0].a, u.collection[0].b])
 	var low := _game()
-	low.collection = [low.make_domino(Dominoes_index("Slash"), 1, 2)]
+	low.collection = [low.make_domino(Dominoes_index("Guard"), 1, 2)]
 	low.ui.picks = [0]
 	await Events.claim(low, gain)
 	expect(low.collection[0].a == 3 and low.collection[0].b == 4, "a 1|2 domino becomes 3|4")
 	# nothing to change
 	var maxed := _game()
-	maxed.collection = [maxed.make_domino(Dominoes_index("Slash"), 6, 6)]
+	maxed.collection = [maxed.make_domino(Dominoes_index("Guard"), 6, 6)]
 	expect(not Rewards.available(maxed, {"k": "uptick_pick", "n": 1}), "dominoes that cannot go up are not a choice")
 
 

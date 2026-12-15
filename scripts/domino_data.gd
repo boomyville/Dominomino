@@ -8,7 +8,9 @@ var rarity := "c"          # c common, u uncommon, r rare, w weapon (only a weap
 var condition = null       # a Condition, or null when it can always be played
 var effects := []          # Effect objects, played in order
 var ephemeral := false     # if it is still in your hand when you end the turn, it goes to the discard pile
-var contact := true        # an attack that touches its target: Thorns hurt the attacker. false = ranged (row key "ct": false)
+var contact := true        # an attack that touches its target: Thorns hurt the attacker. Same as having the "contact" category
+var categories: Array = [] # what kind of domino it is besides attack / skill: "contact", "melee" (domino_schema.gd CATEGORIES)
+var retired := false       # out of the game: never rolled or in the starting deck (it stays in the list so saved games still load)
 var pips := []             # [PipSpec, PipSpec]: the core pips of each half (stable, unstable or volatile)
 var row := {}              # the catalogue row this was built from
 var short := ""            # short text template (icons and numbers under a hand domino), see desc_text.gd
@@ -31,6 +33,10 @@ func targets_enemy() -> bool:
 		if e.targets_enemy():
 			return true
 	return false
+
+
+func has_category(c: String) -> bool:
+	return categories.has(c)
 
 
 func has_attack() -> bool:

@@ -37,7 +37,7 @@ func first_of(g: Game, rarity: String):
 
 
 func test_panel_text(g: Game) -> void:
-	var stable = g.make_named("Slash")
+	var stable = g.make_named("Sword Slash")
 	var rt := RichTextLabel.new()
 	DominoText.setup(rt)
 	DominoText.fill(rt, g, stable, -1, false, true)
@@ -54,7 +54,7 @@ func test_panel_text(g: Game) -> void:
 	rt.free()
 	var up = stable.copy()
 	up.upgrade()
-	expect(up.display_name() == "Slash+" and DominoArt.sides(up).tag == "+", "an upgraded domino is shown with + in its name and on its picture")
+	expect(up.display_name() == "Sword Slash+" and DominoArt.sides(up).tag == "+", "an upgraded domino is shown with + in its name and on its picture")
 
 
 func test_borders(g: Game) -> void:
@@ -65,8 +65,8 @@ func test_borders(g: Game) -> void:
 	var info = load("res://scenes/domino_info.tscn").instantiate()
 	root.add_child(info)
 	await process_frame
-	var attack = g.make_named("Slash")
-	var skill = g.make_named("Parry")
+	var attack = g.make_named("Sword Slash")
+	var skill = g.make_named("Guard")
 	info.show_domino(g, attack)
 	expect(info.card.get_theme_stylebox("panel").border_color == info.TYPE_BORDER.attack, "an attack card has a red border")
 	info.show_domino(g, skill)
@@ -86,7 +86,7 @@ func test_fixed_height(g: Game) -> void:
 	root.add_child(info)
 	await process_frame
 	var heights := {}
-	for d in [g.make_named("Slash"), g.make_named("Parry"), g.make_named("Quick Strike"), g.make_named("War Cry")]:
+	for d in [g.make_named("Sword Slash"), g.make_named("Guard"), g.make_named("Quick Strike"), g.make_named("War Cry")]:
 		info.show_domino(g, d)
 		heights[info.card.get_combined_minimum_size().y] = true
 		var up = d.copy()
@@ -103,7 +103,7 @@ func test_fixed_height(g: Game) -> void:
 
 ## Unstable, volatile, ephemeral and temporary are cards under the domino, like Fury and Power.
 func test_glossary(g: Game) -> void:
-	var plain = g.make_named("Slash")
+	var plain = g.make_named("Sword Slash")
 	expect(not Glossary.for_domino(plain).has("unstable") and not Glossary.for_domino(plain).has("ephemeral") and not Glossary.for_domino(plain).has("temporary"), "a plain domino has none of them")
 	var ranged = null
 	var volatile = null
@@ -120,9 +120,9 @@ func test_glossary(g: Game) -> void:
 	if volatile != null:
 		expect(Glossary.for_domino(volatile).has("volatile") and not Glossary.for_domino(volatile).has("unstable"), "a volatile pip gives a Volatile card")
 	expect(ephemeral != null and Glossary.for_domino(ephemeral).has("ephemeral"), "an ephemeral domino gives an Ephemeral card")
-	var made = g.make_named("Slash")
+	var made = g.make_named("Sword Slash")
 	made.origin = "equipment"
-	var made2 = g.make_named("Slash")
+	var made2 = g.make_named("Sword Slash")
 	made2.origin = "created"
 	expect(Glossary.for_domino(made).has("temporary") and Glossary.for_domino(made2).has("temporary"), "a domino made during the battle gives a Temporary card")
 	for id in ["unstable", "volatile", "ephemeral", "temporary"]:
@@ -138,7 +138,7 @@ func test_glossary(g: Game) -> void:
 	var was: bool = Settings.show_status_info
 	Settings.show_status_info = false
 	info.show_domino(g, ranged)
-	expect(info.cards.get_child_count() == 1, "the card shows it below like a status, even with the status information setting off")
+	expect(info.cards.get_child_count() == 2, "the cards show below like a status (Contact and Unstable), even with the status information setting off")
 	Settings.show_status_info = true
 	var fury = g.make_named("War Cry")
 	info.show_domino(g, fury)
@@ -166,7 +166,7 @@ func test_card(g: Game) -> void:
 	var info = load("res://scenes/domino_info.tscn").instantiate()
 	root.add_child(info)
 	await process_frame
-	var d = g.make_named("Slash")
+	var d = g.make_named("Sword Slash")
 	info.show_domino(g, d)
 	expect(info.title.visible and info.title.text == d.display_name() and info.pic_box.visible, "the card has the name and a picture")
 	expect(info.flat.zoom > 1.0 and info.flat.custom_minimum_size.x > 60, "the picture is big")
@@ -182,7 +182,7 @@ func test_card(g: Game) -> void:
 
 ## An upgrade shown next to the old card: the changes are tinted, the text itself does not change.
 func test_compare(g: Game) -> void:
-	var old = g.make_named("Slash")
+	var old = g.make_named("Sword Slash")
 	var up = old.copy()
 	up.upgrade()
 	var changed: Dictionary = DominoText._changed_effects(g, up, old)
@@ -213,7 +213,7 @@ func test_compare(g: Game) -> void:
 func test_links(g: Game) -> void:
 	var w = Relics.by_id("short_sword")
 	var linked: String = DominoText.linked_text(w)
-	expect(linked.contains("[url=domino:Sword Slash:1]") and linked.contains("[url=domino:Quick Strike:1]"), "the weapon text links the dominoes it adds")
+	expect(linked.contains("[url=domino:Slash:1]") and linked.contains("[url=domino:Quick Strike:1]"), "the weapon text links the dominoes it adds")
 	expect(not DominoText.linked_text(Relics.by_id("iron_cloak")).contains("[url"), "an artifact has no links")
 	expect(DominoText.link_names(w, "Quick Strike")[0] == "Quick Strike" and DominoText.link_names(w, "Quick Strike").size() == 2
 			and DominoText.link_names(null, "Slash") == ["Slash"], "the clicked domino comes first, then the others the weapon adds")
@@ -221,11 +221,11 @@ func test_links(g: Game) -> void:
 	root.add_child(info)
 	await process_frame
 	info.show_item(g, w)
-	expect(info.text.get_parsed_text().contains("Sword Slash"), "the name is still written in the text")
+	expect(info.text.get_parsed_text().contains("Slash"), "the name is still written in the text")
 	var modal = load("res://scripts/domino_modal.gd").of(self)
 	expect(not modal.is_open(), "the window is closed until a name is clicked")
-	info._link_clicked("domino:Sword Slash:1")
-	expect(modal.is_open() and modal.row.get_child_count() == 2 and modal.row.get_child(0).title.text == "Sword Slash", "a click opens the window with the card of that domino and of the other one the weapon adds")
+	info._link_clicked("domino:Slash:1")
+	expect(modal.is_open() and modal.row.get_child_count() == 2 and modal.row.get_child(0).title.text == "Slash", "a click opens the window with the card of that domino and of the other one the weapon adds")
 	expect(modal.title_l.text == w.display_name() + " adds", "the window says which weapon adds them")
 	modal.close_b.pressed.emit()
 	expect(not modal.is_open(), "the Close button closes it")
@@ -266,7 +266,7 @@ func test_weapon_card_and_inventory(g: Game) -> void:
 	var win2 = load("res://scenes/choice_window.tscn").instantiate()
 	root.add_child(win2)
 	await process_frame
-	win2.ask(g, "Choose", "x", [g.make_named("Slash")], "Skip")
+	win2.ask(g, "Choose", "x", [g.make_named("Sword Slash")], "Skip")
 	await process_frame
 	var dcard = win2.card_row.get_child(0).get_child(0)
 	expect(not dcard.text.fit_content and dcard.text.scroll_active, "a domino card keeps its size")
@@ -327,7 +327,7 @@ func test_choice(g: Game) -> void:
 	var win = load("res://scenes/choice_window.tscn").instantiate()
 	root.add_child(win)
 	await process_frame
-	var items := [g.make_named("Slash"), g.make_domino(g.data[3].id), g.make_domino(g.data[5].id), g.make_domino(g.data[7].id), g.make_domino(g.data[9].id)]
+	var items := [g.make_named("Sword Slash"), g.make_domino(g.data[3].id), g.make_domino(g.data[5].id), g.make_domino(g.data[7].id), g.make_domino(g.data[9].id)]
 	var got := [-5]
 	win.chosen.connect(func(i): got[0] = i)
 	win.ask(g, "Choose", "x", items, "Skip")
@@ -374,24 +374,24 @@ func test_choice(g: Game) -> void:
 	await process_frame
 	expect(got[0] == -1, "Skip answers -1")
 	# choosing a domino that is about to change: the card now and the card after, next to a narrow list
-	var upg := [g.make_named("Slash"), g.make_named("Parry"), g.make_named("War Cry")]
+	var upg := [g.make_named("Sword Slash"), g.make_named("Guard"), g.make_named("War Cry")]
 	win.ask(g, "Upgrade", "x", upg, "Skip", "upgrade")
 	await process_frame
 	expect(not win.cards_mode and win.list.get_child_count() == 3, "a domino about to be upgraded is chosen from a list (not the row of cards)")
-	expect(win.info_after.visible and win.info.title.text == "Slash" and win.info_after.title.text == "Slash+", "the card now and the card after the upgrade")
+	expect(win.info_after.visible and win.info.title.text == "Sword Slash" and win.info_after.title.text == "Sword Slash+", "the card now and the card after the upgrade")
 	expect(win.list_scroll.custom_minimum_size.x < 300 and win.info_scroll.custom_minimum_size.x > 400, "the list is narrow, the room is for the two cards")
 	win._hover(1)
-	expect(win.info.title.text == "Parry" and win.info_after.title.text == "Parry+", "hovering another one shows its two cards")
+	expect(win.info.title.text == "Guard" and win.info_after.title.text == "Guard+", "hovering another one shows its two cards")
 	win.skip_b.pressed.emit()
 	await process_frame
-	var up_slash = g.make_named("Slash")
+	var up_slash = g.make_named("Sword Slash")
 	up_slash.upgrade()
-	win.ask(g, "Downgrade", "x", [up_slash, g.make_named("Parry")], "", "downgrade")
+	win.ask(g, "Downgrade", "x", [up_slash, g.make_named("Guard")], "", "downgrade")
 	await process_frame
-	expect(win.info_after.visible and win.info_after.title.text == "Slash", "a downgrade shows the card after it too")
+	expect(win.info_after.visible and win.info_after.title.text == "Sword Slash", "a downgrade shows the card after it too")
 	win.choose_b.pressed.emit()
 	await process_frame
-	var hand_dom = g.make_named("Slash")
+	var hand_dom = g.make_named("Sword Slash")
 	g.hand = [hand_dom]
 	win.ask(g, "Uptick", "x", [hand_dom], "", "uptick")
 	await process_frame

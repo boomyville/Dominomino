@@ -131,9 +131,9 @@ const TABLE := [
 ## stack or your hand (see relic.gd). They are never unequipped, only replaced by another weapon.
 const WEAPONS := [
 	{"n": "Short Sword", "r": "c", "weapon": true, "starter": true,
-		"adds": [{"t": "Sword Slash", "n": 3, "when": "battle", "pos": "stack"},
+		"adds": [{"t": "Slash", "n": 3, "when": "battle", "pos": "stack"},
 				{"t": "Quick Strike", "n": 2, "when": "battle", "pos": "stack"}],
-		"text": "Adds 3 Sword Slash and 2 Quick Strike to your stack at the start of every battle."},
+		"text": "Adds 3 Slash and 2 Quick Strike to your stack at the start of every battle."},
 	{"n": "Long Sword", "r": "u", "weapon": true,
 		"adds": [{"t": "Heavy Blade", "n": 2, "when": "battle", "pos": "bottom"}],
 		"text": "Adds 2 Heavy Blade to the BOTTOM of your stack at the start of every battle."},
@@ -147,8 +147,8 @@ const WEAPONS := [
 		"adds": [{"t": "Swift Strike", "n": 1, "when": "battle", "pos": "top"}, {"t": "Quick Strike", "n": 2, "when": "battle", "pos": "stack"}],
 		"text": "Adds a Swift Strike to the TOP of your stack and 2 Quick Strike to the stack at the start of every battle. Swift Strike hits hard and draws, but must be played on turn 1 and discards 3 dominoes."},
 	{"n": "Duelist's Blade", "r": "u", "weapon": true,
-		"adds": [{"t": "En Garde", "n": 1, "when": "turn", "pos": "hand"}],
-		"text": "Adds an En Garde to your hand at the start of every turn."},
+		"adds": [{"t": "Guard Stance", "n": 1, "when": "turn", "pos": "hand"}],
+		"text": "Adds a Guard Stance to your hand at the start of every turn."},
 	{"n": "Sawtooth Blade", "r": "u", "weapon": true,
 		"adds": [{"t": "Rip and Shred", "n": 2, "when": "battle", "pos": "stack"}],
 		"text": "Adds 2 Rip and Shred to your stack at the start of every battle."},

@@ -54,7 +54,7 @@ func fresh() -> Game:
 	g.foe.max_hp = 200
 	g.foe.intent = []
 	g.hand = []
-	g.stack = [dom("Slash", 1, 1), dom("Twin Fang", 2, 2), dom("Iron Guard", 3, 3), dom("Fortify", 4, 4)]
+	g.stack = [dom("Sword Slash", 1, 1), dom("Twin Strike", 2, 2), dom("Guard", 3, 3), dom("Fortify", 4, 4)]
 	g.discard = []
 	return g
 
@@ -94,7 +94,7 @@ func _tests() -> void:
 		if i < 127:       # the built-in dominoes: dominoes added later (after Garbage) do not change these counts
 			rc[t.r] += 1
 		names[t.n] = true
-	expect(rc == {"c": 43, "u": 45, "r": 27, "w": 9, "g": 1, "x": 1, "l": 1}, "rarity counts 43 common / 45 uncommon / 27 rare / 9 weapon / 1 token / 1 legendary %s" % rc)
+	expect(rc == {"c": 35, "u": 51, "r": 28, "w": 10, "g": 1, "x": 1, "l": 1}, "rarity counts 35 common / 51 uncommon / 28 rare / 10 weapon / 1 token / 1 legendary (retired ones included) %s" % rc)
 	expect(names.size() == Dominoes.TY.size(), "all names are unique")
 	expect(cat[Dominoes.GARBAGE].title == "Garbage" and cat[Dominoes.GARBAGE].is_garbage(), "Garbage is the last entry")
 	# every effect size matches the balance fixture (tools/dump_domino_values.gd rewrites it after a balance change on purpose)
@@ -112,7 +112,7 @@ func _tests() -> void:
 			continue
 		for j in f.fx.size():
 			var e = d.effects[j]
-			if f.fx[j].k != e.kind or int(f.fx[j].t) != int(t.fx[j].get("t", 0)):
+			if f.fx[j].k != e.kind or int(f.fx[j].t) != (int(t.fx[j].get("t", 0)) if e.kind == "hit" else 0):
 				bad += 1
 			for s in 13:
 				if int(f.fx[j].vals[s]) != e.value(s):
@@ -146,8 +146,8 @@ func _tests() -> void:
 	cb.lose_hp(100)
 	expect(cb.hp == 0, "HP never goes below 0")
 	expect(Foe.new(1).title == "Gruff Hare" and Foe.new(2).lv == 2 and Foe.new(7).title == "Hare Lord 7", "Foe has a level and a name")
-	expect(cat[ti("Slash")].has_attack() and not cat[ti("Iron Guard")].has_attack() and cat[ti("Twin Fang")].has_attack(), "DominoData knows which dominoes are attacks")
-	var orig = dom("Slash", 3, 4)
+	expect(cat[ti("Sword Slash")].has_attack() and not cat[ti("Guard")].has_attack() and cat[ti("Twin Strike")].has_attack(), "DominoData knows which dominoes are attacks")
+	var orig = dom("Sword Slash", 3, 4)
 	orig.ang = 180
 	var cp2 = orig.copy()
 	expect(cp2.a == 3 and cp2.b == 4 and cp2.ang == 180 and cp2.data == orig.data and cp2 != orig, "a Domino copy keeps kind, pips and turn (it is used to restore a battle)")
@@ -160,7 +160,7 @@ func _tests() -> void:
 	expect(g.check(mk(5, 7, 0, 1, 1), true, "c").get("why", "") != "Cannot touch the enemy's base", "the rule is the player's: the computer is not held to it")
 	var r := g.check(mk(9, 7, 0, 3, 6))
 	expect(r.ok and r.cost == 9, "3|6 touching only the character costs 9")
-	g.hand = [dom("Slash", 3, 6)]
+	g.hand = [dom("Sword Slash", 3, 6)]
 	var m := mk(9, 7, 0, 3, 6)
 	m.i = 0
 	await g.play_domino(m)
@@ -177,66 +177,70 @@ func _tests() -> void:
 	expect(g.check(mk(8, 7, 1, 3, 2), true).ok, "free flag ignores energy")
 
 	# ---------- the original effects ----------
-	g = fresh(); r = await run(g, "Slash", 3, 4);       expect(r.dealt == 9, "Slash 3|4 deals 9")
-	g = fresh(); r = await run(g, "Slash", 6, 6);       expect(r.dealt == 14, "Slash 6|6 deals 14 (bigger pips, bigger effect)")
-	g = fresh(); r = await run(g, "Twin Fang", 3, 4);   expect(r.dealt == 10, "Twin Fang 3|4 deals 5 + 5")
-	g = fresh(); r = await run(g, "Triple Thorn", 3, 3); expect(r.dealt == 9, "Triple Thorn 3|3 deals 3 x 3")
-	g = fresh(); r = await run(g, "Iron Guard", 2, 3);  expect(r.sh == 8, "Iron Guard 2|3 gains 8 shield")
-	g = fresh(); r = await run(g, "Fortify", 4, 4);     expect(r.max_sh == 12 and r.sh == 5, "Fortify 4|4: max shield 12, shield 5")
-	g = fresh(); r = await run(g, "Parry", 2, 3);       expect(r.sh == 6 and r.hand == 1, "Parry 2|3: shield 6 and draw 1")
-	g = fresh(); r = await run(g, "Quick Study", 5, 5); expect(r.hand == 3, "Quick Study 5|5 draws 3")
-	g = fresh(); g.hand = [dom("Iron Guard", 1, 1), dom("Iron Guard", 2, 2)]
-	r = await run(g, "Reckless Strike", 3, 3);          expect(r.dealt == 10 and r.hand == 1 and r.disc == 1, "Reckless Strike 3|3: 10 damage + a random discard")
-	g = fresh(); g.hand = [dom("Iron Guard", 1, 1), dom("Mend", 2, 2)]
-	r = await run(g, "Gambit", 2, 2);                   expect(r.dealt == 9 and r.hand == 1 and r.disc == 1, "Gambit 2|2: 9 damage + a chosen discard (pick)")
+	g = fresh(); r = await run(g, "Sword Slash", 3, 4);       expect(r.dealt == 9, "Slash 3|4 deals 9")
+	g = fresh(); r = await run(g, "Sword Slash", 6, 6);       expect(r.dealt == 14, "Slash 6|6 deals 14 (bigger pips, bigger effect)")
+	g = fresh(); r = await run(g, "Twin Strike", 3, 4);   expect(r.dealt == 6, "Twin Strike 3|4 deals 3 + 3")
+	g = fresh(); r = await run(g, "Triple Attack", 3, 3); expect(r.dealt == 9, "Triple Attack deals 3 x 3")
+	g = fresh(); r = await run(g, "Guard", 2, 3);  expect(r.sh == 10, "Guard 2|3 gains 10 shield (2 x the pips)")
+	g = fresh(); r = await run(g, "Fortify", 2, 4);     expect(r.max_sh == 11 and r.sh == 4, "Fortify 2|4: max shield + the lowest pip (2 on 9), shield the highest pip (4)")
+	g = fresh(); g.hand = [dom("Guard", 1, 1), dom("Guard", 2, 2), dom("Guard", 3, 3)]; g.ui.picks = [0, 0, -1]
+	r = await run(g, "Brace", 2, 2);                    expect(r.sh == 8 and r.hand == 1, "Brace 2|2: discard 2 of 3 dominoes (then Done) for 4 shield each: 8")
+	g = fresh(); r = await run(g, "Surveillance", 5, 5); expect(r.hand == 2, "Surveillance 5|5 draws 2 (fixed)")
+	g = fresh(); g.hand = [dom("Guard", 1, 1), dom("Guard", 2, 2)]
+	r = await run(g, "Reckless Strike", 3, 3);          expect(r.dealt == 15 and r.hand == 1 and r.disc == 1, "Reckless Strike 3|3: 15 damage + a random discard")
+	g = fresh(); g.stack = [dom("Guard", 1, 1), dom("Guard", 2, 2)]
+	r = await run(g, "Gambit", 2, 3);                   expect(r.hand == 1 and r.fury == 3 and r.hp == 28, "Gambit 2|3: draw 1, Fury equal to the highest pip (3), lose the lowest pip (2) HP")
 	g = fresh(); r = await run(g, "Scout", 3, 3);       expect(r.hand == 1 and r.stack == 3 and r.sh == 3, "Scout 3|3: finds a domino from the stack (pick), shield 3")
 	g = fresh(); r = await run(g, "War Cry", 4, 4);     expect(r.pow == 3, "War Cry 4|4 gains Power 3")
-	g = fresh(); r = await run(g, "Sharpen", 3, 4);     expect(r.boost == 9, "Sharpen 3|4 gives Boost 9")
+	g = fresh(); r = await run(g, "Sharpen", 3, 4);     expect(r.boost == 6, "Sharpen 3|4 gives Boost 6 (fixed)")
 	g = fresh(); r = await run(g, "Mend", 3, 4);        expect(r.hp == 39, "Mend 3|4 heals 9")
 	g = fresh(); g.pl.hp = 45; r = await run(g, "Mend", 6, 6); expect(r.hp == 50, "healing is capped at max HP")
-	g = fresh(); g.hand = [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)]
-	r = await run(g, "Chaos Dice", 3, 3)
-	expect(r.hand == 3 and r.sh == 7, "Chaos Dice rerolls the hand and gives shield 7")
-	g = fresh(); g.hand = [dom("Slash", 1, 1)]
-	r = await run(g, "Second Wind", 3, 4);              expect(r.hp == 35 and r.hand == 2, "Second Wind 3|4: heal 5 and draw 1")
-	g = fresh(); r = await run(g, "Battle Trance", 3, 4); expect(r.dealt == 5 and r.pow == 1, "Battle Trance 3|4: 5 damage then +1 Power")
-	g = fresh(); r = await run(g, "Shield Bash", 3, 4); expect(r.dealt == 6 and r.sh == 6, "Shield Bash 3|4: 6 damage and 6 shield")
+	g = fresh(); g.hand = [dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)]
+	var e0 := g.energy
+	r = await run(g, "Chaotic Force", 3, 2)
+	expect(g.hand[0].a == 3 and g.hand[2].b == 3 and g.energy == e0 + 3, "Chaotic Force 3|2: every domino in hand up by the lowest pip (2), energy the highest (3)")
+	g = fresh(); g.hand = [dom("Sword Slash", 1, 1)]
+	r = await run(g, "Regenerate", 3, 4);              expect(r.hp == 34 and r.hand == 1, "Regenerate 3|4: heal 4 (fixed), no draw")
+	g = fresh(); g.stack = [dom("Guard", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)]; r = await run(g, "Battle Trance", 3, 4); expect(r.hand == 2 and r.stack == 2, "Battle Trance: draws 2 attacks from the stack (not the skill)")
+	g = fresh(); g.pl.shield = 6; r = await run(g, "Barge", 3, 4); expect(r.dealt == 6 and r.sh == 6, "Barge 3|4: damage equal to your shield (6)")
 	g = fresh(); r = await run(g, "Precision", 3, 4);   expect(r.boost == 7 and r.hand == 1, "Precision 3|4: Boost 7 and draw 1")
 	g = fresh(); r = await run(g, "Lifesteal", 3, 4);   expect(r.dealt == 6 and r.hp == 33, "Lifesteal 3|4: 6 damage and heal 3")
-	g = fresh(); g.hand = [dom("Slash", 1, 1)]; g.ui.picks = [0]
+	g = fresh(); g.hand = [dom("Sword Slash", 1, 1)]; g.ui.picks = [0]
 	await run(g, "Loaded Dice", 2, 2)
 	expect(g.hand.size() == 3 and g.stats.rerolls == 1, "Loaded Dice rerolls the chosen domino (pick) and draws 2")
 
 	# ---------- Fury / Impair ----------
-	g = fresh(); r = await run(g, "Rage Up", 3, 3);     expect(r.fury == 3, "Rage Up 3|3 gains 3 Fury")
-	g = fresh(); r = await run(g, "Sting", 3, 3);       expect(r.efury == -4, "Sting 3|3 puts 4 Impair on the enemy")
-	g = fresh(); g.pl.add("fury", 3); r = await run(g, "Slash", 3, 4)
+	g = fresh(); r = await run(g, "Enrage", 3, 3);     expect(r.fury == 3, "Enrage 3|3 gains 3 Fury")
+	g = fresh(); r = await run(g, "Cripple", 3, 3);       expect(r.efury == -4, "Cripple 3|3 puts 4 Impair on the enemy")
+	g = fresh(); g.pl.add("fury", 3); r = await run(g, "Sword Slash", 3, 4)
 	expect(r.dealt == 12 and r.fury == 2, "Fury adds to damage (9 + 3) and ticks down after an attack")
-	g = fresh(); g.pl.add("fury", -3); r = await run(g, "Slash", 3, 4)
+	g = fresh(); g.pl.add("fury", -3); r = await run(g, "Sword Slash", 3, 4)
 	expect(r.dealt == 6 and r.fury == -2, "Impair subtracts (9 - 3) and ticks up toward 0")
-	g = fresh(); g.pl.add("fury", -9); r = await run(g, "Slash", 0, 0);  expect(r.dealt == 0, "damage never goes below 0")
-	g = fresh(); g.pl.add("fury", 3); r = await run(g, "Reckless Blow", 4, 4)
-	expect(r.dealt == 18 and r.fury == -2, "3 Fury + 6 Impair on self nets 3 Impair, ticking to 2 (dealt %d, fury %d)" % [r.dealt, r.fury])
-	g = fresh(); g.pl.add("fury", -2); r = await run(g, "Rage Up", 0, 0); expect(r.fury == -1, "gaining Fury cancels Impair (no attack, no tick)")
-	g = fresh(); r = await run(g, "Berserker", 2, 3);   expect(r.dealt == 10 and r.fury == 4, "Berserker 2|3: Fury 5 first, then 10 damage, ticks to 4")
-	g = fresh(); r = await run(g, "Blood Ward", 2, 3);  expect(r.sh == 10 and r.hp == 28, "Blood Ward 2|3: 10 shield, lose 2 HP")
-	g = fresh(); r = await run(g, "Blood Rage", 2, 3);  expect(r.fury == 5 and r.hp == 28, "Blood Rage 2|3: 5 Fury, lose 2 HP")
+	g = fresh(); g.pl.add("fury", -9); r = await run(g, "Sword Slash", 0, 0);  expect(r.dealt == 0, "damage never goes below 0")
+	g = fresh(); g.pl.add("fury", 3); r = await run(g, "All Out Attack", 4, 4)
+	expect(r.dealt == 14 and r.fury == 0, "3 Fury + 3 Impair on self nets 0 (dealt %d, fury %d)" % [r.dealt, r.fury])
+	g = fresh(); g.pl.add("fury", -2); r = await run(g, "Enrage", 0, 0); expect(r.fury == 1, "gaining Fury (3) cancels Impair (-2) first (no attack, no tick)")
+	g = fresh(); r = await run(g, "Rampage", 2, 3);   expect(r.dealt == 5 and r.fury == 1 and r.stack == 5, "Rampage: Fury 2 first, then 3 + 2 damage, ticks to 1, and a copy goes into the stack (4 + 1)")
+	g = fresh(); r = await run(g, "Ward", 2, 3);       expect(r.sh == 6, "Ward 2|3: shield 2 x the highest pip (6)")
+	g = fresh(); r = await run(g, "Vengeance", 2, 3);  expect(r.fury == 0, "Vengeance: no Fury before you have lost HP")
+	g = fresh(); g.history.add("hp_lost", {"who": "p", "amount": 3, "kind": "attack"}); g.history.add("hp_lost", {"who": "p", "amount": 2, "kind": "attack"})
+	r = await run(g, "Vengeance", 2, 3);                 expect(r.fury == 2, "Vengeance: Fury equal to the times you lost HP this battle (2)")
 	g = fresh(); r = await run(g, "Spare Parts", 2, 2); expect(r.stack == 5 and r.sh == 7, "Spare Parts adds a random domino to the stack")
 	g = fresh(); r = await run(g, "Second Chance", 3, 3); expect(r.lives == 5 and r.stack == 6, "Second Chance: +2 lives and 2 dominoes in the stack")
 	g = fresh(); r = await run(g, "Overwhelm", 3, 3);   expect(r.efury == -8 and r.boost == 8, "Overwhelm 3|3: 8 Impair on the enemy, Boost 8")
-	g = fresh(); g.pl.add("boost", 9); r = await run(g, "Slash", 3, 4)
-	var second := await run(g, "Slash", 3, 4)
+	g = fresh(); g.pl.add("boost", 9); r = await run(g, "Sword Slash", 3, 4)
+	var second := await run(g, "Sword Slash", 3, 4)
 	expect(r.dealt == 18 and r.boost == 0 and second.dealt - r.dealt == 9, "Boost is used up by the first attack: 18, then 9")
 	g = fresh(); g.pl.add("boost", 9); r = await run(g, "Mend", 3, 4); expect(r.boost == 9, "Boost is kept when the domino is not an attack")
-	g = fresh(); await run(g, "War Cry", 4, 4); await run(g, "Slash", 3, 4); r = await run(g, "Slash", 3, 4)
+	g = fresh(); await run(g, "War Cry", 4, 4); await run(g, "Sword Slash", 3, 4); r = await run(g, "Sword Slash", 3, 4)
 	expect(r.pow == 3, "Power stays after attacks")
 
 	# ---------- play conditions ----------
 	var cases := [
-		["Clean Hands", [dom("Slash", 6, 1)], [dom("Slash", 2, 1)], "n:pips:le:0:6"],
-		["Full Grip", [dom("Slash", 1, 1)], [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)], "n:hand:ge:6"],
-		["Light Hands", [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)], [], "n:hand:le:3"],
-		["Steady Guard", [dom("Slash", 1, 1)], [dom("Iron Guard", 1, 1)], "n:atkHand:le:0"],
+		["Hundred Cuts", [dom("Sword Slash", 6, 1)], [dom("Sword Slash", 2, 1)], "n:pips:le:0:6"],
+		["Mulligan", [dom("Sword Slash", 1, 1)], [dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)], "n:hand:ge:6"],
+		["Light Hands", [dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)], [], "n:hand:le:3"],
+		["Steady Guard", [dom("Sword Slash", 1, 1)], [dom("Guard", 1, 1)], "n:atkHand:le:0"],
 	]
 	for c in cases:
 		g = fresh()
@@ -245,8 +249,8 @@ func _tests() -> void:
 		g.hand = [dom(c[0], 3, 3)] + c[2]
 		expect(blocked and g.cond_ok(0), "%s: blocked, then playable (%s)" % [c[0], c[3]])
 	var single := [
-		["Second Skin", "pl.sh", 4, 0], ["Flawless Blow", "bat", 1, 0], ["Cheap Shot", "turn", 1, 0],
-		["Veteran's Edge", "played", 8, 9], ["Last Stand", "hp", 40, 25], ["Shatter", "fsh", 0, 5],
+		["Whirlwind", "pl.sh", 4, 0], ["Pure Heart", "bat", 1, 0], ["Cheap Shot", "turn", 1, 0],
+		["Veteran's Edge", "played", 8, 9], ["Last Gasp", "hp", 40, 25],
 	]
 	for c in single:
 		g = fresh()
@@ -281,10 +285,10 @@ func _tests() -> void:
 		expect(not before and g.cond_ok(0), "%s: blocked, then playable" % c[0])
 	g = fresh(); g.hand = [garb()]
 	expect(not g.can_play(0) and g.check_p(mki(12, 8, 0, 0, 0, 0)).why == "Garbage cannot be played", "Garbage can never be played")
-	g.hand = [dom("Second Skin", 3, 3)]
+	g.hand = [dom("Fortress", 3, 3)]
 	g.pl.shield = 5
 	expect(g.check_p(mki(12, 8, 0, 3, 3, 0)).why.begins_with("Needs:") and not g.can_play(0), "an unmet condition blocks the drop and the highlight")
-	g.hand = [dom("Second Skin", 3, 3), garb(), dom("Slash", 3, 4)]
+	g.hand = [dom("Fortress", 3, 3), garb(), dom("Sword Slash", 3, 4)]
 	g.pl.shield = 5
 	var cp = [g.caps(0), g.caps(1), g.caps(2)]
 	expect(cp[0].size() == 1 and cp[0][0].k == "x" and cp[0][0].num == "", "caption: unmet condition shows only a red X")
@@ -297,23 +301,23 @@ func _tests() -> void:
 	g = fresh()
 	g.hand = []
 	for i in 12:
-		g.hand.append(dom("Slash", 1, 1))
-	g.stack = [dom("Slash", 2, 2)]
+		g.hand.append(dom("Sword Slash", 1, 1))
+	g.stack = [dom("Sword Slash", 2, 2)]
 	expect(not g.draw_one() and g.hand.size() == 12 and g.stack.size() == 1, "a full hand (12) draws nothing")
 	expect(g.ui.log.has("toast: Hand size is maxed"), "a 'Hand size is maxed' message is shown")
 	g = fresh(); g.hand = []
 	for i in 11:
-		g.hand.append(dom("Slash", 1, 1))
-	g.stack = [dom("Slash", 1, 2), dom("Slash", 1, 2), dom("Slash", 1, 2), dom("Slash", 1, 2)]
-	r = await run(g, "Quick Study", 5, 5)
-	expect(r.hand == 12 and r.stack == 3, "a draw of 3 stops at the hand limit")
+		g.hand.append(dom("Sword Slash", 1, 1))
+	g.stack = [dom("Sword Slash", 1, 2), dom("Sword Slash", 1, 2), dom("Sword Slash", 1, 2), dom("Sword Slash", 1, 2)]
+	r = await run(g, "Surveillance", 5, 5)
+	expect(r.hand == 12 and r.stack == 3, "a draw of 2 stops at the hand limit")
 	g = fresh(); g.hand = []
 	for i in 12:
-		g.hand.append(dom("Slash", 1, 1))
+		g.hand.append(dom("Sword Slash", 1, 1))
 	g.ui.log.clear()
 	r = await run(g, "Scout", 3, 3)
 	expect(r.hand == 12 and r.stack == 4 and r.sh == 3 and not g.ui.log.has("pick: Find a domino"), "Scout with a full hand skips the search but still gives shield")
-	g = fresh(); g.stack = []; g.discard = [dom("Slash", 1, 2), dom("Slash", 3, 4)]; g.hand = []
+	g = fresh(); g.stack = []; g.discard = [dom("Sword Slash", 1, 2), dom("Sword Slash", 3, 4)]; g.hand = []
 	expect(not g.draw_one() and g.discard.size() == 2 and g.hand.size() == 0, "the discard pile never goes back into the stack")
 
 	# ---------- enemy intents ----------
@@ -333,7 +337,7 @@ func _tests() -> void:
 	await g.end_turn()
 	expect(g.discard.size() == 1, "enemy discards a random domino from your hand")
 	g = Game.new(); g.played_this_turn = true; g.hand.resize(3); g.foe.intent = [{"k": "mill"}]
-	g.stack = [dom("Slash", 1, 1), dom("Slash", 2, 2), dom("Slash", 3, 3), dom("Slash", 4, 4), dom("Slash", 5, 5), dom("Slash", 6, 6), dom("Slash", 0, 1)]
+	g.stack = [dom("Sword Slash", 1, 1), dom("Sword Slash", 2, 2), dom("Sword Slash", 3, 3), dom("Sword Slash", 4, 4), dom("Sword Slash", 5, 5), dom("Sword Slash", 6, 6), dom("Sword Slash", 0, 1)]
 	await g.end_turn()
 	var gar := 0
 	for d in g.hand + g.stack + g.discard:
@@ -394,7 +398,7 @@ func _tests() -> void:
 	await g.end_turn()
 	expect(g.ended and g.reason == "You were defeated", "defeat when HP reaches 0")
 	g = Game.new(); g.hand.clear()
-	g.hand.append(dom("Blood Ward", 6, 6))
+	g.hand.append(dom("Battle Lust", 6, 6))
 	g.pl.hp = 2
 	g.energy = 12
 	var sp = find_spot(g, 6, 6)
@@ -411,7 +415,7 @@ func _tests() -> void:
 	g.pl.shield = 11
 	g.pl.hp = 12
 	g.foe.hp = 1
-	g.hand = [dom("Slash", 6, 6)]
+	g.hand = [dom("Sword Slash", 6, 6)]
 	g.energy = 12
 	sp = find_spot(g, 6, 6)
 	pm = {"x": sp.x, "y": sp.y, "rot": sp.rot, "a": 6, "b": 6, "i": 0}
@@ -425,7 +429,7 @@ func _tests() -> void:
 	expect(g.foe.lv == 2 and g.foe.hp == 85, "the next enemy is stronger (HP %d)" % g.foe.hp)
 	expect(g.lives == 3, "lives carry over")
 	expect(Foe.new(1).hp < Foe.new(2).hp and Foe.new(2).hp < Foe.new(3).hp, "each enemy has more HP")
-	g = Game.new(); g.foe.hp = 1; g.hand = [dom("Slash", 6, 6)]; g.energy = 12
+	g = Game.new(); g.foe.hp = 1; g.hand = [dom("Sword Slash", 6, 6)]; g.energy = 12
 	sp = find_spot(g, 6, 6)
 	pm = {"x": sp.x, "y": sp.y, "rot": sp.rot, "a": 6, "b": 6, "i": 0}
 	g.relic_chance = 0.0

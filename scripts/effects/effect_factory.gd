@@ -36,6 +36,21 @@ const KINDS := {
 	"typedmg": preload("res://scripts/effects/effect_typed_damage.gd"),
 	"playeddmg": preload("res://scripts/effects/effect_played_damage.gd"),
 	"scrap": preload("res://scripts/effects/effect_scrap.gd"),
+	"discShield": preload("res://scripts/effects/effect_discard_shield.gd"),
+	"shieldDmg": preload("res://scripts/effects/effect_shield_damage.gd"),
+	"furyHit": preload("res://scripts/effects/effect_fury_hp_lost.gd"),
+	"shieldFirst": preload("res://scripts/effects/effect_shield_first.gd"),
+	"handDmg": preload("res://scripts/effects/effect_damage_less_hand.gd"),
+	"shieldPct": preload("res://scripts/effects/effect_shield_percent.gd"),
+	"loseShield": preload("res://scripts/effects/effect_lose_shield.gd"),
+	"unlessFatal": preload("res://scripts/effects/effect_unless_fatal.gd"),
+	"discDraw": preload("res://scripts/effects/effect_discard_any_draw.gd"),
+	"copySelf": preload("res://scripts/effects/effect_copy_self.gd"),
+	"upHand": preload("res://scripts/effects/effect_uptick_hand.gd"),
+	"rerollR": preload("res://scripts/effects/effect_reroll_random.gd"),
+	"furyShield": preload("res://scripts/effects/effect_fury_to_shield.gd"),
+	"waitDmg": preload("res://scripts/effects/effect_wait_damage.gd"),
+	"discH": preload("res://scripts/effects/effect_discard_hand.gd"),
 }
 
 

@@ -37,7 +37,7 @@ func fresh(relic_id: String = "") -> Game:
 	g.hand = []
 	g.stack = []
 	for i in 12:
-		g.stack.append(dom("Slash", 1, 2))
+		g.stack.append(dom("Sword Slash", 1, 2))
 	g.discard = []
 	if relic_id != "":
 		g.add_relic(Relics.by_id(relic_id))
@@ -163,11 +163,11 @@ func _tests() -> void:
 	await g.run_fx(dom("Fireball", 0, 0))
 	expect(200 - g.foe.hp == 12 + 12 + 3, "pip damage takes Fury and Power like any attack")
 	g = fresh()
-	g.hand = [dom("Slash", 5, 5), dom("Slash", 5, 1), dom("Slash", 2, 2)]
+	g.hand = [dom("Sword Slash", 5, 5), dom("Sword Slash", 5, 1), dom("Sword Slash", 2, 2)]
 	await g.run_fx(dom("Thunderclap", 5, 5))
 	expect(200 - g.foe.hp == 12, "Thunderclap: 4 damage x 3 lightning pips in hand")
 	g = fresh()
-	g.hand = [dom("Eclipse", 6, 6), dom("Slash", 6, 0), dom("Slash", 2, 2)]
+	g.hand = [dom("Eclipse", 6, 6), dom("Sword Slash", 6, 0), dom("Sword Slash", 2, 2)]
 	var lines: Array = g.fx_lines(g.hand[0])
 	expect(lines[0].contains("1 now") and lines[0].contains("Deal 4 damage"), "in hand, a domino does not count its own pips (%s)" % lines[0])
 	expect(g.caps(0)[0].k == "damage" and g.caps(0)[0].num == "4", "caption: the sword and the damage if played now")
@@ -189,16 +189,16 @@ func _tests() -> void:
 	expect(not g.cond_ok(0) and not g.can_play(0), "cannot be played with only 1 life")
 	expect(g.check_p({"x": 9, "y": 9, "rot": 0, "a": 3, "b": 3, "i": 0}).why == "Needs: you have more than 1 life", "the message says why")
 	expect(g.caps(0)[0].k == "x", "the caption shows the red X")
-	for n in ["Soul Tithe", "Hex of Ruin", "Crimson Ritual", "Sacrificial Blade"]:
+	for n in ["Blood Pact", "Hex of Ruin", "Crimson Ritual", "Sacrificial Blade"]:
 		g = fresh()
 		g.hand = [dom(n, 3, 3)]
 		expect(g.cond_ok(0), "%s playable with 3 lives" % n)
 		g.lives = 1
 		expect(not g.cond_ok(0), "%s blocked with 1 life" % n)
 	g = fresh()
-	g.stack = [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)]
-	await g.run_fx(dom("Soul Tithe", 4, 4))
-	expect(g.lives == 2 and g.hand.size() == 5, "Soul Tithe: lose a life, draw 5 (0.25 x 8 + 3)")
+	g.stack = [dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)]
+	await g.run_fx(dom("Blood Pact", 4, 4))
+	expect(g.lives == 2 and g.foe.hp < 200, "Blood Pact: lose a life and hit")
 	g = fresh()
 	await g.run_fx(dom("Hex of Ruin", 5, 5))
 	expect(g.lives == 2 and g.foe.value("fury") == -24, "Hex of Ruin: Impair 1.75 x 10 + 6")
@@ -211,7 +211,7 @@ func _tests() -> void:
 
 	# ---------- the damage preview on the enemy ----------
 	g = fresh()
-	g.hand = [dom("Slash", 3, 4), dom("Iron Guard", 3, 3), dom("Second Skin", 3, 3), dom("Berserker", 2, 2), dom("Twin Fang", 4, 4)]
+	g.hand = [dom("Sword Slash", 3, 4), dom("Guard", 3, 3), dom("Toughness", 3, 3), dom("Rampage", 2, 2), dom("Twin Strike", 4, 4)]
 	var pv: Dictionary = g.preview_player_attack(0)
 	expect(pv.attack and pv.hp == 9 and pv.absorbed == 0, "Slash 3|4 would take 9 HP")
 	g.pl.add("fury", 2)
@@ -227,8 +227,8 @@ func _tests() -> void:
 	expect(not g.preview_player_attack(2).attack, "a domino whose condition is not met shows no preview")
 	expect(g.foe.hp == 200 and g.foe.shield == 50 and g.pl.value("fury") == 2, "previewing changes nothing")
 	g.foe.shield = 0
-	expect(g.preview_player_attack(3).hp == 4 + (2 + 4), "Berserker 2|2: it gives 4 Fury first, then hits for 4 plus the Fury it now has (10)")
-	expect(g.preview_player_attack(4).hp == 2 * (5 + 2), "multi-hit: every hit counts (Twin Fang 4|4 = 2 hits of 5, plus Fury 2 each)")
+	expect(g.preview_player_attack(3).hp == 3 + (2 + 2), "Rampage: it gives 2 Fury first, then hits for 3 plus the Fury it now has (7)")
+	expect(g.preview_player_attack(4).hp == 2 * (3 + 2), "multi-hit: every hit counts (Twin Strike = 2 hits of 3, plus Fury 2 each)")
 	# the preview must equal what really happens, for every attack domino at several pip totals
 	var mismatch := 0
 	var tested := 0
@@ -242,7 +242,7 @@ func _tests() -> void:
 			a.pl.add("power", 1)
 			a.pl.add("boost", 3)
 			a.foe.shield = 4
-			a.hand = [d, dom("Slash", 5, 5), dom("Slash", 4, 1)]
+			a.hand = [d, dom("Sword Slash", 5, 5), dom("Sword Slash", 4, 1)]
 			a.occ[Vector2(0, 0)] = {"id": 1, "owner": "c", "pip": 4}
 			a.occ[Vector2(0, 2)] = {"id": 2, "owner": "c", "pip": 5}
 			var sim := {"pl": a.pl.snapshot(), "foe": a.foe.snapshot()}
@@ -306,23 +306,23 @@ func _tests() -> void:
 	await next_turn(g)
 	expect(g.energy == 10, "Starter Spark: only on turn 1")
 	g = fresh("reserve_tank")
-	g.hand = [dom("Slash", 1, 1)]
-	await play(g, dom("Slash", 1, 1), 0)
+	g.hand = [dom("Sword Slash", 1, 1)]
+	await play(g, dom("Sword Slash", 1, 1), 0)
 	expect(g.energy == 2, "Reserve Tank: spending all your energy gives 2 back")
 	var e1: int = g.energy
-	await play(g, dom("Slash", 1, 1), 0)
+	await play(g, dom("Sword Slash", 1, 1), 0)
 	expect(g.energy == 0 and e1 == 2, "Reserve Tank: only once per turn")
 	await next_turn(g)
-	await play(g, dom("Slash", 1, 1), 0)
+	await play(g, dom("Sword Slash", 1, 1), 0)
 	expect(g.energy == 2, "Reserve Tank: works again next turn")
 	g = fresh("reserve_tank")
-	await play(g, dom("Slash", 1, 1))
+	await play(g, dom("Sword Slash", 1, 1))
 	expect(g.energy == 10 - 2, "Reserve Tank: nothing when energy is left over")
 	g = fresh("quiet_mind")
 	await next_turn(g)
 	expect(g.energy == 12, "Quiet Mind: no attacks last turn gives 2 energy")
 	g = fresh("quiet_mind")
-	await play(g, dom("Slash", 1, 1))
+	await play(g, dom("Sword Slash", 1, 1))
 	await next_turn(g)
 	expect(g.energy == 10, "Quiet Mind: nothing after an attack")
 	g = fresh("quiet_mind")
@@ -332,7 +332,7 @@ func _tests() -> void:
 	await next_turn(g)
 	expect(g.energy == 13, "Open Palm: ended the turn with an empty hand gives 3 energy")
 	g = fresh("open_palm")
-	g.hand = [dom("Slash", 1, 1)]
+	g.hand = [dom("Sword Slash", 1, 1)]
 	await next_turn(g)
 	expect(g.energy == 10, "Open Palm: nothing with dominoes in hand")
 
@@ -365,12 +365,12 @@ func _tests() -> void:
 	await g.end_turn()
 	expect(g.pl.hp == 47, "Safety Net: nothing when you still have shield")
 	g = fresh("brimming_cup")
-	g.hand = [dom("Slash", 1, 1)]
+	g.hand = [dom("Sword Slash", 1, 1)]
 	g.pl.shield = g.pl.max_shield
 	await next_turn(g)
 	expect(g.hand.size() == 1 + 4 + 1, "Brimming Cup: shield == max shield draws an extra domino")
 	g = fresh("brimming_cup")
-	g.hand = [dom("Slash", 1, 1)]
+	g.hand = [dom("Sword Slash", 1, 1)]
 	g.pl.shield = 3
 	await next_turn(g)
 	expect(g.hand.size() == 5, "Brimming Cup: nothing otherwise")
@@ -386,12 +386,12 @@ func _tests() -> void:
 	await next_turn(g)
 	expect(g.pl.max_shield == 9, "Seedling Plate: nothing with shield")
 	g = fresh("overflow_valve")
-	g.hand = [dom("Slash", 1, 1)]
+	g.hand = [dom("Sword Slash", 1, 1)]
 	g.pl.shield = 12
 	await next_turn(g)
 	expect(g.hand.size() == 6 and g.pl.shield == 9, "Overflow Valve: excess shield draws an extra domino (and is still cut to max)")
 	g = fresh("overflow_valve")
-	g.hand = [dom("Slash", 1, 1)]
+	g.hand = [dom("Sword Slash", 1, 1)]
 	g.pl.shield = 9
 	await next_turn(g)
 	expect(g.hand.size() == 5, "Overflow Valve: shield equal to max is not excess")
@@ -430,47 +430,47 @@ func _tests() -> void:
 
 	# ---------- relics: when you play a domino ----------
 	g = fresh("tile_armor")
-	await play(g, dom("Slash", 1, 1))
+	await play(g, dom("Sword Slash", 1, 1))
 	expect(g.pl.shield == 1, "Tile Armor: 1 shield for every domino")
 	g = fresh("pebble_sling")
-	await play(g, dom("Iron Guard", 2, 5))
+	await play(g, dom("Guard", 2, 5))
 	expect(g.foe.hp == 199, "Pebble Sling: a 2 pip deals 1 damage")
 	g = fresh("pebble_sling")
-	await play(g, dom("Iron Guard", 3, 5))
+	await play(g, dom("Guard", 3, 5))
 	expect(g.foe.hp == 200, "Pebble Sling: nothing without a 2 pip")
 	g = fresh("frost_shard")
-	await play(g, dom("Slash", 3, 1))
+	await play(g, dom("Sword Slash", 3, 1))
 	expect(g.pl.shield == 1, "Frost Shard: a 3 pip gives 1 shield")
 	g = fresh("kindling")
-	var cost := await play(g, dom("Iron Guard", 4, 0))
+	var cost := await play(g, dom("Guard", 4, 0))
 	expect(g.energy == 10 - cost + 1, "Kindling: a 4 pip gives 1 energy back")
 	g = fresh("storm_charm")
-	await play(g, dom("Iron Guard", 5, 0))
+	await play(g, dom("Guard", 5, 0))
 	expect(g.pl.value("fury") == 1, "Storm Charm: a 5 pip gives 1 Fury")
 	g = fresh("midnight_vial")
 	g.pl.hp = 30
-	await play(g, dom("Iron Guard", 6, 0))
+	await play(g, dom("Guard", 6, 0))
 	expect(g.pl.hp == 31, "Midnight Vial: a 6 pip heals 1")
 	g = fresh("midnight_vial")
 	g.pl.hp = 30
-	await play(g, dom("Iron Guard", 6, 6), 0)
+	await play(g, dom("Guard", 6, 6), 0)
 	expect(g.pl.hp == 31, "Midnight Vial: 6|6 still heals only 1")
 	g = fresh("hollow_bone")
-	await play(g, dom("Iron Guard", 0, 3))
+	await play(g, dom("Guard", 0, 3))
 	expect(g.pl.shield == 6 + 2, "Hollow Bone: a blank half gives 2 shield")
 	g = fresh("dawn_lantern")
-	g.discard = [dom("Slash", 2, 2), dom("Slash", 2, 2)]
+	g.discard = [dom("Sword Slash", 2, 2), dom("Sword Slash", 2, 2)]
 	var stack0: int = g.stack.size()
-	await play(g, dom("Iron Guard", 1, 3))
+	await play(g, dom("Guard", 1, 3))
 	expect(g.discard.size() == 1 and g.stack.size() == stack0 + 1, "Dawn Lantern: a 1 pip shuffles a discarded domino into the stack")
 	g = fresh("dawn_lantern")
-	await play(g, dom("Iron Guard", 1, 3))
+	await play(g, dom("Guard", 1, 3))
 	expect(g.stack.size() == 12, "Dawn Lantern: nothing happens with an empty discard pile")
 	g = fresh("double_vision")
-	await play(g, dom("Iron Guard", 2, 2))
+	await play(g, dom("Guard", 2, 2))
 	expect(g.hand.size() == 1, "Double Vision: a double draws a domino")
 	g = fresh("double_vision")
-	await play(g, dom("Iron Guard", 2, 3))
+	await play(g, dom("Guard", 2, 3))
 	expect(g.hand.size() == 0, "Double Vision: not for other dominoes")
 	g = fresh("tile_armor")
 	g.foe.hp = 1
@@ -478,7 +478,7 @@ func _tests() -> void:
 	g.relics.clear()
 	g.add_relic(Relics.by_id("pebble_sling"))
 	g.foe.hp = 1
-	await play(g, dom("Iron Guard", 2, 5))
+	await play(g, dom("Guard", 2, 5))
 	expect(g.battle_no == 2, "a relic that finishes the enemy wins the battle")
 
 	# ---------- relics: end of turn ----------
@@ -516,27 +516,27 @@ func _tests() -> void:
 	g.relic_chance = 0.0
 	g.foe.hp = 1
 	g.ui.picks = [0]
-	await play(g, dom("Slash", 6, 6), 0)
+	await play(g, dom("Sword Slash", 6, 6), 0)
 	expect(g.relics.is_empty() and g.stored_relics.is_empty() and g.battle_no == 2 and g.collection.size() == 21, "no artifact choice: just a domino")
 	expect(g.ui.log.has("intermission") and g.reward_note.begins_with("New domino"), "the screen between battles is shown with a note")
 	g = Game.new()
 	g.relic_chance = 1.0
 	g.foe.hp = 1
 	g.ui.picks = [1]
-	await play(g, dom("Slash", 6, 6), 0)
+	await play(g, dom("Sword Slash", 6, 6), 0)
 	expect(g.relics.size() == 1 and g.collection.size() == 20 and g.battle_no == 2, "choosing the artifact gives one random artifact and no domino")
 	expect(g.reward_note.begins_with("New artifact:") and g.reward_note.ends_with("(equipped)"), "the note says it was equipped (%s)" % g.reward_note)
 	g = Game.new()
 	g.relic_chance = 1.0
 	g.foe.hp = 1
 	g.ui.picks = [0, 2]
-	await play(g, dom("Slash", 6, 6), 0)
+	await play(g, dom("Sword Slash", 6, 6), 0)
 	expect(g.relics.is_empty() and g.collection.size() == 21, "choosing the domino then lets you pick one of the 3")
 	g = Game.new()
 	g.relic_chance = 1.0
 	g.foe.hp = 1
 	g.ui.picks = [-1]
-	await play(g, dom("Slash", 6, 6), 0)
+	await play(g, dom("Sword Slash", 6, 6), 0)
 	expect(g.relics.is_empty() and g.collection.size() == 20 and g.battle_no == 2, "Skip takes neither")
 	g = Game.new()
 	g.relic_chance = 1.0
@@ -544,7 +544,7 @@ func _tests() -> void:
 		g.add_relic(Relics.by_id(id))
 	g.foe.hp = 1
 	g.ui.picks = [1]
-	await play(g, dom("Slash", 6, 6), 0)
+	await play(g, dom("Sword Slash", 6, 6), 0)
 	expect(g.relics.size() == 8 and g.stored_relics.size() == 1 and g.reward_note.contains("unequipped"), "a new artifact with full slots goes to the inventory")
 	g = Game.new()
 	g.relic_chance = 1.0
@@ -564,7 +564,7 @@ func _tests() -> void:
 	g.pl.add("fury", 4)
 	g.foe.hp = 1
 	g.ui.picks = [-1]
-	await play(g, dom("Slash", 6, 6), 0)
+	await play(g, dom("Sword Slash", 6, 6), 0)
 	expect(g.pl.hp == 23 and g.pl.shield == 0 and g.pl.value("fury") == 0, "HP stays at 23 for the next battle, shield and statuses are cleared")
 
 	# ---------- the deck lists (stack window) ----------
@@ -628,7 +628,7 @@ func _tests() -> void:
 	g.pl.add("fury", -5)
 	expect(g.pl.status_entries()[0].name == "Impair" and g.pl.status_entries()[0].num == "3" and g.pl.status_entries()[0].k == "impair", "Impair is its own name and icon")
 	expect(Glossary.for_domino(dom("Crimson Ritual", 1, 1)) == ["life", "fury", "power"], "glossary ids for a domino, in order")
-	expect(Glossary.for_domino(dom("Slash", 1, 1)) == [] and Glossary.for_domino(dom("Hex of Ruin", 1, 1)) == ["life", "impair"], "no cards for plain damage; Impair for Hex of Ruin")
+	expect(Glossary.for_domino(dom("Sword Slash", 1, 1)) == ["contact"] and Glossary.for_domino(dom("Hex of Ruin", 1, 1)) == ["life", "impair"], "a plain attack has only its Contact card; Impair for Hex of Ruin")
 	for id in Glossary.ENTRIES:
 		expect(Icons.exists(Glossary.ENTRIES[id].icon), "glossary icon exists: %s" % id)
 
@@ -679,7 +679,7 @@ func _tests() -> void:
 		g.hand[0].b = 6
 		g.hand[0].upgrade()
 	g.stack.reverse()
-	g.discard.append(dom("Slash", 1, 1))
+	g.discard.append(dom("Sword Slash", 1, 1))
 	g.energy = 3
 	g.pl.shield = 4
 	g.pl.add("power", 3)
@@ -713,23 +713,23 @@ func _tests() -> void:
 
 	# ---------- ephemeral dominoes ----------
 	g = fresh()
-	g.hand = [dom("Lunge", 1, 1), dom("Slash", 1, 1), dom("Flash Guard", 1, 1)]
+	g.hand = [dom("Quick Guard", 1, 1), dom("Sword Slash", 1, 1), dom("Quick Strike", 1, 1)]
 	g.foe.intent = []
 	g.played_this_turn = true
 	await g.end_turn()
 	var still := []
 	for d in g.hand:
 		still.append(d.data.title)
-	expect(not still.has("Lunge") and not still.has("Flash Guard") and still.has("Slash"), "ephemeral dominoes left in hand go to the discard pile at the end of the turn")
+	expect(not still.has("Quick Guard") and not still.has("Quick Strike") and still.has("Sword Slash"), "ephemeral dominoes left in hand go to the discard pile at the end of the turn")
 	expect(g.discard.size() == 2 and g.discard[0].data.ephemeral, "they are in the discard pile")
-	expect(cat[ti("Lunge")].ephemeral and cat[ti("Quick Strike")].ephemeral and not cat[ti("Slash")].ephemeral, "the ephemeral flag comes from the catalogue")
-	expect(DominoText_has_ephemeral(g, dom("Lunge", 1, 1)), "the card has a glossary entry for Ephemeral (a status card, not a line of text)")
+	expect(cat[ti("Quick Guard")].ephemeral and cat[ti("Quick Strike")].ephemeral and not cat[ti("Sword Slash")].ephemeral, "the ephemeral flag comes from the catalogue")
+	expect(DominoText_has_ephemeral(g, dom("Quick Guard", 1, 1)), "the card has a glossary entry for Ephemeral (a status card, not a line of text)")
 	# stronger than the normal counterpart for the same pips
 	var lunge_dmg: int = await _dmg_of(g, "Lunge", 3, 3)
-	var slash_dmg: int = await _dmg_of(g, "Slash", 3, 3)
+	var slash_dmg: int = await _dmg_of(g, "Sword Slash", 3, 3)
 	expect(lunge_dmg > slash_dmg, "Lunge hits harder than Slash for the same pips (%d vs %d)" % [lunge_dmg, slash_dmg])
 	g = fresh()
-	g.hand = [dom("Quick Strike", 1, 1), dom("Slash", 1, 1)]
+	g.hand = [dom("Quick Strike", 1, 1), dom("Sword Slash", 1, 1)]
 	expect(g.cond_ok(0), "Quick Strike can be the first domino of the turn")
 	g.played_this_turn = true
 	expect(not g.cond_ok(0), "Quick Strike cannot be played after another domino")
@@ -763,7 +763,7 @@ func _tests() -> void:
 	var by := {}
 	for e in deck:
 		by[e.d.data.title] = by.get(e.d.data.title, 0) + 1
-	expect(deck.size() == 25 and by["Quick Strike"] == 2 and by["Sword Slash"] == 3, "the Short Sword adds 3 Sword Slash and 2 Quick Strike to the 20 dominoes (25 in all)")
+	expect(deck.size() == 25 and by["Quick Strike"] == 2 and by["Slash"] == 3, "the Short Sword adds 3 Slash and 2 Quick Strike to the 20 dominoes (25 in all)")
 	expect(g.collection.size() == 20, "weapon dominoes are not added to your collection")
 	var qs: Array = []
 	for e in deck:
@@ -813,7 +813,7 @@ func _tests() -> void:
 	g.start_battle()
 	var eg := 0
 	for d in g.hand:
-		if d.data.title == "En Garde":
+		if d.data.title == "Guard Stance":
 			eg += 1
 	expect(eg == 1, "Rapier: an En Garde in your first hand")
 	g.foe.intent = []
@@ -821,7 +821,7 @@ func _tests() -> void:
 	await g.end_turn()
 	eg = 0
 	for d in g.hand:
-		if d.data.title == "En Garde":
+		if d.data.title == "Guard Stance":
 			eg += 1
 	expect(eg == 1 and g.discard.size() >= 1, "Rapier: the unplayed one was discarded and a new En Garde arrives each turn (still just 1)")
 	expect(g.battle_deck.size() == 20 + 2, "the added En Garde cards are part of this battle's deck list")
@@ -842,7 +842,7 @@ func _tests() -> void:
 	var stack_before := _stack_titles(g)
 	var e0: int = g.energy
 	var foe_intent: Array = g.foe.intent.duplicate(true)
-	await play(g, dom("Iron Guard", 1, 1))
+	await play(g, dom("Guard", 1, 1))
 	g.pl.shield = 7
 	g.pl.add("fury", 3)
 	g.foe.hp -= 20
@@ -864,7 +864,7 @@ func _tests() -> void:
 	# the same random numbers come out again after a rewind
 	g = _game_with_gear()
 	g.hand = []
-	g.discard = [dom("Slash", 2, 2), dom("Slash", 3, 3), dom("Slash", 4, 4)]
+	g.discard = [dom("Sword Slash", 2, 2), dom("Sword Slash", 3, 3), dom("Sword Slash", 4, 4)]
 	g.snapshot_turn()
 	var first: Array = []
 	for i in 3:
@@ -889,9 +889,9 @@ func _tests() -> void:
 	g.relic_chance = 0.0
 	g.pl.hp = 40
 	g.foe.hp = 1
-	g.hand = [dom("Slash", 6, 6)]
+	g.hand = [dom("Sword Slash", 6, 6)]
 	g.ui.picks = [-1]
-	await play(g, dom("Slash", 6, 6), 0)
+	await play(g, dom("Sword Slash", 6, 6), 0)
 	var vs: Dictionary = g.victory_summary
 	expect(g.ui.log.has("victory") and vs.gems >= 2 and vs.gems <= 3 and g.gems == 9 + vs.gems, "victory: 2-3 gems (+%d, now %d)" % [vs.gems, g.gems])
 	expect(vs.dealt > 0 and vs.lost == 0 and vs.battle == 1, "the victory summary has the damage dealt and the HP lost (%s)" % [vs])
@@ -1015,7 +1015,7 @@ func _tests() -> void:
 	g._begin_reward()
 	expect(g.lives == 3, "Warm Hearth: nothing with more lives")
 	g = fresh("bottomless_satchel")
-	g.hand = [dom("Slash", 1, 1)]
+	g.hand = [dom("Sword Slash", 1, 1)]
 	await next_turn(g)
 	expect(g.hand.size() == 1 + 4 + 1 and Relics.by_id("bottomless_satchel").rarity == "r", "Bottomless Satchel (rare): 1 extra domino every turn")
 	expect(Relics.by_id("jewelers_loupe").rarity == "r" and Relics.by_id("time_pendant").starter, "Jeweler's Loupe is rare; the Time Pendant is a starter")

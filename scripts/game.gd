@@ -250,11 +250,20 @@ func garbage():
 	return make_domino(Dominoes.GARBAGE)
 
 
-## The starting deck is the first 20 kinds of the catalogue.
+## How many times you have been attacked this battle (even when it was blocked).
+func times_attacked() -> int:
+	return int(bat.get("attacked", 0))
+
+
+## The starting deck is the first 20 kinds of the catalogue that are common or uncommon (no weapon, rare, token, junk or retired one).
 func starter_collection() -> Array:
 	var out := []
-	for i in 20:
-		out.append(make_domino(i))
+	for i in Dominoes.TY.size():
+		if out.size() >= 20:
+			break
+		var row: Dictionary = Dominoes.TY[i]
+		if (row.r == "c" or row.r == "u") and not row.get("ret", false):
+			out.append(make_domino(i))
 	return out
 
 
@@ -329,7 +338,7 @@ func start_battle() -> void:
 	roll_specials()
 	energy = energy_cap()
 	played_this_turn = false
-	bat = {"extra_draw": 0, "dealt0": stats.dealt, "taken0": stats.taken, "self0": stats.selfdmg}
+	bat = {"extra_draw": 0, "attacked": 0, "dealt0": stats.dealt, "taken0": stats.taken, "self0": stats.selfdmg}
 	history.clear()
 	history.add("battle_started")
 	stack.clear()
@@ -513,7 +522,7 @@ func _weapon_turn() -> void:
 ## Ephemeral dominoes still in your hand when the turn ends go to the discard pile.
 func _discard_ephemeral() -> void:
 	for d in hand.duplicate():
-		if d != null and d.data.ephemeral:
+		if d != null and (d.data.ephemeral or d.extra_ephemeral):
 			hand.erase(d)
 			discard.append(d)
 			history.add("card_discarded", {"title": d.data.title})
@@ -587,6 +596,15 @@ func _show_rerolled(shown: Array) -> void:
 
 
 ## Uptick: both current pips of a domino in hand go up by 1 (max 6) until the battle ends.
+func uptick_card_by(index: int, n: int) -> void:
+	if index < 0 or index >= hand.size():
+		return
+	for i in n:
+		hand[index].uptick()
+	_cache.clear()
+	ui.float_text("p", "Uptick +%d" % n)
+
+
 func uptick_card(index: int) -> void:
 	if index < 0 or index >= hand.size():
 		return
@@ -1788,6 +1806,7 @@ func play_domino(m: Dictionary) -> void:
 	var d = hand[m.i]
 	hand.remove_at(m.i)
 	_play_marks(d, ck)
+	d.played_first = history.count("domino_played", {"turn": history.turn}) == 0       # the first domino of the turn?
 	say("p", "Player plays %s (%d|%d) for %d energy (%d left)." % [d.display_name(), m.a, m.b, ck.cost, energy])
 	_note_use(d)
 	_trigger_specials(m)
