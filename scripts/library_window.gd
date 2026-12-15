@@ -6,6 +6,10 @@ extends PanelContainer
 ## ascending / descending button, filters for type and rarity, and a search box. The search looks at the name, the type
 ## (attack / skill), the rarity and "ephemeral", every word must match: "attack" shows the attack dominoes, "root" every
 ## domino with root in its name, "rare attack" the rare attacks.
+## Levels: a click on the picture of the domino card cycles that domino through its levels (1, 2, 3, 4, then 0, then 1 again;
+## a kind with fewer levels skips the missing ones). The Reset level button above Edit puts it back, and the Level buttons at the
+## top set every domino at once (a domino that stops at level 2 shows level 2 when 4 is picked). All of it starts again when the
+## library is opened.
 
 signal closed
 
@@ -33,6 +37,12 @@ var count_l: Label
 var panel = null              # the info panel (domino_info.gd) of the highlighted entry
 var stats_l: Label
 var edit_b: Button            # dominoes: opens the domino editor on the highlighted one
+var reset_b: Button           # dominoes: puts the highlighted one back on the level of the top buttons
+var level_box: HBoxContainer  # dominoes: the Level buttons at the top
+var level_buttons: Array = [] # one per level 0 .. 4
+var global_level := 1         # the level every domino shows unless it was clicked to another one
+var _levels := {}             # domino name -> the level a click picked for it
+var _current = null           # the row (of _rows) that is highlighted
 var _selected := ""           # the name of the highlighted domino
 var kind := "domino"
 var descending := false
@@ -56,6 +66,22 @@ func _ready() -> void:
 	title.theme_type_variation = &"HeadingText"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	level_box = HBoxContainer.new()
+	level_box.add_theme_constant_override("separation", 4)
+	level_box.add_child(_label("Level"))
+	var level_group := ButtonGroup.new()
+	for lv in 5:
+		var lb := Button.new()
+		lb.text = str(lv)
+		lb.toggle_mode = true
+		lb.button_group = level_group
+		lb.custom_minimum_size = Vector2(34, 30)
+		lb.tooltip_text = "Show every domino at level %d (as far as it goes)" % lv
+		lb.pressed.connect(_set_global_level.bind(lv))
+		level_box.add_child(lb)
+		level_buttons.append(lb)
+	level_buttons[1].set_pressed_no_signal(true)
+	head.add_child(level_box)
 	count_l = Label.new()
 	count_l.theme_type_variation = &"CounterText"
 	head.add_child(count_l)
@@ -134,9 +160,20 @@ func _ready() -> void:
 	panel = InfoScene.instantiate()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_box.add_child(panel)
+	# a click on the picture of the domino card cycles its level
+	panel.flat.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.flat.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	panel.flat.tooltip_text = "Click to change the level"
+	panel.flat.gui_input.connect(_picture_input)
 	stats_l = Label.new()
 	stats_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side_box.add_child(stats_l)
+	reset_b = Button.new()
+	reset_b.text = "Reset level"
+	reset_b.custom_minimum_size = Vector2(0, 32)
+	reset_b.visible = false
+	reset_b.pressed.connect(_reset_pressed)
+	side_box.add_child(reset_b)
 	edit_b = Button.new()
 	edit_b.text = "Edit this domino (dev)"
 	edit_b.custom_minimum_size = Vector2(0, 32)
@@ -154,6 +191,9 @@ func _label(text: String) -> Label:
 
 func open(game) -> void:
 	_game = game
+	_levels.clear()
+	global_level = 1
+	level_buttons[1].set_pressed_no_signal(true)
 	show_tab("domino")
 	visible = true
 
@@ -175,6 +215,8 @@ func show_tab(which: String) -> void:
 	for s in (DOMINO_SORTS if which == "domino" else OTHER_SORTS):
 		sort_b.add_item(s)
 	type_b.visible = which == "domino"
+	level_box.visible = which == "domino"
+	_current = null
 	type_b.select(0)
 	rarity_b.select(0)
 	search_e.text = ""
@@ -235,8 +277,9 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> void:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var flat = null
 	if which == "domino":
-		var flat = FlatScene.instantiate()
+		flat = FlatScene.instantiate()
 		row.add_child(flat)
 		flat.set_domino(item.a, item.b, 0.0, false, DominoArt.sides(item))
 		l.text = item.display_name()
@@ -259,6 +302,10 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> void:
 	info["item"] = item
 	info["which"] = which
 	info["id"] = id
+	info["label"] = l
+	info["flat"] = flat
+	if which == "domino":
+		_show_level(info)
 	_rows.append(info)
 
 
@@ -269,8 +316,70 @@ func _highlight(r: Dictionary) -> void:
 	panel.visible = true
 	panel.show_item(_game, r.item)
 	stats_l.text = stats_text(r.which, r.id)
+	_current = r
 	_selected = r.name if r.which == "domino" else ""
 	edit_b.visible = _selected != ""
+	reset_b.visible = _selected != ""
+	reset_b.disabled = not _levels.has(r.name)
+
+
+## The level a domino row shows: the one a click picked for it, else the one of the top buttons, as far as this kind goes.
+func _level_of(r: Dictionary) -> int:
+	var d = r.item
+	var want: int = _levels.get(r.name, global_level)
+	return clampi(want, d.data.lowest_level(), d.max_level())
+
+
+## Put a domino row on its level (the domino, its picture and its name in the list).
+func _show_level(r: Dictionary) -> void:
+	var d = r.item
+	d.set_level(_level_of(r))
+	r.flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))
+	r.label.text = d.display_name()
+
+
+## The levels of a domino in the order a click goes: 1, 2 ... its highest, then 0 (when it can be downgraded).
+static func level_cycle(d) -> Array:
+	var order := range(1, d.max_level() + 1)
+	if d.data.lowest_level() == 0:
+		order.append(0)
+	return order
+
+
+## A click on the picture of the card: the highlighted domino goes to its next level.
+func _picture_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		cycle_level()
+
+
+func cycle_level() -> void:
+	if _current == null or _current.which != "domino":
+		return
+	var order := level_cycle(_current.item)
+	var at := order.find(_current.item.level())
+	_levels[_current.name] = order[(at + 1) % order.size()]
+	_show_level(_current)
+	_highlight(_current)
+
+
+## The Reset level button: the highlighted domino goes back to the level of the top buttons.
+func _reset_pressed() -> void:
+	if _current == null or _current.which != "domino":
+		return
+	_levels.erase(_current.name)
+	_show_level(_current)
+	_highlight(_current)
+
+
+## A Level button at the top: every domino goes to that level (the ones picked by a click too).
+func _set_global_level(lv: int) -> void:
+	global_level = lv
+	_levels.clear()
+	for r in _rows:
+		if r.which == "domino":
+			_show_level(r)
+	if _current != null:
+		_highlight(_current)
 
 
 ## The Edit button: the domino editor opens on the highlighted domino (the library stays open under it).
@@ -309,7 +418,9 @@ func _apply() -> void:
 		panel.visible = false
 		stats_l.text = ""
 		_selected = ""
+		_current = null
 		edit_b.visible = false
+		reset_b.visible = false
 	else:
 		_highlight(keep[0])
 

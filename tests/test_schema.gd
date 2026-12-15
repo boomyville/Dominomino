@@ -262,6 +262,21 @@ func _creator_tests() -> void:
 	await process_frame
 	lib.open(g)
 	expect(lib.edit_b.visible and lib._selected != "", "a highlighted domino shows the Edit button")
+	# levels: a click on the card's picture cycles, Reset level and the top buttons set them
+	var cyc: Array = lib.level_cycle(lib._current.item)
+	for i in cyc.size():
+		lib.cycle_level()
+	expect(lib._current.item.level() == 1, "clicking through every level of a domino comes back to level 1")
+	lib.cycle_level()
+	expect(lib._current.item.level() == (2 if cyc.size() > 1 else 1) and not lib.reset_b.disabled, "a click moves a domino to its next level")
+	lib._reset_pressed()
+	expect(lib._current.item.level() == 1 and lib.reset_b.disabled, "Reset level puts it back")
+	lib._set_global_level(4)
+	var right := true
+	for r in lib._rows:
+		right = right and r.item.level() == mini(4, r.item.max_level())
+	expect(right, "the top Level 4 shows every domino at level 4, or at its highest")
+	lib._set_global_level(1)
 	var picked: String = lib._selected
 	lib._edit_pressed()
 	expect(w.is_open() and w._editing == picked, "Edit opens the editor on that domino")
