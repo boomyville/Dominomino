@@ -48,6 +48,8 @@ const CORNER := 8.0            # the tags, lives and energy sit this far from th
 const DominoArt = preload("res://scripts/domino_art.gd")
 const FLIGHT_SEC := 0.5        # one flight at medium speed (the setting scales it)
 const STAGGER_SEC := 0.08      # dominoes that arrive together leave this far apart
+const HAND_PEEK := 40.0        # how much of the tray stays on screen while it is lowered (let go there to put the domino back)
+const HAND_SLIDE_SEC := 0.15   # lowering / raising the tray at medium speed
 const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
 const ACTION_MS := 2600        # a line of the battle log stays at the top this long (the animation speed scales it)
 
@@ -115,6 +117,13 @@ var flash_t0 := -100000
 var _game = null
 var _pending := false
 var _last_st := {}
+var _tray_drop := 0.0:                # how far (px) the tray is below its place right now
+	set(v):
+		_tray_drop = v
+		_place_tray()
+var _tray_lowered := false            # where the tray is heading
+var _tray_tween: Tween = null
+var _left_hand := false               # the dragged domino has been above the tray
 var _entering: Array = []            # [{d, from}] dominoes that just went into the hand, waiting for refresh()
 var _anim_locked := {}               # Domino -> true while its flying copy is arriving (its slot is locked)
 var _flying := {}                    # Domino -> its FlyingDomino
@@ -123,6 +132,8 @@ var _flying := {}                    # Domino -> its FlyingDomino
 func _ready() -> void:
 	Settings.load_settings()
 	Settings.apply_display(true)
+	# the container puts the tray back in its place whenever it sorts, so the drop is applied again after that
+	tray.get_parent().sort_children.connect(_place_tray)
 	energy_badge = EnergyBadge.new()
 	lives_view = LivesView.new()
 	foe_lives_view = LivesView.new()
@@ -228,6 +239,9 @@ func refresh(game, st: Dictionary) -> void:
 		_hint = "Select a domino"
 	hint_l.text = _action_text if Time.get_ticks_msec() < _action_until else _hint
 	_sync_battle_visible(game)
+	if st.drag_index < 0:
+		_left_hand = false
+	set_hand_lowered(game.in_battle and (st.drag_index >= 0 or st.get("keep_hand_low", false)))
 	if not game.in_battle:
 		_sync_tray(game, st)      # (the hand is empty: this takes the tiles away)
 		return
@@ -784,9 +798,41 @@ func set_ghost(show_it: bool, d, pos: Vector2) -> void:
 		ghost.position = pos - ghost.size / 2.0 - (Vector2(0, 8) if ghost.zoom == 1.0 else Vector2.ZERO)
 
 
-## Where the tray starts (a drag above this line is a drag onto the board).
-func tray_top() -> float:
-	return tray.get_global_rect().position.y
+## Slide the tray (and the hand in it) down out of the way, or back up.
+func set_hand_lowered(low: bool) -> void:
+	if low == _tray_lowered:
+		return
+	_tray_lowered = low
+	if _tray_tween != null:
+		_tray_tween.kill()
+		_tray_tween = null
+	var to := maxf(tray.size.y - HAND_PEEK, 0.0) if low else 0.0
+	var sec: float = HAND_SLIDE_SEC * Settings.speed_scale()
+	if sec <= 0.0:
+		_tray_drop = to
+		return
+	_tray_tween = create_tween()
+	_tray_tween.tween_property(self, "_tray_drop", to, sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## The tray is the last thing in the layout: its place is at the bottom.
+func _place_tray() -> void:
+	tray.position.y = tray_home_top() + _tray_drop
+
+
+## Where the tray starts when it is up.
+func tray_home_top() -> float:
+	return tray.get_parent().size.y - tray.size.y
+
+
+## Is a domino dragged to pos over the board? A drag starts inside the hand, so at first everything from the top of the raised
+## tray down still counts as the hand. Once the domino has been above that, the uncovered board takes it too, down to the
+## strip of the lowered tray.
+func drag_over_board(pos: Vector2) -> bool:
+	if pos.y < tray_home_top():
+		_left_hand = true
+		return true
+	return _left_hand and pos.y < tray_home_top() + maxf(tray.size.y - HAND_PEEK, 0.0)
 
 
 func _process(_delta: float) -> void:

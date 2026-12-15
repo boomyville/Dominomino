@@ -10,12 +10,14 @@ static var show_damage_taken := true
 static var show_status_names := false
 ## Show a card for every status the selected domino uses, under the domino info.
 static var show_status_info := false
+## Show each domino's name (up to two lines) under it in the hand.
+static var show_domino_names := false
 
 ## Pan the camera to the enemy when you attack it or put an effect on it (to you for an effect on yourself, and to you when the
 ## enemy attacks you), then back once the action has resolved.
 static var pan_on_action := false
 
-const KEYS := ["show_damage_taken", "show_status_names", "show_status_info", "pan_on_action"]
+const KEYS := ["show_damage_taken", "show_status_names", "show_status_info", "pan_on_action", "show_domino_names"]
 
 ## The hint window's Foresight switch: the hint knows the real draws, random numbers and enemy plans (solver/sim_game.gd).
 ## It lives in the hint window, not in the Settings window, so it is not one of KEYS.
@@ -59,6 +61,8 @@ static func get_value(key: String) -> bool:
 			return show_status_info
 		"pan_on_action":
 			return pan_on_action
+		"show_domino_names":
+			return show_domino_names
 	push_error("unknown setting: " + key)
 	return false
 
@@ -73,6 +77,8 @@ static func set_value(key: String, value: bool) -> void:
 			show_status_info = value
 		"pan_on_action":
 			pan_on_action = value
+		"show_domino_names":
+			show_domino_names = value
 		_:
 			push_error("unknown setting: " + key)
 

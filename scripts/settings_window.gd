@@ -18,6 +18,7 @@ const LABELS := {
 	"show_status_names": "Show status names next to their icons",
 	"show_status_info": "Show status effect info under the domino info",
 	"pan_on_action": "Pan the camera to the target of an attack or effect",
+	"show_domino_names": "Show domino names in the hand",
 }
 
 @onready var list: VBoxContainer = %Options
@@ -61,7 +62,7 @@ func _ready() -> void:
 	for key in Settings.KEYS:
 		var b := Button.new()
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(0, 32)
+		b.custom_minimum_size = Vector2(0, 28)      # (the window must stay within the 540 high screen)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggled.connect(_on_toggled.bind(key))
 		list.add_child(b)

@@ -454,11 +454,21 @@ func _refresh_ui() -> void:
 		"pending": pending != null,
 		"drag_index": drag.i if drag != null else -1,
 		"pending_index": pending.i if pending != null else -1,
+		"keep_hand_low": _pending_behind_hand(),
 	})
 	if game.ended:
 		hud.show_game_over(_stats_rows())
 	else:
 		hud.hide_game_over()
+
+
+## A domino waiting for OK where the raised hand would cover it: the hand stays down until OK or Cancel.
+func _pending_behind_hand() -> bool:
+	if pending == null:
+		return false
+	var d := Game.dims(pending.rot)
+	var middle := to_global(_P(pending.x + d.x / 2.0, pending.y + d.y / 2.0, PEND_LIFT))
+	return middle.y > hud.tray_home_top()
 
 
 ## Effects that are still resolving can add dominoes to the hand or take them out while the player is choosing one. The
@@ -720,7 +730,7 @@ func _on_rotate_requested(_view) -> void:
 
 
 func _update_drag(pos: Vector2) -> void:
-	drag.on = pos.y < hud.tray_top()
+	drag.on = hud.drag_over_board(pos)
 	if drag.on:
 		var g := _to_grid(to_local(Vector2(pos.x, pos.y - FINGER)))
 		var d := Game.dims(drag.rot)

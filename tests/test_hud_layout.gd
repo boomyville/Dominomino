@@ -12,6 +12,7 @@ const LivesView = preload("res://scripts/lives_view.gd")
 func _initialize() -> void:
 	test_lives_view()
 	await test_layout()
+	await test_hand_options()
 	finish()
 
 
@@ -80,4 +81,50 @@ func test_layout() -> void:
 	g.leave_battle()
 	main._refresh_ui()
 	expect(hud.lives_view.visible and not hud.foe_lives_view.visible and not hud.energy_badge.visible and not hud.enemy_tag.visible, "out of battle: your lives stay, the enemy's lives, energy and tags go")
+	main.queue_free()
+
+
+## The hand lowers while a domino is dragged, and the names under the dominoes (Settings.show_domino_names).
+func test_hand_options() -> void:
+	var Settings = load("res://scripts/settings.gd")
+	var DominoView = load("res://scripts/domino_view.gd")
+	Settings.anim_speed = "instant"
+	Settings.show_domino_names = false
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await create_timer(0.5).timeout
+	var g = main.game
+	var hud = main.hud
+	g.start_battle()
+	main._refresh_ui()
+	await process_frame
+	await process_frame
+	var home: float = hud.tray_home_top()
+	expect(is_equal_approx(hud.tray.position.y, home), "the hand starts up")
+	var view = hud.views[0]
+	main._on_drag_started(view)
+	await process_frame
+	expect(hud.tray.position.y > home + 50.0, "the hand is lowered while a domino is dragged")
+	expect(not hud.drag_over_board(Vector2(480, home + 20.0)), "a drag that never left the hand is still over the hand")
+	expect(hud.drag_over_board(Vector2(480, home - 50.0)), "above the hand is the board")
+	expect(hud.drag_over_board(Vector2(480, home + 20.0)), "after that the uncovered board takes the domino too")
+	expect(not hud.drag_over_board(Vector2(480, hud.get_viewport_rect().size.y - 5.0)), "the strip of the lowered hand puts it back")
+	main._on_drag_released(view, Vector2(480, hud.get_viewport_rect().size.y - 5.0))
+	await process_frame
+	expect(main.drag == null and is_equal_approx(hud.tray.position.y, home), "the hand comes back up on release")
+
+	var short: float = view.custom_minimum_size.y
+	Settings.show_domino_names = true
+	main._refresh_ui()
+	await process_frame
+	await process_frame
+	expect(view.custom_minimum_size.y > short, "names make room under the dominoes")
+	var font: Font = view.get_theme_font("font", "CounterText")
+	expect(DominoView.name_lines("Slash", font, 100.0) == ["Slash"], "a short name is one line")
+	var long_lines: Array = DominoView.name_lines("Extraordinarily Long Domino Name Here", font, 50.0)
+	expect(long_lines.size() == 2 and long_lines[1].ends_with(".."), "a long name is cut after two lines (%s)" % [long_lines])
+	hud.open_settings()
+	await process_frame
+	expect(hud.settings_window.get_combined_minimum_size().y <= 540.0, "the settings window fits the screen (%s)" % [hud.settings_window.get_combined_minimum_size()])
+	Settings.show_domino_names = false
 	main.queue_free()
