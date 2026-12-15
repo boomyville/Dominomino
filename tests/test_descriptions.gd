@@ -100,7 +100,7 @@ func test_long() -> void:
 	var slash = make(g, "Sword Slash", 3, 4)
 	g.hand = [slash]
 	DominoText.fill(rt, g, slash, 0)
-	expect(rt.get_parsed_text().contains("Deal 9 damage."), "Slash long text: Deal 9 damage. (%s)" % rt.get_parsed_text().replace("\n", " | "))
+	expect(rt.get_parsed_text().contains("+ 2 (9) damage."), "Slash long text: the pips as dice, then the damage: (9) damage. (%s)" % rt.get_parsed_text().replace("\n", " | "))
 	var inferno = make(g, "Inferno", 4, 2)
 	g.hand = [inferno]
 	g.placed.append({"x": 0, "y": 0, "rot": 0, "a": 4, "b": 4, "owner": "pl"})

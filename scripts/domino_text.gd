@@ -5,6 +5,7 @@ extends RefCounted
 const Icons = preload("res://scripts/icons.gd")
 const Glossary = preload("res://scripts/glossary.gd")
 const DescText = preload("res://scripts/desc_text.gd")
+const PipFormula = preload("res://scripts/pip_formula.gd")
 const GLOSSARY_FONT = preload("res://fonts/Nano.fnt")
 
 
@@ -22,15 +23,15 @@ static var _token_re: RegEx = null
 
 ## Add one icon (a kind like "dmg" or a name like "fire") at the current position.
 static func add_icon(rt: RichTextLabel, kind: String) -> void:
-	rt.add_image(Icons.texture(kind), Icons.SIZE, Icons.SIZE)
+	rt.add_image(Icons.texture(kind), Icons.size_of(kind), Icons.size_of(kind))
 
 
-## Append text in which :name: is replaced by that icon ("Gain 2 :fury:"). A :word: that is not an
-## icon name stays as text.
+## Append text in which :name: is replaced by that icon ("Gain 2 :fury:"; the pip dice are :die_3:). A :word: that is not
+## an icon name stays as text.
 static func append_rich(rt: RichTextLabel, text: String) -> void:
 	if _token_re == null:
 		_token_re = RegEx.new()
-		_token_re.compile(":([a-z_]+):")
+		_token_re.compile(":([a-z0-9_]+):")
 	var pos := 0
 	for m in _token_re.search_all(text):
 		if not Icons.exists(m.get_string(1)):
@@ -138,9 +139,9 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 	else:
 		var old_texts := []
 		if compare != null:
-			for entry in game.fx_entries(compare):
+			for entry in PipFormula.entries(game, compare):
 				old_texts.append(entry.text)
-		for entry in game.fx_entries(d):
+		for entry in PipFormula.entries(game, d):
 			icon_line(rt, entry.k, entry.text + ".", tint, compare != null and not old_texts.has(entry.text))
 	if def.condition != null:
 		var met: bool = index < 0 or game.cond_ok(index)

@@ -15,6 +15,7 @@ extends RefCounted
 ## while the effect icons and numbers turn into one red X.
 
 const Icons = preload("res://scripts/icons.gd")
+const PipFormula = preload("res://scripts/pip_formula.gd")
 
 ## play condition id -> marker icon shown in the short text
 const MARKER := {"n:tPlay:le:0": "first"}     # played_0_or_fewer_this_turn: the first play
@@ -161,6 +162,19 @@ static func _tinted(rt: RichTextLabel, text: String, on: bool, tint: Color) -> v
 		rt.pop()
 
 
+## A number of a long text: when it comes from the pips it is written with their dice (pip_formula.gd), else as a number.
+static func _number(rt: RichTextLabel, game, d, i: int, base: bool, on: bool, tint: Color) -> void:
+	var rich := PipFormula.rich_value(game, d, i, base)
+	if rich == "":
+		_tinted(rt, _val(d, i) if base else _num(game, d, i), on, tint)
+		return
+	if on:
+		rt.push_color(tint)
+	PipFormula.append(rt, rich)
+	if on:
+		rt.pop()
+
+
 ## Outside a battle there is no board or hand to count, so the "{0} now" that ends some texts is left out
 ## ("...pip on the board: {0} now." reads "...pip on the board.").
 static func without_now(game, tpl: String) -> String:
@@ -181,12 +195,12 @@ static func append_long(rt: RichTextLabel, game, d, tpl: String, changed: Dictio
 			"text":
 				rt.append_text(t.s)
 			"num":
-				_tinted(rt, _num(game, d, t.i), changed.has(t.i), tint)
+				_number(rt, game, d, t.i, false, changed.has(t.i), tint)
 			"val":
-				_tinted(rt, _val(d, t.i), changed.has(t.i), tint)
+				_number(rt, game, d, t.i, true, changed.has(t.i), tint)
 			"icon":
 				if Icons.exists(t.s):
-					rt.add_image(Icons.texture(t.s), Icons.SIZE, Icons.SIZE)
+					rt.add_image(Icons.texture(t.s), Icons.size_of(t.s), Icons.size_of(t.s))
 				else:
 					rt.append_text("{%s}" % t.s)
 	if not tpl.ends_with("\n"):

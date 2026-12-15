@@ -16,6 +16,7 @@ extends RefCounted
 
 const SIZE := 16
 const RELIC_SIZE := 32
+const DIE_SIZE := 10         # the pip dice in domino text (die_0 .. die_6, see pip_formula.gd)
 const BITMAP := 8            # the built-in pictures are 8x8 and are scaled up to SIZE / RELIC_SIZE
 const DIR := "res://img/icons/"
 const RELIC_DIR := "res://img/relics/"
@@ -131,6 +132,11 @@ static func _png(path: String) -> Texture2D:
 			tex = ImageTexture.create_from_image(img)
 	_custom[path] = tex
 	return tex
+
+
+## How big an icon is drawn in text: the pip dice are smaller than the rest.
+static func size_of(kind: String) -> int:
+	return DIE_SIZE if name_of(kind).begins_with("die_") else SIZE
 
 
 ## Is there any icon (PNG or built-in) for this kind or name?
