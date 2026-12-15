@@ -90,6 +90,7 @@ extends RefCounted
 ##   upgrade_all                   "where": hand or hand+stack, upgrade those dominoes for the battle
 ##   upgrade_choice                "pick": choose (up to "count"), random ("count" of them) or any (as many as you like): upgrade
 ##                                 dominoes of your hand for the battle, in a window that shows each before and after
+##   discard_enemy                 "pick": planned or random, "count": the enemy (a custom one, enemies.gd) discards dominoes from its hand
 ##   berserk                       only attacks can be played this turn
 ##   An ATTACK is a domino with an attack effect, a SKILL has none (DominoData.type).
 ##
@@ -1447,6 +1448,34 @@ const CATALOGUE := [
 			"3": {
 				"effects": [
 					{"type": "upgrade_choice", "pick": "any"},
+				],
+			},
+		},
+	},
+	{
+		"name": "Sabotage",
+		"rarity": "common",
+		"pips": [2, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "discard_enemy", "pick": "planned", "count": 1},
+		],
+		"levels": {
+			"2": {
+				"effects": [
+					{"type": "discard_enemy", "pick": "planned", "count": 2},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "discard_enemy", "pick": "planned", "count": 2},
+					{"type": "draw", "scaling": "fixed", "amount": 1},
+				],
+			},
+			"4": {
+				"effects": [
+					{"type": "discard_enemy", "pick": "planned", "count": 3},
+					{"type": "draw", "scaling": "fixed", "amount": 1},
 				],
 			},
 		},

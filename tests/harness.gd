@@ -12,6 +12,7 @@ var checks := 0
 ## The board tiles (conditional and effect tiles) are random: off by default so they cannot get in the way of a test.
 func _init() -> void:
 	_TileGame.board_tiles = false
+	_TileGame.custom_foes = false
 
 
 func expect(cond: bool, label: String) -> void:

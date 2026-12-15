@@ -16,6 +16,7 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 const Domino = preload("res://scripts/domino.gd")
 const Combatant = preload("res://scripts/combatant.gd")
 const Foe = preload("res://scripts/foe.gd")
+const Enemies = preload("res://scripts/enemies.gd")
 const NullUI = preload("res://scripts/null_ui.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Library = preload("res://scripts/library.gd")
@@ -171,7 +172,7 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	max_hp_bonus = 0
 	pl = Combatant.new(PLAYER_HP)
 	pl.lives = lives
-	foe = Foe.new(1)
+	foe = make_foe()
 	if starter_gear:
 		weapon = Relics.by_id("short_sword")
 		add_relic(Relics.by_id("time_pendant"))
@@ -261,6 +262,53 @@ func starter_collection() -> Array:
 ## from the seed and the place only, so the same seed always offers the same things however the last battle was played.
 func reseed(tag: String, n: int = 0) -> void:
 	rng.seed = hash("%s:%d:%d:%d" % [tag, seed_value, map.act if map != null else 0, n])
+
+
+## Set to false to make every enemy the plain random Hare (the tests do, unless they are about the custom enemies).
+static var custom_foes := true
+
+
+## The enemy of this battle: one of the custom enemies (enemies.gd) that can appear in this act, picked from the seed and
+## the battle, with its stack of dominoes shuffled the same way every time; the plain Hare when none fits.
+func make_foe():
+	var ids: Array = Enemies.for_act(map.act if map != null else 1) if custom_foes else []
+	if ids.is_empty():
+		return Foe.new(battle_no)
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("foe:%d:%d" % [seed_value, battle_no])
+	var f = Foe.new(battle_no, ids[r.randi() % ids.size()])
+	f.build_pool(r)
+	return f
+
+
+## Make the enemy discard dominoes from its hand: the ones it plans to play first ("planned") or at random. The plan for
+## a domino that is gone does nothing. Returns how many were discarded (0 for an enemy with no dominoes of its own).
+func foe_discard(n: int, planned: bool = true) -> int:
+	if not foe.has_pool():
+		return 0
+	var done := 0
+	for i in n:
+		var uid := -1
+		if planned:
+			for it in foe.intent:
+				if it.has("uid"):
+					uid = int(it.uid)
+					break
+		if uid < 0:
+			if foe.hand.is_empty():
+				break
+			uid = int(foe.hand[rng.randi() % foe.hand.size()].uid)
+		var d: Dictionary = foe.discard_uid(uid)
+		if d.is_empty():
+			break
+		done += 1
+		say("p", "%s's %s is discarded." % [foe.title, d.name])
+		ui.float_text("c", "%s discarded" % d.name)
+	if done > 0:
+		history.add("foe_discarded", {"n": done})
+		_cache.clear()
+		ui.refresh()
+	return done
 
 
 func start_battle() -> void:
@@ -777,7 +825,7 @@ func restore_battle_state(state: Dictionary) -> void:
 		stats = state.get("stats", stats).duplicate(true)
 		pl.hp = int(state.get("hp", pl.hp))
 		pl = fresh_player()
-		foe = Foe.new(battle_no)
+		foe = make_foe()
 		ended = false
 		reason = ""
 		start_battle()
@@ -1596,6 +1644,8 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 				text += ": blocked"
 			else:
 				text += ": no damage"
+		if it.has("name"):
+			text = "%s: %s" % [it.name, text]
 		out.entries.append({"k": it.k, "text": text})
 	return out
 
@@ -1636,6 +1686,9 @@ func new_intent() -> void:
 	# planned from the seed, the battle and the turn only: restarting gives the same plans
 	var r_in := RandomNumberGenerator.new()
 	r_in.seed = hash("intent:%d:%d:%d" % [seed_value, battle_no, history.turn])
+	if foe.has_pool():
+		foe.intent = foe.plan(r_in)
+		return
 	var n := 1 if r_in.randf() < 0.5 else 2
 	var lv := battle_no - 1
 	var out := []
@@ -1906,6 +1959,11 @@ func end_turn() -> void:
 		if foe_stunned:
 			break
 		await ui.pause(0.5)
+		if it.has("uid"):
+			if not foe.in_hand(int(it.uid)):
+				say("c", "%s has lost its %s and does nothing." % [foe.title, it.name])
+				continue
+			foe.discard_uid(int(it.uid))          # played: it goes to the discard pile
 		cpu_play()
 		await ui.foe_act(it, _enemy_act.bind(it))
 		_cache.clear()
@@ -2198,7 +2256,7 @@ func _begin_battle(first: bool = false) -> void:
 	if not first:
 		battle_no += 1
 	pl = fresh_player()      # again: you may have changed your artifacts since the reward
-	foe = Foe.new(battle_no)
+	foe = make_foe()
 	start_battle()
 	ui.refresh()
 

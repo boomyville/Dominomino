@@ -77,7 +77,6 @@ func _show_options(options: Array) -> void:
 		var b := Button.new()
 		b.text = str(o.name)
 		b.custom_minimum_size = Vector2(0, 32)
-		b.tooltip_text = str(o.text)
 		if bool(o.get("lethal", false)):
 			for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
 				b.add_theme_color_override(k, DEADLY)

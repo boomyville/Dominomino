@@ -52,6 +52,8 @@ static func effect_score(e, d, a: int, b: int) -> float:
 		"pipdmg":
 			var own: int =  (1 if a == e.pip else 0) + (1 if b == e.pip else 0)
 			return e.value(s) * (own + 2)
+		"foediscard":
+			return 8.0 * e.count if e.pick == "planned" else 4.0 * e.count      # a planned domino is a turn of its action lost
 		"upgradechoice":
 			return 22.0 if e.pick == "any" else (4.0 if e.pick == "random" else 4.5) * e.count     # each upgrade is worth about 4 to 5
 		"upgradeall":

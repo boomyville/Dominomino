@@ -179,7 +179,7 @@ const EFFECT := {
 	"fury": "fury", "impair_self": "impS", "impair_enemy": "impE", "self_damage": "selfdmg",
 	"generate_dominoes": "gen", "gain_lives": "life", "pay_life": "paylife", "damage_per_pip": "pipdmg",
 	"damage_from_played_pips": "playedpips", "uptick_pips": "uptick", "lose_energy": "energy",
-	"end_turn": "endturn", "gain_energy": "gain", "upgrade_all": "upgradeall", "upgrade_choice": "upgradechoice", "break_shield": "breakshield",
+	"end_turn": "endturn", "gain_energy": "gain", "upgrade_all": "upgradeall", "upgrade_choice": "upgradechoice", "discard_enemy": "foediscard", "break_shield": "breakshield",
 	"damage_double_vs_no_shield": "dmgdbl", "add_to_hand": "addhand", "replay_from_hand": "replay",
 	"draw_attacks": "drawattack", "damage_per_type_in_hand": "typedmg", "damage_per_type_played": "playeddmg",
 	"scrap_type": "scrap", "berserk": "berserk",
@@ -191,7 +191,7 @@ const EFFECT := {
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
 const NO_NUMBER := ["find_in_stack", "reroll_all", "reroll_choice", "uptick_pips", "replay_from_hand", "break_shield", "upgrade_all",
-		"upgrade_choice", "end_turn"]
+		"upgrade_choice", "discard_enemy", "end_turn"]
 
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).
 const SCALING := {

@@ -39,6 +39,7 @@ Type extras into the "extras" box of that effect as key=value, separated by comm
 [cell]damage_per_type_played  [/cell][cell]domino_type=attack or skill[/cell]
 [cell]scrap_type  [/cell][cell]domino_type=attack or skill: discards every one of them, shield for each[/cell]
 [cell]upgrade_all  [/cell][cell]where=hand or hand+stack[/cell]
+[cell]discard_enemy  [/cell][cell]pick=planned (the dominoes the enemy was going to play) or random, count=how many; the enemy does nothing in their place[/cell]
 [cell]upgrade_choice  [/cell][cell]pick=choose (up to count), random (count of them) or any (as many as you like), count=how many[/cell]
 [/table]
 Examples from the catalogue (a plain "type": ... line in dominoes.gd):
