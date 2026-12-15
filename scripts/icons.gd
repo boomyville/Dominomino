@@ -16,7 +16,7 @@ extends RefCounted
 
 const SIZE := 16
 const RELIC_SIZE := 32
-const DIE_SIZE := 10         # the pip dice in domino text (die_0 .. die_6, see pip_formula.gd)
+const DIE_SIZE := 13         # the pip dice in domino text (die_0 .. die_6, see pip_formula.gd)
 const BITMAP := 8            # the built-in pictures are 8x8 and are scaled up to SIZE / RELIC_SIZE
 const DIR := "res://img/icons/"
 const RELIC_DIR := "res://img/relics/"

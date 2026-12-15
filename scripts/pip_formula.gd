@@ -10,7 +10,9 @@ extends RefCounted
 ##   total, difference or product   the average of each half, rounded up
 ## The picture of the domino itself still shows the ranges.
 ##
-## The dice are img/icons/die_0.png .. die_6.png (10 x 10, Icons.DIE_SIZE). Without them the pip is written as a number.
+## The dice are img/icons/die_0.png .. die_6.png (13 x 13, Icons.DIE_SIZE). The die of "the higher pip" has a green arrow up
+## in its corner (die_N_hi.png), the die of "the lower pip" a red arrow down (die_N_lo.png). Without the pictures the pip is
+## written as a number.
 
 const Icons = preload("res://scripts/icons.gd")
 const PipMetric = preload("res://scripts/pip_metric.gd")
@@ -55,9 +57,13 @@ static func size_of(src: String, d) -> int:
 	return PipMetric.of(src, p.x, p.y)
 
 
-static func _die(n: int) -> String:
+## One die as a text token. mark is "hi" (the higher pip, arrow up), "lo" (the lower pip, arrow down) or "".
+static func _die(n: int, mark: String = "") -> String:
 	n = clampi(n, 0, 6)
-	return ":die_%d:" % n if Icons.exists("die_%d" % n) else str(n)
+	var plain := "die_%d" % n
+	if mark != "" and Icons.exists("%s_%s" % [plain, mark]):
+		return ":%s_%s:" % [plain, mark]
+	return ":%s:" % plain if Icons.exists(plain) else str(n)
 
 
 static func _n(f: float) -> String:
@@ -73,9 +79,9 @@ static func formula(e, d) -> String:
 	var needs_brackets := false
 	match e.src:
 		"max":
-			expr = _die(hi)
+			expr = _die(hi, "hi")
 		"min":
-			expr = _die(lo)
+			expr = _die(lo, "lo")
 		"diff":
 			expr = "%s - %s" % [_die(hi), _die(lo)]
 			needs_brackets = true
@@ -168,11 +174,11 @@ static func rich_value(game, d, i: int, base: bool) -> String:
 	return "%s (%s)" % [formula(e, d), c]
 
 
-## Write text with ":die_N:" tokens into a RichTextLabel (the dice as 10 x 10 pictures).
+## Write text with ":die_N:" (":die_N_hi:", ":die_N_lo:") tokens into a RichTextLabel (the dice as 10 x 10 pictures).
 static func append(rt: RichTextLabel, text: String) -> void:
 	if _die_re == null:
 		_die_re = RegEx.new()
-		_die_re.compile(":(die_\\d):")
+		_die_re.compile(":(die_\\d(?:_hi|_lo)?):")
 	var pos := 0
 	for m in _die_re.search_all(text):
 		rt.append_text(text.substr(pos, m.get_start() - pos))

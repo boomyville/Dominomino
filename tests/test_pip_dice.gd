@@ -46,9 +46,11 @@ func _initialize() -> void:
 
 func test_icons() -> void:
 	for n in 7:
-		expect(Icons.exists("die_%d" % n) and Icons.size_of("die_%d" % n) == 10, "die_%d is an icon, drawn 10 x 10" % n)
-		var tex := Icons.texture("die_%d" % n)
-		expect(tex.get_width() == 10 and tex.get_height() == 10, "its picture is 10 x 10")
+		for suffix in ["", "_hi", "_lo"]:
+			var name := "die_%d%s" % [n, suffix]
+			expect(Icons.exists(name) and Icons.size_of(name) == 13, "%s is an icon, drawn 13 x 13" % name)
+			var tex := Icons.texture(name)
+			expect(tex.get_width() == 13 and tex.get_height() == 13, "%s is a 13 x 13 picture" % name)
 	expect(Icons.size_of("damage") == Icons.SIZE, "the other icons keep their size")
 
 
@@ -64,9 +66,9 @@ func test_formulas() -> void:
 	var guard = made(g, "Guard", 1, 3)
 	expect(line(g, guard) == "Gain 2 x (:die_1: + :die_3:) (8) shield", "a total: 2 x ([1] + [3]) (%s)" % line(g, guard))
 	var fortify = made(g, "Fortify", 2, 4)
-	expect(line(g, fortify, 0) == "Max shield +:die_2: (2)" and line(g, fortify, 1) == "Gain :die_4: (4) shield", "the lower pip and the higher pip are one die (%s | %s)" % [line(g, fortify, 0), line(g, fortify, 1)])
+	expect(line(g, fortify, 0) == "Max shield +:die_2_lo: (2)" and line(g, fortify, 1) == "Gain :die_4_hi: (4) shield", "the lower pip (arrow down) and the higher pip (arrow up) are one die (%s | %s)" % [line(g, fortify, 0), line(g, fortify, 1)])
 	var fortify_rev = made(g, "Fortify", 5, 1)
-	expect(line(g, fortify_rev, 0) == "Max shield +:die_1: (1)" and line(g, fortify_rev, 1) == "Gain :die_5: (5) shield", "whichever half is higher")
+	expect(line(g, fortify_rev, 0) == "Max shield +:die_1_lo: (1)" and line(g, fortify_rev, 1) == "Gain :die_5_hi: (5) shield", "whichever half is higher")
 	# numbers that do not follow the pips stay as they were
 	var reckless = made(g, "Reckless Strike", 1, 6)
 	expect(line(g, reckless) == "Deal 15 damage" and not line(g, reckless).contains("die"), "a fixed number has no dice (%s)" % line(g, reckless))
@@ -82,8 +84,8 @@ func test_unsettled() -> void:
 	expect(chaos.unsettled() and chaos.pips_text() == "1-6|1-6", "Chaotic Force has two 1-6 halves before the battle")
 	var t0 := line(g, chaos, 0)
 	var t1 := line(g, chaos, 1)
-	expect(t0.contains(":die_1: (1)"), "the lower pip, unsettled: the lowest it can be (%s)" % t0)
-	expect(t1.contains(":die_6: (6)"), "the higher pip, unsettled: the highest it can be (%s)" % t1)
+	expect(t0.contains(":die_1_lo: (1)"), "the lower pip, unsettled: the lowest it can be (%s)" % t0)
+	expect(t1.contains(":die_6_hi: (6)"), "the higher pip, unsettled: the highest it can be (%s)" % t1)
 	var smash = g.make_named("Product Smash")
 	expect(smash.unsettled(), "Product Smash is unsettled in the library")
 	expect(line(g, smash) == "Deal :die_5: x :die_5: (25) damage", "a product, unsettled: the average of each half, rounded up (4-6 is 5, 3-6 is 4.5, so 5: %s)" % line(g, smash))
