@@ -565,32 +565,46 @@ static func _give_domino(g, slot: Dictionary) -> void:
 
 
 static func _remove_random(g, slot: Dictionary) -> void:
-	var gone := PackedStringArray()
+	var gone := []
 	for i in int(slot.get("n", 1)):
 		if g.collection.size() <= 1:
 			break
-		gone.append(g.collection.pop_at(g.rng.randi() % g.collection.size()).display_name())
+		gone.append(g.collection.pop_at(g.rng.randi() % g.collection.size()))
 	var text := "Nothing was lost."
 	if not gone.is_empty():
-		text = "Lost: %s." % ", ".join(gone)
+		text = "Lost: %s." % ", ".join(gone.map(func(d): return d.display_name()))
 	_note(g, text)
-	g.ui.toast(text)
+	if gone.is_empty():
+		g.ui.toast(text)
+	else:
+		await show_lost(g, gone)
+
+
+## The window for dominoes that leave your collection (every event or reward that takes dominoes uses it).
+static func show_lost(g, lost: Array) -> void:
+	if lost.is_empty():
+		return
+	var shown := []
+	for d in lost:
+		shown.append({"d": d, "before": d.display_name(), "label": "%s %s" % [d.display_name(), d.pips_text()]})
+	await g.ui.show_upgrades(shown, "LOST")
 
 
 static func _remove_pick(g, slot: Dictionary) -> void:
 	var n := int(slot.get("n", 1))
 	var skip := skippable(slot)
-	var gone := PackedStringArray()
+	var gone := []
 	for i in n:
 		if g.collection.size() <= 1:
 			break
 		var c: int = await _ask(g, _title(slot, i, n, "Remove a domino"), _sub(slot, "Choose a domino to take out of your collection for good", skip), g.collection.duplicate(), skip)
 		if c >= 0:
-			gone.append(g.collection.pop_at(c).display_name())
+			gone.append(g.collection.pop_at(c))
 	var text := "You removed nothing."
 	if not gone.is_empty():
-		text = "Removed: %s." % ", ".join(gone)
+		text = "Removed: %s." % ", ".join(gone.map(func(d): return d.display_name()))
 	_note(g, text)
+	await show_lost(g, gone)
 
 
 # ---- weapons and artifacts ---------------------------------------------------------------------------------------

@@ -119,8 +119,15 @@ func test_removing() -> void:
 	g.ui.picks = [2]
 	await Rewards.claim(g, {"k": "remove_pick", "n": 1})
 	expect(g.collection.size() == n - 1 and g.collection[0] == first, "you remove the one you chose (not the first)")
+	expect(g.ui.shown_upgrades.size() == 1 and g.ui.shown_upgrades[0].size() == 1, "the removed domino is shown in a window")
+	g.ui.shown_upgrades.clear()
 	await Rewards.claim(g, {"k": "remove_random", "n": 2})
 	expect(g.collection.size() == n - 3, "remove_random: two are gone")
+	expect(g.ui.shown_upgrades.size() == 1 and g.ui.shown_upgrades[0].size() == 2 and g.ui.shown_upgrades[0][0].label != "", "the lost dominoes are listed in one window")
+	g.ui.shown_upgrades.clear()
+	g.ui.picks = [-1]
+	await Rewards.claim(g, {"k": "remove_pick", "n": 1})
+	expect(g.ui.shown_upgrades.is_empty(), "nothing lost, no window")
 	g.collection = [g.collection[0]]
 	expect(not Rewards.available(g, {"k": "remove_pick", "n": 1}) and not Rewards.available(g, {"k": "remove_random", "n": 1}), "your last domino is never removed")
 

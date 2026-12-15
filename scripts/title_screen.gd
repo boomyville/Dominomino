@@ -11,6 +11,7 @@ signal create_domino_pressed
 signal quit_pressed
 
 var load_b: Button
+var seed_edit: LineEdit
 var achievements_b: Button
 
 
@@ -40,6 +41,14 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 14)
 	box.add_child(gap)
 	_button(box, "New game", new_game_pressed)
+	seed_edit = LineEdit.new()
+	seed_edit.placeholder_text = "Seed (optional)"
+	seed_edit.tooltip_text = "Leave empty for a random seed. Numbers or any text: the same seed gives the same map, events, shops and rewards."
+	seed_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	seed_edit.max_length = 18
+	seed_edit.custom_minimum_size = Vector2(240, 32)
+	seed_edit.text_submitted.connect(func(_t): new_game_pressed.emit())
+	box.add_child(seed_edit)
 	load_b = _button(box, "Load game", load_game_pressed)
 	achievements_b = _button(box, "Achievements", achievements_pressed)
 	achievements_b.disabled = true
@@ -49,6 +58,16 @@ func _ready() -> void:
 	_button(box, "Create a domino (dev)", create_domino_pressed)
 	var quit_b := _button(box, "Quit game", quit_pressed)
 	quit_b.visible = not OS.has_feature("web")       # a web page cannot close itself
+
+
+## The seed typed in the box: a number is used as it is, any other text is turned into one. -1 when the box is empty.
+func chosen_seed() -> int:
+	var s := seed_edit.text.strip_edges()
+	if s.is_empty():
+		return -1
+	if s.is_valid_int():
+		return absi(int(s))
+	return absi(hash(s)) % 1000000000
 
 
 func _button(parent: Control, text: String, sig: Signal) -> Button:

@@ -138,6 +138,7 @@ func _init() -> void:
 	new_game()
 
 
+## seed_override: a seed to replay (a negative number picks a new one).
 ## begin = false is for the title screen flow: the run is set up but the first battle waits for run_intro() (the boon and the
 ## starting rewards).
 func new_game(seed_override: int = -1, begin: bool = true) -> void:
@@ -182,6 +183,7 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 ## The start of a run (after new_game(-1, false)): choose 1 of 3 random boons, then 3 reward screens that only offer common
 ## dominoes, then the map: you choose the first node (a battle) and the first battle begins.
 func run_intro() -> void:
+	reseed("intro")
 	var boons: Array = Boons.pick(rng, 3)
 	var slots := []
 	for b in boons:
@@ -253,6 +255,12 @@ func starter_collection() -> Array:
 	for i in 20:
 		out.append(make_domino(i))
 	return out
+
+
+## Restart the random stream for one part of the run (the reward after a battle, a shop, an event, the intro). They come
+## from the seed and the place only, so the same seed always offers the same things however the last battle was played.
+func reseed(tag: String, n: int = 0) -> void:
+	rng.seed = hash("%s:%d:%d:%d" % [tag, seed_value, map.act if map != null else 0, n])
 
 
 func start_battle() -> void:
@@ -2083,6 +2091,7 @@ func victory_slots(opts: Array) -> Array:
 
 
 func _begin_reward() -> Array:
+	reseed("reward", battle_no)
 	stats.battles += 1
 	victory_summary = _victory_numbers()
 	gems += victory_summary.gems
@@ -2139,12 +2148,14 @@ func _visit(id: int, first: bool) -> bool:
 	if not map.go(id):
 		return false
 	if map.type_of(id) == RunMap.SHOP:
+		reseed("shop", id)
 		enter_shop()
 		await ui.shop(self)
 		leave_shop()
 		shop = []
 		return false
 	if map.type_of(id) == RunMap.EVENT:
+		reseed("eventrun", id)
 		await _run_event(id)
 		return false
 	_begin_battle(first)

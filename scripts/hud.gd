@@ -606,6 +606,11 @@ func show_title(has_save: bool) -> void:
 	title_screen.visible = true
 
 
+## The seed typed on the title screen (-1: none, pick a random one).
+func title_seed() -> int:
+	return title_screen.chosen_seed()
+
+
 func hide_title() -> void:
 	title_screen.visible = false
 

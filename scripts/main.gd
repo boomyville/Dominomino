@@ -114,7 +114,7 @@ func _ready() -> void:
 	hud.domino_drag_moved.connect(_on_drag_moved)
 	hud.domino_drag_released.connect(_on_drag_released)
 	hud.domino_rotate_requested.connect(_on_rotate_requested)
-	hud.title_new_game_pressed.connect(_start_new_run)
+	hud.title_new_game_pressed.connect(func(): _start_new_run(hud.title_seed()))
 	hud.title_load_game_pressed.connect(_load_run)
 	hud.quit_pressed.connect(func(): get_tree().quit())
 	hud.menu_pressed.connect(_open_menu)
@@ -385,11 +385,11 @@ func autosave_point() -> void:
 
 
 ## New game: set the run up, then the boon and the starting rewards, then the first battle.
-func _start_new_run() -> void:
+func _start_new_run(seed_value: int = -1) -> void:
 	hud.hide_title()
 	hud.cancel_animations()
 	run_active = false
-	game.new_game(-1, false)
+	game.new_game(seed_value, false)
 	game.leave_battle()      # (the boon and the starting rewards come before the first battle)
 	_clear_input()
 	_refresh_ui()

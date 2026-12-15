@@ -1,5 +1,5 @@
 extends PanelContainer
-## Shows what was upgraded (or downgraded, see the heading): the old card and the new card side by side, with
+## Shows what was upgraded (or downgraded, rerolled or LOST, see the heading): the old card and the new card side by side, with
 ## everything that changed tinted (green for a level up, red for a level down), and an OK button.
 ## open(game, items) takes a list of {d: the domino or weapon after the change, before: its old name, was: a copy of the
 ## domino before the change (optional: without it only the new card is shown)}.
@@ -101,7 +101,7 @@ func open(game, items: Array, heading: String = "UPGRADED") -> void:
 		list.remove_child(c)
 		c.queue_free()
 	title_l.text = "%s (%d)" % [heading, items.size()]
-	after_l.text = "AFTER" if AFTER_HEADINGS.has(heading) else "NOW"
+	after_l.text = "LOST" if heading == "LOST" else ("AFTER" if AFTER_HEADINGS.has(heading) else "NOW")
 	for i in items.size():
 		list.add_child(_row(i, items[i]))
 	list_scroll.visible = items.size() > 1
