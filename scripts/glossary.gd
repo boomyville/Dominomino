@@ -4,13 +4,13 @@ extends RefCounted
 
 const ENTRIES := {
 	"fury": {"name": "Fury", "icon": "fury",
-		"text": "Increase damage dealt by attacks. Decays per attack played"},
+		"text": "Adds its value to attack damage. Decays per attack played"},
 	"impair": {"name": "Impair", "icon": "impair",
-		"text": "Decreases damage dealt by attacks. Decays per attack played"},
+		"text": "Subtracts its value from attack damage. Decays per attack played"},
 	"power": {"name": "Power", "icon": "power",
-		"text": "Increase damage dealt by attacks"},
+		"text": "Adds its value to attack damage. Lasts the whole battle"},
 	"boost": {"name": "Boost", "icon": "boost",
-		"text": "The next attack deals additional damage"},
+		"text": "Adds its value to the next attack only"},
 	"berserk": {"name": "Berserk", "icon": "fury",
 		"text": "User can only play attacks. Decays per turn"},
 	"stalwart": {"name": "Stalwart", "icon": "shield",
@@ -50,9 +50,9 @@ const ENTRIES := {
 	"chaotic": {"name": "Chaotic", "icon": "volatile",
 		"text": "Drawn dominoes become volatile. Lasts the whole battle"},
 	"shield": {"name": "Shield", "icon": "shield",
-		"text": "Damage is dealt to shields before health. Lost at start of the turn"},
+		"text": "Damage is dealt to shields before health. Excess over Max Shield is lost at start of the turn"},
 	"max_shield": {"name": "Max Shield", "icon": "max_shield",
-		"text": "Retain shields at start of the turn"},
+		"text": "Most shield kept at the start of the turn (9 to start with)"},
 	"life": {"name": "Lives", "icon": "life",
 		"text": "When lives reach 0, the user is defeated"},
 	# what a domino itself is (not an effect it has)
@@ -113,7 +113,13 @@ const BY_KIND := {
 	"regen": ["regen"], "thorns": ["thorns"], "invincibility": ["invincibility"], "haste": ["haste"], "echo": ["echo"],
 	"enfeebleE": ["enfeeble"], "vulnerableE": ["vulnerable"], "stunE": ["stun"],
 	"doubled": ["doubled"], "fortitude": ["fortitude"], "vulnerableS": ["vulnerable"], "burnE": ["burn"], "poisonE": ["poison"], "paralysisE": ["paralysis"], "frozenE": ["frozen"], "enhance": ["enhance"], "vigour": ["vigour"],
-	"shield": ["shield"], "maxs": ["max_shield"], "paylife": ["life"], "life": ["life"],
+	"shield": ["shield"], "maxs": ["max_shield"], "paylife": ["life"], "life": ["life"], "unlessFatal": ["life"],
+	# the statuses you or the enemy get (a kind that is not here shows no card)
+	"stalwart": ["stalwart"], "regenerative": ["regenerative"], "chaotic": ["chaotic"], "burn": ["burn"], "poison": ["poison"],
+	"paralysis": ["paralysis"], "frozen": ["frozen"],
+	# dominoes that work with shield, Fury and Max Shield without being a status of their own
+	"shieldFirst": ["shield"], "shieldPct": ["shield"], "scrap": ["shield"], "discShield": ["shield"], "shieldDmg": ["shield"],
+	"breakshield": ["shield"], "loseShield": ["shield"], "furyHit": ["fury"], "furyShield": ["fury", "shield", "max_shield"],
 }
 
 
@@ -122,7 +128,10 @@ const BY_KIND := {
 static func for_domino(d) -> Array:
 	var out := []
 	for e in d.data.effects:
-		for id in BY_KIND.get(e.kind, []):
+		var ids: Array = BY_KIND.get(e.kind, [])
+		if e.kind == "furyShield" and str(e.get("mode_pick")) != "keep":
+			ids = ids + ["impair"]               # it uses the Fury up and gives you that much Impair in its place
+		for id in ids:
 			if not out.has(id):
 				out.append(id)
 	if d.mark != "":

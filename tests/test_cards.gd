@@ -19,6 +19,7 @@ func _initialize() -> void:
 	await test_borders(g)
 	await test_fixed_height(g)
 	await test_glossary(g)
+	test_status_cards(g)
 	test_board()
 	await test_card(g)
 	await test_compare(g)
@@ -148,6 +149,32 @@ func test_glossary(g: Game) -> void:
 	expect(with_setting >= 1 and info.cards.get_child_count() == with_setting - Glossary.for_domino(fury).filter(func(id): return not Glossary.PROPERTIES.has(id)).size(), "the statuses (Power ...) still follow the setting")
 	Settings.show_status_info = was
 	info.queue_free()
+
+
+## Every status, shield and Max Shield that a domino gives has a card (with a text and an icon) under the domino.
+func test_status_cards(g: Game) -> void:
+	var Fx = load("res://scripts/effects/effect_status.gd")
+	var Icons = load("res://scripts/icons.gd")
+	for kind in Fx.KINDS:
+		var ids: Array = Glossary.BY_KIND.get(kind, [])
+		expect(not ids.is_empty(), "the effect %s has a status card" % kind)
+		for id in ids:
+			expect(Glossary.ENTRIES.has(id), "%s: the card %s exists" % [kind, id])
+	for kind in ["shield", "maxs", "shieldFirst", "shieldPct", "scrap", "discShield", "shieldDmg", "breakshield", "loseShield", "furyHit", "furyShield"]:
+		expect(Glossary.BY_KIND.has(kind), "the effect %s has a card" % kind)
+	for id in Glossary.ENTRIES:
+		var e: Dictionary = Glossary.entry(id)
+		expect(e.text.length() > 20 and Icons.exists(e.icon), "%s has a text and an icon" % id)
+	var seen := 0
+	for base in g.data:
+		for id in Glossary.for_domino(g.make_domino(base.id)):
+			expect(id.begins_with("uptick:") or Glossary.ENTRIES.has(id), "%s: the card %s exists" % [base.id, id])
+			seen += 1
+	expect(seen > 50, "the whole catalogue was checked (%d cards)" % seen)
+	for pair in [["Opening Guard", "shield"], ["Vengeance", "fury"], ["Scrap Shield", "shield"]]:
+		var d = g.make_named(pair[0])
+		if d != null:
+			expect(Glossary.for_domino(d).has(pair[1]), "%s has the %s card" % [pair[0], pair[1]])
 
 
 func test_board() -> void:
