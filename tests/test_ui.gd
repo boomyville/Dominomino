@@ -203,7 +203,7 @@ func _initialize() -> void:
 	expect(got[0] == 1, "choosing a relic card answers its index")
 	# ---- settings
 	Settings.show_status_names = false
-	Settings.show_status_info = false
+	Settings.show_status_cards = false
 	Settings.show_damage_taken = true
 	g.pl.add("fury", 3)
 	g.pl.add("fury", -5)
@@ -229,15 +229,15 @@ func _initialize() -> void:
 	g.hand[0] = g.make_domino(Dominoes_index(g, "Crimson Ritual"), 3, 3)
 	main._refresh_ui()  # let main see the new hand first, or it drops the selection
 	main.sel = 0
-	Settings.show_status_info = false
+	Settings.show_status_cards = false
 	main._refresh_ui()
 	expect(hud.info_window.visible and hud.info_window.cards.get_child_count() == 0, "info cards off: just the domino info")
-	Settings.show_status_info = true
+	Settings.show_status_cards = true
 	main._refresh_ui()
 	await process_frame
 	expect(hud.info_window.cards.get_child_count() == 3, "info cards on: a card each for Lives, Fury, Power")
 	expect(hud.info_window.cards.get_child(1).get_child(0).get_parsed_text().contains("Fury"), "the card describes the status")
-	Settings.show_status_info = false
+	Settings.show_status_cards = false
 	main.sel = -1
 	main._refresh_ui()
 	# ---- stack window
@@ -267,9 +267,9 @@ func _initialize() -> void:
 	expect(not sw.info.visible, "no info until you click")
 	sw.grid.get_child(0).pressed.emit()
 	expect(sw.info.visible and sw.info.title.text.contains(entries[0].d.data.title), "clicking a domino shows its info (its name is the title of the card)")
-	Settings.show_status_info = true
+	Settings.show_status_cards = true
 	sw.grid.get_child(0).pressed.emit()
-	Settings.show_status_info = false
+	Settings.show_status_cards = false
 	sw.close()
 	hud.open_stack(g, false)
 	var all_full := true

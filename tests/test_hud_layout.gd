@@ -88,11 +88,11 @@ func test_layout() -> void:
 func test_hand_options() -> void:
 	var Settings = load("res://scripts/settings.gd")
 	var DominoView = load("res://scripts/domino_view.gd")
-	Settings.anim_speed = "instant"
-	Settings.show_domino_names = false
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.5).timeout
+	Settings.anim_speed = "instant"          # (after the scene started: the HUD loads the saved settings when it starts)
+	Settings.show_domino_names = false
 	var g = main.game
 	var hud = main.hud
 	g.start_battle()

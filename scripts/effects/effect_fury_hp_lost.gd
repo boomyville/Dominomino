@@ -29,6 +29,11 @@ func text(game, s: int) -> String:
 	return "Gain %sFury equal to the number of times you have %s%s" % [times, what, now_note(game, _times(game) * value(s))]
 
 
+## Under a hand domino: the Fury it would give now.
+func caption(game, s: int) -> String:
+	return str(_times(game) * value(s))
+
+
 func apply(game, _domino, s: int) -> void:
 	StatusEffect.give(game, "fury", _times(game) * value(s))
 

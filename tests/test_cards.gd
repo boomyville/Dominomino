@@ -138,18 +138,18 @@ func test_glossary(g: Game) -> void:
 	var info = load("res://scenes/domino_info.tscn").instantiate()
 	root.add_child(info)
 	await process_frame
-	var was: bool = Settings.show_status_info
-	Settings.show_status_info = false
+	var was: bool = Settings.show_status_cards
+	Settings.show_status_cards = false
 	info.show_domino(g, ranged)
 	expect(info.cards.get_child_count() == 2, "the cards show below like a status (Contact and Unstable), even with the status information setting off")
-	Settings.show_status_info = true
+	Settings.show_status_cards = true
 	var fury = g.make_named("War Cry")
 	info.show_domino(g, fury)
 	var with_setting: int = info.cards.get_child_count()
-	Settings.show_status_info = false
+	Settings.show_status_cards = false
 	info.show_domino(g, fury)
 	expect(with_setting >= 1 and info.cards.get_child_count() == with_setting - DominoText.card_ids(g, fury).filter(func(id): return not Glossary.PROPERTIES.has(id)).size(), "the statuses (Power ...) still follow the setting")
-	Settings.show_status_info = was
+	Settings.show_status_cards = was
 	info.queue_free()
 
 
@@ -191,8 +191,8 @@ func test_relic_cards(g: Game) -> void:
 	var info = load("res://scenes/domino_info.tscn").instantiate()
 	root.add_child(info)
 	await process_frame
-	var was: bool = Settings.show_status_info
-	Settings.show_status_info = true
+	var was: bool = Settings.show_status_cards
+	Settings.show_status_cards = true
 	var checked := 0
 	for r in Relics.build() + Relics.build_weapons():
 		var ids: Array = Glossary.for_relic(r, Glossary.keywords(DominoText.linked_text(r)))
@@ -203,7 +203,7 @@ func test_relic_cards(g: Game) -> void:
 		checked += 1
 	var bulwark = Relics.by_id("bulwark_seed")
 	expect(Glossary.keywords(DominoText.linked_text(bulwark)) == ["max_shield"], "Bulwark Seed (max :shield:) shows Max Shield only")
-	Settings.show_status_info = was
+	Settings.show_status_cards = was
 	info.queue_free()
 	expect(checked > 20, "the artifacts were checked (%d)" % checked)
 

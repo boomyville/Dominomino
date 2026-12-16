@@ -614,7 +614,7 @@ func _tests() -> void:
 	# ---------- settings and glossary ----------
 	var Settings = load("res://scripts/settings.gd")
 	var Glossary = load("res://scripts/glossary.gd")
-	expect(Settings.show_damage_taken and not Settings.show_status_names and not Settings.show_status_info, "defaults: damage estimate on, names off, status info off")
+	expect(Settings.show_damage_taken and not Settings.show_status_names and Settings.show_status_cards, "defaults: damage estimate on, names off, status cards on")
 	g = fresh()
 	g.foe.intent = [{"k": "atk", "v": 8}]
 	g.pl.shield = 5

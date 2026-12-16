@@ -9,11 +9,23 @@ func setup(row: Dictionary) -> void:
 	ty = row.get("ty", "attack")
 
 
-func text_for(game, domino, s: int) -> String:
+func _count(game, domino) -> int:
 	var n := 0
+	if game == null or not game.in_battle:
+		return 0
 	for d in game.hand:
 		if d != domino and d.type() == ty:
 			n += 1
+	return n
+
+
+## Under a hand domino: the shield it would give now.
+func caption_for(game, domino, s: int) -> String:
+	return str(_count(game, domino) * value(s))
+
+
+func text_for(game, domino, s: int) -> String:
+	var n := _count(game, domino)
 	return "Discard every %s in your hand and gain %d shield for each%s" % [ty, value(s), now_note(game, n)]
 
 

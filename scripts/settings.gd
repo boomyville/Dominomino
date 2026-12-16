@@ -8,8 +8,9 @@ const PATH := "user://settings.cfg"
 static var show_damage_taken := true
 ## Show the status name next to its icon ("Impair 3" instead of just "3").
 static var show_status_names := false
-## Show a card for every status the selected domino uses, under the domino info.
-static var show_status_info := false
+## Show a card under the domino info for every keyword its text names (Fury, Shield, Thorns ...). On by default. (A new name: the
+## old setting, "show_status_info", was off by default and many saves hold that "off".)
+static var show_status_cards := true
 ## Show each domino's name (up to two lines) under it in the hand.
 static var show_domino_names := false
 
@@ -17,7 +18,7 @@ static var show_domino_names := false
 ## enemy attacks you), then back once the action has resolved.
 static var pan_on_action := false
 
-const KEYS := ["show_damage_taken", "show_status_names", "show_status_info", "pan_on_action", "show_domino_names"]
+const KEYS := ["show_damage_taken", "show_status_names", "show_status_cards", "pan_on_action", "show_domino_names"]
 
 ## The hint window's Foresight switch: the hint knows the real draws, random numbers and enemy plans (solver/sim_game.gd).
 ## It lives in the hint window, not in the Settings window, so it is not one of KEYS.
@@ -57,8 +58,8 @@ static func get_value(key: String) -> bool:
 			return show_damage_taken
 		"show_status_names":
 			return show_status_names
-		"show_status_info":
-			return show_status_info
+		"show_status_cards":
+			return show_status_cards
 		"pan_on_action":
 			return pan_on_action
 		"show_domino_names":
@@ -73,8 +74,8 @@ static func set_value(key: String, value: bool) -> void:
 			show_damage_taken = value
 		"show_status_names":
 			show_status_names = value
-		"show_status_info":
-			show_status_info = value
+		"show_status_cards":
+			show_status_cards = value
 		"pan_on_action":
 			pan_on_action = value
 		"show_domino_names":

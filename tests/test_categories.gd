@@ -87,6 +87,15 @@ func _initialize() -> void:
 	finish()
 
 
+## The numbers drawn under the hand domino i.
+func _nums(g: Game, i: int) -> Array:
+	var out := []
+	for ch in g.caps(i):
+		if ch.fx and ch.num != "":
+			out.append(ch.num)
+	return out
+
+
 func test_categories() -> void:
 	var g := Game.new()
 	var by := func(n): return g.make_named(n).data
@@ -223,6 +232,23 @@ func test_dominoes() -> void:
 	expect(g.pl.shield == 10, "Opening Guard played first: 5 + 5 shield (%d)" % g.pl.shield)
 	await play0(g)
 	expect(g.pl.shield == 15, "played second: only 5 more (%d)" % g.pl.shield)
+	# the numbers under the dominoes of the hand follow the board (they are not the base numbers of the effects)
+	g = fresh()
+	g.hand = [dom("Opening Guard", 2, 3), dom("Opening Guard", 2, 3)]
+	expect(_nums(g, 0) == ["5", "5"], "hand: Opening Guard shows 5 + 5 before anything is played (%s)" % [_nums(g, 0)])
+	await play0(g)
+	expect(_nums(g, 0) == ["5", "0"], "hand: Opening Guard shows 5 + 0 once a domino was played this turn (%s)" % [_nums(g, 0)])
+	g = fresh()
+	g.hand = [dom("Vengeance", 3, 4)]
+	expect(_nums(g, 0) == ["0"], "hand: Vengeance shows 0 Fury before you lose HP (%s)" % [_nums(g, 0)])
+	g.history.add("hp_lost", {"who": "p", "amount": 2, "kind": "attack"})
+	g.history.add("hp_lost", {"who": "p", "amount": 1, "kind": "thorns"})
+	expect(_nums(g, 0) == ["2"], "hand: Vengeance shows the Fury it would give (%s)" % [_nums(g, 0)])
+	g = fresh()
+	g.hand = [dom("Desperate Attack", 2, 3), dom("Guard", 1, 1), dom("Guard", 1, 1)]
+	expect(_nums(g, 0) == ["11"], "hand: Desperate Attack counts the other dominoes in the hand (%s)" % [_nums(g, 0)])
+	g.hand.pop_back()
+	expect(_nums(g, 0) == ["12"], "hand: and one more when a domino leaves the hand (%s)" % [_nums(g, 0)])
 	# Desperate Attack: 1 less for each domino in hand
 	g = fresh()
 	g.hand = [dom("Guard", 1, 1), dom("Guard", 1, 1), dom("Guard", 1, 1)]

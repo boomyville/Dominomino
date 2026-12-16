@@ -84,6 +84,13 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## Show new numbers under the domino (only redraws when they changed).
+func set_chips(new_chips: Array) -> void:
+	if new_chips != chips:
+		chips = new_chips
+		queue_redraw()
+
+
 ## Hide the domino while its flying copy is on screen; a locked domino cannot be selected or dragged.
 func set_locked(value: bool) -> void:
 	locked = value

@@ -124,6 +124,7 @@ var _tray_drop := 0.0:                # how far (px) the tray is below its place
 var _tray_lowered := false            # where the tray is heading
 var _tray_tween: Tween = null
 var _left_hand := false               # the dragged domino has been above the tray
+var _next_caps := 0
 var _entering: Array = []            # [{d, from}] dominoes that just went into the hand, waiting for refresh()
 var _anim_locked := {}               # Domino -> true while its flying copy is arriving (its slot is locked)
 var _flying := {}                    # Domino -> its FlyingDomino
@@ -835,8 +836,22 @@ func drag_over_board(pos: Vector2) -> bool:
 	return _left_hand and pos.y < tray_home_top() + maxf(tray.size.y - HAND_PEEK, 0.0)
 
 
+## The numbers under the hand's dominoes follow the game (Desperate Attack counts the hand, Vengeance the HP you lost ...), so they
+## are read again a few times a second, not only when main.gd refreshes.
+func _sync_hand_numbers(now: int) -> void:
+	if _game == null or not _game.in_battle or now < _next_caps:
+		return
+	_next_caps = now + 100
+	if views.size() != _game.hand.size():
+		return
+	for i in views.size():
+		if views[i].domino == _game.hand[i]:
+			views[i].set_chips(_game.caps(i))
+
+
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	_sync_hand_numbers(now)
 	_show_statuses(now)
 	if _game != null:
 		var stuck: bool = _game.busy == 0 and not _game.ended and not _pending and not _game.playable_any()

@@ -1,6 +1,6 @@
 extends VBoxContainer
 ## THE domino card, in its FULL size: the name, a big picture of the domino, then what it is (rarity, type, one line for
-## each pip, what it does, the play condition) and, when Settings.show_status_info is on, one card under it for every status
+## each pip, what it does, the play condition) and, when Settings.show_status_cards is on, one card under it for every status
 ## the domino uses. Used wherever a domino is described: the HUD (the selected or hovered domino of your hand), the stack
 ## window, the library and the choice window (discard, reroll, upgrade, remove, rewards).
 ##
@@ -165,7 +165,7 @@ func _status_cards(ids: Array) -> void:
 		cards.remove_child(c)
 		c.queue_free()
 	for id in ids:
-		if not Settings.show_status_info and not Glossary.always(id):
+		if not Settings.show_status_cards and not Glossary.always(id):
 			continue
 		var card := PanelContainer.new()
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -31,6 +31,11 @@ func text(game, s: int) -> String:
 	return t + (now_note(game, n) if n > 0 else "")
 
 
+## Under a hand domino: the shield it would give now.
+func caption(game, s: int) -> String:
+	return str(_fury(game) * value(s))
+
+
 func apply(game, _domino, s: int) -> void:
 	var n := _fury(game)
 	if n <= 0:
