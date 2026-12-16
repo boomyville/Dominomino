@@ -299,6 +299,7 @@ edit the matching script. The board stays in `_draw` on purpose: isometric depth
 ## Add a new effect
 1. Copy a small file in `scripts/effects/` (for example `effect_heal.gd`) and change `text()` and `apply()`.
 2. Add it to `KINDS` in `effects/effect_factory.gd`.
+   An effect of the kind "do something for every X" (damage per skill in your hand, Fury per time you lost HP ...) extends `effects/effect_per.gd` instead: it only writes `count()` (what is counted) and `line()` (the text), and `outcome` ("damage" or "fury") decides what the amount becomes. The number under the hand domino, the "(N now)" note, the damage preview and the playing come from `effect_per.gd`. See `effect_typed_damage.gd` for a small one.
    An effect that only puts a status on you or the enemy (Fury, Power, Boost, Impair, Berserk, Stalwart ...) needs no new file and no factory line: add a row to `KINDS` in `effects/effect_status.gd` (status, sign, who gets it, card text). Dominoes (`"k"`) and artifacts (`"do"`) both use that kind, and it takes part in the damage preview by itself. A brand new status also needs its class in `status/`, registered in `combatant.gd`.
 3. Use its id as `"k"` in a row of `dominoes.gd`. Add an icon with the same id in `icons.gd`.
 
