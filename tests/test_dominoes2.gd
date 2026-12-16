@@ -9,6 +9,7 @@ const Domino = preload("res://scripts/domino.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const DominoSchema = preload("res://scripts/domino_schema.gd")
 const Glossary = preload("res://scripts/glossary.gd")
+const DominoText = preload("res://scripts/domino_text.gd")
 
 var cat: Array = []
 
@@ -230,8 +231,8 @@ func test_statuses() -> void:
 	var g := fresh()
 	expect(g.pl.value("doubled") == 0 and g.pl.value("fortitude") == 0, "new statuses start at 0")
 	var Glossary = load("res://scripts/glossary.gd")
-	expect(Glossary.for_domino(g.make_named("Sharp Eyes")).has("doubled") and Glossary.for_domino(g.make_named("Iron Will")).has("fortitude"), "their info cards show under the dominoes that give them")
-	expect(Glossary.for_domino(g.make_named("Lunge")).has("vulnerable"), "Lunge shows a Vulnerable card")
+	expect(DominoText.card_ids(g, g.make_named("Sharp Eyes")).has("doubled") and DominoText.card_ids(g, g.make_named("Iron Will")).has("fortitude"), "their info cards show under the dominoes that give them")
+	expect(DominoText.card_ids(g, g.make_named("Lunge")).has("vulnerable"), "Lunge shows a Vulnerable card")
 
 
 func test_levels() -> void:

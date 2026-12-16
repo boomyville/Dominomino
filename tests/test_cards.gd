@@ -147,38 +147,44 @@ func test_glossary(g: Game) -> void:
 	var with_setting: int = info.cards.get_child_count()
 	Settings.show_status_info = false
 	info.show_domino(g, fury)
-	expect(with_setting >= 1 and info.cards.get_child_count() == with_setting - Glossary.for_domino(fury).filter(func(id): return not Glossary.PROPERTIES.has(id)).size(), "the statuses (Power ...) still follow the setting")
+	expect(with_setting >= 1 and info.cards.get_child_count() == with_setting - DominoText.card_ids(g, fury).filter(func(id): return not Glossary.PROPERTIES.has(id)).size(), "the statuses (Power ...) still follow the setting")
 	Settings.show_status_info = was
 	info.queue_free()
 
 
-## Every status, shield and Max Shield that a domino gives has a card (with a text and an icon) under the domino.
+## The cards under a domino come from the words of its text (Fury, Shield, Max Shield, Thorns ...): a new status needs no mapping.
 func test_status_cards(g: Game) -> void:
-	var Fx = load("res://scripts/effects/effect_status.gd")
 	var Icons = load("res://scripts/icons.gd")
-	for kind in Fx.KINDS:
-		var ids: Array = Glossary.BY_KIND.get(kind, [])
-		expect(not ids.is_empty(), "the effect %s has a status card" % kind)
-		for id in ids:
-			expect(Glossary.ENTRIES.has(id), "%s: the card %s exists" % [kind, id])
-	for kind in ["shield", "maxs", "shieldFirst", "shieldPct", "scrap", "discShield", "shieldDmg", "breakshield", "loseShield", "furyHit", "furyShield"]:
-		expect(Glossary.BY_KIND.has(kind), "the effect %s has a card" % kind)
 	for id in Glossary.ENTRIES:
 		var e: Dictionary = Glossary.entry(id)
 		expect(e.text.length() > 20 and Icons.exists(e.icon), "%s has a text and an icon" % id)
-	var seen := 0
+		if id.begins_with("pin_"):
+			continue
+		var word: String = str(e.get("words", [e.name])[0])
+		expect(Glossary.keywords("Gain 2 %s." % word) == [id], "the word %s finds the card %s (%s)" % [word, id, Glossary.keywords("Gain 2 %s." % word)])
+	expect(Glossary.keywords("Lose all of your Fury. Gain max shield and shield.") == ["fury", "max_shield", "shield"], "the words come in the order of the text, Max Shield is not Shield")
+	expect(Glossary.keywords("deals double damage, is doubled") == [], "double damage is a phrase, not the status")
+	expect(Glossary.keywords("Gain 1 max :shield: and :fury:") == ["max_shield", "fury"], "icons written in a text count")
+	expect(Glossary.highlight("Gain [color=#fff]5 shield[/color] on [url=a:Shield Bash:1]Shield Bash[/url]").count("[color=" + Glossary.KEYWORD_COLOR) == 1, "a keyword is coloured, a link is not touched")
+	var rt := RichTextLabel.new()
+	DominoText.setup(rt)
+	root.add_child(rt)
+	var shown := 0
 	for base in g.data:
-		for id in Glossary.for_domino(g.make_domino(base.id)):
+		var d = g.make_domino(base.id)
+		rt.set_meta("icons", [])
+		DominoText.fill(rt, g, d, -1, false, true, null)
+		for id in Glossary.for_domino(d, Glossary.keywords(rt.get_parsed_text(), rt.get_meta("icons", []))):
 			expect(id.begins_with("uptick:") or Glossary.ENTRIES.has(id), "%s: the card %s exists" % [base.id, id])
-			seen += 1
-	expect(seen > 50, "the whole catalogue was checked (%d cards)" % seen)
-	for pair in [["Opening Guard", "shield"], ["Vengeance", "fury"], ["Scrap Shield", "shield"]]:
-		var d = g.make_named(pair[0])
-		if d != null:
-			expect(Glossary.for_domino(d).has(pair[1]), "%s has the %s card" % [pair[0], pair[1]])
+			shown += 1
+		if d.data.title == "Levelheaded":
+			var ids: Array = Glossary.keywords(rt.get_parsed_text())
+			expect(ids == ["fury", "max_shield", "shield"], "Levelheaded names Fury, Max Shield and Shield (%s)" % [ids])
+	rt.queue_free()
+	expect(shown > 50, "the whole catalogue was checked (%d cards)" % shown)
 
 
-## An artifact that gives a status, shield or Max Shield gets the card too (the same ones as a domino, same setting).
+## An artifact or weapon gets the cards of the words (and icons) of its text, with the same setting.
 func test_relic_cards(g: Game) -> void:
 	var Relics = load("res://scripts/relics/relics.gd")
 	var info = load("res://scenes/domino_info.tscn").instantiate()
@@ -188,12 +194,14 @@ func test_relic_cards(g: Game) -> void:
 	Settings.show_status_info = true
 	var checked := 0
 	for r in Relics.build() + Relics.build_weapons():
-		var ids: Array = Glossary.for_relic(r)
+		var ids: Array = Glossary.for_relic(r, Glossary.keywords(DominoText.linked_text(r)))
 		for id in ids:
 			expect(Glossary.ENTRIES.has(id), "%s: the card %s exists" % [r.display_name(), id])
 		info.show_item(g, r)
 		expect(info.cards.get_child_count() == ids.size(), "%s shows %d card(s)" % [r.display_name(), ids.size()])
 		checked += 1
+	var bulwark = Relics.by_id("bulwark_seed")
+	expect(Glossary.keywords(DominoText.linked_text(bulwark)) == ["max_shield"], "Bulwark Seed (max :shield:) shows Max Shield only")
 	Settings.show_status_info = was
 	info.queue_free()
 	expect(checked > 20, "the artifacts were checked (%d)" % checked)

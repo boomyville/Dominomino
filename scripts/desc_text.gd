@@ -14,6 +14,7 @@ extends RefCounted
 ## A MARKER icon (first) says how a domino can be played. It stays when the domino cannot be played,
 ## while the effect icons and numbers turn into one red X.
 
+const Glossary = preload("res://scripts/glossary.gd")
 const Icons = preload("res://scripts/icons.gd")
 const PipFormula = preload("res://scripts/pip_formula.gd")
 
@@ -193,7 +194,7 @@ static func append_long(rt: RichTextLabel, game, d, tpl: String, changed: Dictio
 	for t in tokens(tpl):
 		match t.t:
 			"text":
-				rt.append_text(t.s)
+				rt.append_text(Glossary.highlight(t.s))
 			"num":
 				_number(rt, game, d, t.i, false, changed.has(t.i), tint)
 			"val":
@@ -201,6 +202,10 @@ static func append_long(rt: RichTextLabel, game, d, tpl: String, changed: Dictio
 			"icon":
 				if Icons.exists(t.s):
 					rt.add_image(Icons.texture(t.s), Icons.size_of(t.s), Icons.size_of(t.s))
+					var icons: Array = rt.get_meta("icons", [])
+					if not icons.has(t.s):
+						icons.append(t.s)
+						rt.set_meta("icons", icons)
 				else:
 					rt.append_text("{%s}" % t.s)
 	if not tpl.ends_with("\n"):

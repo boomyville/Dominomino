@@ -53,7 +53,7 @@ const ENTRIES := {
 		"text": "Damage is dealt to shields before health. Excess over Max Shield is lost at start of the turn"},
 	"max_shield": {"name": "Max Shield", "icon": "max_shield",
 		"text": "Most shield kept at the start of the turn (9 to start with)"},
-	"life": {"name": "Lives", "icon": "life",
+	"life": {"name": "Lives", "icon": "life", "words": ["Lives", "Life"],
 		"text": "When lives reach 0, the user is defeated"},
 	# what a domino itself is (not an effect it has)
 	"unstable": {"name": "Unstable", "icon": "unstable",
@@ -72,7 +72,7 @@ const ENTRIES := {
 		"text": "Discarded at the end of the turn"},
 	"temporary": {"name": "Temporary", "icon": "temporary",
 		"text": "Removed permanently when the battle ends"},
-	"doubled": {"name": "Double Damage", "icon": "damage",
+	"doubled": {"name": "Double Damage", "icon": "damage", "exact": true,
 		"text": "Your next attack deals double damage. Each attack you make uses up 1 stack"},
 	"fortitude": {"name": "Fortitude", "icon": "shield",
 		"text": "Every time you gain shield it is higher by the Fortitude. Lasts the whole battle"},
@@ -107,41 +107,113 @@ static func entry(id: String) -> Dictionary:
 static func always(id: String) -> bool:
 	return PROPERTIES.has(id) or CATEGORY_IDS.has(id) or id.begins_with("uptick:") or id.begins_with("pin_")
 
-## effect kind -> the glossary entries it uses
-const BY_KIND := {
-	"fury": ["fury"], "impS": ["impair"], "impE": ["impair"], "power": ["power"], "boost": ["boost"], "berserk": ["berserk"],
-	"regen": ["regen"], "thorns": ["thorns"], "invincibility": ["invincibility"], "haste": ["haste"], "echo": ["echo"],
-	"enfeebleE": ["enfeeble"], "vulnerableE": ["vulnerable"], "stunE": ["stun"],
-	"doubled": ["doubled"], "fortitude": ["fortitude"], "vulnerableS": ["vulnerable"], "burnE": ["burn"], "poisonE": ["poison"], "paralysisE": ["paralysis"], "frozenE": ["frozen"], "enhance": ["enhance"], "vigour": ["vigour"],
-	"shield": ["shield"], "maxs": ["max_shield"], "paylife": ["life"], "life": ["life"], "unlessFatal": ["life"],
-	# the statuses you or the enemy get (a kind that is not here shows no card)
-	"stalwart": ["stalwart"], "regenerative": ["regenerative"], "chaotic": ["chaotic"], "burn": ["burn"], "poison": ["poison"],
-	"paralysis": ["paralysis"], "frozen": ["frozen"],
-	# dominoes that work with shield, Fury and Max Shield without being a status of their own
-	"shieldFirst": ["shield"], "shieldPct": ["shield"], "scrap": ["shield"], "discShield": ["shield"], "shieldDmg": ["shield"],
-	"breakshield": ["shield"], "loseShield": ["shield"], "furyHit": ["fury"], "furyShield": ["fury", "shield", "max_shield"],
-}
+## Colour of a keyword in a description (and of the name on its card).
+const KEYWORD_COLOR := "#ffd36b"
+
+static var _words := {}                  # lower case word -> glossary id
+static var _res: Array = []              # the patterns: one for the words in any case, one for "exact" entries (this case only)
 
 
-## The glossary ids for an artifact: what its action gives (Fury, Power, shield, Max Shield, lives ...). A weapon has none: it adds dominoes.
-static func for_relic(r) -> Array:
-	var act: String = str(r.act)
-	if act == "max_shield":
-		return ["max_shield"]
-	return BY_KIND.get(act, []).duplicate()
+## The words a glossary entry is found by: its name, or "words" of its entry when that is not enough. An entry with "exact": true
+## is only found when written exactly like its name (Double Damage, not the "double damage" of an ordinary sentence).
+static func _build() -> void:
+	_words.clear()
+	var lists := {"": [], "exact": []}
+	for id in ENTRIES:
+		if id.begins_with("pin_"):
+			continue
+		for w in ENTRIES[id].get("words", [ENTRIES[id].name]):
+			_words[str(w).to_lower()] = id
+			lists["exact" if ENTRIES[id].get("exact", false) else ""].append(str(w))
+	_res.clear()
+	for mode in ["", "exact"]:
+		var keys: Array = lists[mode]
+		if keys.is_empty():
+			continue
+		keys.sort_custom(func(a, b): return a.length() > b.length())      # "Max Shield" before "Shield"
+		var parts := PackedStringArray()
+		for k in keys:
+			parts.append(str(k).replace(" ", "\\s+"))
+		var re := RegEx.new()
+		re.compile(("" if mode == "exact" else "(?i)") + "\\b(?:" + "|".join(parts) + ")s?\\b")
+		_res.append(re)
 
 
-## The glossary ids (in order, no repeats) for a domino: what its effects use, then what the domino itself is
-## (unstable or volatile pips, ephemeral, made during the battle).
-static func for_domino(d) -> Array:
+## The glossary ids named in a description, in the order they come: by their word ("Fury", "max shield") or by an icon written
+## inside the text (:fury:, :shield:). So a new status shows its card as soon as a text names it.
+static func keywords(text: String, icons: Array = []) -> Array:
+	if _res.is_empty():
+		_build()
+	text = _plain(text)
+	var found := []                                  # [position, id]
+	for re in _res:
+		for m in re.search_all(text):
+			var w := " ".join(m.get_string().to_lower().split(" ", false))
+			w = w.substr(0, w.length() - 1) if not _words.has(w) and w.ends_with("s") else w
+			if _words.has(w) and not found.any(func(f): return f[1] == _words[w]):
+				found.append([m.get_start(), _words[w]])
+	found.sort_custom(func(a, b): return a[0] < b[0])
 	var out := []
-	for e in d.data.effects:
-		var ids: Array = BY_KIND.get(e.kind, [])
-		if e.kind == "furyShield" and str(e.get("mode_pick")) != "keep":
-			ids = ids + ["impair"]               # it uses the Fury up and gives you that much Impair in its place
-		for id in ids:
-			if not out.has(id):
-				out.append(id)
+	for f in found:
+		out.append(f[1])
+	for icon in icons:                               # (an icon has no place in the text: after the words)
+		if ENTRIES.has(icon) and not out.has(icon) and not icon.begins_with("pin_"):
+			out.append(icon)
+	return out
+
+
+## The text of an artifact as words: what is inside a link (the names of dominoes) goes, "max :shield:" is "max shield" and an icon
+## that is a glossary entry (:fury:) is its name.
+static func _plain(text: String) -> String:
+	var link := RegEx.new()
+	link.compile("\\[url[^\\]]*\\].*?\\[/url\\]")
+	text = link.sub(text, " ", true)
+	text = text.replace("max :shield:", "max shield").replace("Max :shield:", "Max shield")
+	var token := RegEx.new()
+	token.compile(":([a-z0-9_]+):")
+	for m in token.search_all(text):
+		var id := m.get_string(1)
+		if ENTRIES.has(id):
+			text = text.replace(m.get_string(), ENTRIES[id].name)
+	return text
+
+
+## A description with its keywords in KEYWORD_COLOR. The text may hold BBCode: tags and the text of a link are left alone.
+static func highlight(text: String) -> String:
+	if _res.is_empty():
+		_build()
+	var out := ""
+	var pos := 0
+	var link := 0
+	var tag := RegEx.new()
+	tag.compile("\\[[^\\]]*\\]")
+	for m in tag.search_all(text):
+		out += _paint(text.substr(pos, m.get_start() - pos)) if link == 0 else text.substr(pos, m.get_start() - pos)
+		var t := m.get_string()
+		if t.begins_with("[url"):
+			link += 1
+		elif t == "[/url]":
+			link = maxi(0, link - 1)
+		out += t
+		pos = m.get_end()
+	out += _paint(text.substr(pos)) if link == 0 else text.substr(pos)
+	return out
+
+
+static func _paint(seg: String) -> String:
+	for re in _res:
+		seg = re.sub(seg, "[color=%s]$0[/color]" % KEYWORD_COLOR, true)
+	return seg
+
+
+## The glossary ids of an artifact or weapon, from the words of its text (see keywords).
+static func for_relic(_r, kw: Array = []) -> Array:
+	return kw.duplicate()
+
+
+## The glossary ids (in order, no repeats) for a domino: the keywords of its description (kw), then what the domino itself is.
+static func for_domino(d, kw: Array = []) -> Array:
+	var out := kw.duplicate()
 	if d.mark != "":
 		out.append(d.mark)
 	for c in d.data.categories:                  # what kind of domino it is

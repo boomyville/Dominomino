@@ -28,7 +28,7 @@ static func add_icon(rt: RichTextLabel, kind: String) -> void:
 
 ## Append text in which :name: is replaced by that icon ("Gain 2 :fury:"; the pip dice are :die_3:). A :word: that is not
 ## an icon name stays as text.
-static func append_rich(rt: RichTextLabel, text: String) -> void:
+static func append_rich(rt: RichTextLabel, text: String, keywords: bool = false) -> void:
 	if _token_re == null:
 		_token_re = RegEx.new()
 		_token_re.compile(":([a-z0-9_]+):")
@@ -36,10 +36,25 @@ static func append_rich(rt: RichTextLabel, text: String) -> void:
 	for m in _token_re.search_all(text):
 		if not Icons.exists(m.get_string(1)):
 			continue
-		rt.append_text(text.substr(pos, m.get_start() - pos))
+		rt.append_text(_kw(text.substr(pos, m.get_start() - pos), keywords))
 		add_icon(rt, m.get_string(1))
+		if keywords:
+			note_icon(rt, m.get_string(1))
 		pos = m.get_end()
-	rt.append_text(text.substr(pos))
+	rt.append_text(_kw(text.substr(pos), keywords))
+
+
+## keywords: a description, whose keywords (Fury, Shield ...) are coloured and get a card (see glossary.gd).
+static func _kw(text: String, keywords: bool) -> String:
+	return Glossary.highlight(text) if keywords else text
+
+
+## An icon written inside a description (:fury:) names its keyword too: the card of the label asks for these (meta "icons").
+static func note_icon(rt: RichTextLabel, name: String) -> void:
+	var icons: Array = rt.get_meta("icons", [])
+	if not icons.has(name):
+		icons.append(name)
+		rt.set_meta("icons", icons)
 
 
 ## Add a line: an icon, then text (the text may hold :name: icons too).
@@ -47,7 +62,7 @@ static func icon_line(rt: RichTextLabel, kind: String, text: String, tint: Color
 	add_icon(rt, kind)
 	if changed:
 		rt.push_color(tint)
-	append_rich(rt, " " + text)
+	append_rich(rt, " " + text, true)
 	if changed:
 		rt.pop()
 	rt.append_text("\n")
@@ -86,7 +101,7 @@ static func _emit(rt: RichTextLabel, line: String, old: PackedStringArray, tint:
 		rt.push_color(tint)
 	if italic:
 		rt.push_italics()
-	rt.append_text(line)
+	rt.append_text(Glossary.highlight(line))
 	if italic:
 		rt.pop()
 	if changed:
@@ -195,14 +210,25 @@ static func fill_relic(rt: RichTextLabel, relic) -> void:
 	rt.append_text("  " + relic.display_name())
 	rt.pop()
 	rt.append_text("\n%s %s\n" % [relic.rarity_name(), relic.kind_name()])
-	append_rich(rt, linked_text(relic))
+	append_rich(rt, linked_text(relic), true)
 	if relic.weapon:
 		rt.append_text("\n[i]%s[/i]" % relic.level_line())
 	if relic.counter_text() != "":
 		rt.append_text("\n[i]%s[/i]" % relic.counter_line())
 
 
-## A glossary card: the status icon and name, then what it does.
+## The glossary ids of the cards under a domino, as its info panel shows them: the keywords of its text, then what it is itself.
+static func card_ids(game, d) -> Array:
+	var rt := RichTextLabel.new()
+	setup(rt)
+	rt.set_meta("icons", [])
+	fill(rt, game, d, -1, false, true, null)
+	var ids: Array = Glossary.for_domino(d, Glossary.keywords(rt.get_parsed_text(), rt.get_meta("icons", [])))
+	rt.free()
+	return ids
+
+
+## A glossary card, on as few lines as it can: "[icon] Name - what it does".
 static func fill_status(rt: RichTextLabel, id: String) -> void:
 	var e: Dictionary = Glossary.entry(id)
 	rt.clear()
@@ -210,9 +236,11 @@ static func fill_status(rt: RichTextLabel, id: String) -> void:
 	rt.add_theme_font_override("bold_font", GLOSSARY_FONT)
 	add_icon(rt, e.icon)
 	rt.push_bold()
+	rt.push_color(Color(Glossary.KEYWORD_COLOR))
 	rt.append_text(" " + e.name)
 	rt.pop()
-	rt.append_text("\n" + e.text)
+	rt.pop()
+	rt.append_text(" - " + e.text)
 
 
 ## A relic as a list row: bold name, rarity, then what it does (the picture is drawn separately).
@@ -222,7 +250,7 @@ static func fill_relic_line(rt: RichTextLabel, relic) -> void:
 	rt.append_text(relic.display_name())
 	rt.pop()
 	rt.append_text("  (%s %s)\n" % [relic.rarity_name(), relic.kind_name()])
-	append_rich(rt, linked_text(relic))
+	append_rich(rt, linked_text(relic), true)
 	if relic.weapon:
 		rt.append_text("\n[i]%s[/i]" % relic.level_line())
 	if relic.counter_text() != "":

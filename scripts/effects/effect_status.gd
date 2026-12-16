@@ -21,7 +21,7 @@ const KINDS := {
 	"stalwart": {"status": "stalwart", "sign": 1, "text": "Gain %d Stalwart"},
 	"regenerative": {"status": "regenerative", "sign": 1, "text": "Gain %d Regenerative"},
 	"enhance": {"status": "enhance", "sign": 1, "text": "Gain %d Enhance"},
-	"doubled": {"status": "doubled", "sign": 1, "icon": "damage", "text": "Your next %d attack(s) deal double damage"},
+	"doubled": {"status": "doubled", "sign": 1, "icon": "damage", "text": "Your next %d attack(s) deal Double Damage"},
 	"fortitude": {"status": "fortitude", "sign": 1, "icon": "shield", "text": "Gain %d Fortitude"},
 	"vulnerableS": {"status": "vulnerable", "sign": 1, "icon": "damage", "text": "Apply %d Vulnerable to yourself"},
 	"vigour": {"status": "vigour", "sign": 1, "text": "Gain %d Vigour"},

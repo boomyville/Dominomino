@@ -97,9 +97,10 @@ func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> vo
 	pic_box.visible = true
 	_border("attack" if d.type() == "attack" else ("skill" if not d.data.effects.is_empty() else "none"))
 	flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))
+	text.set_meta("icons", [])
 	DominoText.fill(text, game, d, index, false, true, compare)
 	_cost(cost)
-	_status_cards(Glossary.for_domino(d))
+	_status_cards(Glossary.for_domino(d, _keywords()))
 
 
 ## A domino, an artifact or weapon, or a {text} dictionary.
@@ -121,8 +122,9 @@ func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> v
 		text.append_text(str(item.get("text", "")))
 	else:
 		_relic = item
+		text.set_meta("icons", [])
 		DominoText.fill_relic(text, item)
-	_status_cards(Glossary.for_relic(item) if _relic != null else [])
+	_status_cards(Glossary.for_relic(item, Glossary.keywords(DominoText.linked_text(item))) if _relic != null else [])
 
 
 ## Colour the card's border ("" = the theme's own).
@@ -151,6 +153,11 @@ func mark_cost_affordable(affordable: bool) -> void:
 		cost_l.remove_theme_color_override("font_color")
 	else:
 		cost_l.add_theme_color_override("font_color", UNAFFORDABLE)
+
+
+## The keywords of what the text says now (Fury, Shield, Thorns ...): each gets a card.
+func _keywords() -> Array:
+	return Glossary.keywords(text.get_parsed_text(), text.get_meta("icons", []))
 
 
 func _status_cards(ids: Array) -> void:
