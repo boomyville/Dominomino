@@ -1788,7 +1788,7 @@ func play_domino(m: Dictionary) -> void:
 		return
 	var ck := check_p(m)
 	if not ck.ok:
-		ui.toast(ck.why)
+		ui.toast(ck.why, "warn")
 		return
 	var played_d = hand[m.i]
 	place(m, "p", played_d)
@@ -2076,7 +2076,7 @@ func stuck_check() -> void:
 	if ended or busy != 0 or not in_battle or playable_any():
 		return
 	busy = 1
-	ui.toast("No playable dominoes: you lose a life")
+	ui.toast("No playable dominoes: you lose a life", "alert")
 	ui.refresh()
 	await ui.pause(1.3)
 	busy = 0

@@ -142,7 +142,7 @@ func float_status(who: String, _icon_kind: String, text: String) -> void:
 	float_text(who, text)
 
 
-func toast(text: String) -> void:
+func toast(text: String, _kind: String = "info") -> void:
 	log.append("toast: " + text)
 
 

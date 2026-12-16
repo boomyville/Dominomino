@@ -9,7 +9,7 @@ func text(_game, _s: int) -> String:
 
 func apply(game, _domino, _s: int) -> void:
 	if game.stack.is_empty():
-		game.ui.toast("Your stack is empty")
+		game.ui.toast("Your stack is empty", "warn")
 	elif game.hand.size() >= game.MAXH:
 		game.ui.hand_full()
 	else:

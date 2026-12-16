@@ -26,4 +26,4 @@ func icon() -> String:
 
 func apply(game, _domino, _s: int) -> void:
 	if game.foe_discard(count, pick != "random") == 0:
-		game.ui.toast("The enemy has nothing to discard")
+		game.ui.toast("The enemy has nothing to discard", "warn")

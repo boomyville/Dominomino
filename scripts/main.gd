@@ -308,8 +308,8 @@ func float_status(who: String, icon_kind: String, text: String) -> void:
 	hud.queue_status(who, icon_kind, text)
 
 
-func toast(text: String) -> void:
-	hud.toast(text)
+func toast(text: String, kind: String = "info") -> void:
+	hud.toast(text, kind)
 
 
 ## The hand holds at most 12: extra draws are skipped and this message flashes briefly.
@@ -318,7 +318,7 @@ func hand_full() -> void:
 	if now - last_full < 900:
 		return
 	last_full = now
-	hud.toast("Hand size is maxed", true)
+	hud.toast("Hand size is maxed", "warn")
 
 
 func flash() -> void:
@@ -413,7 +413,7 @@ func _start_new_run(seed_value: int = -1) -> void:
 func _load_run() -> void:
 	hud.cancel_animations()
 	if not SaveGame.read_into(game):
-		hud.toast("There is no saved game")
+		hud.toast("There is no saved game", "warn")
 		return
 	hud.hide_title()
 	run_active = true
@@ -643,7 +643,7 @@ func _commit_pending() -> void:
 	var m: Dictionary = pending
 	var res: Dictionary = game.check_p(m)
 	if not res.ok:
-		toast(res.why)
+		hud.toast(res.why, "warn")
 		return
 	pending = null
 	sel = -1
@@ -767,7 +767,7 @@ func _drop() -> void:
 		if res.ok:
 			pending = {"x": d.x, "y": d.y, "rot": d.rot, "a": d.a, "b": d.b, "i": d.i}
 		else:
-			toast(res.why)
+			hud.toast(res.why, "warn")
 	_refresh_ui()
 
 

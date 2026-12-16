@@ -33,7 +33,7 @@ func apply(game, domino, _s: int) -> void:
 		if d != null and d != domino and d.can_upgrade():
 			pool.append(d)
 	if pool.is_empty():
-		game.ui.toast("Nothing to upgrade")
+		game.ui.toast("Nothing to upgrade", "warn")
 		return
 	var chosen := []
 	if pick == "random":

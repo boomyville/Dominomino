@@ -33,7 +33,7 @@ func apply(game, _domino, _s: int) -> void:
 		if d.data.has_attack() and not d.data.has_effect("replay") and (pick != "equipment" or d.is_equipment()):
 			pool.append(d)
 	if pool.is_empty():
-		game.ui.toast("No domino in your hand to play again")
+		game.ui.toast("No domino in your hand to play again", "warn")
 		return
 	var chosen := []
 	if pick == "equipment":

@@ -32,7 +32,7 @@ func float_text(_who: String, _text: String) -> void:
 	pass
 
 
-func toast(_text: String) -> void:
+func toast(_text: String, _kind: String = "info") -> void:
 	pass
 
 

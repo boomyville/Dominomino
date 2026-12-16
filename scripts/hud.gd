@@ -41,6 +41,7 @@ const DominoCreator = preload("res://scripts/domino_creator.gd")
 const FlyingDomino = preload("res://scripts/flying_domino.gd")
 const EnergyBadge = preload("res://scripts/energy_badge.gd")
 const LivesView = preload("res://scripts/lives_view.gd")
+const ToastStack = preload("res://scripts/toast_stack.gd")
 const POPUP_DROP := 30.0       # popups start this far below the point above a character's head
 const POPUP_MIN_Y := 64.0      # a popup never starts higher on the screen than this (an enemy's head can be at the top edge)
 const POPUP_GAP := 0.8         # the next popup over a character starts when the one before it is this far through its life
@@ -51,7 +52,6 @@ const STAGGER_SEC := 0.08      # dominoes that arrive together leave this far ap
 const HAND_PEEK := 40.0        # how much of the tray stays on screen while it is lowered (let go there to put the domino back)
 const HAND_SLIDE_SEC := 0.15   # lowering / raising the tray at medium speed
 const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
-const ACTION_MS := 2600        # a line of the battle log stays at the top this long (the animation speed scales it)
 
 @onready var hint_l: Label = %HintLabel
 @onready var restart_b = %RestartButton
@@ -80,6 +80,7 @@ const ACTION_MS := 2600        # a line of the battle log stays at the top this 
 @onready var map_window = %MapWindow
 @onready var event_window = %EventWindow
 @onready var actions: HBoxContainer = %Actions
+@onready var bottom_box: Control = $Layout/BottomMargin   # the bar of buttons above the tray: it rides on top of the tray
 var rotate_b: Button = null
 var _status_queue: Array = []   # [{who, icon, text, plain}] popups waiting for their turn (queue_status, queue_text)
 var _status_next := {}          # who -> the time (ms) the next one may pop up
@@ -92,7 +93,6 @@ var _tray_zoom := 2.0         # how big the hand's dominoes are drawn (the dragg
 @onready var enemy_tag = %EnemyTag
 @onready var player_tag = %PlayerTag
 @onready var floats: Control = %Floats
-@onready var toast_l: Label = %Toast
 @onready var pick_window = %PickWindow
 var _hover := -1        # the hand tile the pointer is over (-1 = none)
 @onready var reward_window = %RewardWindow
@@ -108,11 +108,9 @@ var _anchor_p := Vector2.ZERO
 var dot_tex: Texture2D = null       # the 2x2 pip image, set by main.gd
 var views: Array = []                # the DominoViews in the tray, in hand order
 var last_play := 0
-var toast_until := 0
-var toast_blink_until := 0
-var _action_text := ""            # the newest line of the battle log, while it is shown in place of the hint
-var _action_until := 0
-var _hint := ""                   # what the hint line says when no action is shown
+var toast_stack: Control = null     # short messages above the hint line (toast_stack.gd)
+var _hint_tween: Tween = null
+var _hint := ""                   # what the hint line says: what to do next
 var flash_t0 := -100000
 var _game = null
 var _pending := false
@@ -140,6 +138,10 @@ func _ready() -> void:
 	foe_lives_view = LivesView.new()
 	for c in [energy_badge, lives_view, foe_lives_view]:
 		enemy_tag.get_parent().add_child(c)
+	toast_stack = ToastStack.new()
+	add_child(toast_stack)
+	move_child(toast_stack, floats.get_index() + 1)    # above the board and the tags, below the windows
+	_style_hint()
 	settings_b.pressed.connect(open_settings)
 	restart_b.pressed.connect(func(): restart_battle_pressed.emit())
 	rewind_b.pressed.connect(func(): rewind_turn_pressed.emit())
@@ -195,7 +197,6 @@ func _ready() -> void:
 	ok_b.pressed.connect(func(): ok_pressed.emit())
 	end_b.pressed.connect(func(): end_turn_pressed.emit())
 	game_over.new_game_pressed.connect(func(): new_game_pressed.emit())
-	toast_l.visible = false
 	ghost.visible = false
 	last_play = Time.get_ticks_msec()
 
@@ -238,7 +239,7 @@ func refresh(game, st: Dictionary) -> void:
 		_hint = "No playable dominoes: end your turn"
 	else:
 		_hint = "Select a domino"
-	hint_l.text = _action_text if Time.get_ticks_msec() < _action_until else _hint
+	_set_hint_text(_hint)
 	_sync_battle_visible(game)
 	if st.drag_index < 0:
 		_left_hand = false
@@ -580,11 +581,46 @@ func _show_statuses(now: int) -> void:
 			_track(f, who)
 
 
-func toast(text: String, blink: bool = false) -> void:
-	var now := Time.get_ticks_msec()
-	toast_l.text = text
-	toast_until = now + 1400
-	toast_blink_until = now + 1200 if blink else 0
+## The hint line is what to do next, on a dark strip with a gold bar so it does not look like a passing message.
+func _style_hint() -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.06, 0.11, 0.80)
+	sb.border_width_left = 4
+	sb.border_color = Color(1.0, 0.82, 0.30)
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
+	sb.content_margin_top = 5.0
+	sb.content_margin_bottom = 5.0
+	hint_l.add_theme_stylebox_override("normal", sb)
+	hint_l.add_theme_font_size_override("font_size", 17)
+
+
+## Change the hint line; a new text lights up for a moment.
+func _set_hint_text(text: String) -> void:
+	if hint_l.text == text:
+		return
+	var first := hint_l.text == ""
+	hint_l.text = text
+	if first:
+		return
+	if _hint_tween != null:
+		_hint_tween.kill()
+	hint_l.modulate = Color(1.6, 1.6, 1.3)
+	_hint_tween = create_tween()
+	_hint_tween.tween_property(hint_l, "modulate", Color.WHITE, 0.4)
+
+
+## A short message in the stack above the hint line. kind: "info" (blue), "warn" (something was refused), "alert" (stays longer).
+func toast(text: String, kind: String = "info") -> void:
+	toast_stack.push(text, kind)
+
+
+## The toasts stand on top of the hint line, wherever the button bar is (it goes down with the tray).
+func _place_toasts() -> void:
+	var origin := Vector2(CORNER, get_viewport_rect().size.y - 90.0)
+	if hint_l.is_visible_in_tree():
+		origin = hint_l.global_position - global_position + Vector2(0.0, -6.0)
+	toast_stack.position = origin
 
 
 func flash() -> void:
@@ -663,11 +699,9 @@ func open_battle_log() -> void:
 	_sync_modal()
 
 
-## A line of the battle log replaces the hint at the top of the screen for a moment.
+## A line of the battle log shows as a toast (the whole log is in the log window).
 func show_action(text: String) -> void:
-	_action_text = text
-	_action_until = Time.get_ticks_msec() + int(ACTION_MS * clampf(Settings.speed_scale(), 0.5, 1.5))
-	hint_l.text = text
+	toast(text)
 
 
 ## The round button that brings the board back appears only while it is off centre.
@@ -826,6 +860,8 @@ func set_hand_lowered(low: bool) -> void:
 ## The tray is the last thing in the layout: its place is at the bottom.
 func _place_tray() -> void:
 	tray.position.y = tray_home_top() + _tray_drop
+	# the bar of buttons (settings, end turn, hand ...) goes down with the tray and stays on top of it
+	bottom_box.position.y = tray_home_top() - bottom_box.size.y + _tray_drop
 
 
 ## Where the tray starts when it is up.
@@ -863,10 +899,6 @@ func _process(_delta: float) -> void:
 	if _game != null:
 		var stuck: bool = _game.busy == 0 and not _game.ended and not _pending and not _game.playable_any()
 		end_b.modulate = Color(0.35, 0.35, 0.35) if (stuck and int(now / 350.0) % 2 == 0) else Color.WHITE
-	if _action_text != "" and now >= _action_until:
-		_action_text = ""
-		hint_l.text = _hint
-	var blinking := now < toast_blink_until
-	toast_l.visible = now < toast_until and (not blinking or int(now / 150.0) % 2 == 0)
+	_place_toasts()
 	var fa := now - flash_t0
 	flash_rect.color.a = 0.45 if (fa < 1050 and int(fa / 175.0) % 2 == 0) else 0.0

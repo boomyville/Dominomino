@@ -105,6 +105,11 @@ func test_hand_options() -> void:
 	main._on_drag_started(view)
 	await process_frame
 	expect(hud.tray.position.y > home + 50.0, "the hand is lowered while a domino is dragged")
+	expect(hud.bottom_box.position.y > home - hud.bottom_box.size.y + 50.0 and hud.bottom_box.position.y + hud.bottom_box.size.y <= hud.tray.position.y + 0.5, "the button bar goes down with the hand and stays on top of it")
+	hud.toast("Pips must match", "warn")
+	await process_frame
+	expect(hud.toast_stack.position.y <= hud.hint_l.global_position.y - hud.global_position.y, "the toasts stand on the hint line, which went down with the bar")
+	hud.toast_stack.clear()
 	expect(not hud.drag_over_board(Vector2(480, home + 20.0)), "a drag that never left the hand is still over the hand")
 	expect(hud.drag_over_board(Vector2(480, home - 50.0)), "above the hand is the board")
 	expect(hud.drag_over_board(Vector2(480, home + 20.0)), "after that the uncovered board takes the domino too")
@@ -112,6 +117,7 @@ func test_hand_options() -> void:
 	main._on_drag_released(view, Vector2(480, hud.get_viewport_rect().size.y - 5.0))
 	await process_frame
 	expect(main.drag == null and is_equal_approx(hud.tray.position.y, home), "the hand comes back up on release")
+	expect(is_equal_approx(hud.bottom_box.position.y, home - hud.bottom_box.size.y), "and the button bar with it")
 
 	var short: float = view.custom_minimum_size.y
 	Settings.show_domino_names = true

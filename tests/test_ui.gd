@@ -96,14 +96,25 @@ func _initialize() -> void:
 	expect(rb.get_script().resource_path.ends_with("round_button.gd") and rb.badge == str(main.game.stack.size()), "the stack button is round and shows its count")
 	expect(rb.icon_texture("stack") != null and rb.icon_texture("settings") != null and rb.icon_texture("no_such_icon") == null, "the pictures are res://images/ui/<name>.png, a missing one is null")
 	expect(main.hud.settings_b.custom_minimum_size == Vector2(44, 44) and main.hud.rewind_b.icon_name == "rewind" and main.hud.restart_b.icon_name == "restart", "settings, rewind and restart are round too")
-	# the battle log line at the top, the Settings window's extra buttons
+	# battle log lines and refusals are toasts above the hint; the hint stays
+	var ts = main.hud.toast_stack
+	ts.clear()
+	var hint_before: String = main.hud.hint_l.text
 	main.hud.show_action("Player deals 5 damage")
-	expect(main.hud.hint_l.text == "Player deals 5 damage", "a log line replaces the hint for a moment")
+	expect(ts._items.size() == 1 and ts._items[0].text == "Player deals 5 damage" and main.hud.hint_l.text == hint_before, "a log line is a toast and the hint stays")
 	main.hud.show_action("Enemy attacks")
-	expect(main.hud.hint_l.text == "Enemy attacks", "a newer line replaces it")
-	main.hud._action_until = 0
-	main.hud._process(0.0)
-	expect(main.hud.hint_l.text == main.hud._hint, "then the hint comes back")
+	expect(ts._items.size() == 2 and ts._items[1].text == "Enemy attacks", "a newer line stacks on top of it")
+	main.hud.toast("Pips must match", "warn")
+	main.hud.toast("Pips must match", "warn")
+	expect(ts._items.size() == 3 and ts._items[2].count == 2, "the same text again starts the old toast over, with a count")
+	for i in 12:
+		main.hud.toast("message %d" % i)
+	expect(ts._items.size() == ts.MAX_ITEMS, "more than 10 toasts: the oldest are dropped at once")
+	ts._items[ts._items.size() - 1].born -= 1500
+	ts._process(0.0)
+	expect(ts._items[ts._items.size() - 1].fade_t0 >= 0, "crowded toasts fade after 1s instead of 2s")
+	ts.clear()
+	expect(ts._items.is_empty(), "clear() empties the stack")
 	main.hud.settings_window.open(main.game, true)
 	expect(main.hud.settings_window.run_row.visible, "the Settings window has Battle log, Reset game and Menu during a run")
 	main.hud.settings_window.open(main.game, false)

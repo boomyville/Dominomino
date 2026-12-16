@@ -30,7 +30,7 @@ func apply(game, domino, _s: int) -> void:
 	game._cache.clear()
 	game.history.add("dominoes_upgraded", {"n": done.size()})
 	if done.is_empty():
-		game.ui.toast("Nothing to upgrade")
+		game.ui.toast("Nothing to upgrade", "warn")
 	else:
 		game.ui.toast("Upgraded %d: %s" % [done.size(), ", ".join(done.slice(0, 6)) + (", ..." if done.size() > 6 else "")])
 	game.ui.refresh()
