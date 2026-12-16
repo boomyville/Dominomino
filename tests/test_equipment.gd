@@ -287,7 +287,7 @@ func test_new_dominoes() -> void:
 	foe0 = g.foe.hp
 	await g.run_fx(ts)
 	expect(foe0 - g.foe.hp == 6, "Tactician's Strike: 2 damage for each of the 3 skills in hand")
-	expect(g.fx_lines(ts)[0].contains("(6 now)") and g.caps(4)[0].num == "6", "its text and its number under the domino show the 6")
+	expect(g.fx_lines(ts)[0].contains("(3 now)") and g.caps(4)[0].num == "6", "its text and its number under the domino show the 6 (3 skills)")
 	# Momentum Strike
 	g = fresh()
 	var ms = make(g, "Momentum Strike")

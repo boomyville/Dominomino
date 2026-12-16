@@ -7,6 +7,8 @@ func is_attack() -> bool:
 
 
 func text(game, s: int) -> String:
+	if link >= 0 or per != "":
+		return "Deal %d damage" % value(s)          # (for each ...: the Fury and the rest are added to the total, not to each)
 	return "Deal %d damage" % attack_value(game, value(s))
 
 

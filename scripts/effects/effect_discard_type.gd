@@ -35,6 +35,14 @@ func apply(game, _domino, _s: int) -> void:
 		if game.hand[i].type() == ty:
 			game.discard_hand_card(i)
 			gone += 1
-	note_discarded(game, gone)
+	produce(game, gone)
 	game.ui.refresh()
 	await game.ui.pause(0.3)
+
+
+func output_now(game, domino, _sim = null) -> int:
+	return _count(game, domino) if game != null and game.in_battle else -1
+
+
+func output_phrase() -> String:
+	return "for each domino discarded"

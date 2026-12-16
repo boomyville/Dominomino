@@ -12,11 +12,13 @@ const PipMetric = preload("res://scripts/pip_metric.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const PowerCmd = preload("res://scripts/cmd/power_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
+const Link = preload("res://scripts/effects/link.gd")
+const Elements = preload("res://scripts/elements.gd")
 
 ## Enhance: while a domino's effects run, every number of theirs is this much higher (set by Game._resolve_play).
 ## The effects that hurt you (the drawbacks) are not raised.
 static var enhance := 0
-const NOT_ENHANCED := ["selfdmg", "impS", "discR", "discP", "energy", "paylife", "berserk", "endturn", "shieldPct", "unlessFatal", "furyHit"]
+const NOT_ENHANCED := ["selfdmg", "impS", "discR", "discP", "energy", "paylife", "berserk", "endturn", "shieldPct", "unlessFatal"]
 
 var kind := ""       # data id, also the icon id in icons.gd
 var mode := "N"
@@ -24,6 +26,14 @@ var a := 0.0
 var b := 0.0
 var hits := 1
 var src := "sum"     # which pip number s is: sum, max, min, diff or prod
+## Chaining (see link.gd): the effect is done once for every point of what an earlier effect produced ("from": its index), or
+## for everything of one kind there is now ("per": what to count). link_n is that number, only set while the effect is played,
+## previewed or captioned; value() multiplies by it.
+var link := -1
+var per := ""
+var link_n := 1
+var link_pip := 1         # (for "per": "pips") which pip, and where: board or hand
+var link_where := "board"
 
 
 func setup(row: Dictionary) -> void:
@@ -33,6 +43,10 @@ func setup(row: Dictionary) -> void:
 	b = float(row.get("b", 0))
 	hits = int(row.get("t", 1))
 	src = row.get("src", "sum")
+	link = int(row.get("fr", -1))
+	per = str(row.get("per", ""))
+	link_pip = int(row.get("p", 1))
+	link_where = str(row.get("w", "board"))
 
 
 func has_number() -> bool:
@@ -41,7 +55,9 @@ func has_number() -> bool:
 
 func value(s: int) -> int:
 	var n := _value(s)
-	return n + enhance if enhance > 0 and mode != "N" and not NOT_ENHANCED.has(kind) else n
+	if enhance > 0 and mode != "N" and not NOT_ENHANCED.has(kind) and Link.enhanced(per):
+		n += enhance
+	return n * link_n
 
 
 func _value(s: int) -> int:
@@ -79,13 +95,16 @@ func size_span(domino) -> Vector2i:
 ## The line shown to the player. While the domino's pips are still a range ("1-6") the numbers in the line
 ## are ranges too ("Deal 12-36 damage"). A note says where the number comes from when it is not the total.
 func shown_text(game, domino) -> String:
+	var keep := link_n
+	link_n = 1          # (the line says "for each ...", the numbers in it are the ones for one)
 	var t: String
 	if domino.unsettled():
 		var span := size_span(domino)
 		t = merge_range(text_for(game, domino, span.x), text_for(game, domino, span.y))
 	else:
 		t = text_for(game, domino, size_for(domino))
-	return t + PipMetric.note(src)
+	link_n = keep
+	return t + link_suffix(game, domino) + PipMetric.note(src)
 
 
 ## The base number of the effect (damage per hit or per pip ...) before Fury, Power and Boost, as text.
@@ -98,10 +117,76 @@ func shown_value(domino) -> String:
 
 ## The number under a hand domino (a range while the pips are a range).
 func shown_caption(game, domino) -> String:
-	if domino.unsettled():
-		var span := size_span(domino)
-		return merge_range(caption_for(game, domino, span.x), caption_for(game, domino, span.y))
-	return caption_for(game, domino, size_for(domino))
+	var keep := link_n
+	link_n = link_now(game, domino, null)
+	var out := ""
+	if link_n >= 0:
+		if domino.unsettled():
+			var span := size_span(domino)
+			out = merge_range(caption_for(game, domino, span.x), caption_for(game, domino, span.y))
+		else:
+			out = caption_for(game, domino, size_for(domino))
+	link_n = keep
+	return out
+
+
+## ---- chaining (link.gd) ----
+
+## What this effect produced, for the effects after it that are chained to it. Called after it is played: the effect says
+## produce(game, n), what it produced is kept by the FxCursor.
+func produce(game, n: int) -> void:
+	game.play_vars["last"] = n
+
+
+## What this effect would produce right now, if that is known before it is played (-1 = not known: a discard you choose).
+func output_now(_game, _domino, _sim = null) -> int:
+	return -1
+
+
+## How the effects chained to this one say it: "for each domino discarded".
+func output_phrase() -> String:
+	return ""
+
+
+## The number a chained effect is multiplied by in a caption or preview (1 = not chained, -1 = not known yet).
+func link_now(game, domino, sim) -> int:
+	if link >= 0:
+		return domino.data.effects[link].output_now(game, domino, sim) if link < domino.data.effects.size() else 0
+	if per != "":
+		return Link.count(per, game, domino, sim, self)
+	return 1
+
+
+## The number a chained effect is multiplied by while it is played (outputs: what the earlier effects produced, by index).
+func link_playing(game, domino, outputs: Dictionary) -> int:
+	if link >= 0:
+		return int(outputs.get(link, 0))
+	if per != "":
+		return Link.count(per, game, domino, null, self, true)
+	return 1
+
+
+## " for each domino discarded (2 now)": the end of the line of a chained effect.
+func link_suffix(game, domino) -> String:
+	var t := ""
+	var now := -1
+	if link >= 0 and link < domino.data.effects.size():
+		t = domino.data.effects[link].output_phrase()
+		now = domino.data.effects[link].output_now(game, domino)
+	elif per != "":
+		t = Link.phrase(per, self)
+		now = Link.count(per, game, domino, null, self)
+	if t == "":
+		return ""
+	return " " + t + (now_note(game, now) if now >= 0 else "")
+
+
+## The preview of this effect with its chain worked out.
+func preview_linked(game, domino, sim: Dictionary) -> void:
+	var keep := link_n
+	link_n = maxi(0, link_now(game, domino, sim))
+	preview(game, domino, size_for(domino), sim)
+	link_n = keep
 
 
 ## Two versions of the same text with different numbers become one text with ranges: "Deal 5 damage" and
@@ -148,7 +233,7 @@ func caption(_game, s: int) -> String:
 
 ## The icon shown for this effect: a kind or an icon name (see icons.gd). Defaults to the kind.
 func icon() -> String:
-	return kind
+	return Elements.icon(link_pip) if per == "pips" else kind
 
 
 ## text() / caption() for an effect that depends on the domino itself (for example one that counts
@@ -198,13 +283,8 @@ func _discard_chosen(game, chosen: Array) -> int:
 		if at >= 0:
 			game.discard_hand_card(at)
 			done += 1
-	note_discarded(game, done)
+	produce(game, done)
 	return done
-
-
-## Tell the later effects of this play how many dominoes were discarded (see Game.play_vars).
-func note_discarded(game, n: int) -> void:
-	game.play_vars["discarded"] = int(game.play_vars.get("discarded", 0)) + n
 
 
 ## Do the effect. It may wait (await game.ui.pause) or ask the player (await game.ui.choose, see options.gd).

@@ -144,7 +144,7 @@ static func rich_text(game, e, d) -> String:
 	for i in mine.size():
 		var x: String = mine[i].get_string()
 		if x != theirs[i].get_string() and shown.has(int(x)):
-			return now.substr(0, mine[i].get_start()) + "%s (%s)" % [formula(e, d), x] + now.substr(mine[i].get_end())
+			return now.substr(0, mine[i].get_start()) + "%s (%s)" % [formula(e, d), x] + now.substr(mine[i].get_end()) + e.link_suffix(game, d)
 	return e.shown_text(game, d)
 
 

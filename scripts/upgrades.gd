@@ -25,8 +25,8 @@ const UP_STEP := 0.33      # share of a number added per level above 1
 const DOWN_STEP := 0.3     # share of a number taken away by the downgrade
 
 ## The effects whose number is something you want (these go up with a level and down with the downgrade).
-const SCALES := ["dmg", "hit", "shield", "maxs", "draw", "tutor", "power", "boost", "heal", "fury", "impE", "pipdmg",
-		"addhand", "typedmg", "playeddmg", "perDiscard", "drawattack"]
+const SCALES := ["dmg", "hit", "shield", "maxs", "draw", "tutor", "power", "boost", "heal", "fury", "impE",
+		"addhand", "drawattack"]
 
 const BONUS := [
 	{"k": "draw", "m": "K", "a": 0, "b": 1},

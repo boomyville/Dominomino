@@ -4,6 +4,8 @@ extends RefCounted
 ## pip total) should be about the same for dominoes of the same rarity: that is what tests/test_balance.gd
 ## checks, and tools/balance_report.gd prints a table of every domino. When you add a domino, run the report.
 
+const Link = preload("res://scripts/effects/link.gd")
+
 ## Damage points per unit.
 const WEIGHT := {
 	"dmg": 1.0, "hit": 1.0, "shield": 0.9, "maxs": 1.5, "heal": 0.8, "draw": 2.0, "tutor": 3.0,
@@ -46,34 +48,46 @@ static func _score_at(d, a: int, b: int) -> float:
 	return total
 
 
-## What a "for every domino discarded" reward is worth, by what discards before it: a shield for each of the dominoes you pick
-## (at most about 5 are worth discarding), about 2 for "every attack in your hand", and about 1.5 for the rest.
-static func _discard_reward(e, d, s: int) -> float:
-	var how := ""
-	var hits := 5
-	for o in d.data.effects:
-		if o == e:
-			break
-		if o.kind == "discType":
-			how = "type"
-		elif o.kind == "discAny":
-			how = "any"
-			hits = mini(o.hits, 5)
-	if e.outcome == "draw":
-		return 1.5 * 2.0
-	if e.outcome == "energy":
-		return 1.5 * 1.5 * e.value(s)
-	if how == "type":
-		return 0.9 * e.value(s) * 2.0
-	return e.value(s) * hits * WEIGHT["shield"] * 0.6
+## An effect chained to something (link.gd) is worth its number as if it were alone, times how many there usually are of what it
+## counts: about 8 shield, 7 Fury (a bit less when you turn it into shield), 2.5 skills in a hand, 1.6 attacks played in a turn,
+## 2 times you were hit, the pips (2 plus the ones of this domino), about 2 attacks of a hand discarded (and lost), 1.5 dominoes you
+## choose to discard (at most about 5 are worth discarding for shield) ...
+static func _linked_score(e, d, a: int, b: int, s: int) -> float:
+	var times := 1.0
+	if e.per == "pips":
+		var own: int = (1 if a == e.link_pip else 0) + (1 if b == e.link_pip else 0)
+		times = own + 2.0
+	elif e.per != "":
+		times = Link.READS[e.per].expect if e.per != "fury" else 5.6
+	else:
+		var src = d.data.effects[e.link]
+		match src.kind:
+			"discType":
+				times = 2.0
+			"loseFury":
+				times = 5.6
+			_:
+				times = minf(src.hits, 5.0) * 0.6 if e.kind == "shield" else 1.5
+	if e.kind == "maxs" and (e.per == "fury" or (e.link >= 0 and d.data.effects[e.link].kind == "loseFury")):
+		return 0.0                                                         # (the max shield was never counted)
+	var keep: int = e.link_n
+	e.link_n = 1
+	var one := effect_score_alone(e, d, a, b, s)
+	e.link_n = keep
+	return one * times
+
+
+## The score of an effect without its chain: what effect_score() does for any plain effect.
+static func effect_score_alone(e, _d, _a: int, _b: int, s: int) -> float:
+	var n: float = e.value(s) if e.mode != "N" else 1.0
+	return n * WEIGHT.get(e.kind, 0.0)
 
 
 static func effect_score(e, d, a: int, b: int) -> float:
 	var s: int = load("res://scripts/pip_metric.gd").of(e.src, a, b)
+	if e.link >= 0 or e.per != "":
+		return _linked_score(e, d, a, b, s)
 	match e.kind:
-		"pipdmg":
-			var own: int =  (1 if a == e.pip else 0) + (1 if b == e.pip else 0)
-			return e.value(s) * (own + 2)
 		"foediscard":
 			return 8.0 * e.count if e.pick == "planned" else 4.0 * e.count      # a planned domino is a turn of its action lost
 		"upgradechoice":
@@ -84,24 +98,14 @@ static func effect_score(e, d, a: int, b: int) -> float:
 			return e.value(s) * 1.5                                       # doubled about half of the time
 		"breakshield":
 			return 3.0                                                    # about 3 shield of the enemy's
-		"typedmg":
-			return e.value(s) * (2.5 if e.ty == "skill" else 1.5)       # about 2.5 skills / 1.5 other attacks in a hand
-		"playeddmg":
-			return e.value(s) * 1.6                                      # about 1.6 attacks played in a turn, this one included
 		"discType":
 			return -6.0                                                   # about 2 attacks in hand, and they are lost
-		"discAny":
-			return 0.0                                                    # the reward is the perDiscard after it
-		"perDiscard":
-			return _discard_reward(e, d, s)
+		"discAny", "loseFury":
+			return 0.0                                                    # what it gives is the effects chained to it
 		"replay":
 			return 5.5 * e.count * e.times * (0.7 if e.pick == "equipment" else 0.9)
-		"shieldDmg":
-			return 8.0                                                    # about the shield you have
 		"loseShield":
 			return -4.0
-		"furyHit":
-			return e.value(s) * 2.0 * WEIGHT["fury"]                      # about 2 times you were hit
 		"shieldFirst":
 			return e.value(s) * WEIGHT["shield"] * 0.6                    # the first domino of the turn about 60% of the time it is played
 		"handDmg":
@@ -114,8 +118,6 @@ static func effect_score(e, d, a: int, b: int) -> float:
 			return 3.0 * e.value(s)                                       # every shield you gain from now on
 		"vulnerableS":
 			return -1.0 * minf(e.value(s), 4.0)
-		"furyShield":
-			return 7.0 * WEIGHT["shield"] * e.value(s) * 0.8              # about 7 Fury turned into shield
 		"waitDmg":
 			return e.value(s) + e.per_turn * 1.5                          # it waits about 1.5 turns
 		"copySelf":

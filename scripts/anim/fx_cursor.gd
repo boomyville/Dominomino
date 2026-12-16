@@ -7,6 +7,7 @@ extends RefCounted
 var game
 var domino
 var next := 0        # index of the next effect to run
+var outputs := {}    # effect index -> what it produced (the effects chained to it with "from" are multiplied by it)
 
 
 func _init(g, d) -> void:
@@ -34,8 +35,13 @@ func run_rest() -> void:
 
 
 func _run_one() -> void:
-	var e = domino.data.effects[next]
+	var i := next
+	var e = domino.data.effects[i]
 	next += 1
+	game.play_vars["last"] = 0
+	e.link_n = e.link_playing(game, domino, outputs)
 	await e.apply(game, domino, e.size_for(domino))
+	e.link_n = 1
+	outputs[i] = int(game.play_vars.get("last", 0))
 	game.fx_step_done()
 	await game.ui.pause(0.16)

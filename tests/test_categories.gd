@@ -328,7 +328,7 @@ func test_levels() -> void:
 	barge = g.make_named("Barge")
 	for i in 3:
 		barge.upgrade()
-	expect(barge.data.effects[0].kind == "vulnerableE" and barge.data.effects[1].kind == "shieldDmg", "Barge at level 4 applies the Vulnerable first, then hits")
+	expect(barge.data.effects[0].kind == "vulnerableE" and barge.data.effects[1].kind == "dmg" and barge.data.effects[1].per == "shield", "Barge at level 4 applies the Vulnerable first, then hits")
 	var vg = g.make_named("Vengeance")
 	vg.downgrade()
 	expect(vg.data.effects[0].pick == "turn", "Vengeance level 0 counts this turn")

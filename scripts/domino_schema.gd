@@ -181,27 +181,27 @@ const EFFECT := {
 	"discard_random": "discR", "discard_choice": "discP", "find_in_stack": "tutor", "power": "power",
 	"boost_next_attack": "boost", "heal": "heal", "reroll_all": "rerollA", "reroll_choice": "rerollP",
 	"fury": "fury", "impair_self": "impS", "impair_enemy": "impE", "self_damage": "selfdmg",
-	"generate_dominoes": "gen", "gain_lives": "life", "pay_life": "paylife", "damage_per_pip": "pipdmg",
+	"generate_dominoes": "gen", "gain_lives": "life", "pay_life": "paylife",
 	"damage_from_played_pips": "playedpips", "uptick_pips": "uptick", "lose_energy": "energy",
 	"end_turn": "endturn", "gain_energy": "gain", "upgrade_all": "upgradeall", "upgrade_choice": "upgradechoice", "discard_enemy": "foediscard", "break_shield": "breakshield",
 	"damage_double_vs_no_shield": "dmgdbl", "add_to_hand": "addhand", "replay_from_hand": "replay",
-	"draw_attacks": "drawattack", "damage_per_type_in_hand": "typedmg", "damage_per_type_played": "playeddmg",
+	"draw_attacks": "drawattack",
 	"berserk": "berserk",
 	"gain_regen": "regen", "gain_thorns": "thorns", "gain_invincibility": "invincibility", "gain_haste": "haste", "gain_echo": "echo",
 	"apply_enfeeble_enemy": "enfeebleE", "apply_vulnerable_enemy": "vulnerableE", "apply_stun_enemy": "stunE",
 	"gain_enhance": "enhance", "gain_vigour": "vigour", "apply_burn_enemy": "burnE", "apply_poison_enemy": "poisonE",
 	"apply_paralysis_enemy": "paralysisE", "apply_frozen_enemy": "frozenE",
-	"discard_any": "discAny", "discard_type": "discType", "per_discarded": "perDiscard", "damage_equal_shield": "shieldDmg", "fury_per_hp_lost": "furyHit",
+	"discard_any": "discAny", "discard_type": "discType", "lose_fury": "loseFury",
 	"shield_if_first_play": "shieldFirst", "damage_less_per_hand": "handDmg", "gain_shield_percent": "shieldPct",
 	"lose_all_shield": "loseShield", "damage_unless_fatal_lose_lives": "unlessFatal",
-	"copy_self": "copySelf", "uptick_hand": "upHand", "reroll_random": "rerollR", "fury_to_shield": "furyShield",
+	"copy_self": "copySelf", "uptick_hand": "upHand", "reroll_random": "rerollR",
 	"damage_grows_while_held": "waitDmg", "discard_hand": "discH", "gain_doubled": "doubled", "gain_fortitude": "fortitude",
 	"apply_vulnerable_self": "vulnerableS",
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
 const NO_NUMBER := ["find_in_stack", "reroll_all", "reroll_choice", "uptick_pips", "replay_from_hand", "break_shield", "upgrade_all",
-		"upgrade_choice", "discard_enemy", "end_turn", "damage_equal_shield", "lose_all_shield", "discard_hand", "reroll_random", "discard_any", "discard_type"]
+		"upgrade_choice", "discard_enemy", "end_turn", "lose_all_shield", "discard_hand", "reroll_random", "discard_any", "discard_type", "lose_fury"]
 
 ## The categories a domino can have (the row key "categories"). Contact: an attack that touches its target, so Thorns hurt the
 ## attacker (only a domino with this category triggers Thorns). Melee: a close combat domino (nothing uses it yet).
@@ -222,7 +222,7 @@ const PIPS_USED := {"sum": "sum", "highest": "max", "lowest": "min", "difference
 ## Readable effect key -> engine effect key. "scaling", "per_pip", "pips_per_point", "plus" and "amount" are special (see effect_row).
 const EFFECT_KEYS := {
 	"hits": "t", "domino": "d", "domino_type": "ty", "pick": "pick", "count": "n", "times": "times",
-	"pip_number": "p", "where": "w", "outcome": "o",
+	"pip_number": "p", "where": "w", "from": "fr", "per": "per",
 }
 
 ## Readable row key -> engine row key, for keys that are copied across as they are.

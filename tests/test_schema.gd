@@ -47,8 +47,10 @@ func _tests() -> void:
 	expect(fixed == {"k": "draw", "m": "K", "a": 0, "b": 2}, "fixed amount becomes b with a = 0")
 	var plain := DominoSchema.effect_row({"type": "reroll_all"})
 	expect(plain == {"k": "rerollA"}, "an effect with no number has no m")
-	var elem := DominoSchema.effect_row({"type": "damage_per_pip", "pip_number": 1, "where": "board", "scaling": "fixed", "amount": 2})
-	expect(elem == {"k": "pipdmg", "p": 1, "w": "board", "m": "K", "a": 0, "b": 2}, "pip_number and where")
+	var elem := DominoSchema.effect_row({"type": "damage", "per": "pips", "pip_number": 1, "where": "board", "scaling": "fixed", "amount": 2})
+	expect(elem == {"k": "dmg", "per": "pips", "p": 1, "w": "board", "m": "K", "a": 0, "b": 2}, "per, pip_number and where")
+	var chained := DominoSchema.effect_row({"type": "shield", "scaling": "fixed", "amount": 4, "from": 0})
+	expect(chained == {"k": "shield", "fr": 0, "m": "K", "a": 0, "b": 4}, "from is the effect it is chained to")
 	var lv := DominoSchema.to_row({"name": "x", "rarity": "uncommon", "pips": [2, 2], "levels": {
 			"2": {"starts_on_top": true}, "0": {"condition": "played_0_or_fewer_this_turn", "effects": [{"type": "gain_energy", "scaling": "fixed", "amount": 3}]}}})
 	expect(lv.levels["2"] == {"top": true} and lv.levels["0"] == {"c": "n:tPlay:le:0", "fx": [{"k": "gain", "m": "K", "a": 0, "b": 3}]},

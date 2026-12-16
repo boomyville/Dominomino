@@ -211,11 +211,14 @@ static func _effect(t: String, part: float, s: int, rarity: String, rng: RandomN
 			e["scaling"] = "fixed"
 			e["amount"] = maxi(1, roundi(v))
 			match t:
-				"damage_per_pip":
+				"damage_per_pip":                    # (these are plain damage, chained to something to count: see effects/link.gd)
+					e["type"] = "damage"
+					e["per"] = "pips"
 					e["pip_number"] = rng.randi_range(1, 6)
 					e["where"] = "board" if rng.randf() < 0.6 else "hand"
 				"damage_per_type_in_hand", "damage_per_type_played":
-					e["domino_type"] = "attack" if rng.randf() < 0.5 else "skill"
+					e["type"] = "damage"
+					e["per"] = ("hand_" if t == "damage_per_type_in_hand" else "played_") + ("attack" if rng.randf() < 0.5 else "skill")
 	return e
 
 

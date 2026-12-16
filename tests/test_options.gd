@@ -97,20 +97,3 @@ func test_discard_effects() -> void:
 	h.ui.picks = [[2, 0]]
 	await a.apply(h, h.hand[0], 0)
 	expect(h.hand.size() == 1 and h.discard.size() == 2, "discard any: the ticked ones go")
-	# Brace: discard up to 2, then gain 3 shield for each (two effects chained through what was discarded)
-	var Fact = load("res://scripts/effects/effect_factory.gd")
-	var brace := _hand_game(4)
-	brace.play_vars = {"discarded": 0}
-	var up = Fact.make({"k": "discAny", "m": "N", "t": 2})
-	var reward = Fact.make({"k": "perDiscard", "m": "K", "a": 0, "b": 3, "o": "shield"})
-	brace.ui.picks = [[1, 2]]
-	brace.pl.shield = 0
-	await up.apply(brace, brace.hand[0], 0)
-	await reward.apply(brace, brace.hand[0], 0)
-	expect(brace.hand.size() == 2 and brace.pl.shield == 6, "Brace: 2 discarded, 6 shield (the reward counts what the discard did)")
-	brace.ui.picks = [[]]
-	brace.pl.shield = 0
-	brace.play_vars = {"discarded": 0}
-	await up.apply(brace, brace.hand[0], 0)
-	await reward.apply(brace, brace.hand[0], 0)
-	expect(brace.pl.shield == 0, "Brace: discard none, no shield")

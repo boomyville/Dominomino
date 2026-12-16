@@ -118,11 +118,13 @@ func test_run_everything() -> void:
 			var plain := true
 			var expected := 0
 			for e in d.data.effects:
-				if e.kind == "dmg":
+				if e.kind == "dmg" and (e.per != "" or e.link >= 0):
+					plain = false
+				elif e.kind == "dmg":
 					expected += e.value(e.size_for(d))
 				elif e.kind == "hit":
 					expected += e.value(e.size_for(d)) * e.hits
-				elif ["pipdmg", "playedpips", "fury", "boost", "power", "impE", "impS"].has(e.kind):
+				elif ["playedpips", "fury", "boost", "power", "impE", "impS"].has(e.kind):
 					plain = false
 			if plain and expected > 0 and foe0 - g.foe.hp != expected:
 				mismatch.append("%s L%d %d vs %d" % [base.title, lv, foe0 - g.foe.hp, expected])

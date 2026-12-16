@@ -31,21 +31,19 @@ Pair a strong effect with a cost (a discard, losing a life, ending your turn) or
 Type extras into the "extras" box of that effect as key=value, separated by commas:
 [table=2]
 [cell][b]effect type[/b]  [/cell][cell][b]extras[/b][/cell]
+[cell]any effect with a number  [/cell][cell]per=what to count (shield, fury, hand_skill, hand_attack, played_attack, played_skill, hp_lost, hp_lost_turn, attacked_or_lost, pips with pip_number and where): the effect is done for every one. Or from=the number of an earlier effect (0 = the first) that produces something (a discard, lose_fury): done for every point of it[/cell]
 [cell]multi_hit  [/cell][cell]hits (the "hits" box): how many times it hits[/cell]
-[cell]damage_per_pip  [/cell][cell]pip_number=1..6 (1 light, 2 earth, 3 water, 4 fire, 5 lightning, 6 darkness), where=board or hand[/cell]
 [cell]add_to_hand  [/cell][cell]domino=Name of an existing domino, and the amount (fixed) for how many[/cell]
 [cell]replay_from_hand  [/cell][cell]pick=equipment or random, count=how many dominoes, times=how many times each is played[/cell]
-[cell]damage_per_type_in_hand  [/cell][cell]domino_type=attack or skill[/cell]
-[cell]damage_per_type_played  [/cell][cell]domino_type=attack or skill[/cell]
 [cell]discard_any  [/cell][cell]hits=how many at most (99 = any number): you choose which dominoes to discard[/cell]
 [cell]discard_type  [/cell][cell]domino_type=attack or skill: discards every one of them[/cell]
-[cell]per_discarded  [/cell][cell]outcome=shield, draw or energy: the amount of it for every domino the effects before it discarded[/cell]
+[cell]lose_fury  [/cell][cell]pick=lose or lose_impair: it produces the Fury lost, for "from"[/cell]
 [cell]upgrade_all  [/cell][cell]where=hand or hand+stack[/cell]
 [cell]discard_enemy  [/cell][cell]pick=planned (the dominoes the enemy was going to play) or random, count=how many; the enemy does nothing in their place[/cell]
 [cell]upgrade_choice  [/cell][cell]pick=choose (up to count), random (count of them) or any (as many as you like), count=how many[/cell]
 [/table]
 Examples from the catalogue (a plain "type": ... line in dominoes.gd):
-[code]{"type": "damage_per_pip", "scaling": "fixed", "amount": 2, "pip_number": 1, "where": "board"}
+[code]{"type": "damage", "scaling": "fixed", "amount": 2, "per": "pips", "pip_number": 1, "where": "board"}
 {"type": "add_to_hand", "scaling": "fixed", "amount": 3, "domino": "Phantom Shiv"}
 {"type": "replay_from_hand", "pick": "equipment", "count": 1, "times": 2}[/code]
 

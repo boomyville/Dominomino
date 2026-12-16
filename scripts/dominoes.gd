@@ -66,10 +66,7 @@ extends RefCounted
 ##   damage                        deal damage
 ##   multi_hit                     damage, "hits": how many times
 ##   damage_double_vs_no_shield    damage, doubled when the enemy has no shield
-##   damage_per_pip                damage per pip of "pip_number" (1-6) on the "where": "board" or "hand"
 ##   damage_from_played_pips       damage = the pips of every domino you played this turn
-##   damage_per_type_in_hand       damage per attack or skill in your hand, "domino_type"
-##   damage_per_type_played        damage per attack or skill you played this turn, "domino_type"
 ##   shield / max_shield           gain shield / raise the shield cap
 ##   break_shield                  remove all of the enemy's shield
 ##   heal / gain_lives / pay_life  heal HP / gain a life / lose a life (pair pay_life with more_than_1_lives)
@@ -88,13 +85,20 @@ extends RefCounted
 ##   replay_from_hand              play dominoes from your hand again: "pick": equipment or random, "count", "times"
 ##   discard_any                   discard dominoes of your choice, up to "hits" (99 = any number)
 ##   discard_type                  discard every domino of a "domino_type"
-##   per_discarded                 "outcome": shield, draw or energy (or a status), "amount" of it for every domino the effects
-##                                 before it discarded (put it after a discard_any, discard_type, discard_choice ...)
+##   lose_fury                     lose all your Fury ("pick": lose or lose_impair); it produces the Fury lost
 ##   upgrade_all                   "where": hand or hand+stack, upgrade those dominoes for the battle
 ##   upgrade_choice                "pick": choose (up to "count"), random ("count" of them) or any (as many as you like): upgrade
 ##                                 dominoes of your hand for the battle, in a window that shows each before and after
 ##   discard_enemy                 "pick": planned or random, "count": the enemy (a custom one, enemies.gd) discards dominoes from its hand
 ##   berserk                       only attacks can be played this turn
+##
+##   CHAINING (effects/link.gd): any effect with a number can be done once for every point of something.
+##     "per": what to count now: shield, fury, hand_skill, hand_attack, played_attack, played_skill, hp_lost, hp_lost_turn,
+##            attacked_or_lost, or pips (with "pip_number" 1-6 and "where": board or hand)
+##            {"type": "damage", "scaling": "fixed", "amount": 2, "per": "hand_skill"}   2 damage for every skill in your hand
+##     "from": the number of an EARLIER effect of the domino (0 is the first) that produces something: discard_any, discard_choice,
+##            discard_random, discard_type, discard_hand (the dominoes discarded) and lose_fury (the Fury lost)
+##            {"type": "discard_any", "hits": 3}, {"type": "shield", "scaling": "fixed", "amount": 4, "from": 0}
 ##   An ATTACK is a domino with an attack effect, a SKILL has none (DominoData.type).
 ##
 ## OTHER KEYS
@@ -285,31 +289,31 @@ const CATALOGUE := [
 		"categories": ["melee"],
 		"effects": [
 			{"type": "discard_any", "hits": 3},
-			{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 4},
+			{"type": "shield", "scaling": "fixed", "amount": 4, "from": 0},
 		],
 		"levels": {
 			"0": {
 				"effects": [
 					{"type": "discard_any", "hits": 2},
-					{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 3},
+					{"type": "shield", "scaling": "fixed", "amount": 3, "from": 0},
 				],
 			},
 			"2": {
 				"effects": [
 					{"type": "discard_any", "hits": 4},
-					{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 5},
+					{"type": "shield", "scaling": "fixed", "amount": 5, "from": 0},
 				],
 			},
 			"3": {
 				"effects": [
 					{"type": "discard_any", "hits": 99},
-					{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 6},
+					{"type": "shield", "scaling": "fixed", "amount": 6, "from": 0},
 				],
 			},
 			"4": {
 				"effects": [
 					{"type": "discard_any", "hits": 99},
-					{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 8},
+					{"type": "shield", "scaling": "fixed", "amount": 8, "from": 0},
 				],
 			},
 		},
@@ -594,31 +598,31 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee"],
 		"effects": [
-			{"type": "damage_equal_shield"},
+			{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "damage_equal_shield"},
+					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
 					{"type": "lose_all_shield"},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "damage_equal_shield"},
+					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
 					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "damage_equal_shield"},
+					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
 					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
 				],
 			},
 			"4": {
 				"effects": [
 					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
-					{"type": "damage_equal_shield"},
+					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
 				],
 			},
 		},
@@ -743,27 +747,27 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee"],
 		"effects": [
-			{"type": "fury_per_hp_lost", "scaling": "fixed", "amount": 1, "pick": "battle"},
+			{"type": "fury", "scaling": "fixed", "amount": 1, "per": "hp_lost"},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "fury_per_hp_lost", "scaling": "fixed", "amount": 1, "pick": "turn"},
+					{"type": "fury", "scaling": "fixed", "amount": 1, "per": "hp_lost_turn"},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "fury_per_hp_lost", "scaling": "fixed", "amount": 1, "pick": "attacked_or_lost"},
+					{"type": "fury", "scaling": "fixed", "amount": 1, "per": "attacked_or_lost"},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "fury_per_hp_lost", "scaling": "fixed", "amount": 2, "pick": "attacked_or_lost"},
+					{"type": "fury", "scaling": "fixed", "amount": 2, "per": "attacked_or_lost"},
 				],
 			},
 			"4": {
 				"effects": [
-					{"type": "fury_per_hp_lost", "scaling": "fixed", "amount": 3, "pick": "attacked_or_lost"},
+					{"type": "fury", "scaling": "fixed", "amount": 3, "per": "attacked_or_lost"},
 				],
 			},
 		},
@@ -893,7 +897,7 @@ const CATALOGUE := [
 		"categories": [],
 		"effects": [
 			{"type": "discard_any", "hits": 99},
-			{"type": "per_discarded", "outcome": "draw", "scaling": "fixed", "amount": 1},
+			{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
 		],
 		"levels": {
 			"0": {
@@ -904,15 +908,15 @@ const CATALOGUE := [
 			"2": {
 				"effects": [
 					{"type": "discard_any", "hits": 99},
-					{"type": "per_discarded", "outcome": "draw", "scaling": "fixed", "amount": 1},
-					{"type": "per_discarded", "outcome": "energy", "scaling": "fixed", "amount": 1},
+					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
+					{"type": "gain_energy", "scaling": "fixed", "amount": 1, "from": 0},
 				],
 			},
 			"3": {
 				"effects": [
 					{"type": "discard_any", "hits": 99},
-					{"type": "per_discarded", "outcome": "draw", "scaling": "fixed", "amount": 1},
-					{"type": "per_discarded", "outcome": "energy", "scaling": "fixed", "amount": 2},
+					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
+					{"type": "gain_energy", "scaling": "fixed", "amount": 2, "from": 0},
 				],
 			},
 		},
@@ -1468,22 +1472,28 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": [],
 		"effects": [
-			{"type": "fury_to_shield", "scaling": "fixed", "amount": 1, "pick": "lose"},
+			{"type": "lose_fury", "pick": "lose"},
+			{"type": "max_shield", "scaling": "fixed", "amount": 1, "from": 0},
+			{"type": "shield", "scaling": "fixed", "amount": 1, "from": 0},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "fury_to_shield", "scaling": "fixed", "amount": 1, "pick": "lose_impair"},
+					{"type": "lose_fury", "pick": "lose_impair"},
+					{"type": "max_shield", "scaling": "fixed", "amount": 1, "from": 0},
+					{"type": "shield", "scaling": "fixed", "amount": 1, "from": 0},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "fury_to_shield", "scaling": "fixed", "amount": 1, "pick": "keep"},
+					{"type": "max_shield", "scaling": "fixed", "amount": 1, "per": "fury"},
+					{"type": "shield", "scaling": "fixed", "amount": 1, "per": "fury"},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "fury_to_shield", "scaling": "fixed", "amount": 2, "pick": "keep"},
+					{"type": "max_shield", "scaling": "fixed", "amount": 1, "per": "fury"},
+					{"type": "shield", "scaling": "fixed", "amount": 2, "per": "fury"},
 				],
 			},
 		},
@@ -1789,7 +1799,7 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {light} pip on the board: {0} now.",
 		"effects": [
-			{"type": "damage_per_pip", "scaling": "fixed", "amount": 2, "pip_number": 1, "where": "board"},
+			{"type": "damage", "scaling": "fixed", "amount": 2, "per": "pips", "pip_number": 1, "where": "board"},
 		],
 	},
 	{
@@ -1800,7 +1810,7 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {earth} pip on the board: {0} now.",
 		"effects": [
-			{"type": "damage_per_pip", "scaling": "fixed", "amount": 2, "pip_number": 2, "where": "board"},
+			{"type": "damage", "scaling": "fixed", "amount": 2, "per": "pips", "pip_number": 2, "where": "board"},
 		],
 	},
 	{
@@ -1811,7 +1821,7 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {water} pip on the board: {0} now.",
 		"effects": [
-			{"type": "damage_per_pip", "scaling": "fixed", "amount": 3, "pip_number": 3, "where": "board"},
+			{"type": "damage", "scaling": "fixed", "amount": 3, "per": "pips", "pip_number": 3, "where": "board"},
 		],
 	},
 	{
@@ -1822,7 +1832,7 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {fire} pip on the board: {0} now.",
 		"effects": [
-			{"type": "damage_per_pip", "scaling": "fixed", "amount": 3, "pip_number": 4, "where": "board"},
+			{"type": "damage", "scaling": "fixed", "amount": 3, "per": "pips", "pip_number": 4, "where": "board"},
 		],
 	},
 	{
@@ -1834,7 +1844,7 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {fire} pip on the board: {0} now.",
 		"effects": [
-			{"type": "damage_per_pip", "scaling": "fixed", "amount": 6, "pip_number": 4, "where": "board"},
+			{"type": "damage", "scaling": "fixed", "amount": 6, "per": "pips", "pip_number": 4, "where": "board"},
 		],
 	},
 	{
@@ -1845,7 +1855,7 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {lightning} pip in your hand: {0} now.",
 		"effects": [
-			{"type": "damage_per_pip", "scaling": "fixed", "amount": 4, "pip_number": 5, "where": "hand"},
+			{"type": "damage", "scaling": "fixed", "amount": 4, "per": "pips", "pip_number": 5, "where": "hand"},
 		],
 	},
 	{
@@ -1856,7 +1866,7 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {darkness} pip in your hand: {0} now.",
 		"effects": [
-			{"type": "damage_per_pip", "scaling": "fixed", "amount": 4, "pip_number": 6, "where": "hand"},
+			{"type": "damage", "scaling": "fixed", "amount": 4, "per": "pips", "pip_number": 6, "where": "hand"},
 		],
 	},
 
@@ -2315,7 +2325,7 @@ const CATALOGUE := [
 		"pips": [1, 2],
 		"condition": "always",
 		"effects": [
-			{"type": "damage_per_type_in_hand", "scaling": "fixed", "amount": 2, "domino_type": "skill"},
+			{"type": "damage", "scaling": "fixed", "amount": 2, "per": "hand_skill"},
 		],
 	},
 	{
@@ -2324,7 +2334,7 @@ const CATALOGUE := [
 		"pips": [1, 3],
 		"condition": "always",
 		"effects": [
-			{"type": "damage_per_type_played", "scaling": "fixed", "amount": 3, "domino_type": "attack"},
+			{"type": "damage", "scaling": "fixed", "amount": 3, "per": "played_attack"},
 		],
 	},
 	{
@@ -2334,7 +2344,7 @@ const CATALOGUE := [
 		"condition": "always",
 		"effects": [
 			{"type": "discard_type", "domino_type": "attack"},
-			{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 7},
+			{"type": "shield", "scaling": "fixed", "amount": 7, "from": 0},
 		],
 	},
 
