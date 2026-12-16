@@ -21,6 +21,7 @@ func _initialize() -> void:
 	await test_waters()
 	await test_madness()
 	await test_blessing()
+	await test_cache()
 	await test_flow()
 	finish()
 
@@ -49,7 +50,7 @@ func _option(g, event_id: String, id: String) -> Dictionary:
 
 func test_pool() -> void:
 	var g := _game()
-	expect(Events.LIST.size() == 5, "5 events: the shrine and the 4 new ones")
+	expect(Events.LIST.size() == 6, "6 events: the shrine, the cache and the 4 others")
 	var all_known := true
 	for id in Events.LIST:
 		all_known = all_known and ResourceLoader.exists("res://images/events/%s.png" % Events.LIST[id].splash)
@@ -58,9 +59,9 @@ func test_pool() -> void:
 	for node in 200:
 		g.seed_value = node
 		picked[Events.pick(g, node)] = true
-	expect(picked.size() == 5, "a node picks any of them at random (%d different over many runs)" % picked.size())
+	expect(picked.size() == 6, "a node picks any of them at random (%d different over many runs)" % picked.size())
 	expect(Events.in_act({"acts": [2]}, 1) == false and Events.in_act({"acts": [2]}, 2) and Events.in_act({"acts": []}, 7), "an event with acts [2] only happens in act 2, one with none in any act")
-	expect(Events.ids_for_act(1).size() == 5 and Events.ids_for_act(3).size() == 5, "for now all events can happen in every act")
+	expect(Events.ids_for_act(1).size() == 6 and Events.ids_for_act(3).size() == 6, "for now all events can happen in every act")
 	var same := Events.make(g, "madness", 4) == Events.make(g, "madness", 4)
 	expect(same, "an event is the same every time it is made for a node")
 	# every event has numbers in range and appears with its 50% options about half of the time
@@ -490,6 +491,48 @@ func test_blessing() -> void:
 	var v := _game()
 	var only := v.collection.filter(func(d): return d.can_downgrade())
 	expect(Rewards._eligible(v, false, 2).is_empty() and not only.is_empty(), "a level 1 domino can be downgraded normally but not by the Blessing")
+
+
+## The Forgotten Cache: 1 to 3 of 3 dominoes for free, or pay 3-6 gems and take 0 to 4 of 4 (one screen, the dominoes ticked).
+func test_cache() -> void:
+	var g := _game()
+	var take := _option(g, "domino_cache", "cache_take")
+	expect(not take.is_empty() and take.slots[0].k == "domino_many" and take.slots[0].min == 1 and take.slots[0].max == 3 and take.slots[0].of == 3, "the free option shows 3 dominoes: take 1 to 3")
+	var n: int = g.collection.size()
+	g.ui.picks = [[0, 2]]
+	await Events.claim(g, take)
+	expect(g.collection.size() == n + 2, "the 2 dominoes ticked are added to the stack")
+	var all := _game()
+	var m: int = all.collection.size()
+	await Events.claim(all, _option(all, "domino_cache", "cache_take"))
+	expect(all.collection.size() == m + 3, "all 3 can be taken")
+	var must := _game()
+	var k: int = must.collection.size()
+	must.ui.picks = [[]]
+	await Events.claim(must, _option(must, "domino_cache", "cache_take"))
+	expect(must.collection.size() == k + 1, "the free option never leaves you with none (at least 1)")
+	var p := _game()
+	p.gems = 20
+	var pay := _option(p, "domino_cache", "cache_pay")
+	expect(not pay.is_empty() and pay.slots[0].k == "gems_loss" and pay.slots[0].v >= 3 and pay.slots[0].v <= 6 and pay.slots[1].min == 0 and pay.slots[1].max == 4 and pay.slots[1].of == 4, "the paid option costs 3-6 gems and shows 4 dominoes: take 0 to 4")
+	var c: int = p.collection.size()
+	p.ui.picks = [[]]
+	await Events.claim(p, pay)
+	expect(p.collection.size() == c and p.gems >= 14 and p.gems <= 17, "paying and taking none costs the gems and adds nothing (%d gems left of 20)" % p.gems)
+	var q := _game()
+	q.gems = 20
+	var c2: int = q.collection.size()
+	q.ui.picks = [[0, 1, 2, 3]]
+	await Events.claim(q, _option(q, "domino_cache", "cache_pay"))
+	expect(q.collection.size() == c2 + 4, "all 4 can be taken")
+	var poor := _game()
+	poor.gems = 2
+	var none := true
+	for node in 100:
+		poor.seed_value = node
+		for o in Events.make(poor, "domino_cache", 5).options:
+			none = none and o.id != "cache_pay"
+	expect(none, "with too few gems the paid option is not offered")
 
 
 func test_flow() -> void:

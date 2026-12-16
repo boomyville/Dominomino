@@ -21,7 +21,7 @@ func pick(_title: String, _sub: String, list: Array, _skip: String = "") -> int:
 
 
 ## The simulation takes the first dominoes offered (it does not try different ones).
-func pick_many(_title: String, _sub: String, list: Array, max_count: int, _change: String = "") -> Array:
+func pick_many(_title: String, _sub: String, list: Array, max_count: int, _change: String = "", _min_count: int = 0) -> Array:
 	var out := []
 	for i in mini(max_count, list.size()):
 		out.append(i)

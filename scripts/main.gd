@@ -238,9 +238,9 @@ func pick_change(title: String, sub: String, list: Array, skip: String = "", cha
 	return r
 
 
-## Choose several of the dominoes in list, up to max_count (Ascendency). Returns the indexes, [] for none.
-func pick_many(title: String, sub: String, list: Array, max_count: int, change: String = "") -> Array:
-	var r: Array = await hud.pick_many(game, title, sub, list, max_count, change)
+## Choose several of the dominoes in list, from min_count to max_count (Ascendency, events). Returns the indexes, [] for none.
+func pick_many(title: String, sub: String, list: Array, max_count: int, change: String = "", min_count: int = 0) -> Array:
+	var r: Array = await hud.pick_many(game, title, sub, list, max_count, change, min_count)
 	return r
 
 

@@ -6,7 +6,9 @@ extends PanelContainer
 ## Left: a list with one row for each choice (a domino with its pips and its name, an artifact with its icon). Right:
 ## the info panel (domino_info.gd) of the highlighted row. The pointer over a row highlights it; a click on it chooses it.
 ## On a touch screen the first tap highlights and the second tap (or the Choose button) chooses.
-## ask() waits for the player and returns the index chosen, or -1 for Skip.
+## ask() waits for the player and returns the index chosen, or -1 for Skip. There is NO Choose button when you pick one: the click
+## is the choice (on a touch screen the second tap). The Choose button is only for ask_many(), where a click ticks / unticks a
+## card or a row, and Choose confirms the ones ticked.
 
 signal chosen(index)
 
@@ -35,6 +37,7 @@ var change := ""          # "upgrade", "downgrade" or "uptick": a domino is abou
 var highlighted := -1
 var multi := false        # choosing several (ask_many): a click ticks a row, Choose confirms the ticked ones
 var multi_max := 0
+var multi_min := 0        # at least this many must be ticked (0: you may take none, with the Skip button)
 var picked: Array = []    # the rows ticked (ask_many)
 var multi_verb := "Choose"
 var _game = null
@@ -46,7 +49,8 @@ func _ready() -> void:
 	visible = false
 	_touch = DisplayServer.is_touchscreen_available()
 	skip_b.pressed.connect(_choose.bind(-1))
-	choose_b.pressed.connect(func(): _choose(highlighted))
+	choose_b.pressed.connect(func(): _choose(highlighted))     # (only shown by ask_many)
+	choose_b.visible = false
 
 
 ## change ("upgrade", "downgrade", "uptick") is for choosing a domino that is about to change: the list is narrow and next
@@ -79,6 +83,7 @@ func ask(game, title: String, sub: String, items: Array, skip_text: String = "",
 			list.add_child(_row(i, items[i]))
 	skip_b.visible = skip_text != ""
 	skip_b.text = skip_text
+	choose_b.visible = false         # one choice: the click is the choice
 	_select(0 if not items.is_empty() else -1)
 	visible = true
 	var r: int = await chosen
@@ -86,15 +91,17 @@ func ask(game, title: String, sub: String, items: Array, skip_text: String = "",
 	return r
 
 
-## Choose several dominoes, up to max_count (Ascendency): the list on the left scrolls, a click ticks or unticks a row, and the
-## card of the domino now and after the change (change: "upgrade" ...) is next to it. Choose confirms. Returns the indexes ticked
-## in the order they were ticked, [] for Skip.
-func ask_many(game, title: String, sub: String, items: Array, max_count: int, what: String = "") -> Array:
+## Choose several, between min_count and max_count (Ascendency, the dominoes of an event). 4 choices or fewer (and no change
+## shown) are cards side by side, more are a list; a click ticks or unticks one, and Choose confirms. The card of the domino now
+## and after the change (change: "upgrade" ...) is shown next to a list. With min_count 0 there is a Skip button (take none);
+## with more there is not: Choose waits until enough are ticked. Returns the indexes ticked in the order they were ticked, [] for Skip.
+func ask_many(game, title: String, sub: String, items: Array, max_count: int, what: String = "", min_count: int = 0) -> Array:
 	_game = game
 	_items = items
 	change = what
 	multi = true
-	multi_max = max_count
+	multi_max = mini(max_count, items.size())
+	multi_min = mini(min_count, multi_max)
 	picked = []
 	multi_verb = what.capitalize() if what != "" else "Choose"
 	list_scroll.custom_minimum_size.x = 250.0 if change != "" else 380.0
@@ -108,40 +115,54 @@ func ask_many(game, title: String, sub: String, items: Array, max_count: int, wh
 	for c in card_row.get_children():
 		card_row.remove_child(c)
 		c.queue_free()
-	cards_mode = false
-	body.visible = true
-	card_row.visible = false
+	cards_mode = items.size() >= 1 and items.size() <= MAX_CARDS and change == ""
+	for it in items:
+		if it is Dictionary:
+			cards_mode = false
+	body.visible = not cards_mode
+	card_row.visible = cards_mode
 	for i in items.size():
-		list.add_child(_row(i, items[i]))
-	skip_b.visible = true
+		if cards_mode:
+			_card(i, items[i])
+		else:
+			list.add_child(_row(i, items[i]))
+	skip_b.visible = multi_min == 0
 	skip_b.text = "Skip"
+	choose_b.visible = true
 	_select(0 if not items.is_empty() else -1)
 	_update_multi()
 	visible = true
 	var r = await chosen
 	visible = false
 	multi = false
+	multi_min = 0
+	choose_b.visible = false
 	return r if r is Array else []
 
 
-## The rows show a tick, and Choose says how many are ticked (and is off while none is).
+## The rows show a tick, and Choose says how many are ticked (and is off until enough are).
 func _update_multi() -> void:
 	for j in list.get_child_count():
 		var b: Button = list.get_child(j)
 		var l: Label = b.get_meta("label")
 		l.text = ("[x] " if picked.has(j) else "[ ] ") + str(b.get_meta("name"))
 	choose_b.text = "%s (%d/%d)" % [multi_verb, picked.size(), multi_max]
-	choose_b.disabled = picked.is_empty()
+	choose_b.disabled = picked.size() < maxi(multi_min, 1)
 	_tint()
 
 
-## The highlighted row is lighter, the ticked rows green.
+## The highlighted row or card is lighter, the ticked ones green.
 func _tint() -> void:
 	for j in list.get_child_count():
-		var c := Color(1.25, 1.25, 1.4) if j == highlighted else Color.WHITE
-		if multi and picked.has(j):
-			c = Color(0.75, 1.3, 0.8) if j != highlighted else Color(0.9, 1.45, 0.95)
-		list.get_child(j).self_modulate = c
+		list.get_child(j).self_modulate = _shade(j)
+	for j in card_row.get_child_count():       # only the frame of the card (not the status cards under it) lights up
+		card_row.get_child(j).get_child(0).card.self_modulate = _shade(j)
+
+
+func _shade(j: int) -> Color:
+	if multi and picked.has(j):
+		return Color(0.75, 1.3, 0.8) if j != highlighted else Color(0.9, 1.45, 0.95)
+	return Color(1.25, 1.25, 1.4) if j == highlighted else Color.WHITE
 
 
 func _toggle(i: int) -> void:
@@ -229,14 +250,7 @@ func _hover(i: int) -> void:
 ## Highlight row i: its info panel is shown (with the numbers of the hand when it is a domino of your hand).
 func _select(i: int) -> void:
 	highlighted = i
-	if multi:
-		_tint()
-	else:
-		choose_b.disabled = i < 0
-		for j in list.get_child_count():
-			list.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
-	for j in card_row.get_child_count():       # only the frame of the card (not the status cards under it) lights up
-		card_row.get_child(j).get_child(0).card.self_modulate = Color(1.3, 1.3, 1.45) if j == i else Color.WHITE
+	_tint()
 	if cards_mode:
 		return
 	info.visible = i >= 0

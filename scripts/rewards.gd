@@ -19,6 +19,8 @@ extends RefCounted
 ##   {"k": "pin_pick", "pin": "top" / "bottom", "n": 3, "upto": true}   you choose n dominoes (or up to n) that start every battle on
 ##       top of the stack (drawn first) / at the bottom (drawn last), for good
 ##   {"k": "domino", "n": 1, "of": 3, "rarity": "u", "type": "attack"}   n screens, each: pick 1 of "of" new dominoes
+##   {"k": "domino_many", "of": 3, "min": 1, "max": 3, "rarity": "u", "type": "attack"}   ONE screen: "of" new dominoes are shown and you
+##       tick between min and max of them (all are added). With "min": 0 there is a Skip button (take none).
 ##   {"k": "remove_random", "n": 1} / {"k": "remove_pick", "n": 2}      dominoes leave your collection for good
 ##   {"k": "equip", "n": 1, "of": 2, "rarity": "c", "wtype": "sword"}   weapons (rarity and weapon type are optional)
 ##   {"k": "relic", "n": 1, "of": 2, "rarity": "c"}                     artifacts
@@ -40,7 +42,7 @@ const Library = preload("res://scripts/library.gd")
 const NEGATIVE := ["downgrade_random", "downgrade_pick", "hurt", "maxhp_loss", "remove_random", "gems_loss"]
 ## Slots that open screens of their own. A window holding only one of them is not shown: its screens are the window.
 const SCREENS := ["upgrade_random", "upgrade_pick", "downgrade_pick", "remove_pick", "reroll_pick", "reroll_random", "uptick_pick", "pin_pick",
-		"domino", "equip", "relic",
+		"domino", "domino_many", "equip", "relic",
 		"give_domino", "give_equip", "give_relic"]
 const MAX_SLOTS := 5
 const RARITY := {"c": "common", "u": "uncommon", "r": "rare"}
@@ -137,7 +139,7 @@ static func available(g, slot: Dictionary) -> bool:
 			return g.pl.hp > 1 or (bool(slot.get("lethal", false)) and g.pl.hp > 0)
 		"maxhp_loss":
 			return g.base_max_hp() > 1
-		"domino":
+		"domino", "domino_many":
 			return slot.has("opts") or rarity == "" or not _domino_pool(g, rarity, str(slot.get("type", "")), []).is_empty()
 		"equip":
 			return not _relic_pool(g, true, rarity, str(slot.get("wtype", ""))).is_empty()
@@ -174,6 +176,8 @@ static func claim(g, slot: Dictionary) -> void:
 			_vital(g, slot)
 		"domino":
 			await _gain_dominoes(g, slot)
+		"domino_many":
+			await _gain_dominoes_many(g, slot)
 		"remove_random":
 			_remove_random(g, slot)
 		"remove_pick":
@@ -237,6 +241,7 @@ static func _name(slot: Dictionary) -> String:
 		"hurt": return "Lose %s" % (_hp_text(v, pct) if not slot.has("hp") else "%d HP" % int(slot.hp))
 		"maxhp_loss": return "-%s max HP" % (("%d%%" % v if pct else str(v)) if not slot.has("hp") else str(int(slot.hp)))
 		"domino": return "A %sdomino" % _words(slot) if n == 1 else "%d %sdominoes" % [n, _words(slot)]
+		"domino_many": return "%s %sdominoes" % [_range_text(slot), _words(slot)]
 		"gems": return "Gain %d gems" % v
 		"gems_loss": return "Pay %d gems" % v
 		"reroll_pick": return "Reroll %d domino%s" % [n, _s(n)]
@@ -287,6 +292,7 @@ static func _text_core(slot: Dictionary) -> String:
 		"hurt": return "You lose %s%s." % [_vital_words(slot, v, pct), "" if bool(slot.get("lethal", false)) else " (never your last HP)"]
 		"maxhp_loss": return "Your maximum HP goes down by %s for the whole run." % _vital_words(slot, v, pct)
 		"domino": return "%s new %sdomino%s to add to your stack%s." % [pick, _words(slot), _s(of), times]
+		"domino_many": return "%d new %sdominoes are shown: choose %s to add to your stack." % [of, _words(slot), _range_text(slot)]
 		"gems": return "Your gems go up by %d." % v
 		"gems_loss": return "You pay %d gems." % v
 		"reroll_pick": return "Choose dominoes: their pips are rerolled for good."
@@ -301,6 +307,13 @@ static func _text_core(slot: Dictionary) -> String:
 		"give_equip": return "A weapon. It is equipped."
 		"give_relic": return "An artifact. It is equipped if a slot is free."
 	return ""
+
+
+## "1 to 3", "0 to 4", or "2" when min and max are the same.
+static func _range_text(slot: Dictionary) -> String:
+	var lo := int(slot.get("min", 1))
+	var hi := int(slot.get("max", slot.get("of", 3)))
+	return str(lo) if lo == hi else "%d to %d" % [lo, hi]
 
 
 static func _title(slot: Dictionary, i: int, n: int, fallback: String) -> String:
@@ -554,6 +567,35 @@ static func _gain_dominoes(g, slot: Dictionary) -> void:
 			break
 		var c: int = await _ask(g, _title(slot, i, n, "Choose a domino"), _sub(slot, "Choose a domino to add to your stack", skip), opts, skip)
 		g.take_domino(c, opts)
+
+
+## One screen with "of" new dominoes as cards: tick between "min" and "max" of them (cards and Choose button, see choice_window.gd).
+## With "min": 0 you may take none (Skip). All the ones ticked are added to your stack.
+static func _gain_dominoes_many(g, slot: Dictionary) -> void:
+	var taken: Array = slot.get("taken", [])
+	var opts: Array = []
+	if slot.has("opts"):
+		opts = slot.opts                            # rolled (and counted by the library) before
+	else:
+		opts = _roll_dominoes(g, str(slot.get("rarity", "")), str(slot.get("type", "")), int(slot.get("of", 3)), taken)
+		for d in opts:
+			Library.offer("domino", d.data.title, "reward")
+	if opts.is_empty():
+		return
+	var most := mini(int(slot.get("max", opts.size())), opts.size())
+	var least := mini(int(slot.get("min", 1)), most)
+	var sub := "Choose %s. Click a card to pick it or put it back, then press Choose" % _range_text({"min": least, "max": most})
+	var picks: Array = await g.ui.pick_many(str(slot.get("title", "Choose dominoes")), str(slot.get("sub", sub + ("." if least > 0 else ", or skip."))), opts, most, "", least)
+	var ok := []
+	for i in picks:
+		if int(i) >= 0 and int(i) < opts.size() and not ok.has(int(i)) and ok.size() < most:
+			ok.append(int(i))
+	for i in opts.size():                           # too few ticked (the real window does not allow it): the first ones fill up
+		if ok.size() >= least:
+			break
+		if not ok.has(i):
+			ok.append(i)
+	g.take_dominoes(ok, opts)
 
 
 static func _give_domino(g, slot: Dictionary) -> void:

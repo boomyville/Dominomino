@@ -28,6 +28,7 @@ func _initialize() -> void:
 	await test_weapon_card_and_inventory(g)
 	test_vitals(g)
 	await test_choice(g)
+	await test_choice_many(g)
 	finish()
 
 
@@ -394,9 +395,10 @@ func test_choice(g: Game) -> void:
 	expect(win.highlighted == 0 and win.info.title.text == items[0].display_name(), "the first one is highlighted, its info panel is shown")
 	win._hover(1)
 	expect(win.highlighted == 1 and win.info.title.text == items[1].display_name(), "hovering a row highlights it and shows its info panel")
-	win.choose_b.pressed.emit()
+	expect(not win.choose_b.visible, "no Choose button when you pick one: the click is the choice")
+	win.list.get_child(1).pressed.emit()
 	await process_frame
-	expect(got[0] == 1 and not win.visible, "the Choose button takes the highlighted one")
+	expect(got[0] == 1 and not win.visible, "a click on a row takes it")
 	win.ask(g, "Choose", "x", items, "")
 	await process_frame
 	expect(not win.skip_b.visible, "no Skip button when you may not skip")
@@ -418,7 +420,8 @@ func test_choice(g: Game) -> void:
 	win.ask(g, "Choose", "x", [items[0], items[1], items[2], items[3]], "")
 	await process_frame
 	expect(win.cards_mode and win.card_row.get_child_count() == 4, "up to 4 cards fit")
-	win.choose_b.pressed.emit()
+	expect(not win.choose_b.visible, "no Choose button for 4 cards either")
+	win.card_row.get_child(0).pressed.emit()
 	await process_frame
 	win.ask(g, "Choose", "x", items, "")
 	await process_frame
@@ -446,18 +449,64 @@ func test_choice(g: Game) -> void:
 	win.ask(g, "Downgrade", "x", [up_slash, g.make_named("Guard")], "", "downgrade")
 	await process_frame
 	expect(win.info_after.visible and win.info_after.title.text == "Sword Slash", "a downgrade shows the card after it too")
-	win.choose_b.pressed.emit()
+	win.list.get_child(0).pressed.emit()
 	await process_frame
 	var hand_dom = g.make_named("Sword Slash")
 	g.hand = [hand_dom]
 	win.ask(g, "Uptick", "x", [hand_dom], "", "uptick")
 	await process_frame
 	expect(win.info_after.visible and win.info_after.title.text == hand_dom.display_name(), "an uptick shows the domino after it (its pips +1)")
-	win.choose_b.pressed.emit()
+	win.list.get_child(0).pressed.emit()
 	await process_frame
 	win.ask(g, "Choose", "x", three, "Skip")
 	await process_frame
 	expect(not win.info_after.visible and win.cards_mode and win.list_scroll.custom_minimum_size.x > 300, "a plain choice has no second card and the wide list")
 	win.skip_b.pressed.emit()
 	await process_frame
+	win.queue_free()
+
+
+## Choosing several (ask_many): the cards are ticked and unticked by a click, Choose confirms and waits for the minimum.
+func test_choice_many(g: Game) -> void:
+	var win = load("res://scenes/choice_window.tscn").instantiate()
+	root.add_child(win)
+	await process_frame
+	var items := [g.make_named("Sword Slash"), g.make_domino(g.data[3].id), g.make_domino(g.data[5].id), g.make_domino(g.data[7].id)]
+	var got := [null]
+	win.chosen.connect(func(r): got[0] = r)
+	win.ask_many(g, "Choose", "x", [items[0], items[1], items[2]], 3, "", 1)
+	await process_frame
+	expect(win.cards_mode and win.card_row.get_child_count() == 3 and win.choose_b.visible and not win.skip_b.visible, "3 dominoes to tick are cards, with a Choose button and no Skip when you must take one")
+	expect(win.choose_b.disabled and win.choose_b.text == "Choose (0/3)", "Choose waits until one is ticked")
+	win.card_row.get_child(0).pressed.emit()
+	expect(win.picked == [0] and not win.choose_b.disabled and win.choose_b.text == "Choose (1/3)" and win.card_row.get_child(0).get_child(0).card.self_modulate != Color.WHITE, "a click ticks a card (green) and Choose is on")
+	win.card_row.get_child(0).pressed.emit()
+	expect(win.picked.is_empty() and win.choose_b.disabled, "a second click unticks it")
+	win.card_row.get_child(2).pressed.emit()
+	win.card_row.get_child(0).pressed.emit()
+	win.card_row.get_child(1).pressed.emit()
+	expect(win.picked == [2, 0, 1], "up to 3 can be ticked, in the order they were")
+	win.choose_b.pressed.emit()
+	await process_frame
+	expect(got[0] == [2, 0, 1] and not win.visible and not win.choose_b.visible, "Choose answers the ticked ones, and the Choose button is gone again")
+	# the most: a 4th click does nothing
+	win.ask_many(g, "Choose", "x", items, 2, "", 0)
+	await process_frame
+	expect(win.cards_mode and win.card_row.get_child_count() == 4 and win.skip_b.visible, "4 cards fit, and with a minimum of 0 there is a Skip button")
+	for i in 3:
+		win.card_row.get_child(i).pressed.emit()
+	expect(win.picked == [0, 1], "no more than the maximum can be ticked")
+	win.skip_b.pressed.emit()
+	await process_frame
+	expect(got[0] == [], "Skip takes none")
+	# more than 4: a list, ticked the same way
+	var many := items.duplicate()
+	many.append(g.make_domino(g.data[9].id))
+	win.ask_many(g, "Choose", "x", many, 5, "", 1)
+	await process_frame
+	expect(not win.cards_mode and win.list.get_child_count() == 5, "5 dominoes to tick are a list")
+	win.list.get_child(4).pressed.emit()
+	win.choose_b.pressed.emit()
+	await process_frame
+	expect(got[0] == [4], "a row is ticked the same way")
 	win.queue_free()

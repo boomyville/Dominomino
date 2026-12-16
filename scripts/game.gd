@@ -2207,6 +2207,20 @@ func take_domino(c: int, opts: Array) -> void:
 		reward_note = "You skipped the reward."
 
 
+## Take several of the dominoes offered (picked: their indexes). The others are noted as offered and not taken.
+func take_dominoes(picked: Array, opts: Array) -> void:
+	for i in opts.size():
+		if not picked.has(i):
+			Library.skip("domino", opts[i].data.title, "reward")
+	var names := []
+	for i in picked:
+		if i >= 0 and i < opts.size():
+			var d = opts[i].copy()
+			collection.append(d)
+			names.append("%s %s" % [d.display_name(), d.pips_text()])
+	reward_note = ("New dominoes: %s" % ", ".join(names)) if not names.is_empty() else "You took no dominoes."
+
+
 ## The map: you choose where to go next. A shop opens, and when you leave it you are back at the map; a battle starts and
 ## the map waits for the next victory. A map that is finished (you were on a node of its last column) is replaced by the
 ## next act's. first: this is the first battle of the run (battle 1 is already counted).

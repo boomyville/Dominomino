@@ -37,7 +37,7 @@ func pick(title: String, _sub: String, _list: Array, _skip: String = "") -> int:
 
 ## Choose several of the dominoes in list, up to max_count (Ascendency). Returns the indexes chosen, [] for none. Here: the
 ## indexes a test queued in `picks` (an Array), or else the first max_count dominoes.
-func pick_many(title: String, _sub: String, list: Array, max_count: int, _change: String = "") -> Array:
+func pick_many(title: String, _sub: String, list: Array, max_count: int, _change: String = "", _min_count: int = 0) -> Array:
 	log.append("pick_many: " + title)
 	if picks.size() > 0 and picks[0] is Array:
 		return picks.pop_front()

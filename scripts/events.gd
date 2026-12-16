@@ -78,6 +78,19 @@ const LIST := {
 		"chance": {"mad_pay": 0.5, "mad_gems": 0.5},
 		"acts": [],
 	},
+	"domino_cache": {
+		"title": "The Forgotten Cache",
+		"splash": "spiny_treasure",           # (needs its own picture: images/events/domino_cache.png)
+		"text": "Behind a loose stone you find a cache of dominoes, stacked in neat rows and untouched for years. A faded sign leans against it: take what you need, or pay the keeper and take your pick of the rest.",
+		"npc": "",
+		"talk": [],
+		"pool": ["cache_take", "cache_pay"],
+		"offer": 2,
+		"shuffle": false,
+		"rolls": {"pay": [3, 6]},
+		"chance": {},
+		"acts": [],
+	},
 	"blessing": {
 		"title": "Blessing",
 		"splash": "blessing",
@@ -99,6 +112,8 @@ const DRINK_NEEDS := 14          # ... and you need at least this many (so 7 are
 const PURGE_NEEDS := 6           # dominoes you need for the waters to take 3 of them
 const BLESS_NEEDS := 3           # upgraded dominoes you need for the Blessing to take 3 back
 const BLESS_GEMS := 35
+const CACHE_FREE_OF := 3         # dominoes the cache shows for free (you take 1 to 3 of them)
+const CACHE_PAID_OF := 4         # ... and when you pay (you take 0 to 4 of them)
 
 
 ## Which event a node of the map is: one of the events of this act, chosen from the run's seed.
@@ -106,7 +121,9 @@ static func pick(g, node_id: int) -> String:
 	var ids := ids_for_act(g.map.act)
 	if ids.is_empty():                 # (no event for this act: any of them)
 		ids = LIST.keys()
-	return ids[absi(hash("which_event:%d:%d:%d" % [g.seed_value, g.map.act, node_id])) % ids.size()]
+	var rng := RandomNumberGenerator.new()      # (hash % size alone only ever reached half of the events once there were 6)
+	rng.seed = hash("which_event:%d:%d:%d" % [g.seed_value, g.map.act, node_id])
+	return ids[rng.randi() % ids.size()]
 
 
 ## The events that can happen in an act (an event with "acts": [] can happen in any).
@@ -276,6 +293,15 @@ static func _option(g, id: String, heal_pct: int, hurt_pct: int, ev: Dictionary 
 			slots = [{"k": "downgrade_pick", "n": 3, "min_level": 2, "skip": false, "title": "Give back a blessing", "sub": "Choose an upgraded domino to go down a level."}, {"k": "gems", "v": BLESS_GEMS}]
 			name = "Give the blessings back"
 			text = "Choose 3 dominoes you have upgraded: each goes down a level. Gain %d gems." % BLESS_GEMS
+		# ---- The Forgotten Cache
+		"cache_take":
+			slots = [{"k": "domino_many", "of": CACHE_FREE_OF, "min": 1, "max": CACHE_FREE_OF, "title": "The cache", "sub": "Choose 1 to %d dominoes to add to your stack, then press Choose." % CACHE_FREE_OF}]
+			name = "Take what you need"
+			text = "%d random dominoes are shown. Choose 1 to %d of them to add to your stack. It is free." % [CACHE_FREE_OF, CACHE_FREE_OF]
+		"cache_pay":
+			slots = [{"k": "gems_loss", "v": int(rolls.pay)}, {"k": "domino_many", "of": CACHE_PAID_OF, "min": 0, "max": CACHE_PAID_OF, "title": "The keeper's pick", "sub": "Choose 0 to %d dominoes to add to your stack, then press Choose, or skip." % CACHE_PAID_OF}]
+			name = "Pay the keeper"
+			text = "Pay %d gems. %d random dominoes are shown: choose 0 to %d of them to add to your stack." % [int(rolls.pay), CACHE_PAID_OF, CACHE_PAID_OF]
 	var lethal := false           # taking it would kill you: the screen shows it in red, and the run ends if you do
 	for s in slots:
 		if s.k == "hurt" and int(s.hp) >= g.pl.hp:
