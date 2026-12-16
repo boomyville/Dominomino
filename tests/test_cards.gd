@@ -20,6 +20,7 @@ func _initialize() -> void:
 	await test_fixed_height(g)
 	await test_glossary(g)
 	test_status_cards(g)
+	await test_relic_cards(g)
 	test_board()
 	await test_card(g)
 	await test_compare(g)
@@ -175,6 +176,27 @@ func test_status_cards(g: Game) -> void:
 		var d = g.make_named(pair[0])
 		if d != null:
 			expect(Glossary.for_domino(d).has(pair[1]), "%s has the %s card" % [pair[0], pair[1]])
+
+
+## An artifact that gives a status, shield or Max Shield gets the card too (the same ones as a domino, same setting).
+func test_relic_cards(g: Game) -> void:
+	var Relics = load("res://scripts/relics/relics.gd")
+	var info = load("res://scenes/domino_info.tscn").instantiate()
+	root.add_child(info)
+	await process_frame
+	var was: bool = Settings.show_status_info
+	Settings.show_status_info = true
+	var checked := 0
+	for r in Relics.build() + Relics.build_weapons():
+		var ids: Array = Glossary.for_relic(r)
+		for id in ids:
+			expect(Glossary.ENTRIES.has(id), "%s: the card %s exists" % [r.display_name(), id])
+		info.show_item(g, r)
+		expect(info.cards.get_child_count() == ids.size(), "%s shows %d card(s)" % [r.display_name(), ids.size()])
+		checked += 1
+	Settings.show_status_info = was
+	info.queue_free()
+	expect(checked > 20, "the artifacts were checked (%d)" % checked)
 
 
 func test_board() -> void:

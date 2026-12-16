@@ -122,7 +122,7 @@ func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> v
 	else:
 		_relic = item
 		DominoText.fill_relic(text, item)
-	_status_cards([])
+	_status_cards(Glossary.for_relic(item) if _relic != null else [])
 
 
 ## Colour the card's border ("" = the theme's own).

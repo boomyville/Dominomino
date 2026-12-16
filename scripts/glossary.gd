@@ -123,6 +123,14 @@ const BY_KIND := {
 }
 
 
+## The glossary ids for an artifact: what its action gives (Fury, Power, shield, Max Shield, lives ...). A weapon has none: it adds dominoes.
+static func for_relic(r) -> Array:
+	var act: String = str(r.act)
+	if act == "max_shield":
+		return ["max_shield"]
+	return BY_KIND.get(act, []).duplicate()
+
+
 ## The glossary ids (in order, no repeats) for a domino: what its effects use, then what the domino itself is
 ## (unstable or volatile pips, ephemeral, made during the battle).
 static func for_domino(d) -> Array:
