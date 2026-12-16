@@ -82,6 +82,9 @@ var collection := []   # every Domino you own
 var stack := []        # draw pile (top = last)
 var discard := []
 var hand := []
+## What the effects of the domino being played have done so far, so a later effect can use it ("Gain 2 shield for each domino
+## discarded"). Cleared when a play starts. discarded: how many dominoes its effects discarded.
+var play_vars := {"discarded": 0}
 var battle_deck := []     # every domino this battle started with (the stack window lists these)
 # artifacts (Relic objects, see relics/relics.gd)
 var weapon = null         # the ONE equipped weapon (a Relic with weapon true); it cannot be unequipped, only replaced
@@ -1917,6 +1920,7 @@ func _after_plays(dead: String) -> void:
 ## that ask for it. Without a real ui (tests) every effect just runs, one after another. The effects themselves live in
 ## scripts/effects/.
 func run_fx(d) -> void:
+	play_vars = {"discarded": 0}
 	await ui.choreograph(d, FxCursor.new(self, d))
 	if d.data.has_attack():
 		DamageCmd.finish_attack(self, pl)     # Fury / Impair tick down, Boost is used up (Power stays until the battle ends)

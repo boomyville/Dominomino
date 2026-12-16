@@ -5,7 +5,8 @@ extends "res://scripts/effects/effect.gd"
 ##   count(game, domino, sim)   the thing that is counted, now (sim = the preview copies {pl, foe}, or null)
 ##   amount(game, domino, s, sim) the number that goes into the outcome (default: the effect's number times the count)
 ##   line(game, domino, s)      the text without the "(N now)" note
-## "outcome" says what the amount becomes: "damage" (an attack, so Fury, Power and Boost apply) or "fury".
+## "outcome" says what the amount becomes (see deliver): "damage" (an attack, so Fury, Power and Boost apply), "shield", "draw",
+## "energy", or any status of effect_status.gd ("fury" ...).
 ## A new "per X" effect is a few lines: a count and a line, plus a row in the catalogue (see effect_factory.gd).
 
 const StatusEffect = preload("res://scripts/effects/effect_status.gd")
@@ -19,6 +20,22 @@ func is_attack() -> bool:
 
 func icon() -> String:
 	return "damage" if outcome == "damage" else outcome
+
+
+## Give the amount: this is the one place that knows how each outcome is paid. kind is the outcome unless a caller pays another
+## one (an effect that gives two things for every X: draw and energy).
+func deliver(game, n: int, kind: String = "") -> void:
+	match kind if kind != "" else outcome:
+		"damage":
+			attack(game, n)
+		"shield":
+			CreatureCmd.gain_shield(game, game.pl, n)
+		"draw":
+			game.draw(n)
+		"energy":
+			game.gain_energy(n)
+		var st:
+			StatusEffect.give(game, st, n)
 
 
 func count(_game, _domino, _sim = null) -> int:
@@ -48,16 +65,12 @@ func caption_for(game, domino, s: int) -> String:
 
 
 func apply(game, domino, s: int) -> void:
-	var n := amount(game, domino, s)
-	if outcome == "damage":
-		attack(game, n)
-	else:
-		StatusEffect.give(game, outcome, n)
+	deliver(game, amount(game, domino, s))
 
 
 func preview(game, domino, s: int, sim: Dictionary) -> void:
 	var n := amount(game, domino, s, sim)
 	if outcome == "damage":
 		sim_attack(game, sim, n)
-	else:
+	elif StatusEffect.knows(outcome):
 		StatusEffect.give_to_copies(sim, outcome, n)

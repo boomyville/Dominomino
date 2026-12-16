@@ -339,7 +339,7 @@ func test_levels() -> void:
 	var br = g.make_named("Brace")
 	br.upgrade()
 	br.upgrade()
-	expect(br.data.effects[0].hits >= 99 and br.data.effects[0].value(0) == 6, "Brace level 4: any number of dominoes, 6 shield each")
+	expect(br.data.effects[0].hits >= 99 and br.data.effects[1].value(0) == 6, "Brace level 4: discard any number of dominoes, 6 shield each")
 	var fb = g.make_named("Finishing Blow")
 	fb.upgrade()
 	expect(fb.data.effects[1].value(0) == 4 and fb.data.effects[0].value(0) == 46, "Finishing Blow level 2: 46 damage, lose 4 lives if it does not kill")

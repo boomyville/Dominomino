@@ -46,6 +46,28 @@ static func _score_at(d, a: int, b: int) -> float:
 	return total
 
 
+## What a "for every domino discarded" reward is worth, by what discards before it: a shield for each of the dominoes you pick
+## (at most about 5 are worth discarding), about 2 for "every attack in your hand", and about 1.5 for the rest.
+static func _discard_reward(e, d, s: int) -> float:
+	var how := ""
+	var hits := 5
+	for o in d.data.effects:
+		if o == e:
+			break
+		if o.kind == "discType":
+			how = "type"
+		elif o.kind == "discAny":
+			how = "any"
+			hits = mini(o.hits, 5)
+	if e.outcome == "draw":
+		return 1.5 * 2.0
+	if e.outcome == "energy":
+		return 1.5 * 1.5 * e.value(s)
+	if how == "type":
+		return 0.9 * e.value(s) * 2.0
+	return e.value(s) * hits * WEIGHT["shield"] * 0.6
+
+
 static func effect_score(e, d, a: int, b: int) -> float:
 	var s: int = load("res://scripts/pip_metric.gd").of(e.src, a, b)
 	match e.kind:
@@ -66,12 +88,14 @@ static func effect_score(e, d, a: int, b: int) -> float:
 			return e.value(s) * (2.5 if e.ty == "skill" else 1.5)       # about 2.5 skills / 1.5 other attacks in a hand
 		"playeddmg":
 			return e.value(s) * 1.6                                      # about 1.6 attacks played in a turn, this one included
-		"scrap":
-			return 0.9 * e.value(s) * 2.0 - 6.0                          # about 2 attacks in hand, and they are lost
+		"discType":
+			return -6.0                                                   # about 2 attacks in hand, and they are lost
+		"discAny":
+			return 0.0                                                    # the reward is the perDiscard after it
+		"perDiscard":
+			return _discard_reward(e, d, s)
 		"replay":
 			return 5.5 * e.count * e.times * (0.7 if e.pick == "equipment" else 0.9)
-		"discShield":
-			return e.value(s) * mini(e.hits, 5) * WEIGHT["shield"] * 0.6       # you discard dominoes for it (at most about 5 are worth discarding)
 		"shieldDmg":
 			return 8.0                                                    # about the shield you have
 		"loseShield":
@@ -102,8 +126,6 @@ static func effect_score(e, d, a: int, b: int) -> float:
 			return 0.5
 		"discH":
 			return -2.0
-		"discDraw":
-			return 1.5 * (2.0 * (1.0 if e.draws > 0 else 0.0) + 1.5 * e.value(s))
 		"unlessFatal":
 			return -20.0 if e.value(s) >= 99 else -2.5 * e.value(s)
 		_:

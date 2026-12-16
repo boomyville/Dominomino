@@ -69,4 +69,37 @@ func _initialize() -> void:
 	var want: int = DamageCmd.attack_value(g, g.pl, g.foe, maxi(0, 9 - held))
 	e.apply(g, host, 0)
 	expect(hp - (g.foe.hp + g.foe.shield) == want, "damage less hand: 9 - %d held" % held)
+
+	# Fury into shield (Fury is lost, max shield and shield rise)
+	g.pl.shield = 0
+	g.pl.add("fury", 5 - g.pl.value("fury"))
+	e = Factory.make({"k": "furyShield", "m": "K", "a": 0, "b": 2, "pick": "lose"})
+	expect(e.shown_caption(g, host) == "10", "Fury to shield: 5 Fury x2 = 10 under the domino")
+	e.apply(g, host, 0)
+	expect(g.pl.shield == 10 and g.pl.max_shield == 14 and g.pl.value("fury") <= 0, "it gives the shield (capped by max shield) and takes the Fury")
+
+	# chaining: what an effect discards feeds the effect after it
+	g.play_vars = {"discarded": 0}
+	g.hand.clear()       # (the played domino has left the hand)
+	for t in ["Sword Slash", "Sword Slash", "Defend"]:
+		g.hand.append(g.make_named(t))
+	g.pl.shield = 0
+	e = Factory.make({"k": "discType", "m": "N", "ty": "attack"})
+	e.apply(g, host, 0)
+	expect(g.play_vars.discarded == att and g.pl.shield == 0, "discard every attack: %d go, it is recorded, and nothing is gained by itself" % att)
+	var chain = Factory.make({"k": "perDiscard", "m": "K", "a": 0, "b": 2, "o": "shield"})
+	g.pl.shield = 0
+	chain.apply(g, host, 0)
+	expect(g.pl.shield == 2 * att, "a chained effect gives 2 shield for each domino discarded before it (%d)" % att)
+	expect(chain.text_for(g, host, 0) == "Gain 2 shield for each domino discarded" and not chain.is_attack(), "its text and icon")
+	g.play_vars = {"discarded": 0}
+	chain = Factory.make({"k": "perDiscard", "m": "K", "a": 0, "b": 1, "o": "energy"})
+	var en: int = g.energy
+	chain.apply(g, host, 0)
+	expect(g.energy == en, "nothing discarded, nothing gained")
+	g.hand.append(g.make_named("Defend"))
+	Factory.make({"k": "discR", "m": "K", "a": 0, "b": 2}).apply(g, host, 0)
+	expect(g.play_vars.discarded == 2, "a random discard records the dominoes it discarded")
+	chain.apply(g, host, 0)
+	expect(g.energy == en + 2, "and the energy follows")
 	finish()

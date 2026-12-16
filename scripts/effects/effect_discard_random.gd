@@ -7,5 +7,8 @@ func text(_game, s: int) -> String:
 
 
 func apply(game, _domino, s: int) -> void:
+	var done := 0
 	for i in value(s):
-		game.discard_random_from_hand()
+		if game.discard_random_from_hand():
+			done += 1
+	note_discarded(game, done)

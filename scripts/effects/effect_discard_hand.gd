@@ -11,5 +11,6 @@ func text(_game, _s: int) -> String:
 
 
 func apply(game, _domino, _s: int) -> void:
+	note_discarded(game, game.hand.size())
 	while game.hand.size() > 0:
 		game.discard_hand_card(0)

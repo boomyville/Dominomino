@@ -1,4 +1,4 @@
-extends "res://scripts/effects/effect.gd"
+extends "res://scripts/effects/effect_per.gd"
 ## Deal damage for every pip of one number ("a 4 pip" = fire) on the board, or in your hand.
 ## The catalogue row says which: {"k": "pipdmg", "p": 4, "w": "board" | "hand", "m": "K", "b": damage per pip}.
 ## Fury, Power and Boost add to the total like they do for any attack.
@@ -17,17 +17,17 @@ func setup(row: Dictionary) -> void:
 	where = str(row.get("w", "board"))
 
 
-func is_attack() -> bool:
-	return true
-
-
 func icon() -> String:
 	return Elements.icon(pip)
 
 
 ## How many of this pip count, given the domino (null = just count what is there).
+func count(game, domino, _sim = null) -> int:
+	return _count(game, domino, false)
+
+
 ## placed is true once the domino is already on the board (and out of the hand).
-func count(game, domino, placed: bool = false) -> int:
+func _count(game, domino, placed: bool) -> int:
 	var n: int = game.count_pips(pip, where)
 	if domino == null or placed:
 		return n
@@ -43,19 +43,12 @@ func count(game, domino, placed: bool = false) -> int:
 	return n
 
 
-func amount(game, domino, s: int, placed: bool = false) -> int:
-	return value(s) * count(game, domino, placed)
-
-
+## (the damage comes first in the text, the number per pip after it)
 func text_for(game, domino, s: int) -> String:
 	var n := count(game, domino)
 	var place := "on the board" if where == "board" else "in your hand"
 	return "Deal %d damage: %d per :%s: pip %s%s" % [
 			attack_value(game, value(s) * n), value(s), Elements.icon(pip), place, now_note(game, n)]
-
-
-func caption_for(game, domino, s: int) -> String:
-	return str(attack_value(game, amount(game, domino, s)))
 
 
 func text(game, s: int) -> String:
@@ -66,9 +59,6 @@ func caption(game, s: int) -> String:
 	return caption_for(game, null, s)
 
 
+## (once it is played the domino is on the board)
 func apply(game, domino, s: int) -> void:
-	attack(game, amount(game, domino, s, true))
-
-
-func preview(game, domino, s: int, sim: Dictionary) -> void:
-	sim_attack(game, sim, amount(game, domino, s))
+	attack(game, value(s) * _count(game, domino, true))

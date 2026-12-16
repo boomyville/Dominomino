@@ -86,7 +86,10 @@ extends RefCounted
 ##   generate_dominoes             add random dominoes to the stack
 ##   add_to_hand                   "domino": a name from this file, "amount": how many
 ##   replay_from_hand              play dominoes from your hand again: "pick": equipment or random, "count", "times"
-##   scrap_type                    discard every domino of a "domino_type", shield for each
+##   discard_any                   discard dominoes of your choice, up to "hits" (99 = any number)
+##   discard_type                  discard every domino of a "domino_type"
+##   per_discarded                 "outcome": shield, draw or energy (or a status), "amount" of it for every domino the effects
+##                                 before it discarded (put it after a discard_any, discard_type, discard_choice ...)
 ##   upgrade_all                   "where": hand or hand+stack, upgrade those dominoes for the battle
 ##   upgrade_choice                "pick": choose (up to "count"), random ("count" of them) or any (as many as you like): upgrade
 ##                                 dominoes of your hand for the battle, in a window that shows each before and after
@@ -281,27 +284,32 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee"],
 		"effects": [
-			{"type": "discard_for_shield", "scaling": "fixed", "amount": 4, "hits": 3},
+			{"type": "discard_any", "hits": 3},
+			{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 4},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "discard_for_shield", "scaling": "fixed", "amount": 3, "hits": 2},
+					{"type": "discard_any", "hits": 2},
+					{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 3},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "discard_for_shield", "scaling": "fixed", "amount": 5, "hits": 4},
+					{"type": "discard_any", "hits": 4},
+					{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 5},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "discard_for_shield", "scaling": "fixed", "amount": 6, "hits": 99},
+					{"type": "discard_any", "hits": 99},
+					{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 6},
 				],
 			},
 			"4": {
 				"effects": [
-					{"type": "discard_for_shield", "scaling": "fixed", "amount": 8, "hits": 99},
+					{"type": "discard_any", "hits": 99},
+					{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 8},
 				],
 			},
 		},
@@ -884,22 +892,27 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": [],
 		"effects": [
-			{"type": "discard_any_draw", "scaling": "fixed", "amount": 0, "count": 1},
+			{"type": "discard_any", "hits": 99},
+			{"type": "per_discarded", "outcome": "draw", "scaling": "fixed", "amount": 1},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "discard_any_draw", "scaling": "fixed", "amount": 0, "count": 0},
+					{"type": "discard_any", "hits": 99},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "discard_any_draw", "scaling": "fixed", "amount": 1, "count": 1},
+					{"type": "discard_any", "hits": 99},
+					{"type": "per_discarded", "outcome": "draw", "scaling": "fixed", "amount": 1},
+					{"type": "per_discarded", "outcome": "energy", "scaling": "fixed", "amount": 1},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "discard_any_draw", "scaling": "fixed", "amount": 2, "count": 1},
+					{"type": "discard_any", "hits": 99},
+					{"type": "per_discarded", "outcome": "draw", "scaling": "fixed", "amount": 1},
+					{"type": "per_discarded", "outcome": "energy", "scaling": "fixed", "amount": 2},
 				],
 			},
 		},
@@ -2320,7 +2333,8 @@ const CATALOGUE := [
 		"pips": [2, 2],
 		"condition": "always",
 		"effects": [
-			{"type": "scrap_type", "scaling": "fixed", "amount": 7, "domino_type": "attack"},
+			{"type": "discard_type", "domino_type": "attack"},
+			{"type": "per_discarded", "outcome": "shield", "scaling": "fixed", "amount": 7},
 		],
 	},
 

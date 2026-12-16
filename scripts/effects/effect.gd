@@ -16,7 +16,7 @@ const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 ## Enhance: while a domino's effects run, every number of theirs is this much higher (set by Game._resolve_play).
 ## The effects that hurt you (the drawbacks) are not raised.
 static var enhance := 0
-const NOT_ENHANCED := ["selfdmg", "impS", "discR", "discP", "energy", "paylife", "berserk", "endturn", "shieldPct", "discDraw", "unlessFatal", "furyHit"]
+const NOT_ENHANCED := ["selfdmg", "impS", "discR", "discP", "energy", "paylife", "berserk", "endturn", "shieldPct", "unlessFatal", "furyHit"]
 
 var kind := ""       # data id, also the icon id in icons.gd
 var mode := "N"
@@ -198,7 +198,13 @@ func _discard_chosen(game, chosen: Array) -> int:
 		if at >= 0:
 			game.discard_hand_card(at)
 			done += 1
+	note_discarded(game, done)
 	return done
+
+
+## Tell the later effects of this play how many dominoes were discarded (see Game.play_vars).
+func note_discarded(game, n: int) -> void:
+	game.play_vars["discarded"] = int(game.play_vars.get("discarded", 0)) + n
 
 
 ## Do the effect. It may wait (await game.ui.pause) or ask the player (await game.ui.choose, see options.gd).
