@@ -1,5 +1,6 @@
 extends "res://scripts/effects/effect.gd"
 ## Find a domino in your stack and add it to your hand.
+const Options = preload("res://scripts/options.gd")
 
 
 func text(_game, _s: int) -> String:
@@ -16,5 +17,5 @@ func apply(game, _domino, _s: int) -> void:
 		var list: Array = []
 		for k in order:
 			list.append(game.stack[k])
-		var c: int = await game.ui.pick("Find a domino", "Choose a domino from your stack to add to your hand.", list)
+		var c: int = await Options.single(game.ui, "Find a domino", "Choose a domino from your stack to add to your hand.", list)
 		await game.tutor_take(order, c)

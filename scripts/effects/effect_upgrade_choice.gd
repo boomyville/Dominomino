@@ -2,6 +2,7 @@ extends "res://scripts/effects/effect.gd"
 ## Ascendency: upgrade dominoes in your hand for the rest of the battle (the hand holds copies, so the upgrade ends with the
 ## battle). "pick": "random" upgrades "n" random dominoes, "choose" lets you choose up to "n", "any" lets you choose as many as
 ## you like. A window then shows each domino before and after.
+const Options = preload("res://scripts/options.gd")
 
 var pick := "choose"
 var count := 1
@@ -42,7 +43,7 @@ func apply(game, domino, _s: int) -> void:
 		var most: int = pool.size() if pick == "any" else mini(count, pool.size())
 		var sub := "Choose any dominoes: each goes up one level until the battle ends." if pick == "any" \
 				else "Choose up to %d dominoes: each goes up one level until the battle ends." % count
-		var picks: Array = await game.ui.pick_many("Ascendency", sub, pool.duplicate(), most, "upgrade")
+		var picks: Array = await Options.many(game.ui, "Ascendency", sub, pool.duplicate(), 0, most, "upgrade")
 		for i in picks:
 			if chosen.size() >= most:
 				break

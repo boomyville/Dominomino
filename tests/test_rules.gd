@@ -183,8 +183,8 @@ func _tests() -> void:
 	g = fresh(); r = await run(g, "Triple Attack", 3, 3); expect(r.dealt == 9, "Triple Attack deals 3 x 3")
 	g = fresh(); r = await run(g, "Guard", 2, 3);  expect(r.sh == 10, "Guard 2|3 gains 10 shield (2 x the pips)")
 	g = fresh(); r = await run(g, "Fortify", 2, 4);     expect(r.max_sh == 11 and r.sh == 4, "Fortify 2|4: max shield + the lowest pip (2 on 9), shield the highest pip (4)")
-	g = fresh(); g.hand = [dom("Guard", 1, 1), dom("Guard", 2, 2), dom("Guard", 3, 3)]; g.ui.picks = [0, 0, -1]
-	r = await run(g, "Brace", 2, 2);                    expect(r.sh == 8 and r.hand == 1, "Brace 2|2: discard 2 of 3 dominoes (then Done) for 4 shield each: 8")
+	g = fresh(); g.hand = [dom("Guard", 1, 1), dom("Guard", 2, 2), dom("Guard", 3, 3)]; g.ui.picks = [[0, 1]]
+	r = await run(g, "Brace", 2, 2);                    expect(r.sh == 8 and r.hand == 1, "Brace 2|2: discard 2 of 3 dominoes (ticked) for 4 shield each: 8")
 	g = fresh(); r = await run(g, "Surveillance", 5, 5); expect(r.hand == 2, "Surveillance 5|5 draws 2 (fixed)")
 	g = fresh(); g.hand = [dom("Guard", 1, 1), dom("Guard", 2, 2)]
 	r = await run(g, "Reckless Strike", 3, 3);          expect(r.dealt == 15 and r.hand == 1 and r.disc == 1, "Reckless Strike 3|3: 15 damage + a random discard")

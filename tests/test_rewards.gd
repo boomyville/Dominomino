@@ -14,11 +14,11 @@ const Relics = preload("res://scripts/relics/relics.gd")
 class RecUI extends "res://scripts/null_ui.gd":
 	var screens: Array = []
 
-	func pick(title: String, _sub: String, list: Array, skip: String = "") -> int:
-		screens.append({"title": title, "list": list.duplicate(), "skip": skip})
-		if picks.size() > 0:
-			return picks.pop_front()
-		return 0
+	func _choose(spec: Dictionary) -> Array:
+		var one_card: bool = str(spec.get("window", "pick")) == "reward" and spec.items.size() <= 1
+		if int(spec.max) <= 1 and not one_card:
+			screens.append({"title": spec.title, "list": spec.items.duplicate(), "skip": spec.skip})
+		return super._choose(spec)
 
 
 func run_game() -> Game:

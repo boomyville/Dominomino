@@ -7,9 +7,17 @@ var want: Array = []       # sids to choose, one for each pick of the play being
 var asked: Array = []      # every pick of this play: {list: the dominoes offered, sid: the one chosen}
 
 
-func pick(_title: String, _sub: String, list: Array, _skip: String = "") -> int:
+## The simulation answers a choice of one with the choice the solver is trying, and takes the first dominoes of a choice of several
+## (it does not try different ones).
+func _choose(spec: Dictionary) -> Array:
+	var list: Array = spec.items
+	if int(spec.max) > 1:
+		var out := []
+		for i in mini(int(spec.max), list.size()):
+			out.append(i)
+		return out
 	if list.is_empty():
-		return -1
+		return []
 	var c := 0
 	if asked.size() < want.size():
 		for i in list.size():
@@ -17,15 +25,7 @@ func pick(_title: String, _sub: String, list: Array, _skip: String = "") -> int:
 				c = i
 				break
 	asked.append({"list": list.duplicate(), "sid": int(list[c].get_meta("sid", -1))})
-	return c
-
-
-## The simulation takes the first dominoes offered (it does not try different ones).
-func pick_many(_title: String, _sub: String, list: Array, max_count: int, _change: String = "", _min_count: int = 0) -> Array:
-	var out := []
-	for i in mini(max_count, list.size()):
-		out.append(i)
-	return out
+	return [c]
 
 
 func float_text(_who: String, _text: String) -> void:

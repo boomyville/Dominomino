@@ -1,5 +1,6 @@
 extends "res://scripts/effects/effect.gd"
-## Discard dominoes from your hand, you choose which.
+## Discard dominoes from your hand, you choose which (one screen: tick exactly that many, or all of them when the hand is small).
+const Options = preload("res://scripts/options.gd")
 
 
 func text(_game, s: int) -> String:
@@ -7,7 +8,12 @@ func text(_game, s: int) -> String:
 
 
 func apply(game, _domino, s: int) -> void:
-	for i in value(s):
-		if game.hand.size() > 0:
-			var c: int = await game.ui.pick("Discard a domino", "Choose a domino from your hand to discard.", game.hand.duplicate())
-			game.discard_hand_card(c)
+	var shown: Array = game.hand.duplicate()
+	var n := mini(value(s), shown.size())
+	if n <= 0:
+		return
+	if n == shown.size():                    # nothing to choose: the whole hand goes
+		_discard_chosen(game, shown)
+		return
+	var picks: Array = await Options.many(game.ui, "Discard a domino" if n == 1 else "Discard dominoes", "Choose a domino from your hand to discard." if n == 1 else "Choose %d dominoes from your hand to discard, then press Discard." % n, shown, n, n, "", "Discard")
+	_discard_chosen(game, Options.items_at(shown, picks))

@@ -2,6 +2,7 @@ extends "res://scripts/effects/effect.gd"
 ## Take attack dominoes out of your hand, play their effects again (no cost, they do not go on the board) and discard
 ## them. "pick": "equipment" asks you to choose one weapon domino, "random" takes "n" random attack dominoes.
 ## "times" is how often each is played.
+const Options = preload("res://scripts/options.gd")
 
 var pick := "equipment"
 var count := 1
@@ -36,7 +37,7 @@ func apply(game, _domino, _s: int) -> void:
 		return
 	var chosen := []
 	if pick == "equipment":
-		var c: int = await game.ui.pick("Choose a weapon domino", "It is played %d times for free, then discarded." % times, pool)
+		var c: int = await Options.single(game.ui, "Choose a weapon domino", "It is played %d times for free, then discarded." % times, pool)
 		if c < 0 or c >= pool.size():       # cancelled: play nothing
 			return
 		chosen = [pool[c]]

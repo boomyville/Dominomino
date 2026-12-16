@@ -38,6 +38,7 @@ extends RefCounted
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Library = preload("res://scripts/library.gd")
+const Options = preload("res://scripts/options.gd")
 
 const NEGATIVE := ["downgrade_random", "downgrade_pick", "hurt", "maxhp_loss", "remove_random", "gems_loss"]
 ## Slots that open screens of their own. A window holding only one of them is not shown: its screens are the window.
@@ -66,7 +67,7 @@ static func offer(g, title: String, sub: String, slots: Array) -> void:
 		skip = skip and skippable(s)
 	var c := -1
 	while c < 0 or c >= live.size():
-		c = await g.ui.reward(title, sub, cards(live), "Skip" if skip else "")
+		c = await Options.single(g.ui, title, sub, cards(live), "Skip" if skip else "", "", "reward")
 		if c < 0 and skip:
 			g.reward_note = "You skipped the reward."
 			return
@@ -329,10 +330,7 @@ static func _sub(slot: Dictionary, fallback: String, skip: bool) -> String:
 static func _ask(g, title: String, sub: String, list: Array, skip: bool, change: String = "") -> int:
 	var c := -1
 	while c < 0 or c >= list.size():
-		if change != "":
-			c = await g.ui.pick_change(title, sub, list, "Skip" if skip else "", change)
-		else:
-			c = await g.ui.pick(title, sub, list, "Skip" if skip else "")
+		c = await Options.single(g.ui, title, sub, list, "Skip" if skip else "", change)
 		if c < 0 and skip:
 			return -1
 	return c
@@ -585,7 +583,7 @@ static func _gain_dominoes_many(g, slot: Dictionary) -> void:
 	var most := mini(int(slot.get("max", opts.size())), opts.size())
 	var least := mini(int(slot.get("min", 1)), most)
 	var sub := "Choose %s. Click a card to pick it or put it back, then press Choose" % _range_text({"min": least, "max": most})
-	var picks: Array = await g.ui.pick_many(str(slot.get("title", "Choose dominoes")), str(slot.get("sub", sub + ("." if least > 0 else ", or skip."))), opts, most, "", least)
+	var picks: Array = await Options.many(g.ui, str(slot.get("title", "Choose dominoes")), str(slot.get("sub", sub + ("." if least > 0 else ", or skip."))), opts, least, most)
 	var ok := []
 	for i in picks:
 		if int(i) >= 0 and int(i) < opts.size() and not ok.has(int(i)) and ok.size() < most:

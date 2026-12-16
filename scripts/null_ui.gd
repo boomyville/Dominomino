@@ -27,38 +27,56 @@ func pause(_sec: float) -> void:
 	pass
 
 
-## Ask the player to choose one of the dominoes in list. Returns its index, or -1 for skip.
-func pick(title: String, _sub: String, _list: Array, _skip: String = "") -> int:
-	log.append("pick: " + title)
-	if picks.size() > 0:
-		return picks.pop_front()
-	return 0
+const Options = preload("res://scripts/options.gd")
 
 
-## Choose several of the dominoes in list, up to max_count (Ascendency). Returns the indexes chosen, [] for none. Here: the
-## indexes a test queued in `picks` (an Array), or else the first max_count dominoes.
-func pick_many(title: String, _sub: String, list: Array, max_count: int, _change: String = "", _min_count: int = 0) -> Array:
-	log.append("pick_many: " + title)
+## Ask the player to choose (see options.gd). Here: the answer a test queued in `picks` (an int for one choice, -1 for Skip, or
+## an Array of indexes for several), else the first choice (the first max ones). A reward window of one card is taken at once.
+## A UI that wants to look at the screens (or to answer them) overrides _choose.
+func choose(spec: Dictionary) -> Array:
+	return _choose(spec)
+
+
+func _choose(spec: Dictionary) -> Array:
+	var items: Array = spec.items
+	if str(spec.get("window", "pick")) == "reward" and items.size() <= 1:
+		return [0]
+	if int(spec.max) <= 1:
+		log.append("pick: " + str(spec.title))
+		var v = 0
+		if picks.size() > 0:
+			v = picks.pop_front()
+		if v is Array:
+			return v
+		return [] if int(v) < 0 else [int(v)]
+	log.append("pick_many: " + str(spec.title))
 	if picks.size() > 0 and picks[0] is Array:
 		return picks.pop_front()
 	var out := []
-	for i in mini(max_count, list.size()):
+	for i in mini(int(spec.max), items.size()):
 		out.append(i)
 	return out
 
 
+## Ask the player to choose one of the dominoes in list. Returns its index, or -1 for skip.
+func pick(title: String, sub: String, list: Array, skip: String = "") -> int:
+	return Options.first(_choose(Options.spec(title, sub, list, 0 if skip != "" else 1, 1, skip)))
+
+
+## Choose several of the dominoes in list, from min_count to max_count. Returns the indexes chosen, [] for none.
+func pick_many(title: String, sub: String, list: Array, max_count: int, change: String = "", min_count: int = 0) -> Array:
+	return _choose(Options.spec(title, sub, list, min_count, max_count, "", change))
+
+
 ## Like pick, for choosing a domino that is about to change: change is "upgrade", "downgrade" or "uptick", and the real UI
-## shows the domino as it is next to the domino as it would be. (Here it is a plain pick.)
-func pick_change(title: String, sub: String, list: Array, skip: String = "", _change: String = "") -> int:
-	return pick(title, sub, list, skip)
+## shows the domino as it is next to the domino as it would be.
+func pick_change(title: String, sub: String, list: Array, skip: String = "", change: String = "") -> int:
+	return Options.first(_choose(Options.spec(title, sub, list, 0 if skip != "" else 1, 1, skip, change)))
 
 
-## The REWARD window: list holds one card per slot (see rewards.gd). Returns the slot taken, or -1 for skip. A window
-## with a single slot is taken at once, so the choices a test queues in `picks` are the ones of the screens that follow.
+## The REWARD window: list holds one card per slot (see rewards.gd). Returns the slot taken, or -1 for skip.
 func reward(title: String, sub: String, list: Array, skip: String = "") -> int:
-	if list.size() <= 1:
-		return 0
-	return pick(title, sub, list, skip)
+	return Options.first(_choose(Options.spec(title, sub, list, 0 if skip != "" else 1, 1, skip, "", "", "reward")))
 
 
 ## The victory screen (damage dealt, HP lost, gems). Here it is skipped at once.

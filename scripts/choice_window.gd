@@ -91,11 +91,26 @@ func ask(game, title: String, sub: String, items: Array, skip_text: String = "",
 	return r
 
 
+## Ask by a spec (see options.gd): one choice is ask(), several are ask_many(). Returns the indexes chosen, [] for Skip.
+func ask_spec(game, spec: Dictionary) -> Array:
+	var most := int(spec.get("max", 1))
+	var least := int(spec.get("min", 1))
+	var what := str(spec.get("change", ""))
+	if most <= 1:
+		var skip_text := str(spec.get("skip", ""))
+		if least <= 0 and skip_text == "":
+			skip_text = "Skip"
+		var r: int = await ask(game, str(spec.title), str(spec.sub), spec.items, skip_text, what)
+		return [] if r < 0 else [r]
+	var many: Array = await ask_many(game, str(spec.title), str(spec.sub), spec.items, most, what, least, str(spec.get("verb", "")), str(spec.get("skip", "")))
+	return many
+
+
 ## Choose several, between min_count and max_count (Ascendency, the dominoes of an event). 4 choices or fewer (and no change
 ## shown) are cards side by side, more are a list; a click ticks or unticks one, and Choose confirms. The card of the domino now
 ## and after the change (change: "upgrade" ...) is shown next to a list. With min_count 0 there is a Skip button (take none);
 ## with more there is not: Choose waits until enough are ticked. Returns the indexes ticked in the order they were ticked, [] for Skip.
-func ask_many(game, title: String, sub: String, items: Array, max_count: int, what: String = "", min_count: int = 0) -> Array:
+func ask_many(game, title: String, sub: String, items: Array, max_count: int, what: String = "", min_count: int = 0, verb: String = "", skip_text: String = "") -> Array:
 	_game = game
 	_items = items
 	change = what
@@ -103,7 +118,7 @@ func ask_many(game, title: String, sub: String, items: Array, max_count: int, wh
 	multi_max = mini(max_count, items.size())
 	multi_min = mini(min_count, multi_max)
 	picked = []
-	multi_verb = what.capitalize() if what != "" else "Choose"
+	multi_verb = verb if verb != "" else (what.capitalize() if what != "" else "Choose")
 	list_scroll.custom_minimum_size.x = 250.0 if change != "" else 380.0
 	info_scroll.custom_minimum_size.x = 430.0 if change != "" else 230.0
 	info_after.visible = false
@@ -127,7 +142,7 @@ func ask_many(game, title: String, sub: String, items: Array, max_count: int, wh
 		else:
 			list.add_child(_row(i, items[i]))
 	skip_b.visible = multi_min == 0
-	skip_b.text = "Skip"
+	skip_b.text = skip_text if skip_text != "" else "Skip"
 	choose_b.visible = true
 	_select(0 if not items.is_empty() else -1)
 	_update_multi()

@@ -226,27 +226,36 @@ func pause(sec: float) -> void:
 		await get_tree().create_timer(t).timeout
 
 
+const Options = preload("res://scripts/options.gd")
+
+
+## Ask the player to choose (see options.gd). Returns the indexes chosen, [] for none.
+func choose(spec: Dictionary) -> Array:
+	var r: Array = await hud.choose(game, spec)
+	return r
+
+
 ## Show the dominoes in list and wait until one is chosen. Returns its index, or -1 for skip.
 func pick(title: String, sub: String, list: Array, skip: String = "") -> int:
-	var r: int = await hud.pick(game, title, sub, list, skip)
+	var r: int = await Options.single(self, title, sub, list, skip)
 	return r
 
 
 ## pick for a domino about to change ("upgrade", "downgrade", "uptick"): the card of the domino now and after.
 func pick_change(title: String, sub: String, list: Array, skip: String = "", change: String = "") -> int:
-	var r: int = await hud.pick(game, title, sub, list, skip, change)
+	var r: int = await Options.single(self, title, sub, list, skip, change)
 	return r
 
 
 ## Choose several of the dominoes in list, from min_count to max_count (Ascendency, events). Returns the indexes, [] for none.
 func pick_many(title: String, sub: String, list: Array, max_count: int, change: String = "", min_count: int = 0) -> Array:
-	var r: Array = await hud.pick_many(game, title, sub, list, max_count, change, min_count)
+	var r: Array = await Options.many(self, title, sub, list, min_count, max_count, change)
 	return r
 
 
 ## The REWARD window (see rewards.gd): the slots as cards, the player takes one. Returns its index, or -1 for skip.
 func reward(title: String, sub: String, list: Array, skip: String = "") -> int:
-	var r: int = await hud.reward(game, title, sub, list, skip)
+	var r: int = await Options.single(self, title, sub, list, skip, "", "reward")
 	return r
 
 

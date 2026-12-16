@@ -595,6 +595,13 @@ func note_play() -> void:
 	last_play = Time.get_ticks_msec()
 
 
+## Ask the player to choose (see options.gd): the reward window for spec.window "reward", else the pick window.
+func choose(game, spec: Dictionary) -> Array:
+	var w = reward_window if str(spec.get("window", "pick")) == "reward" else pick_window
+	var r: Array = await w.ask_spec(game, spec)
+	return r
+
+
 func pick(game, title: String, sub: String, list: Array, skip: String = "", change: String = "") -> int:
 	var r: int = await pick_window.ask(game, title, sub, list, skip, change)
 	return r

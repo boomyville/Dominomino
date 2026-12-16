@@ -23,9 +23,9 @@ class RecUI extends "res://scripts/null_ui.gd":
 	var screens: Array = []
 	var order: Array = []
 
-	func pick(title: String, _sub: String, list: Array, _skip: String = "") -> int:
-		screens.append({"title": title, "list": list.duplicate()})
-		return 0
+	func _choose(spec: Dictionary) -> Array:
+		screens.append({"title": spec.title, "list": spec.items.duplicate()})
+		return [0]
 
 	func pause(sec: float) -> void:
 		order.append("pause %.1f" % sec)

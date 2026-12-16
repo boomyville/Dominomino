@@ -2,6 +2,7 @@ extends "res://scripts/effects/effect.gd"
 ## Discard any number of dominoes of your choice from your hand (the player stops with "Done"), then for each one discarded:
 ## draw a domino (row key "count": 1, the default, or 0 for no drawing) and gain energy (the number of the effect: 0, 1 or 2).
 
+const Options = preload("res://scripts/options.gd")
 var draws := 1
 
 
@@ -29,12 +30,10 @@ func text(_game, s: int) -> String:
 
 func apply(game, _domino, s: int) -> void:
 	var done := 0
-	while game.hand.size() > 0:
-		var c: int = await game.ui.pick("Discard a domino", "Choose a domino to discard (%d so far)." % done, game.hand.duplicate(), "Done")
-		if c < 0:
-			break
-		game.discard_hand_card(c)
-		done += 1
+	var shown: Array = game.hand.duplicate()
+	if not shown.is_empty():                 # one screen: tick any number, then Discard (or Discard none)
+		var picks: Array = await Options.many(game.ui, "Discard dominoes", "Choose any number of dominoes to discard, then press Discard.", shown, 0, shown.size(), "", "Discard", "Discard none")
+		done = _discard_chosen(game, Options.items_at(shown, picks))
 	_after(game, done, value(s))
 
 

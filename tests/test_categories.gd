@@ -183,9 +183,9 @@ func test_dominoes() -> void:
 	expect(r.sh == 12 and r.hand == 1, "Brace: discard up to 3 (3 of 4) for 4 shield each")
 	g = fresh()
 	g.hand = [dom("Guard", 1, 1), dom("Guard", 1, 1)]
-	g.ui.picks = [0, -1]
+	g.ui.picks = [[0]]
 	r = await run(g, "Brace", 2, 2)
-	expect(r.sh == 4 and r.hand == 1, "Brace: Done stops it after 1")
+	expect(r.sh == 4 and r.hand == 1, "Brace: ticking only 1 discards only 1")
 	g = fresh()
 	r = await run(g, "Surveillance", 1, 2)
 	g = fresh()
@@ -299,7 +299,7 @@ func test_dominoes() -> void:
 	g = fresh()
 	g.hand = [dom("Guard", 1, 1), dom("Guard", 1, 1), dom("Guard", 1, 1)]
 	g.stack = [dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)]
-	g.ui.picks = [0, 0, -1]
+	g.ui.picks = [[0, 1]]
 	r = await run(g, "Clean Hands", 1, 1)
 	expect(r.hand == 3 and r.disc == 2 and r.stack == 1, "Clean Hands: discard 2, draw 2")
 

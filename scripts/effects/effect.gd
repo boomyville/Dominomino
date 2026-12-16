@@ -190,7 +190,18 @@ func preview(_game, _domino, _s: int, _sim: Dictionary) -> void:
 	pass
 
 
-## Do the effect. It may wait (await game.ui.pause) or ask the player (await game.ui.pick).
+## Discard these dominoes of the hand (the ones a choice screen returned), one after the other. Returns how many were discarded.
+func _discard_chosen(game, chosen: Array) -> int:
+	var done := 0
+	for d in chosen:
+		var at: int = game.hand.find(d)
+		if at >= 0:
+			game.discard_hand_card(at)
+			done += 1
+	return done
+
+
+## Do the effect. It may wait (await game.ui.pause) or ask the player (await game.ui.choose, see options.gd).
 ## Keep anything that comes after an await simple: call a helper on game instead of doing
 ## arithmetic inline (Godot 4.1 to 4.4 read stale values there).
 func apply(_game, _domino, _s: int) -> void:
