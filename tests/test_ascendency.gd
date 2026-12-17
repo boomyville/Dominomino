@@ -40,10 +40,10 @@ func _initialize() -> void:
 	var texts := []
 	for lv in [0, 1, 2, 3]:
 		texts.append(ascend(g, lv).data.effects[0].text(g, 4))
-	expect(texts[0] == "Randomly upgrade 1 domino in your hand this battle", "level 0 upgrades one at random (%s)" % texts[0])
-	expect(texts[1] == "Choose up to 2 dominoes in your hand to upgrade this battle", "level 1 chooses up to 2")
-	expect(texts[2] == "Choose up to 4 dominoes in your hand to upgrade this battle", "level 2 chooses up to 4")
-	expect(texts[3] == "Choose any dominoes in your hand to upgrade this battle", "level 3 chooses any")
+	expect(texts[0] == "Upgrade a random domino in your hand this battle", "level 0 upgrades one at random (%s)" % texts[0])
+	expect(texts[1] == "Upgrade up to 2 dominoes of your choice this battle", "level 1 chooses up to 2")
+	expect(texts[2] == "Upgrade up to 4 dominoes of your choice this battle", "level 2 chooses up to 4")
+	expect(texts[3] == "Upgrade any number of dominoes of your choice this battle", "level 3 chooses any")
 	var asc = ascend(g, 1)
 	expect(asc.data.rarity == "u" and asc.specs[0].lo == 1 and asc.specs[1].lo == 3, "an uncommon 1|3")
 	expect(asc.max_level() == 3 and asc.can_upgrade() and asc.can_downgrade(), "levels 0 to 3")

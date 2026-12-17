@@ -15,6 +15,7 @@ func _initialize() -> void:
 	await test_from_discard()
 	await test_from_fury()
 	test_text_and_rows()
+	await test_targets()
 	finish()
 
 
@@ -155,3 +156,38 @@ func test_text_and_rows() -> void:
 	var plain = Factory.make({"k": "shield", "m": "K", "a": 0, "b": 4})
 	expect(plain.value(0) == 4 and plain.link_n == 1, "an effect that is not chained is as before")
 	expect(g.make_named("Levelheaded").data.effects[0].kind == "loseFury", "Levelheaded starts with the lose_fury effect")
+
+
+## The selection + action effects (effect_targets.gd): the same pick for every action.
+func test_targets() -> void:
+	var g := _game(["Guard", "Guard", "Guard", "Guard"])
+	var e = Factory.make({"k": "uptick", "pick": "random", "n": 3, "m": "K", "b": 1})
+	var before := 0
+	for d in g.hand:
+		before += d.a + d.b
+	await e.apply(g, null, 0)
+	var after := 0
+	for d in g.hand:
+		after += d.a + d.b
+	expect(after - before >= 2 and after - before <= 6, "uptick 3 random dominoes raises pips")
+	var m = Factory.make({"k": "mark", "pick": "random", "n": 2, "mk": "burned", "m": "K", "b": 2})
+	var g2 := _game(["Guard", "Guard", "Guard"])
+	await m.apply(g2, null, 0)
+	var marked := 0
+	for d in g2.hand:
+		if d.mark == "burned":
+			marked += 1
+	expect(marked == 2, "mark 2 random dominoes burned")
+	await m.apply(g2, null, 0)
+	marked = 0
+	for d in g2.hand:
+		if d.mark == "burned":
+			marked += 1
+	expect(marked == 3, "a second mark skips the dominoes that are already marked")
+	var dis = Factory.make({"k": "discard", "pick": "random", "n": 2})
+	var g3 := _game(["Guard", "Guard", "Guard"])
+	g3.play_vars = {"last": 0}
+	await dis.apply(g3, null, 0)
+	expect(g3.hand.size() == 1 and g3.discard.size() == 2 and g3.play_vars["last"] == 2, "discard 2 random produces 2")
+	var up = Factory.make({"k": "upgrade", "pick": "all"})
+	expect(up.text(g3, 0).begins_with("Upgrade every other domino"), "upgrade all text")

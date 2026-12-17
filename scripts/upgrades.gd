@@ -35,7 +35,7 @@ const BONUS := [
 ]
 const DRAWBACKS := [
 	{"k": "selfdmg", "m": "K", "a": 0, "b": 1},
-	{"k": "discR", "m": "K", "a": 0, "b": 1},
+	{"k": "discard", "pick": "random", "n": 1},
 	{"k": "impS", "m": "K", "a": 0, "b": 2},
 	{"k": "energy", "m": "K", "a": 0, "b": 1},
 ]

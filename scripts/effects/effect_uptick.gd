@@ -1,17 +1,38 @@
-extends "res://scripts/effects/effect.gd"
-## Uptick: choose a domino in your hand. Both of its pips go up by 1 (never past 6) until the battle ends.
-const Options = preload("res://scripts/options.gd")
+extends "res://scripts/effects/effect_targets.gd"
+## Uptick dominoes in your hand for the rest of the battle: both pips of each go up by the number of the effect (never past 6).
+## It produces the dominoes it upticked.
 
 
-func text(_game, _s: int) -> String:
-	return "Add 1 to both pips of a domino in your hand (max 6)"
+func verb() -> String:
+	return "uptick"
+
+
+func past() -> String:
+	return "upticked"
 
 
 func icon() -> String:
 	return "uptick"
 
 
-func apply(game, _domino, _s: int) -> void:
-	if game.hand.size() > 0:
-		var c: int = await Options.single(game.ui, "Uptick", "Choose a domino from your hand: both its pips go up by 1 (at most 6).", game.hand.duplicate(), "", "uptick")
-		game.uptick_card(c)
+func change_kind() -> String:
+	return "uptick"
+
+
+func prompt(n_text: String) -> String:
+	return "Choose %s: both pips go up (at most 6)." % n_text
+
+
+## (no number under the hand domino when you choose one: it is always the same)
+func caption_for(_game, _domino, s: int) -> String:
+	return "" if pick == "choose" else str(value(s))
+
+
+func line_end(s: int) -> String:
+	return " by %d" % value(s)
+
+
+func do_all(game, targets: Array, s: int) -> void:
+	produce(game, targets.size())
+	for d in targets:
+		game.uptick_card_by(game.hand.find(d), value(s))

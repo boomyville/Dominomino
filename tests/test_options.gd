@@ -76,9 +76,8 @@ func _hand_game(n: int) -> Game:
 
 
 func test_discard_effects() -> void:
-	var Eff = load("res://scripts/effects/effect_discard_pick.gd")
-	var e = Eff.new()
-	e.setup({"k": "discard_pick", "m": "K", "b": 2})
+	var Factory = load("res://scripts/effects/effect_factory.gd")
+	var e = Factory.make({"k": "discard", "pick": "choose", "n": 2})
 	var g := _hand_game(4)
 	var keep: Array = [g.hand[1], g.hand[3]]
 	g.ui.picks = [[0, 2]]
@@ -87,9 +86,7 @@ func test_discard_effects() -> void:
 	var all := _hand_game(2)
 	await e.apply(all, all.hand[0], 0)
 	expect(all.hand.is_empty() and all.discard.size() == 2, "discard 2 with 2 in hand: nothing to choose, both go")
-	var Any = load("res://scripts/effects/effect_discard_any.gd")
-	var a = Any.new()
-	a.setup({"k": "discAny", "m": "N", "t": 99})
+	var a = Factory.make({"k": "discard", "pick": "any"})
 	var h := _hand_game(3)
 	h.ui.picks = [[]]
 	await a.apply(h, h.hand[0], 0)

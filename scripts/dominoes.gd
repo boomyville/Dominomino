@@ -59,7 +59,7 @@ extends RefCounted
 ##       divided_up     ceil(s / pips_per_point) + plus
 ##       divided_down   floor(s / pips_per_point) + plus
 ##       fixed          amount (the pips do not matter)   {"scaling": "fixed", "amount": 1}
-##       (no scaling at all = the effect has no number, such as reroll_all)
+##       (no scaling at all = the effect has no number, such as reroll)
 ##   "pips_used": sum (the default) | highest | lowest | difference | product, the number s is made from
 ##
 ##   TYPE                          WHAT IT DOES
@@ -73,22 +73,20 @@ extends RefCounted
 ##   self_damage                   lose HP
 ##   draw / draw_attacks           draw dominoes / draw attack dominoes from the stack
 ##   find_in_stack                 look through the stack and take one
-##   discard_random / discard_choice   discard at random / of your choice
 ##   power / boost_next_attack / fury  strength: permanent / next attack only / this battle
-##   reroll_all / reroll_choice    roll the pips again (all of the hand / one of your choice)
-##   uptick_pips                   +1 to both pips of a domino in your hand until the battle ends (max 6)
 ##   gain_energy / lose_energy     energy
 ##   end_turn                      playing it ends your turn
 ##   impair_self / impair_enemy    a status on you / on the enemy
 ##   generate_dominoes             add random dominoes to the stack
 ##   add_to_hand                   "domino": a name from this file, "amount": how many
 ##   replay_from_hand              play dominoes from your hand again: "pick": equipment or random, "count", "times"
-##   discard_any                   discard dominoes of your choice, up to "hits" (99 = any number)
-##   discard_type                  discard every domino of a "domino_type"
+##   discard / reroll / uptick / upgrade / mark   do something TO dominoes. "pick" says which ones:
+##        all (your hand; "where": "hand+stack" adds your stack) | type ("domino_type": every attack or skill) | random ("count")
+##        choose (you pick exactly "count") | up_to (you pick at most "count") | any (you pick as many as you like)
+##        discard: gone    reroll: roll the pips again    uptick: both pips +amount for the battle (max 6), "amount" via "scaling"
+##        upgrade: one level for the battle    mark: "mark_kind" burned / electrified / frostbite / petrified, "amount" its number
+##        {"type": "uptick", "pick": "random", "count": 3, "scaling": "fixed", "amount": 1}   uptick 3 random dominoes
 ##   lose_fury                     lose all your Fury ("pick": lose or lose_impair); it produces the Fury lost
-##   upgrade_all                   "where": hand or hand+stack, upgrade those dominoes for the battle
-##   upgrade_choice                "pick": choose (up to "count"), random ("count" of them) or any (as many as you like): upgrade
-##                                 dominoes of your hand for the battle, in a window that shows each before and after
 ##   discard_enemy                 "pick": planned or random, "count": the enemy (a custom one, enemies.gd) discards dominoes from its hand
 ##   berserk                       only attacks can be played this turn
 ##
@@ -96,9 +94,9 @@ extends RefCounted
 ##     "per": what to count now: shield, fury, hand_skill, hand_attack, played_attack, played_skill, hp_lost, hp_lost_turn,
 ##            attacked_or_lost, or pips (with "pip_number" 1-6 and "where": board or hand)
 ##            {"type": "damage", "scaling": "fixed", "amount": 2, "per": "hand_skill"}   2 damage for every skill in your hand
-##     "from": the number of an EARLIER effect of the domino (0 is the first) that produces something: discard_any, discard_choice,
-##            discard_random, discard_type, discard_hand (the dominoes discarded) and lose_fury (the Fury lost)
-##            {"type": "discard_any", "hits": 3}, {"type": "shield", "scaling": "fixed", "amount": 4, "from": 0}
+##     "from": the number of an EARLIER effect of the domino (0 is the first) that produces something: discard, reroll, uptick, upgrade or mark
+##            (the dominoes it did it to) and lose_fury (the Fury lost)
+##            {"type": "discard", "pick": "up_to", "count": 3}, {"type": "shield", "scaling": "fixed", "amount": 4, "from": 0}
 ##   An ATTACK is a domino with an attack effect, a SKILL has none (DominoData.type).
 ##
 ## OTHER KEYS
@@ -288,31 +286,31 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee"],
 		"effects": [
-			{"type": "discard_any", "hits": 3},
+			{"type": "discard", "pick": "up_to", "count": 3},
 			{"type": "shield", "scaling": "fixed", "amount": 4, "from": 0},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "discard_any", "hits": 2},
+					{"type": "discard", "pick": "up_to", "count": 2},
 					{"type": "shield", "scaling": "fixed", "amount": 3, "from": 0},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "discard_any", "hits": 4},
+					{"type": "discard", "pick": "up_to", "count": 4},
 					{"type": "shield", "scaling": "fixed", "amount": 5, "from": 0},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "discard_any", "hits": 99},
+					{"type": "discard", "pick": "any"},
 					{"type": "shield", "scaling": "fixed", "amount": 6, "from": 0},
 				],
 			},
 			"4": {
 				"effects": [
-					{"type": "discard_any", "hits": 99},
+					{"type": "discard", "pick": "any"},
 					{"type": "shield", "scaling": "fixed", "amount": 8, "from": 0},
 				],
 			},
@@ -358,31 +356,31 @@ const CATALOGUE := [
 		"categories": ["melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 15},
-			{"type": "discard_random", "scaling": "fixed", "amount": 1},
+			{"type": "discard", "pick": "random", "count": 1},
 		],
 		"levels": {
 			"0": {
 				"effects": [
 					{"type": "damage", "scaling": "fixed", "amount": 10},
-					{"type": "discard_random", "scaling": "fixed", "amount": 1},
+					{"type": "discard", "pick": "random", "count": 1},
 				],
 			},
 			"2": {
 				"effects": [
 					{"type": "damage", "scaling": "fixed", "amount": 19},
-					{"type": "discard_random", "scaling": "fixed", "amount": 1},
+					{"type": "discard", "pick": "random", "count": 1},
 				],
 			},
 			"3": {
 				"effects": [
 					{"type": "damage", "scaling": "fixed", "amount": 20},
-					{"type": "discard_choice", "scaling": "fixed", "amount": 1},
+					{"type": "discard", "pick": "choose", "count": 1},
 				],
 			},
 			"4": {
 				"effects": [
 					{"type": "damage", "scaling": "fixed", "amount": 26},
-					{"type": "discard_choice", "scaling": "fixed", "amount": 1},
+					{"type": "discard", "pick": "choose", "count": 1},
 				],
 			},
 		},
@@ -508,25 +506,25 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": [],
 		"effects": [
-			{"type": "uptick_hand", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "all"},
+			{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "all", "count": 1},
 			{"type": "gain_energy", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "uptick_hand", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest", "pick": "all"},
+					{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest", "pick": "all", "count": 1},
 					{"type": "gain_energy", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "uptick_hand", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "all"},
+					{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "all", "count": 1},
 					{"type": "gain_energy", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "uptick_hand", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "random"},
+					{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "random", "count": 1},
 					{"type": "gain_energy", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
 				],
 			},
@@ -538,7 +536,7 @@ const CATALOGUE := [
 		"pips": [1, 1],
 		"condition": "always",
 		"effects": [
-			{"type": "reroll_choice"},
+			{"type": "reroll", "pick": "choose", "count": 1},
 			{"type": "draw", "scaling": "fixed", "amount": 2},
 		],
 	},
@@ -896,25 +894,25 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": [],
 		"effects": [
-			{"type": "discard_any", "hits": 99},
+			{"type": "discard", "pick": "any"},
 			{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "discard_any", "hits": 99},
+					{"type": "discard", "pick": "any"},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "discard_any", "hits": 99},
+					{"type": "discard", "pick": "any"},
 					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
 					{"type": "gain_energy", "scaling": "fixed", "amount": 1, "from": 0},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "discard_any", "hits": 99},
+					{"type": "discard", "pick": "any"},
 					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
 					{"type": "gain_energy", "scaling": "fixed", "amount": 2, "from": 0},
 				],
@@ -1133,7 +1131,7 @@ const CATALOGUE := [
 		"condition": "always",
 		"effects": [
 			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
-			{"type": "discard_choice", "scaling": "rounded", "per_pip": 0, "plus": 1},
+			{"type": "discard", "pick": "choose", "count": 1},
 		],
 	},
 	{
@@ -1179,7 +1177,7 @@ const CATALOGUE := [
 		"pips": [2, 1],
 		"condition": "always",
 		"effects": [
-			{"type": "reroll_all"},
+			{"type": "reroll", "pick": "all"},
 			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 2},
 		],
 	},
@@ -1544,7 +1542,7 @@ const CATALOGUE := [
 		"pips": [1, 2],
 		"condition": "hand_has_6_or_more",
 		"effects": [
-			{"type": "reroll_all"},
+			{"type": "reroll", "pick": "all"},
 			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
 		],
 	},
@@ -1556,25 +1554,25 @@ const CATALOGUE := [
 		"categories": ["contact"],
 		"effects": [
 			{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 4},
-			{"type": "discard_hand"},
+			{"type": "discard", "pick": "all"},
 		],
 		"levels": {
 			"0": {
 				"effects": [
 					{"type": "multi_hit", "scaling": "fixed", "amount": 1, "hits": 4},
-					{"type": "discard_hand"},
+					{"type": "discard", "pick": "all"},
 				],
 			},
 			"2": {
 				"effects": [
 					{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 5},
-					{"type": "discard_hand"},
+					{"type": "discard", "pick": "all"},
 				],
 			},
 			"3": {
 				"effects": [
 					{"type": "multi_hit", "scaling": "fixed", "amount": 6, "hits": 6},
-					{"type": "discard_hand"},
+					{"type": "discard", "pick": "all"},
 				],
 			},
 		},
@@ -1734,7 +1732,7 @@ const CATALOGUE := [
 		"pips": [1, 5],
 		"condition": "always",
 		"effects": [
-			{"type": "reroll_all"},
+			{"type": "reroll", "pick": "all"},
 			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
 			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
 		],
@@ -1890,25 +1888,25 @@ const CATALOGUE := [
 		"categories": [],
 		"effects": [
 			{"type": "draw", "scaling": "fixed", "amount": 3},
-			{"type": "discard_choice", "scaling": "fixed", "amount": 2},
+			{"type": "discard", "pick": "choose", "count": 2},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "discard_choice", "scaling": "fixed", "amount": 2},
+					{"type": "discard", "pick": "choose", "count": 2},
 					{"type": "draw", "scaling": "fixed", "amount": 2},
 				],
 			},
 			"2": {
 				"effects": [
 					{"type": "draw", "scaling": "fixed", "amount": 3},
-					{"type": "discard_choice", "scaling": "fixed", "amount": 1},
+					{"type": "discard", "pick": "choose", "count": 1},
 				],
 			},
 			"3": {
 				"effects": [
 					{"type": "draw", "scaling": "fixed", "amount": 4},
-					{"type": "discard_choice", "scaling": "fixed", "amount": 1},
+					{"type": "discard", "pick": "choose", "count": 1},
 				],
 			},
 		},
@@ -2116,7 +2114,7 @@ const CATALOGUE := [
 		"pips": [1, 1],
 		"condition": "always",
 		"effects": [
-			{"type": "uptick_pips"},
+			{"type": "uptick", "pick": "choose", "count": 1, "scaling": "fixed", "amount": 1},
 		],
 	},
 	{
@@ -2127,31 +2125,31 @@ const CATALOGUE := [
 		"categories": ["contact"],
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 0},
-			{"type": "reroll_random"},
+			{"type": "reroll", "pick": "random", "count": 1},
 		],
 		"levels": {
 			"0": {
 				"effects": [
 					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0},
-					{"type": "reroll_random"},
+					{"type": "reroll", "pick": "random", "count": 1},
 				],
 			},
 			"2": {
 				"effects": [
 					{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 0},
-					{"type": "reroll_choice"},
+					{"type": "reroll", "pick": "choose", "count": 1},
 				],
 			},
 			"3": {
 				"effects": [
 					{"type": "damage", "scaling": "linear", "per_pip": 3, "plus": 0},
-					{"type": "reroll_choice"},
+					{"type": "reroll", "pick": "choose", "count": 1},
 				],
 			},
 			"4": {
 				"effects": [
 					{"type": "damage", "scaling": "linear", "per_pip": 4, "plus": 0},
-					{"type": "reroll_choice"},
+					{"type": "reroll", "pick": "choose", "count": 1},
 				],
 			},
 		},
@@ -2343,7 +2341,7 @@ const CATALOGUE := [
 		"pips": [2, 2],
 		"condition": "always",
 		"effects": [
-			{"type": "discard_type", "domino_type": "attack"},
+			{"type": "discard", "pick": "type", "domino_type": "attack"},
 			{"type": "shield", "scaling": "fixed", "amount": 7, "from": 0},
 		],
 	},
@@ -2379,7 +2377,7 @@ const CATALOGUE := [
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 2},
 			{"type": "draw", "scaling": "fixed", "amount": 3},
-			{"type": "discard_random", "scaling": "fixed", "amount": 3},
+			{"type": "discard", "pick": "random", "count": 3},
 		],
 	},
 	{
@@ -2405,7 +2403,7 @@ const CATALOGUE := [
 		"pips": [2, 2],
 		"condition": "always",
 		"effects": [
-			{"type": "upgrade_all", "where": "hand"},
+			{"type": "upgrade", "pick": "all", "where": "hand"},
 		],
 		"levels": {
 			"2": {
@@ -2414,7 +2412,7 @@ const CATALOGUE := [
 			"3": {
 				"starts_on_top": true,
 				"effects": [
-					{"type": "upgrade_all", "where": "hand+stack"},
+					{"type": "upgrade", "pick": "all", "where": "hand+stack"},
 				],
 			},
 		},
@@ -2432,22 +2430,22 @@ const CATALOGUE := [
 		"pips": [1, 3],
 		"condition": "always",
 		"effects": [
-			{"type": "upgrade_choice", "pick": "choose", "count": 2},
+			{"type": "upgrade", "pick": "up_to", "count": 2},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "upgrade_choice", "pick": "random", "count": 1},
+					{"type": "upgrade", "pick": "random", "count": 1},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "upgrade_choice", "pick": "choose", "count": 4},
+					{"type": "upgrade", "pick": "up_to", "count": 4},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "upgrade_choice", "pick": "any"},
+					{"type": "upgrade", "pick": "any"},
 				],
 			},
 		},

@@ -16,14 +16,14 @@ Say the pips are 3 and 2, so s = 5.
 [cell]divided_up  [/cell][cell]ceil(s / pips per point) + plus  [/cell][cell]pips per point 2, plus 1 = 4[/cell]
 [cell]divided_down  [/cell][cell]floor(s / pips per point) + plus  [/cell][cell]pips per point 2, plus 1 = 3[/cell]
 [cell]fixed  [/cell][cell]amount, the pips do not matter  [/cell][cell]amount 3 = 3[/cell]
-[cell](no number)  [/cell][cell]the effect has no number  [/cell][cell]reroll_all, break_shield, end_turn[/cell]
+[cell](no number)  [/cell][cell]the effect has no number  [/cell][cell]reroll, break_shield, end_turn[/cell]
 [/table]
 "number comes from" changes which number s is: sum (both pips, the default), highest, lowest, difference or product. A domino with pips 5 and 1 and "highest" uses 5.
 
 [b]3. Several effects in one domino[/b]
 Add an effect with [b]Add effect[/b]. They run top to bottom, each with its own scaling. The catalogue is full of examples:
 [code]Parry:          shield (linear, per pip 1, plus 1), then draw (fixed, amount 1)
-Reckless Strike: damage (linear, per pip 1, plus 4), then discard_random (fixed, 1)
+Reckless Strike: damage (linear, per pip 1, plus 4), then discard (pick random, count 1)
 Fortify:        max_shield (divided_down, 4 pips per point, plus 1), then shield (divided_up, 2 pips per point, plus 1)[/code]
 Pair a strong effect with a cost (a discard, losing a life, ending your turn) or a condition, and keep the pips honest. tests/test_balance.gd fails when a domino is far stronger or weaker than its energy cost allows, so a new domino may need its numbers adjusted.
 
@@ -35,12 +35,9 @@ Type extras into the "extras" box of that effect as key=value, separated by comm
 [cell]multi_hit  [/cell][cell]hits (the "hits" box): how many times it hits[/cell]
 [cell]add_to_hand  [/cell][cell]domino=Name of an existing domino, and the amount (fixed) for how many[/cell]
 [cell]replay_from_hand  [/cell][cell]pick=equipment or random, count=how many dominoes, times=how many times each is played[/cell]
-[cell]discard_any  [/cell][cell]hits=how many at most (99 = any number): you choose which dominoes to discard[/cell]
-[cell]discard_type  [/cell][cell]domino_type=attack or skill: discards every one of them[/cell]
+[cell]discard, reroll, uptick, upgrade, mark  [/cell][cell]pick=all, type, random, choose, up_to or any (which dominoes), count=how many, domino_type (for type), where=hand or hand+stack (for all), mark_kind (for mark)[/cell]
 [cell]lose_fury  [/cell][cell]pick=lose or lose_impair: it produces the Fury lost, for "from"[/cell]
-[cell]upgrade_all  [/cell][cell]where=hand or hand+stack[/cell]
 [cell]discard_enemy  [/cell][cell]pick=planned (the dominoes the enemy was going to play) or random, count=how many; the enemy does nothing in their place[/cell]
-[cell]upgrade_choice  [/cell][cell]pick=choose (up to count), random (count of them) or any (as many as you like), count=how many[/cell]
 [/table]
 Examples from the catalogue (a plain "type": ... line in dominoes.gd):
 [code]{"type": "damage", "scaling": "fixed", "amount": 2, "per": "pips", "pip_number": 1, "where": "board"}

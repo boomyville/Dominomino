@@ -18,7 +18,7 @@ const Elements = preload("res://scripts/elements.gd")
 ## Enhance: while a domino's effects run, every number of theirs is this much higher (set by Game._resolve_play).
 ## The effects that hurt you (the drawbacks) are not raised.
 static var enhance := 0
-const NOT_ENHANCED := ["selfdmg", "impS", "discR", "discP", "energy", "paylife", "berserk", "endturn", "shieldPct", "unlessFatal"]
+const NOT_ENHANCED := ["selfdmg", "impS", "energy", "paylife", "berserk", "endturn", "shieldPct", "unlessFatal"]
 
 var kind := ""       # data id, also the icon id in icons.gd
 var mode := "N"

@@ -9,14 +9,14 @@ const Link = preload("res://scripts/effects/link.gd")
 ## Damage points per unit.
 const WEIGHT := {
 	"dmg": 1.0, "hit": 1.0, "shield": 0.9, "maxs": 1.5, "heal": 0.8, "draw": 2.0, "tutor": 3.0,
-	"power": 4.0, "boost": 1.0, "fury": 1.8, "impE": 1.5, "impS": -1.5, "selfdmg": -1.2, "discR": -2.0, "discP": -1.0,
+	"power": 4.0, "boost": 1.0, "fury": 1.8, "impE": 1.5, "impS": -1.5, "selfdmg": -1.2,
 	"energy": -1.5, "gen": 1.0, "life": 10.0, "paylife": -10.0,
 	"regen": 1.5, "thorns": 1.5, "invincibility": 3.0, "haste": 4.0, "echo": 4.0, "enfeebleE": 1.0, "vulnerableE": 2.0, "stunE": 4.0,
 	"enhance": 2.0, "vigour": 3.0, "burnE": 1.0, "poisonE": 1.5, "paralysisE": 2.0, "frozenE": 1.0,
 	"addhand": 2.0, "drawattack": 2.0, "berserk": -2.5, "gain": 1.5,
 }
 ## Flat points for effects with no number.
-const FLAT := {"rerollA": 1.0, "rerollP": 0.8, "uptick": 2.0, "endturn": -3.0, "playedpips": 12.0}
+const FLAT := {"endturn": -3.0, "playedpips": 12.0}
 
 ## Target damage points per energy, by tier (the rarity; a weapon domino uses the tier of its weapon, and should be a
 ## little better than a regular domino of that rarity). A condition, or ephemeral, is allowed a stronger domino.
@@ -62,12 +62,15 @@ static func _linked_score(e, d, a: int, b: int, s: int) -> float:
 	else:
 		var src = d.data.effects[e.link]
 		match src.kind:
-			"discType":
-				times = 2.0
+			"discard":
+				if src.pick == "type":
+					times = 2.0
+				else:
+					times = minf(5.0 if src.pick == "any" else float(src.count), 5.0) * 0.6 if e.kind == "shield" else 1.5
 			"loseFury":
 				times = 5.6
 			_:
-				times = minf(src.hits, 5.0) * 0.6 if e.kind == "shield" else 1.5
+				times = 1.5
 	if e.kind == "maxs" and (e.per == "fury" or (e.link >= 0 and d.data.effects[e.link].kind == "loseFury")):
 		return 0.0                                                         # (the max shield was never counted)
 	var keep: int = e.link_n
@@ -83,6 +86,12 @@ static func effect_score_alone(e, _d, _a: int, _b: int, s: int) -> float:
 	return n * WEIGHT.get(e.kind, 0.0)
 
 
+## What marking your own dominoes costs: 2 for each domino marked, whatever the mark (a guess to be balanced by playing).
+static func _mark_cost(e) -> float:
+	var dominoes: float = 2.0 if e.pick == "all" or e.pick == "any" or e.pick == "type" else float(e.count)
+	return 2.0 * dominoes
+
+
 static func effect_score(e, d, a: int, b: int) -> float:
 	var s: int = load("res://scripts/pip_metric.gd").of(e.src, a, b)
 	if e.link >= 0 or e.per != "":
@@ -90,17 +99,32 @@ static func effect_score(e, d, a: int, b: int) -> float:
 	match e.kind:
 		"foediscard":
 			return 8.0 * e.count if e.pick == "planned" else 4.0 * e.count      # a planned domino is a turn of its action lost
-		"upgradechoice":
+		"upgrade":
+			if e.pick == "all":
+				return 16.0 if e.scope == "hand+stack" else 8.0           # about 4 hand dominoes (and the stack) each a bit better
 			return 22.0 if e.pick == "any" else (4.0 if e.pick == "random" else 4.5) * e.count     # each upgrade is worth about 4 to 5
-		"upgradeall":
-			return 16.0 if e.scope == "hand+stack" else 8.0               # about 4 hand dominoes (and the stack) each a bit better
+		"discard":
+			match e.pick:
+				"random":
+					return -2.0 * e.count
+				"choose":
+					return -1.0 * e.count
+				"all":
+					return -2.0
+				"type":
+					return -6.0                                           # about 2 attacks in hand, and they are lost
+			return 0.0                                                    # you may discard (up_to, any): what it gives is the effects chained to it
+		"reroll":
+			return {"all": 1.0, "choose": 0.8}.get(e.pick, 0.5)
+		"uptick":
+			return 2.0 * e.value(s) * (2.5 if e.pick == "all" else float(e.count))
+		"mark":
+			return -_mark_cost(e)
 		"dmgdbl":
 			return e.value(s) * 1.5                                       # doubled about half of the time
 		"breakshield":
 			return 3.0                                                    # about 3 shield of the enemy's
-		"discType":
-			return -6.0                                                   # about 2 attacks in hand, and they are lost
-		"discAny", "loseFury":
+		"loseFury":
 			return 0.0                                                    # what it gives is the effects chained to it
 		"replay":
 			return 5.5 * e.count * e.times * (0.7 if e.pick == "equipment" else 0.9)
@@ -122,12 +146,6 @@ static func effect_score(e, d, a: int, b: int) -> float:
 			return e.value(s) + e.per_turn * 1.5                          # it waits about 1.5 turns
 		"copySelf":
 			return 1.5 * e.copies
-		"upHand":
-			return 2.0 * e.value(s) * (2.5 if e.which == "all" else 1.0)
-		"rerollR":
-			return 0.5
-		"discH":
-			return -2.0
 		"unlessFatal":
 			return -20.0 if e.value(s) >= 99 else -2.5 * e.value(s)
 		_:

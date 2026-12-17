@@ -68,7 +68,7 @@ func cond_id(data) -> String:
 func drawbacks(data) -> int:
 	var n := 0
 	for e in data.effects:
-		if ["selfdmg", "discR", "impS", "energy", "endturn"].has(e.kind):
+		if ["selfdmg", "discard", "impS", "energy", "endturn"].has(e.kind):
 			n += 1
 	return n
 
@@ -156,7 +156,7 @@ func test_every_domino() -> void:
 			continue
 		var d0 = base.at_level(0)
 		for e in d0.effects:
-			if ["selfdmg", "discR", "impS", "energy", "endturn"].has(e.kind):
+			if ["selfdmg", "discard", "impS", "energy", "endturn"].has(e.kind):
 				kinds_used[e.kind] = true
 		if d0.ephemeral and not base.ephemeral:
 			kinds_used["ephemeral"] = true

@@ -42,7 +42,7 @@ func test_self_improvement() -> void:
 	var g := fresh()
 	var si = make(g, "Self Improvement")
 	expect(si.type() == "skill" and si.data.rarity == "u" and si.max_level() == 3 and si.total() == 4, "Self Improvement: an uncommon skill, 2|2, levels 0 to 3")
-	expect(not si.data.top and g.fx_lines(si)[0] == "Upgrade every other domino in your hand", "level 1 upgrades every other domino in your hand: %s" % g.fx_lines(si)[0])
+	expect(not si.data.top and g.fx_lines(si)[0] == "Upgrade every other domino in your hand this battle", "level 1 upgrades every other domino in your hand: %s" % g.fx_lines(si)[0])
 	var slash = make(g, "Twin Strike")
 	var parry = make(g, "Brace")
 	var maxed = make(g, "Risky Manoeuvre")
@@ -60,7 +60,7 @@ func test_self_improvement() -> void:
 	# level 2: top of the stack
 	var l2 = make(g, "Self Improvement")
 	l2.set_level(2)
-	expect(l2.data.top and g.fx_lines(l2)[0] == "Upgrade every other domino in your hand", "level 2 adds top stack and still upgrades the hand")
+	expect(l2.data.top and g.fx_lines(l2)[0] == "Upgrade every other domino in your hand this battle", "level 2 adds top stack and still upgrades the hand")
 	var seen_first := true
 	for round in 8:
 		var b := Game.new()
@@ -91,7 +91,7 @@ func test_self_improvement() -> void:
 	# level 3: hand and stack
 	var l3 = make(g, "Self Improvement")
 	l3.set_level(3)
-	expect(l3.data.top and g.fx_lines(l3)[0] == "Upgrade every other domino in your hand and in your stack", "level 3: the hand and the draw pile")
+	expect(l3.data.top and g.fx_lines(l3)[0] == "Upgrade every other domino in your hand and in your stack this battle", "level 3: the hand and the draw pile")
 	var h := fresh()
 	var a1 = make(h, "Twin Strike")
 	var a2 = make(h, "Twin Strike")

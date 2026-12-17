@@ -21,8 +21,8 @@ game.gd          Game         the rules and turn flow. No nodes, so tests run it
 run_map.gd       RunMap       the map of an act (Slay the Spire style, drawn landscape): nodes (battle, shop), lines, where you are, saved with the run.
                               To add a node kind (event, mini boss, rest): a row in RunMap.TYPES, an icon in images/map/, a branch in Game._visit
 new effect types (domino_schema.gd EFFECT): discard_for_shield, damage_equal_shield, lose_all_shield, fury_per_hp_lost, shield_if_first_play,
-                              damage_less_per_hand, gain_shield_percent, discard_any_draw, damage_unless_fatal_lose_lives, copy_self, uptick_hand,
-                              reroll_random, fury_to_shield, damage_grows_while_held, discard_hand. New statuses: Double Damage, Fortitude.
+                              damage_less_per_hand, gain_shield_percent, damage_unless_fatal_lose_lives, copy_self,
+                              fury_to_shield, damage_grows_while_held (discard, reroll, uptick, upgrade, mark: see effects/effect_targets.gd). New statuses: Double Damage, Fortitude.
 domino categories: a row's "categories" (domino_schema.gd CATEGORIES: contact, melee). Only a "contact" attack triggers Thorns; the info cards
                               under a domino show its categories, and what events did to it (Uptick +N, top/bottom of the stack). A domino
                               with "retired": true is out of the game (never rolled, never in the starting deck) but keeps its place in the list
@@ -193,7 +193,7 @@ and Garbage have one level. `Domino.level()`, `upgrade()`, `downgrade()` and `di
   (Slash 7, 9, 12, 14). From level 3 a small extra effect is added: draw 1, gain 1 max shield or heal 1. A domino with no
   number to raise gets an extra effect on every level.
 - **Downgrade** (level 0), chosen from the domino's name so it never changes: usually lower numbers (about 6 in 10); otherwise a
-  drawback (lose 1 HP, discard 1 at random, 2 Impair on yourself, lose 1 energy: the effects `selfdmg`, `discR`, `impS`,
+  drawback (lose 1 HP, discard 1 at random, 2 Impair on yourself, lose 1 energy: the effects `selfdmg`, `discard` (random), `impS`,
   `energy`) or a restriction (needs 4 dominoes in hand `n:hand:ge:4`, ends your turn `endturn`, ephemeral, not on turn 1 `n:turn:ge:2`,
   only with no shield `n:sh:lt:1`, only if you lost no HP this battle `n:hpLost:le:0`).
 To change how levels work edit `Upgrades.level_row`; to hand-write a level for one domino, return your own row for it there.
@@ -300,6 +300,8 @@ edit the matching script. The board stays in `_draw` on purpose: isometric depth
 1. Copy a small file in `scripts/effects/` (for example `effect_heal.gd`) and change `text()` and `apply()`.
 2. Add it to `KINDS` in `effects/effect_factory.gd`.
    An effect that is done "for every X" is not a class of its own: any effect with a number can be chained (`effects/link.gd`). A row with `"per": "hand_skill"` (or fury, shield, hp_lost ...) is done once for everything of that kind there is now. A row with `"from": 0` is done once for every point that the effect at that index of the same domino produced: the discard effects produce the dominoes they discarded, `lose_fury` the Fury it took. An effect that produces something calls `produce(game, n)` and says how it reads in `output_phrase()`. The line, the number under the hand domino ("for each ... (N now)"), the damage preview and the playing are all worked out by `effect.gd`, so a new "per X" is one entry in `link.gd`.
+
+   Effects that act on dominoes (`discard`, `reroll`, `uptick`, `upgrade`, `mark`) share `effects/effect_targets.gd`: the row says which dominoes (`"pick"`: all, type, random, choose, up_to, any, with `"count"`), the class says what is done to them. "Uptick 3 random dominoes" is `{"type": "uptick", "pick": "random", "count": 3, "scaling": "fixed", "amount": 1}`; a new action is a small class with `verb`, `past`, `can_target`, `do_all`.
    An effect that only puts a status on you or the enemy (Fury, Power, Boost, Impair, Berserk, Stalwart ...) needs no new file and no factory line: add a row to `KINDS` in `effects/effect_status.gd` (status, sign, who gets it, card text). Dominoes (`"k"`) and artifacts (`"do"`) both use that kind, and it takes part in the damage preview by itself. A brand new status also needs its class in `status/`, registered in `combatant.gd`.
 3. Use its id as `"k"` in a row of `dominoes.gd`. Add an icon with the same id in `icons.gd`.
 

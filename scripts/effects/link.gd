@@ -4,7 +4,7 @@ extends RefCounted
 ## domino) produced (dominoes it discarded, Fury it took away ...). Both end up as the number Effect.link_n, which Effect.value()
 ## multiplies by, so ANY effect with a number (damage, shield, draw, energy, a status ...) can be linked without knowing about it.
 ##   "Deal 2 damage for every skill in your hand":      {"type": "damage", "amount": 2, "per": "hand_skill"}
-##   "Discard up to 3. Gain 4 shield for each":         {"type": "discard_any", "hits": 3}, {"type": "shield", "amount": 4, "from": 0}
+##   "Discard up to 3. Gain 4 shield for each":         {"type": "discard", "pick": "up_to", "count": 3}, {"type": "shield", "amount": 4, "from": 0}
 ## A new thing to count is one entry in READS and one branch in count().
 ## enhance: false = the Enhance status does not make the number of a row with this "per" bigger.
 

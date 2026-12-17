@@ -48,18 +48,24 @@ const EFFECTS := {
 const FLAT := {
 	"reroll_all": 3.0, "reroll_choice": 2.0, "find_in_stack": 5.0, "uptick_pips": 4.0, "break_shield": 4.0,
 }
+## The rows of the flat effects whose name is not a type of its own.
+const FLAT_ROWS := {
+	"reroll_all": {"type": "reroll", "pick": "all"},
+	"reroll_choice": {"type": "reroll", "pick": "choose", "count": 1},
+	"uptick_pips": {"type": "uptick", "pick": "choose", "count": 1, "scaling": "fixed", "amount": 1},
+}
 ## Drawbacks: the effect, and the damage it pays for.
 const DRAWBACKS := [
 	{"effect": {"type": "self_damage", "scaling": "fixed", "amount": 2}, "pays": 3.0},
 	{"effect": {"type": "self_damage", "scaling": "fixed", "amount": 3}, "pays": 4.5},
-	{"effect": {"type": "discard_random", "scaling": "fixed", "amount": 1}, "pays": 3.0},
-	{"effect": {"type": "discard_choice", "scaling": "fixed", "amount": 1}, "pays": 2.0},
+	{"effect": {"type": "discard", "pick": "random", "count": 1}, "pays": 3.0},
+	{"effect": {"type": "discard", "pick": "choose", "count": 1}, "pays": 2.0},
 	{"effect": {"type": "impair_self", "scaling": "fixed", "amount": 2}, "pays": 3.0},
 	{"effect": {"type": "lose_energy", "scaling": "fixed", "amount": 1}, "pays": 3.5},
 	{"effect": {"type": "end_turn"}, "pays": 3.0},
 ]
 ## Effects that are bad for you: upgrades leave their numbers alone.
-const HARMFUL := ["self_damage", "discard_random", "discard_choice", "impair_self", "lose_energy", "end_turn", "pay_life"]
+const HARMFUL := ["self_damage", "discard", "impair_self", "lose_energy", "end_turn", "pay_life"]
 ## Play conditions and how much stronger they make the domino. "skill_only": cannot be on an attack.
 const CONDITIONS := {
 	"played_0_or_fewer_this_turn": 1.2, "hand_has_4_or_more": 1.15, "shield_below_1": 1.2, "hp_50_percent_or_less": 1.5,
@@ -163,7 +169,7 @@ static func generate(rarity: String, type: String, left: int, right: int, opts: 
 		used.append(picked)
 		effects.append(_effect(picked, budget * shares[i], s, rarity, rng))
 	if flat != "":
-		effects.append({"type": flat})
+		effects.append(FLAT_ROWS[flat].duplicate() if FLAT_ROWS.has(flat) else {"type": flat})
 	effects.append_array(tail)
 	row["effects"] = effects
 	if opts.get("levels", true):
