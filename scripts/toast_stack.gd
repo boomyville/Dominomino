@@ -1,7 +1,8 @@
 extends Control
 ## Short-lived messages stacked above the hint line (bottom left): "Pips must match", "Needs 2 energy", the newest line of the
 ## battle log ... The hint line itself stays (it says what to do next); these say what just happened.
-## A toast slides in from the left and pushes the older ones up. It stays SHOW_SEC, then fades for FADE_SEC.
+## A toast slides in from the left and pushes the older ones up. It stays SHOW_SEC, then fades for FADE_SEC while it floats
+## up by RISE px and the space it held closes.
 ##   crowded (CROWD_AT or more still showing): each stays only CROWDED_SEC, so the stack drains quickly
 ##   more than MAX_ITEMS: the oldest goes at once
 ##   the same text again: the toast already there starts over (with a count) instead of stacking a copy
@@ -19,6 +20,8 @@ const ALERT_SEC := 3.0
 const FADE_SEC := 1.0
 const SLIDE_SEC := 0.18
 const GAP := 3.0
+const RISE := 18.0          # how far a toast floats up while it fades
+const CLOSE_AT := 0.3       # its space closes over the last part of the fade (alpha below this)
 
 
 class Item extends RefCounted:
@@ -31,6 +34,8 @@ class Item extends RefCounted:
 	var born := 0         # when it was shown (again) in ms
 	var fade_t0 := -1     # when it started to fade (-1 = not yet); once it fades it never comes back, only a repeat revives it
 	var slide_t0 := 0
+	var rise := 0.0       # px it has floated up (0 until it fades)
+	var close := 1.0      # how much of its height is still taken in the stack (1 shown, 0 gone)
 
 
 var _items: Array = []   # Item, oldest first
@@ -74,6 +79,8 @@ func push(text: String, kind: String = "info") -> void:
 			it.count += 1
 			it.born = now
 			it.fade_t0 = -1
+			it.rise = 0.0
+			it.close = 1.0
 			it.panel.modulate.a = 1.0
 			it.label.text = _line(it)
 			return
@@ -143,6 +150,8 @@ func _process(_delta: float) -> void:
 				_remove(it)
 				continue
 			it.panel.modulate.a = a
+			it.rise = RISE * (1.0 - a * a)          # fast at first, then it settles
+			it.close = clampf(a / CLOSE_AT, 0.0, 1.0)
 	# newest at the bottom; each one grows from nothing as it arrives, which pushes the older ones up
 	var y := 0.0
 	for i in range(_items.size() - 1, -1, -1):
@@ -150,10 +159,10 @@ func _process(_delta: float) -> void:
 		var k := clampf((now - it.slide_t0) / (SLIDE_SEC * 1000.0), 0.0, 1.0)
 		k = 1.0 - (1.0 - k) * (1.0 - k)
 		var full: float = it.panel.get_combined_minimum_size().y
-		var h := full * k
+		var h := full * k * it.close
 		it.panel.size = Vector2(WIDTH, full)
 		it.panel.position = Vector2(-WIDTH * (1.0 - k), 0.0)
 		it.wrap.size = Vector2(WIDTH, h)
 		y += h
-		it.wrap.position = Vector2(0.0, -y)
-		y += GAP * k
+		it.wrap.position = Vector2(0.0, -y - it.rise)
+		y += GAP * k * it.close

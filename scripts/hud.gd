@@ -111,6 +111,7 @@ var last_play := 0
 var toast_stack: Control = null     # short messages above the hint line (toast_stack.gd)
 var _hint_tween: Tween = null
 var _hint := ""                   # what the hint line says: what to do next
+var _info := ""                   # what the tile or marked domino under the pointer does (main.gd): said in place of the hint
 var flash_t0 := -100000
 var _game = null
 var _pending := false
@@ -239,7 +240,7 @@ func refresh(game, st: Dictionary) -> void:
 		_hint = "No playable dominoes: end your turn"
 	else:
 		_hint = "Select a domino"
-	_set_hint_text(_hint)
+	_set_hint_text(_shown_hint())
 	_sync_battle_visible(game)
 	if st.drag_index < 0:
 		_left_hand = false
@@ -593,6 +594,22 @@ func _style_hint() -> void:
 	sb.content_margin_bottom = 5.0
 	hint_l.add_theme_stylebox_override("normal", sb)
 	hint_l.add_theme_font_size_override("font_size", 17)
+
+
+## What the hint line says now: the tile info while there is one (and nothing is going on), else what to do next.
+func _shown_hint() -> String:
+	if _info != "" and _game != null and _game.in_battle and _game.busy == 0:
+		return _info
+	return _hint
+
+
+## main.gd tells what the effect tile / conditional tile / marked domino under the pointer does ("" = none).
+func set_tile_info(text: String) -> void:
+	if text == _info:
+		return
+	_info = text
+	if _game != null:
+		_set_hint_text(_shown_hint())
 
 
 ## Change the hint line; a new text lights up for a moment.

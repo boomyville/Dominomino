@@ -113,8 +113,27 @@ func _initialize() -> void:
 	ts._items[ts._items.size() - 1].born -= 1500
 	ts._process(0.0)
 	expect(ts._items[ts._items.size() - 1].fade_t0 >= 0, "crowded toasts fade after 1s instead of 2s")
+	ts._items[0].fade_t0 = Time.get_ticks_msec() - 500
+	ts._process(0.0)
+	expect(ts._items[0].rise > 0.0 and ts._items[0].rise < ts.RISE, "a fading toast floats up")
 	ts.clear()
 	expect(ts._items.is_empty(), "clear() empties the stack")
+	# what a tile or a marked domino does is said in the hint line, in place of the hint (no tooltip on the board any more)
+	var cell := Vector2(7, 7)
+	main.game.specials[cell] = "draw"
+	main.game.tiles.erase(cell)
+	expect(main._cell_info(cell) == "Draw tile: Draw 1 domino", "an effect tile says what it does")
+	main.game.specials.erase(cell)
+	main.game.tiles[cell] = "skill"
+	expect(main._cell_info(cell) == "Green tile: skills only", "a conditional tile says its rule")
+	expect(main._info_under({"x": 6, "y": 7, "rot": 0}) == "Green tile: skills only", "and so does a domino dragged over it")
+	main.game.tiles.erase(cell)
+	expect(main._cell_info(cell) == "", "a plain square says nothing")
+	var plain: String = main.hud.hint_l.text
+	main.hud.set_tile_info("Green tile: skills only")
+	expect(main.hud.hint_l.text == "Green tile: skills only", "the hint line says it")
+	main.hud.set_tile_info("")
+	expect(main.hud.hint_l.text == plain, "and the hint comes back")
 	main.hud.settings_window.open(main.game, true)
 	expect(main.hud.settings_window.run_row.visible, "the Settings window has Battle log, Reset game and Menu during a run")
 	main.hud.settings_window.open(main.game, false)

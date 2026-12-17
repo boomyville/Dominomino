@@ -59,8 +59,6 @@ var chor                   # the Choreographer: plays the characters' action seq
 var death_layer            # draws the enemy through its death shader (scripts/anim/death_layer.gd)
 var _seen_hand: Array = []       # the hand as of the last refresh (see _follow_hand)
 var last_full := -100000
-var mark_tip := ""               # the line about the mark of the board domino under the pointer
-var mark_tip_pos := Vector2.ZERO  # where the pointer was (screen)
 var pan := Vector2.ZERO          # how far the board was dragged from its place (screen px)
 var panning = null               # {start, pan0} while an empty part of the screen is dragged
 var recentre_tween = null
@@ -68,8 +66,7 @@ var _focus_who := "c"            # whom the camera is zoomed in on
 var _focus_t := 0.0              # 0 the board at rest, 1 panned to _focus_who
 var _focus_tween = null
 var _focus_cell := Vector2.ZERO  # the square the camera looks at while _focus_who is "cell" (a new effect tile appearing)
-var tile_tip := ""               # the tooltip of the tile under the mouse
-var tile_tip_pos := Vector2.ZERO
+var tile_info := ""              # what the tile or marked domino under the pointer (or clicked, or under the dragged domino) does: the hint line says it
 var shown_special := Vector2(-1, -1)   # an effect tile that is dropping in right now (drawn bigger for a moment)
 var _focus_depth := 0            # actions inside actions (Dual Wield): only the outer one moves the camera
 
@@ -696,6 +693,7 @@ func _can_play_now() -> bool:
 func _on_domino_tapped(view) -> void:
 	if not _can_play_now():
 		return
+	_set_tile_info("")
 	if sel == view.index:
 		if game.can_rotate():
 			game.hand[view.index].ang += 90
@@ -715,6 +713,7 @@ func _on_rotate_button() -> void:
 func _on_drag_started(view) -> void:
 	if not _can_play_now():
 		return
+	_set_tile_info("")
 	sel = view.index
 	var d = game.hand[sel]
 	drag = {"i": sel, "x": 0, "y": 0, "rot": posmod(int(d.ang / 90.0), 4), "a": d.a, "b": d.b, "on": false}
@@ -746,6 +745,7 @@ func _update_drag(pos: Vector2) -> void:
 		drag.x = int(round(g.x - d.x / 2.0))
 		drag.y = int(round(g.y - d.y / 2.0))
 		Game.clamp_m(drag)
+	_set_tile_info(_info_under(drag) if drag.on else "")
 	# off the board the domino follows the pointer over the tray
 	hud.set_ghost(not drag.on, game.hand[drag.i], pos)
 
@@ -761,6 +761,7 @@ func _rotate_drag() -> void:
 func _drop() -> void:
 	var d: Dictionary = drag
 	drag = null
+	_set_tile_info("")
 	hud.set_ghost(false, null, Vector2.ZERO)
 	if d.on:
 		var res: Dictionary = game.check_p(d)
@@ -807,22 +808,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			panning = null
 			_release()
 	elif event is InputEventMouseMotion:
-		var tip := _hover_tile_text(event.position)
-		if tip != tile_tip:
-			tile_tip = tip
-			tile_tip_pos = event.position
-			queue_redraw()
+		if drag == null:
+			_set_tile_info(_info_at(event.position))
 		if panning != null:
 			if recentre_tween != null:
 				recentre_tween.kill()
 				recentre_tween = null
 			pan = (panning.pan0 + event.position - panning.start).clamp(-PAN_LIMIT, PAN_LIMIT)
 			_place_board()
-		var mtip := _hover_mark_text(event.position)
-		if mtip != mark_tip:
-			mark_tip = mtip
-			mark_tip_pos = event.position
-			queue_redraw()
 		_motion(event.position)
 	elif event is InputEventScreenTouch:
 		if event.pressed and event.index >= 1 and drag != null:
@@ -832,33 +825,43 @@ func _unhandled_input(event: InputEvent) -> void:
 			_rotate_drag()
 
 
-## The tooltip of the empty tile under the mouse: "Green tile: skills only", "Heal tile: heals 5 HP" ...
-func _hover_tile_text(pos: Vector2) -> String:
+## What the square does, in words: the mark of the domino on it ("Burned 3: ..."), else its effect tile ("Draw tile: Draw 1
+## domino"), else its condition ("Green tile: skills only"). "" for a plain square.
+func _cell_info(cell: Vector2) -> String:
 	if not game.in_battle:
 		return ""
-	var g := _to_grid(to_local(pos))
-	var cell := Vector2(floor(g.x), floor(g.y))
 	if game.occ.has(cell):
-		return ""
+		var pm: Dictionary = game.placed_mark(int(game.occ[cell].id))
+		return Marks.tooltip(pm.k, pm.n)
 	if game.specials.has(cell):
 		return Special.tooltip(game.specials[cell])
 	return Game.TILE_NAMES.get(game.tiles.get(cell, ""), "")
 
 
-func _draw_tile_tip() -> void:
-	if tile_tip == "":
+## The same for the square under a screen position.
+func _info_at(pos: Vector2) -> String:
+	var g := _to_grid(to_local(pos))
+	return _cell_info(Vector2(floor(g.x), floor(g.y)))
+
+
+## The first square under a domino (placed at m) that has something to say.
+func _info_under(m: Dictionary) -> String:
+	var d := Game.dims(m.rot)
+	for dx in int(d.x):
+		for dy in int(d.y):
+			var t := _cell_info(Vector2(m.x + dx, m.y + dy))
+			if t != "":
+				return t
+	return ""
+
+
+func _set_tile_info(text: String) -> void:
+	if text == tile_info:
 		return
-	var f: Font = ThemeDB.fallback_font
-	var fs := 8
-	var w := f.get_string_size(tile_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0
-	var top_left := (to_local(tile_tip_pos) + Vector2(-w / 2.0, -34.0)).round()
-	var r := Rect2(top_left, Vector2(w, fs + 8.0))
-	draw_rect(r, Color.WHITE)
-	draw_rect(r, Color.BLACK, false, 1.0)
-	draw_string(f, r.position + Vector2(4.0, fs + 3.0), tile_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.BLACK)
+	tile_info = text
+	hud.set_tile_info(text)
 
 
-## An effect tile: a coloured diamond inside its square with a short mark.
 func _draw_special(cell: Vector2, kind: String) -> void:
 	var k: Dictionary = Special.KINDS[kind]
 	var col: Color = k.color
@@ -893,6 +896,8 @@ func _hit_pending(pos: Vector2) -> bool:         # pos: where the pointer is on 
 
 
 func _press(pos: Vector2) -> void:
+	if sel < 0 and drag == null and pending == null:
+		_set_tile_info(_info_at(pos))        # inspecting: a click (a tap) on a tile says what it does
 	if pending != null and _hit_pending(pos):
 		pdrag = {"start": pos, "g0": _to_grid(to_local(pos)), "x": pending.x, "y": pending.y, "moved": false}
 	elif sel >= 0 and not hud.tray.get_global_rect().has_point(pos):
@@ -988,8 +993,6 @@ func _draw() -> void:
 			_draw_char(it.ch)
 		else:
 			_draw_iso(it, 0.0, PLACED_THICK, "player" if it.owner == "p" else "cpu")
-	_draw_tile_tip()
-	_draw_mark_tip()
 	chor.draw_fx(self)          # effect animations (scenes/fx/) on top of the characters
 	_draw_hint()
 
@@ -999,19 +1002,6 @@ func _draw() -> void:
 		var d := Game.dims(act.rot)
 		var c := _P(act.x + d.x / 2.0, act.y + d.y / 2.0, LIFT + THICK + 6)
 		_label_box(c + Vector2(0, -16), ("-%d" % res.cost) if res.ok else res.why, res.ok)
-
-
-func _draw_mark_tip() -> void:
-	if mark_tip == "":
-		return
-	var f: Font = ThemeDB.fallback_font
-	var fs := 8
-	var w := f.get_string_size(mark_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 8.0
-	var top_left := (to_local(mark_tip_pos) + Vector2(-w / 2.0, -34.0)).round()
-	var r := Rect2(top_left, Vector2(w, fs + 8.0))
-	draw_rect(r, Color.WHITE)
-	draw_rect(r, Color.BLACK, false, 1.0)
-	draw_string(f, r.position + Vector2(4.0, fs + 3.0), mark_tip, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.BLACK)
 
 
 func _draw_highlight(m: Dictionary, ok: bool) -> void:
@@ -1083,16 +1073,6 @@ func _mark_of(m: Dictionary) -> Dictionary:
 	if m.has("i") and m.i >= 0 and m.i < game.hand.size():
 		return {"k": game.hand[m.i].mark, "n": game.hand[m.i].mark_n}
 	return {"k": "", "n": 0}
-
-
-## The cell the pointer is over -> a line about the mark of the domino there ("" if none): shown by _draw.
-func _hover_mark_text(pos: Vector2) -> String:
-	var g := _to_grid(to_local(pos))
-	var cell := Vector2(floor(g.x), floor(g.y))
-	if not game.occ.has(cell):
-		return ""
-	var pm: Dictionary = game.placed_mark(int(game.occ[cell].id))
-	return Marks.short(pm.k, pm.n)
 
 
 func _poly(pts: Array, fill: Color) -> void:
