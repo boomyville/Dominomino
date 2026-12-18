@@ -3,6 +3,8 @@ extends Button
 ## shows the first two letters of the name instead, so a button is never blank). The text of the button is not drawn: it is
 ## the tooltip, and the code may still read and write it (Stack 23 ...). badge is a small number on the lower right.
 
+const UiThemes = preload("res://scripts/ui_themes.gd")
+
 const ICON_DIR := "res://images/ui/"
 const FONT_COLORS := ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]
 static var _textures := {}
@@ -25,12 +27,22 @@ func _ready() -> void:
 	# the filter comes from the window (Settings.apply_display): nearest, or linear when the picture is stretched smoothly
 	for c in FONT_COLORS:
 		add_theme_color_override(c, Color(0, 0, 0, 0))
+	restyle()
+
+
+## The colours of the current theme (the HUD calls this again when the theme is changed).
+func restyle() -> void:
+	var p := UiThemes.pal()
 	var r := int(diameter / 2.0)
-	add_theme_stylebox_override("normal", _style(Color(0.24, 0.25, 0.28), Color(0.62, 0.66, 0.72), r))
-	add_theme_stylebox_override("hover", _style(Color(0.32, 0.34, 0.39), Color(0.82, 0.86, 0.92), r))
-	add_theme_stylebox_override("pressed", _style(Color(0.16, 0.17, 0.2), Color(0.82, 0.86, 0.92), r))
-	add_theme_stylebox_override("disabled", _style(Color(0.2, 0.21, 0.24), Color(0.4, 0.42, 0.46), r))
+	var classic: bool = UiThemes.active == "classic"
+	var border: Color = p.get("round_border", p.border)
+	var border_hi: Color = p.get("round_border", p.border_hi)
+	add_theme_stylebox_override("normal", _style(Color(0.24, 0.25, 0.28) if classic else p.get("round_bg", p.bg), border, r))
+	add_theme_stylebox_override("hover", _style(Color(0.32, 0.34, 0.39) if classic else p.get("round_hover", p.hover), Color(0.82, 0.86, 0.92) if classic else border_hi, r))
+	add_theme_stylebox_override("pressed", _style(Color(0.16, 0.17, 0.2) if classic else p.get("round_press", p.press), Color(0.82, 0.86, 0.92) if classic else border_hi, r))
+	add_theme_stylebox_override("disabled", _style(Color(0.2, 0.21, 0.24) if classic else p.get("round_dis", p.dis), Color(0.4, 0.42, 0.46) if classic else p.border_dis, r))
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	queue_redraw()
 
 
 func _style(bg: Color, border: Color, radius: int) -> StyleBoxFlat:
@@ -55,7 +67,7 @@ func _draw() -> void:
 		var font := get_theme_font("font")
 		var abbr := icon_name.left(2).to_upper()
 		var w := font.get_string_size(abbr, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		draw_string(font, Vector2((size.x - w) / 2.0, size.y / 2.0 + 4.0), abbr, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, alpha))
+		draw_string(font, Vector2((size.x - w) / 2.0, size.y / 2.0 + 4.0), abbr, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(UiThemes.pal().get("round_text", UiThemes.pal().text), alpha))
 	if badge != "":
 		var font := get_theme_font("font")
 		var w := font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 8.0

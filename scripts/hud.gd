@@ -42,6 +42,7 @@ const FlyingDomino = preload("res://scripts/flying_domino.gd")
 const EnergyBadge = preload("res://scripts/energy_badge.gd")
 const LivesView = preload("res://scripts/lives_view.gd")
 const ToastStack = preload("res://scripts/toast_stack.gd")
+const UiThemes = preload("res://scripts/ui_themes.gd")
 const POPUP_DROP := 30.0       # popups start this far below the point above a character's head
 const POPUP_MIN_Y := 64.0      # a popup never starts higher on the screen than this (an enemy's head can be at the top edge)
 const POPUP_GAP := 0.8         # the next popup over a character starts when the one before it is this far through its life
@@ -142,7 +143,7 @@ func _ready() -> void:
 	toast_stack = ToastStack.new()
 	add_child(toast_stack)
 	move_child(toast_stack, floats.get_index() + 1)    # above the board and the tags, below the windows
-	_style_hint()
+	_apply_ui_theme()
 	settings_b.pressed.connect(open_settings)
 	restart_b.pressed.connect(func(): restart_battle_pressed.emit())
 	rewind_b.pressed.connect(func(): rewind_turn_pressed.emit())
@@ -584,16 +585,33 @@ func _show_statuses(now: int) -> void:
 
 ## The hint line is what to do next, on a dark strip with a gold bar so it does not look like a passing message.
 func _style_hint() -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.06, 0.11, 0.80)
-	sb.border_width_left = 4
-	sb.border_color = Color(1.0, 0.82, 0.30)
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 10.0
-	sb.content_margin_top = 5.0
-	sb.content_margin_bottom = 5.0
-	hint_l.add_theme_stylebox_override("normal", sb)
+	hint_l.add_theme_stylebox_override("normal", UiThemes.hint_style())
+	hint_l.add_theme_color_override("font_color", UiThemes.pal().hint_text)
 	hint_l.add_theme_font_size_override("font_size", 17)
+
+
+var _applied_theme := ""
+
+## Put the theme of Settings.ui_theme (ui_themes.gd) on the whole HUD: its Theme (every window is inside it), the tray, the hint line,
+## the round buttons, the toasts, the title screen and the colour behind the board. Does nothing when it is on already.
+func _apply_ui_theme() -> void:
+	if _applied_theme == Settings.ui_theme:
+		return
+	_applied_theme = Settings.ui_theme
+	UiThemes.active = Settings.ui_theme
+	theme = UiThemes.build()
+	tray.add_theme_stylebox_override("panel", UiThemes.tray_style())
+	_style_hint()
+	for b in find_children("*", "Button", true, false):
+		if b.has_method("restyle"):
+			b.restyle()
+	toast_stack.restyle()
+	title_screen.restyle()
+	dim.color = UiThemes.pal().dim
+	RenderingServer.set_default_clear_color(UiThemes.pal().clear)
+	var roles = get_node_or_null("/root/FontRoles")
+	if roles != null:
+		roles.restyle_all(get_tree().root)
 
 
 ## What the hint line says now: the tile info while there is one (and nothing is going on), else what to do next.
@@ -832,6 +850,7 @@ func _sync_modal() -> void:
 
 
 func _on_settings_changed() -> void:
+	_apply_ui_theme()
 	if _game != null:
 		refresh(_game, _last_st)
 	stack_window.refresh_info()

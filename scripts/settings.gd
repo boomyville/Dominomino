@@ -3,6 +3,7 @@ extends RefCounted
 ## The Settings window (settings_window.gd) changes them and calls save().
 
 const PATH := "user://settings.cfg"
+const UiThemes = preload("res://scripts/ui_themes.gd")
 
 ## Show how much HP you would lose to the enemy's attacks (on the intent line and on your HP bar).
 static var show_damage_taken := true
@@ -29,6 +30,9 @@ static var hint_foresight := false
 const SPEEDS := {"slow": 1.75, "medium": 1.0, "fast": 0.5, "instant": 0.0}
 const SPEED_ORDER := ["slow", "medium", "fast", "instant"]
 static var anim_speed := "medium"
+
+## Look of the windows and buttons (ui_themes.gd: classic, ebony, felt, walnut, bone).
+static var ui_theme := "classic"
 
 ## When the camera goes back to the middle of the board after it was dragged: "play" (when a domino is played), "turn"
 ## (at the start of every turn) or "never" (double click, or the round button, always does).
@@ -93,6 +97,14 @@ static func speed_scale() -> float:
 static func set_camera(id: String) -> void:
 	if CAMERA_MODES.has(id):
 		camera_recentre = id
+		save()
+
+
+## Change the look of the windows and save it. An unknown id is ignored. (The HUD notices and restyles itself.)
+static func set_ui_theme(id: String) -> void:
+	if UiThemes.PALETTES.has(id):
+		ui_theme = id
+		UiThemes.active = id
 		save()
 
 
@@ -228,6 +240,9 @@ static func load_settings() -> void:
 	resolution = res if RESOLUTIONS.has(res) else "scale"
 	pixel_perfect = bool(cfg.get_value("options", "pixel_perfect", false))
 	hint_foresight = bool(cfg.get_value("options", "hint_foresight", false))
+	var th := str(cfg.get_value("options", "ui_theme", "classic"))
+	ui_theme = th if UiThemes.PALETTES.has(th) else "classic"
+	UiThemes.active = ui_theme
 
 
 static func save() -> void:
@@ -240,4 +255,5 @@ static func save() -> void:
 	cfg.set_value("options", "resolution", resolution)
 	cfg.set_value("options", "pixel_perfect", pixel_perfect)
 	cfg.set_value("options", "hint_foresight", hint_foresight)
+	cfg.set_value("options", "ui_theme", ui_theme)
 	cfg.save(PATH)

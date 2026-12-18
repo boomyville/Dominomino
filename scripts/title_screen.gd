@@ -10,15 +10,18 @@ signal settings_pressed
 signal create_domino_pressed
 signal quit_pressed
 
+const UiThemes = preload("res://scripts/ui_themes.gd")
+
 var load_b: Button
 var seed_edit: LineEdit
 var achievements_b: Button
+var bg: ColorRect
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg := ColorRect.new()
-	bg.color = Color(0.18, 0.19, 0.21, 1)
+	bg = ColorRect.new()
+	bg.color = UiThemes.pal().clear
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
@@ -83,3 +86,9 @@ func _button(parent: Control, text: String, sig: Signal) -> Button:
 func set_has_save(value: bool) -> void:
 	if load_b != null:
 		load_b.disabled = not value
+
+
+## The theme was changed.
+func restyle() -> void:
+	if bg != null:
+		bg.color = UiThemes.pal().clear

@@ -20,7 +20,7 @@ const DominoHelp = preload("res://scripts/domino_help.gd")
 const DominoData = preload("res://scripts/domino_data.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
 const DominoRandom = preload("res://scripts/domino_random.gd")
-const MAIN_THEME: Theme = preload("res://themes/main_theme.tres")
+const UiThemes = preload("res://scripts/ui_themes.gd")
 
 const NO_NUMBER := "(no number)"
 const DEFAULT_PIPS := "(both pips added)"
@@ -109,7 +109,7 @@ func _init() -> void:
 	name = "DominoCreator"
 	layer = 121
 	holder = Control.new()
-	holder.theme = MAIN_THEME
+	holder.theme = UiThemes.build()
 	holder.visible = false
 	holder.mouse_filter = Control.MOUSE_FILTER_STOP
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -198,6 +198,7 @@ static func of(tree: SceneTree):
 ## game: for the preview card (the card reads the game for its numbers). null makes a throwaway one.
 ## edit_name: the name of a domino to change ("" makes a new one).
 func open(game = null, edit_name: String = "") -> void:
+	holder.theme = UiThemes.build()
 	_game = game if game != null else load("res://scripts/game.gd").new()
 	help_holder.visible = false
 	rand_holder.visible = false

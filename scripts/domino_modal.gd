@@ -7,7 +7,7 @@ extends CanvasLayer
 ## tree (DominoModal.of(tree)).
 
 const DominoText = preload("res://scripts/domino_text.gd")
-const MAIN_THEME: Theme = preload("res://themes/main_theme.tres")
+const UiThemes = preload("res://scripts/ui_themes.gd")
 
 var holder: Control            # the whole screen while the modal is open: it blocks the clicks for what is below
 var shade: ColorRect
@@ -20,7 +20,7 @@ func _init() -> void:
 	name = "DominoModal"
 	layer = 120
 	holder = Control.new()
-	holder.theme = MAIN_THEME
+	holder.theme = UiThemes.build()
 	holder.visible = false
 	holder.mouse_filter = Control.MOUSE_FILTER_STOP
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -79,6 +79,7 @@ static func open_link(tree: SceneTree, game, link: String, relic) -> bool:
 
 ## Show the cards of the dominoes called names, all at this level. heading is the title of the window.
 func open(game, names: Array, level: int, heading: String = "") -> bool:
+	holder.theme = UiThemes.build()
 	for c in row.get_children():
 		row.remove_child(c)
 		c.queue_free()

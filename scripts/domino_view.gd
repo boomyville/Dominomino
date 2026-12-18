@@ -16,6 +16,7 @@ signal drag_moved(view, pos)
 signal drag_released(view, pos)
 signal rotate_requested(view)
 
+const UiThemes = preload("res://scripts/ui_themes.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Marks = preload("res://scripts/marks.gd")
 const Icons = preload("res://scripts/icons.gd")
@@ -199,6 +200,9 @@ static func name_lines(text: String, font: Font, width: float) -> Array:
 func _draw_caps(top_center: Vector2) -> void:
 	var font: Font = get_theme_font("font", "CounterText")
 	var color: Color = get_theme_color("font_color", "CounterText")
+	var pill = UiThemes.pal().get("cap_bg")      # a light label behind the caption (dark themes: the icons are black)
+	if pill != null:
+		color = UiThemes.pal().cap_text
 	var text_w := []
 	var widths := []
 	for ch in chips:
@@ -222,6 +226,11 @@ func _draw_caps(top_center: Vector2) -> void:
 			rw += widths[j] + (4 if j > i else 0)
 			j += 1
 		var x := top_center.x - rw / 2.0
+		if pill != null:
+			var box := StyleBoxFlat.new()
+			box.bg_color = pill
+			box.set_corner_radius_all(3)
+			draw_style_box(box, Rect2(round(x) - 3.0, row_y - 1.0, rw + 6.0, row_h + 1.0))
 		for k in range(i, j):
 			var cx: float = round(x)
 			if chips[k].num != "":

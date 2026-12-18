@@ -42,6 +42,8 @@ null_ui.gd       NullUI       stand-in for the screen in tests. game.gd calls ui
                               ui.pick() ... and main.gd answers them
 main.gd          the board     draws the isometric board, dominoes and characters, handles the board side
                               of the input, and answers the hooks game.gd calls
+ui_themes.gd     UiThemes     the look of windows, buttons and panels: PALETTES (classic, ebony, felt, walnut, bone) -> build() a Theme from main_theme.tres.
+                              Settings.ui_theme picks it (Settings window, "Theme"); hud._apply_ui_theme() puts it on the HUD, the tray, hint line, round buttons, toasts
 hud.gd           the HUD       scenes/hud.tscn: containers for the top bar, bottom bar, hand tray, tags,
                               floating numbers, toast and the windows. main.gd calls hud.refresh()
 icons.gd         icons: your PNG from img/icons/<name>.png if it exists, else a built-in 8x8 pixel icon

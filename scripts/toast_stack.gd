@@ -10,6 +10,7 @@ extends Control
 ## Kinds: "info" (blue), "warn" (orange: something was refused), "alert" (orange, stays longer).
 
 const Settings = preload("res://scripts/settings.gd")
+const UiThemes = preload("res://scripts/ui_themes.gd")
 
 const WIDTH := 300.0
 const MAX_ITEMS := 10
@@ -44,8 +45,14 @@ var _styles := {}
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_styles["info"] = _make_style(Color(0.10, 0.40, 1.0), Color(0.25, 0.65, 1.0))
-	_styles["warn"] = _make_style(Color(1.0, 0.34, 0.08), Color(1.0, 0.62, 0.18))
+	restyle()
+
+
+## The ends of the blue and the orange come from the theme. Toasts already showing keep the old look until they are gone.
+func restyle() -> void:
+	var p := UiThemes.pal()
+	_styles["info"] = _make_style(p.toast_info[0], p.toast_info[1])
+	_styles["warn"] = _make_style(p.toast_warn[0], p.toast_warn[1])
 	_styles["alert"] = _styles["warn"]
 
 

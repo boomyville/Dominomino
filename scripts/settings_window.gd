@@ -12,6 +12,7 @@ signal debug_add_pressed(type_id: int, level: int)      # debug: put a domino of
 
 const Settings = preload("res://scripts/settings.gd")
 const Marks = preload("res://scripts/marks.gd")
+const UiThemes = preload("res://scripts/ui_themes.gd")
 
 const LABELS := {
 	"show_damage_taken": "Show estimated damage taken",
@@ -30,6 +31,7 @@ var _speed_buttons := {}
 var _camera_buttons := {}
 var _mode_buttons := {}
 var _res_buttons := {}
+var _theme_buttons := {}
 var _last_window_size := Vector2i.ZERO
 var display_box: VBoxContainer      # Window and Size rows (not on phones)
 var res_row: HBoxContainer          # the Size row (not in a browser)
@@ -69,6 +71,7 @@ func _ready() -> void:
 		_buttons[key] = b
 	_build_speed_row()
 	_build_camera_row()
+	_build_theme_row()
 	_build_display_rows()
 	_build_run_row()
 	close_b.pressed.connect(close)
@@ -124,6 +127,35 @@ func _build_camera_row() -> void:
 	box.move_child(col, list.get_index() + 2)
 
 
+## "Theme" and one button for each look (ui_themes.gd). The window changes as soon as one is pressed.
+func _build_theme_row() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var l := Label.new()
+	l.text = "Theme"
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(l)
+	var group := ButtonGroup.new()
+	for id in UiThemes.ORDER:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = group
+		b.text = UiThemes.NAMES[id]
+		b.custom_minimum_size = Vector2(56, 30)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(_on_theme.bind(id))
+		row.add_child(b)
+		_theme_buttons[id] = b
+	var box := list.get_parent()
+	box.add_child(row)
+	box.move_child(row, list.get_index() + 3)
+
+
+func _on_theme(id: String) -> void:
+	Settings.set_ui_theme(id)
+	changed.emit()
+
+
 ## "Window" (Windowed, Fullscreen) and "Size" (1x, 2x, Custom, Pixel perfect). Two rows only: the screen is just 540 high.
 func _build_display_rows() -> void:
 	display_box = VBoxContainer.new()
@@ -145,7 +177,7 @@ func _build_display_rows() -> void:
 	res_row.add_child(pixel_b)
 	var box := list.get_parent()
 	box.add_child(display_box)
-	box.move_child(display_box, list.get_index() + 3)
+	box.move_child(display_box, list.get_index() + 4)
 
 
 func _display_row(label: String, parent: Control) -> HBoxContainer:
@@ -375,6 +407,8 @@ func open(game = null, in_run: bool = true) -> void:
 		_update_text(key)
 	for id in _speed_buttons:
 		_speed_buttons[id].set_pressed_no_signal(id == Settings.anim_speed)
+	for id in _theme_buttons:
+		_theme_buttons[id].set_pressed_no_signal(id == Settings.ui_theme)
 	_refresh_display()
 	visible = true
 
