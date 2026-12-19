@@ -4,7 +4,7 @@ extends PanelContainer
 ## The nodes you can go to are ringed in gold and pulse; click one and ask() returns its id. The node you are on is ringed in
 ## blue, the ones you have been to are faded, the rest are dark. The lines you walked are bright.
 ## Show domino stack and Inventory are here too (you equip what you bought before you move on).
-## A new kind of node needs nothing here: its icon (images/map/<icon>.png) and name come from RunMap.TYPES.
+## A new kind of node needs nothing here: its icon (images/map_icons/<icon>.png) and name come from RunMap.TYPES.
 
 signal chosen(id)
 signal stack_pressed
@@ -173,7 +173,7 @@ func _on_node_pressed(id: int) -> void:
 
 func _texture(type: String):
 	if not _textures.has(type):
-		var path: String = "res://images/map/%s.png" % RunMap.TYPES[type].icon
+		var path: String = "res://images/map_icons/%s.png" % RunMap.TYPES[type].icon
 		var tex = null
 		if ResourceLoader.exists(path):
 			tex = load(path)

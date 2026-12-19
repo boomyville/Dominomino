@@ -19,7 +19,7 @@ status/          Status       one class per status: Fury (and Impair), Power, Bo
 
 game.gd          Game         the rules and turn flow. No nodes, so tests run it headless
 run_map.gd       RunMap       the map of an act (Slay the Spire style, drawn landscape): nodes (battle, shop), lines, where you are, saved with the run.
-                              To add a node kind (event, mini boss, rest): a row in RunMap.TYPES, an icon in images/map/, a branch in Game._visit
+                              To add a node kind (event, mini boss, rest): a row in RunMap.TYPES, an icon in images/map_icons/, a branch in Game._visit
 new effect types (domino_schema.gd EFFECT): discard_for_shield, damage_equal_shield, lose_all_shield, fury_per_hp_lost, shield_if_first_play,
                               damage_less_per_hand, gain_shield_percent, damage_unless_fatal_lose_lives, copy_self,
                               fury_to_shield, damage_grows_while_held (discard, reroll, uptick, upgrade, mark: see effects/effect_targets.gd). New statuses: Double Damage, Fortitude.
@@ -27,7 +27,7 @@ domino categories: a row's "categories" (domino_schema.gd CATEGORIES: contact, m
                               under a domino show its categories, and what events did to it (Uptick +N, top/bottom of the stack). A domino
                               with "retired": true is out of the game (never rolled, never in the starting deck) but keeps its place in the list
 events.gd        Events       the events of the map (a node kind): LIST of events, the options they offer (reward slots, see rewards.gd), claim().
-                              Numbers are rolled from the seed. To add an event: a row in LIST + images/events/<splash>.png (+ an NPC bust)
+                              Numbers are rolled from the seed. To add an event: a row in LIST + images/event_art/<splash>.png (+ an NPC bust)
                               5 events now (shrine, Spiny Treasure, Corrupted Waters, Madness, Blessing). An event is picked at random from
                               the events of the act (LIST "acts"). An option is reward slots (rewards.gd): gems, reroll/uptick/pin for good
                               A domino has pin "top"/"bottom" (domino.gd): where THIS domino starts every battle (game.start_battle)
@@ -43,11 +43,11 @@ null_ui.gd       NullUI       stand-in for the screen in tests. game.gd calls ui
 main.gd          the board     draws the isometric board, dominoes and characters, handles the board side
                               of the input, and answers the hooks game.gd calls
 ui_themes.gd     UiThemes     the look of windows, buttons and panels: a colour scheme (PALETTES: felt, walnut) and a border art (SKINS: a RPG Maker style window skin
-                              in img/windowskins: walnut, regal) -> build() a Theme from main_theme.tres. Settings.ui_theme / ui_skin pick them (Settings window);
+                              in images/window_skins: walnut, regal) -> build() a Theme from main_theme.tres. Settings.ui_theme / ui_skin pick them (Settings window);
                               hud._apply_ui_theme() puts it on the HUD, the tray, hint line, round buttons, toasts. Window scenes have theme_type_variation WindowPanel.
 hud.gd           the HUD       scenes/hud.tscn: containers for the top bar, bottom bar, hand tray, tags,
                               floating numbers, toast and the windows. main.gd calls hud.refresh()
-icons.gd         icons: your PNG from img/icons/<name>.png if it exists, else a built-in 8x8 pixel icon
+icons.gd         icons: your PNG from images/effect_icons (or indicator_icons, element_icons, domino_pips)/<name>.png if it exists, else a built-in 8x8 pixel icon
 elements.gd      pip number -> element (1 light, 2 earth, 3 water, 4 fire, 5 lightning, 6 darkness)
 relics/          relics.gd = the 50 artifacts and 8 weapons (two tables), relic.gd = what a relic does (hook, condition, action)
 hp_preview.gd    the dark block on an HP bar that shows HP about to be lost
@@ -336,10 +336,10 @@ numbers match it.
 
 ## Icons
 Helper icons (a fixed set: damage, shield, heal, first ...) have a name (`Max Shield` -> `max_shield`). Put
-`res://img/icons/<n>.png` (16x16) in the project and it replaces the built-in icon. `Icons.NAME` maps effect/intent
-kinds to names; full list in `img/icons/README.md`. In any RichTextLabel text, `:fury:` shows that icon
-(`DominoText.append_rich`). `Icons.SIZE` (16) sets the draw size. Artifact and weapon icons are `res://img/relics/<relic name>.png`
-(32x32, `Icons.RELIC_SIZE`); img/icons/ is still searched for old files (`tools/migrate_relic_icons.gd` moves them).
+`<n>.png` (16x16) in the matching `res://images/` folder (`effect_icons`, `indicator_icons`, `element_icons` or `domino_pips`; `Icons.folder_for()`) and it replaces the built-in icon. `Icons.NAME` maps effect/intent
+kinds to names; full list in `images/effect_icons/README.md`. In any RichTextLabel text, `:fury:` shows that icon
+(`DominoText.append_rich`). `Icons.SIZE` (16) sets the draw size. Artifact icons are `res://images/artifact_icons/<relic name>.png` and weapon icons
+`res://images/weapon_icons/<weapon name>.png` (32x32, `Icons.RELIC_SIZE`).
 
 Each domino can write its own text in `dominoes.gd`: `"s"` is the short text drawn under a hand domino (`"{0}{damage}"`:
 the calculated damage of effect 0 and a sword; `{first}` marks a first-play-only domino) and `"d"` is the long text in the

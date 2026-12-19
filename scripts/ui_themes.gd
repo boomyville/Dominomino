@@ -1,6 +1,6 @@
 extends RefCounted
 ## The look of the windows, buttons and panels, in two parts picked in Settings: the colours ("Theme": green felt, walnut) and the
-## border art ("Border": a window skin in the RPG Maker way, img/windowskins/<name>.png). Saved as Settings.ui_theme / ui_skin.
+## border art ("Border": a window skin in the RPG Maker way, images/window_skins/<name>.png). Saved as Settings.ui_theme / ui_skin.
 ##
 ## Colours: a palette (PALETTES). Border: a skin (SKINS). build() turns the pair into a Theme, a copy of themes/main_theme.tres (so the
 ## fonts and text roles stay) with the boxes and colours replaced. The HUD puts that Theme on itself, so every window follows.
@@ -9,7 +9,7 @@ extends RefCounted
 ## A skin PNG is a sheet like the RPG Maker windowskin: only the frame is used (the picture inside is transparent). The frame is cut
 ## in 9 and every transparent pixel of it gets the fill colour of the box (panel, button, hovered button ...), so one skin works with
 ## every palette. A skin can also be colour swapped (the palette has "skin_ramp": dark, middle, light) to match the scheme.
-## To add a skin: the PNG in img/windowskins, a row in SKINS, its id in SKIN_ORDER and a name in SKIN_NAMES.
+## To add a skin: the PNG in images/window_skins, a row in SKINS, its id in SKIN_ORDER and a name in SKIN_NAMES.
 ## To add a colour scheme: a row in PALETTES, its id in ORDER and a name in NAMES.
 
 const BASE: Theme = preload("res://themes/main_theme.tres")
@@ -31,13 +31,13 @@ const SKIN_NAMES := {
 ## tile: repeat the edges of the frame (they have a pattern) instead of stretching them.
 const SKINS := {
 	"walnut": {
-		"file": "res://img/windowskins/walnut.png",
+		"file": "res://images/window_skins/walnut.png",
 		"frame": Rect2i(96, 0, 96, 96), "margin": 8, "band": 8,
 		"small": Rect2i(96, 0, 96, 96), "small_margin": 8, "small_band": 8,
 		"swap": true, "tile": false,
 	},
 	"regal": {
-		"file": "res://img/windowskins/regal.png",
+		"file": "res://images/window_skins/regal.png",
 		"frame": Rect2i(96, 0, 96, 96), "margin": 32, "band": 9,
 		"small": Rect2i(96, 96, 48, 48), "small_margin": 10, "small_band": 6,
 		"swap": false, "tile": true,

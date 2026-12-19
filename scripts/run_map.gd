@@ -11,14 +11,14 @@ extends RefCounted
 ##   current   the node you are on, or just finished (-1: you have not chosen a first node yet)
 ##   visited   the ids you have been to, in order
 ##
-## To add a kind of node (event, mini boss, rest site): add a row to TYPES (and its icon in images/map/<icon>.png), say how
+## To add a kind of node (event, mini boss, rest site): add a row to TYPES (and its icon in images/map_icons/<icon>.png), say how
 ## often it appears in _assign_types, and handle it in Game.enter_node. The map window and the save need nothing else.
 
 const BATTLE := "battle"
 const SHOP := "shop"
 const EVENT := "event"
 
-## Every kind of node: its name, its icon (images/map/<icon>.png) and what the map window says about it.
+## Every kind of node: its name, its icon (images/map_icons/<icon>.png) and what the map window says about it.
 const TYPES := {
 	"battle": {"title": "Battle", "icon": "battle", "text": "Fight an enemy. Win to earn gems and a reward."},
 	"shop": {"title": "Shop", "icon": "shop", "text": "Spend your gems on dominoes, artifacts, weapons and upgrades."},

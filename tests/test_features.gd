@@ -1045,15 +1045,17 @@ func _tests() -> void:
 	expect(missing.is_empty(), "every effect, intent, status and element has an icon %s" % [missing])
 	# Your own art may exist for every real icon and artifact, so these checks use made-up names and only ever write and
 	# delete their own temporary files.
-	var dir := ProjectSettings.globalize_path(Icons.DIR)
-	var relic_dir := ProjectSettings.globalize_path(Icons.RELIC_DIR)
+	var dir := ProjectSettings.globalize_path(Icons.EFFECT_DIR)
+	var weapon_dir := ProjectSettings.globalize_path(Icons.WEAPON_DIR)
+	var relic_dir := ProjectSettings.globalize_path(Icons.ARTIFACT_DIR)
 	DirAccess.make_dir_recursive_absolute(dir)
+	DirAccess.make_dir_recursive_absolute(weapon_dir)
 	DirAccess.make_dir_recursive_absolute(relic_dir)
 	var fake_icon := "zz_test_icon"
 	var in_relics = Relics.by_id("bandage_roll")
 	in_relics.title = "Zz Test In Relics"
-	var in_icons = Relics.by_id("war_drum")
-	in_icons.title = "Zz Test In Icons"
+	var in_weapons = Relics.by_id("war_drum")
+	in_weapons.title = "Zz Test In Weapons"
 	var bare = Relics.by_id("tile_armor")
 	bare.title = "Zz Test Bare"
 	expect(Icons.texture(fake_icon).get_width() == Icons.SIZE and Icons.texture("dmg").get_width() >= 8, "an icon with no PNG is drawn SIZE pixels wide")
@@ -1061,15 +1063,16 @@ func _tests() -> void:
 	img.fill(Color.RED)
 	img.save_png(dir + fake_icon + ".png")
 	img.save_png(relic_dir + "zz_test_in_relics.png")
-	img.save_png(dir + "zz_test_in_icons.png")          # an artifact PNG in the old place is still found
+	img.save_png(weapon_dir + "zz_test_in_weapons.png")
 	Icons.clear_cache()
-	expect(Icons.texture(fake_icon).get_width() == 20 and Icons.texture(fake_icon, Color.BLUE).get_width() == 20, "img/icons/<name>.png replaces the built-in icon")
-	expect(Icons.relic_texture(in_relics).get_width() == 20, "an artifact's PNG is found in img/relics by its name")
-	expect(Icons.relic_texture(in_icons).get_width() == 20, "an artifact's PNG in img/icons still works")
+	expect(Icons.texture(fake_icon).get_width() == 20 and Icons.texture(fake_icon, Color.BLUE).get_width() == 20, "images/effect_icons/<name>.png replaces the built-in icon")
+	expect(Icons.relic_texture(in_relics).get_width() == 20, "an artifact's PNG is found in images/artifact_icons by its name")
+	expect(Icons.relic_texture(in_weapons).get_width() == 20, "a weapon's PNG is found in images/weapon_icons by its name")
+	expect(Icons.folder_for("die_3_hi") == Icons.PIP_DIR and Icons.folder_for("fire") == Icons.ELEMENT_DIR and Icons.folder_for("first") == Icons.INDICATOR_DIR and Icons.folder_for("damage") == Icons.EFFECT_DIR, "each helper icon has its own folder")
 	expect(Icons.relic_texture(bare).get_width() == Icons.RELIC_SIZE, "without a file a RELIC_SIZE gem is drawn")
 	expect(Icons.SIZE == 16 and Icons.RELIC_SIZE == 32 and Icons.exists("first"), "helper icons are 16 wide, artifact icons 32, and there is a first icon")
 	DirAccess.remove_absolute(dir + fake_icon + ".png")
-	DirAccess.remove_absolute(dir + "zz_test_in_icons.png")
+	DirAccess.remove_absolute(weapon_dir + "zz_test_in_weapons.png")
 	DirAccess.remove_absolute(relic_dir + "zz_test_in_relics.png")
 	Icons.clear_cache()
 	expect(Icons.texture(fake_icon).get_width() == Icons.SIZE, "without the file the built-in icon comes back")

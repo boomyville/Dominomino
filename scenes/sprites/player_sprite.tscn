@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://dirjr3c0ymx1"]
 
-[ext_resource type="SpriteFrames" path="res://scenes/sprites/player_frames.tres" id="1"]
+[ext_resource type="SpriteFrames" uid="uid://bigiuhdjdkw64" path="res://scenes/sprites/player_frames.tres" id="1"]
 
 [node name="PlayerSprite" type="AnimatedSprite2D"]
 sprite_frames = ExtResource("1")

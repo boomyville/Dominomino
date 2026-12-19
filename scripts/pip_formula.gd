@@ -10,7 +10,7 @@ extends RefCounted
 ##   total, difference or product   the average of each half, rounded up
 ## The picture of the domino itself still shows the ranges.
 ##
-## The dice are img/icons/die_0.png .. die_6.png (13 x 13, Icons.DIE_SIZE). The die of "the higher pip" has a green arrow up
+## The dice are images/domino_pips/die_0.png .. die_6.png (13 x 13, Icons.DIE_SIZE). The die of "the higher pip" has a green arrow up
 ## in its corner (die_N_hi.png), the die of "the lower pip" a red arrow down (die_N_lo.png). Without the pictures the pip is
 ## written as a number.
 

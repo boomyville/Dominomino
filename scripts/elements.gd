@@ -1,5 +1,5 @@
 extends RefCounted
-## What each pip number stands for. The element name is also the icon name (img/icons/fire.png ...).
+## What each pip number stands for. The element name is also the icon name (images/element_icons/fire.png ...).
 ##   1 light   2 earth   3 water / ice   4 fire   5 lightning / storm   6 darkness
 
 const NAMES := {1: "light", 2: "earth", 3: "water", 4: "fire", 5: "lightning", 6: "darkness"}

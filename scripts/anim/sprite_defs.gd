@@ -13,7 +13,7 @@ extends RefCounted
 ##            the top of the idle frame is used.
 ## A pose without an animation is not an error: it is acted out from the idle frame with a little motion, so the game works
 ## before any art is drawn. The enemy's OPTIONAL poses are skipped when it has no animation for them.
-## No scene, or a scene with no SpriteFrames yet, is the still image (images/player.png, enemy.png) as it always was.
+## No scene, or a scene with no SpriteFrames yet, is the still image (images/battler_sprites/player_still.png, enemy_still.png) as it always was.
 
 const POSES := ["idle", "slash", "lunge", "summon", "cast", "jump", "damage", "stab", "defend", "evade", "fall", "rise"]
 
@@ -23,10 +23,10 @@ const POSES := ["idle", "slash", "lunge", "summon", "cast", "jump", "damage", "s
 ## scene: the AnimatedSprite2D scene.  needs: files the scene uses, it is only loaded when they all exist (the sheet), so a
 ## missing sheet is not an error.  still: the old single image.  optional: poses this side may leave out.
 const DEFS := {
-	"p": {"scene": "res://scenes/sprites/player_sprite.tscn", "needs": ["res://images/sprites/player.png"],
-			"still": "res://images/player.png", "optional": [], "shift": Vector2(-4.0, -40.0)},
+	"p": {"scene": "res://scenes/sprites/player_sprite.tscn", "needs": ["res://images/battler_sprites/player_sheet.png"],
+			"still": "res://images/battler_sprites/player_still.png", "optional": [], "shift": Vector2(-4.0, -40.0)},
 	"c": {"scene": "res://scenes/sprites/enemy_sprite.tscn", "needs": [],
-			"still": "res://images/enemy.png", "optional": ["lunge", "summon", "cast", "jump"], "shift": Vector2(8.0, 20.0)},
+			"still": "res://images/battler_sprites/enemy_still.png", "optional": ["lunge", "summon", "cast", "jump"], "shift": Vector2(8.0, 20.0)},
 }
 
 ## Every enemy can have a scene of its own, named after it: "Gruff Hare" is scenes/sprites/enemies/gruff_hare.tscn. An enemy

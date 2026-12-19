@@ -3,7 +3,7 @@ extends RefCounted
 ##   "s"  SHORT: the icons and numbers drawn under a domino in your hand      "{0}{damage}"
 ##   "d"  LONG:  the text in the domino info (a few lines, \n starts a new one)  "Deal {0} damage."
 ## A template is plain text with these tokens:
-##   {name}  a helper icon: {damage} {shield} {heal} {fire} {first} ...  (see img/icons/README.md)
+##   {name}  a helper icon: {damage} {shield} {heal} {fire} {first} ...  (see images/effect_icons/README.md)
 ##   {0}     the number of effect 0 (the first one in "fx"), worked out for the board right now:
 ##           damage already includes Fury, Power, Boost and Impair, and it is a range ("3-11") while pips are unrolled
 ##   {v0}    the base number of effect 0 before those: damage per hit, per pip ...

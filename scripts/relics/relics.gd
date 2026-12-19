@@ -6,8 +6,8 @@ extends RefCounted
 ## starter: true means you begin the run with it (it is never offered or sold). event_only: true means only an event gives it.
 ## WEAPONS (below) are relics that add dominoes; you have exactly one equipped.
 ## In text, :name: shows that icon (:energy: :shield: :fury: :power: :impair: :heal: :draw: ...).
-## A relic's own picture is img/icons/<its name in lowercase with underscores>.png, for example
-## img/icons/overcharged_core.png (a gem is drawn when there is no file).
+## A relic's own picture is images/artifact_icons/<its name in lowercase with underscores>.png (a weapon: images/weapon_icons/), for example
+## images/artifact_icons/overcharged_core.png (a gem is drawn when there is no file).
 
 const Relic = preload("res://scripts/relics/relic.gd")
 const Icons = preload("res://scripts/icons.gd")

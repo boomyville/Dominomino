@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws img/windowskins/regal.png (needs Pillow): python3 tools/make_regal_skin.py
+"""Draws images/window_skins/regal.png (needs Pillow): python3 tools/make_regal_skin.py
 
 Same layout as the RPG Maker style skin walnut.png (192 x 96): a background tile on the left (96 x 96, not used by the game),
 the window frame on the right (96 x 96, 9-slice, corners 32 px). Under it a second, smaller frame for buttons and small panels
@@ -118,6 +118,6 @@ sheet = Image.new("RGBA", (192, 144), T)
 sheet.paste(background_tile(), (0, 0))
 sheet.paste(window_frame(), (96, 0))
 sheet.paste(button_frame(), (96, 96))
-path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "img", "windowskins", "regal.png")
+path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "images", "window_skins", "regal.png")
 sheet.save(path)
 print("wrote", os.path.normpath(path))

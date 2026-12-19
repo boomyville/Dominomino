@@ -112,8 +112,8 @@ func test_shape() -> void:
 	expect(starts.size() >= 2, "there is a choice at the start (%d nodes)" % starts.size())
 	var kinds_ok := true
 	for n in m.nodes:
-		kinds_ok = kinds_ok and RunMap.TYPES.has(n.type) and ResourceLoader.exists("res://images/map/%s.png" % RunMap.TYPES[n.type].icon)
-	expect(kinds_ok, "every kind of node has an icon in images/map")
+		kinds_ok = kinds_ok and RunMap.TYPES.has(n.type) and ResourceLoader.exists("res://images/map_icons/%s.png" % RunMap.TYPES[n.type].icon)
+	expect(kinds_ok, "every kind of node has an icon in images/map_icons")
 
 
 func test_walk() -> void:

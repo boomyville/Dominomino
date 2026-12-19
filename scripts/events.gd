@@ -14,7 +14,7 @@ extends RefCounted
 ## same numbers there, including which of the 50% options appear.
 ##
 ## To add an event: a row in LIST, its rolls and chances, its options in _option (a "match" on the option id), and its splash picture
-## images/events/<splash>.png (960 x 540, an NPC bust is images/events/<npc>_bust.png). An event with follow-up choices adds a branch
+## images/event_art/<splash>.png (960 x 540, an NPC bust is images/event_art/<npc>_bust.png). An event with follow-up choices adds a branch
 ## to _after. Numbers that must not change while you choose (percent of HP, gems) are rolled once, when the event is made.
 
 const Rewards = preload("res://scripts/rewards.gd")
@@ -80,7 +80,7 @@ const LIST := {
 	},
 	"domino_cache": {
 		"title": "The Forgotten Cache",
-		"splash": "spiny_treasure",           # (needs its own picture: images/events/domino_cache.png)
+		"splash": "spiny_treasure",           # (needs its own picture: images/event_art/domino_cache.png)
 		"text": "Behind a loose stone you find a cache of dominoes, stacked in neat rows and untouched for years. A faded sign leans against it: take what you need, or pay the keeper and take your pick of the rest.",
 		"npc": "",
 		"talk": [],

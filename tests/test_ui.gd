@@ -94,7 +94,7 @@ func _initialize() -> void:
 	# round buttons with a picture each, the counts on the stack and discard buttons
 	var rb = main.hud.stack_b
 	expect(rb.get_script().resource_path.ends_with("round_button.gd") and rb.badge == str(main.game.stack.size()), "the stack button is round and shows its count")
-	expect(rb.icon_texture("stack") != null and rb.icon_texture("settings") != null and rb.icon_texture("no_such_icon") == null, "the pictures are res://images/ui/<name>.png, a missing one is null")
+	expect(rb.icon_texture("stack") != null and rb.icon_texture("settings") != null and rb.icon_texture("no_such_icon") == null, "the pictures are res://images/ui_buttons/<name>.png, a missing one is null")
 	expect(main.hud.settings_b.custom_minimum_size == Vector2(44, 44) and main.hud.rewind_b.icon_name == "rewind" and main.hud.restart_b.icon_name == "restart", "settings, rewind and restart are round too")
 	# battle log lines and refusals are toasts above the hint; the hint stays
 	var ts = main.hud.toast_stack

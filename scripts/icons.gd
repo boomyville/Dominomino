@@ -2,9 +2,10 @@ extends RefCounted
 ## Icons for captions, info text, status tags and intents.
 ##
 ## Every icon has a NAME (lowercase, spaces become underscores: "Max Shield" -> "max_shield").
-## To use your own art, drop a PNG called  res://img/icons/<name>.png  in the project.
+## To use your own art, drop a PNG called <name>.png in the matching folder under res://images/ (effect_icons,
+## indicator_icons, element_icons or domino_pips: see folder_for()). A PNG in any of them is found by its name.
 ## If that file exists it is used; if not, the tiny built-in 8x8 pixel icon below is drawn instead.
-## The full list of names is in img/icons/README.md.
+## The full list of names is in images/effect_icons/README.md.
 ##
 ## Effects, statuses and intents ask for an icon by KIND ("dmg", "maxs", "impE" ...).
 ## NAME turns a kind into a name, and a name that is not in NAME is used as it is, so
@@ -18,8 +19,17 @@ const SIZE := 16
 const RELIC_SIZE := 32
 const DIE_SIZE := 13         # the pip dice in domino text (die_0 .. die_6, see pip_formula.gd)
 const BITMAP := 8            # the built-in pictures are 8x8 and are scaled up to SIZE / RELIC_SIZE
-const DIR := "res://img/icons/"
-const RELIC_DIR := "res://img/relics/"
+const ROOT := "res://images/"
+const EFFECT_DIR := ROOT + "effect_icons/"           # what a domino or status does: damage, shield, heal, draw ...
+const INDICATOR_DIR := ROOT + "indicator_icons/"     # enemy intents and markers: attack, block, first, x ...
+const ELEMENT_DIR := ROOT + "element_icons/"         # the element of a pip value: light, earth, water, fire, lightning, darkness
+const PIP_DIR := ROOT + "domino_pips/"               # the pip dice in domino text: die_0 .. die_6 (+ _hi / _lo)
+const ARTIFACT_DIR := ROOT + "artifact_icons/"       # one picture per artifact
+const WEAPON_DIR := ROOT + "weapon_icons/"           # one picture per weapon
+const ICON_DIRS := [EFFECT_DIR, INDICATOR_DIR, ELEMENT_DIR, PIP_DIR]     # searched in this order for a helper icon
+const RELIC_DIRS := [ARTIFACT_DIR, WEAPON_DIR]                           # searched in this order for a relic picture
+const INDICATORS := ["attack", "attack_life", "block", "mill", "first", "x", "unstable", "volatile", "ephemeral", "temporary"]
+const ELEMENTS := ["light", "earth", "water", "fire", "lightning", "darkness"]
 
 const SWORD := ["......##", ".....###", "....###.", ".#.###..", "..###...", "..##....", ".#.#....", "#......."]
 const SHIELD := ["########", "########", "########", "########", ".######.", "..####..", "...##...", "........"]
@@ -90,7 +100,18 @@ static func name_of(kind: String) -> String:
 	return slug(NAME.get(kind, kind))
 
 
-## Every icon name the game knows about (the files img/icons/<name>.png can replace).
+## The folder a helper icon belongs in (where tools/export_icon_templates.gd writes it).
+static func folder_for(icon_name: String) -> String:
+	if icon_name.begins_with("die_"):
+		return PIP_DIR
+	if icon_name in ELEMENTS:
+		return ELEMENT_DIR
+	if icon_name in INDICATORS:
+		return INDICATOR_DIR
+	return EFFECT_DIR
+
+
+## Every icon name the game knows about (the files <name>.png in the icon folders can replace).
 static func all_names() -> Array:
 	var out := PIXEL.keys()
 	out.append("x")           # the red X shown on a domino that cannot be played
@@ -104,17 +125,22 @@ static func clear_cache() -> void:
 	_custom.clear()
 
 
-## The helper icon PNG for this name, or null when there is none.
+## The helper icon PNG for this name (from any of the helper icon folders), or null when there is none.
 static func custom_texture(icon_name: String) -> Texture2D:
-	return _png(DIR + icon_name + ".png")
+	for dir in ICON_DIRS:
+		var tex := _png(dir + icon_name + ".png")
+		if tex != null:
+			return tex
+	return null
 
 
-## The artifact / weapon PNG for this relic name: img/relics first, then img/icons (where they used to live).
+## The artifact / weapon PNG for this relic name: images/artifact_icons first, then images/weapon_icons.
 static func relic_png(icon_name: String) -> Texture2D:
-	var tex := _png(RELIC_DIR + icon_name + ".png")
-	if tex == null:
-		tex = _png(DIR + icon_name + ".png")
-	return tex
+	for dir in RELIC_DIRS:
+		var tex := _png(dir + icon_name + ".png")
+		if tex != null:
+			return tex
+	return null
 
 
 static func _png(path: String) -> Texture2D:
@@ -151,7 +177,7 @@ static func exists(kind: String) -> bool:
 ## (the built-in one is black unless color says otherwise). Kind "x" is the red X.
 static func texture(kind: String, color: Color = Color.BLACK) -> Texture2D:
 	var n := name_of(kind)
-	var tex := custom_texture(n)       # img/icons/x.png replaces the red X too
+	var tex := custom_texture(n)       # images/indicator_icons/x.png replaces the red X too
 	if tex != null:
 		return tex
 	if kind == "x":
@@ -183,7 +209,7 @@ static func _pixel_texture(key_name: String, rows: Array, color: Color, px: int 
 	return tex
 
 
-## A relic's picture: img/relics/<relic name>.png (RELIC_SIZE), or a little gem whose shape shows its rarity.
+## A relic's picture: images/artifact_icons/<relic name>.png or images/weapon_icons/<weapon name>.png (RELIC_SIZE), or a little gem whose shape shows its rarity.
 static func relic_texture(relic) -> Texture2D:
 	var tex := relic_png(slug(relic.title))
 	if tex != null:

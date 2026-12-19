@@ -62,7 +62,7 @@ func test_offer() -> void:
 	var g := _game()
 	var ev: Dictionary = Events.make(g, "woods_shrine", 3)
 	expect(ev.title != "" and ev.text != "" and ev.talk.is_empty() and ev.npc == "", "the event has a title and a description, and no conversation yet")
-	expect(ResourceLoader.exists("res://images/events/%s.png" % ev.splash), "its splash picture is in images/events")
+	expect(ResourceLoader.exists("res://images/event_art/%s.png" % ev.splash), "its splash picture is in images/events")
 
 
 func test_seed() -> void:

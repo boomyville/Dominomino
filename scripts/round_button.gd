@@ -1,11 +1,11 @@
 extends Button
-## A round button with a picture on it. The picture is res://images/ui/<icon_name>.png (24 x 24 looks right; a missing file
+## A round button with a picture on it. The picture is res://images/ui_buttons/<icon_name>.png (24 x 24 looks right; a missing file
 ## shows the first two letters of the name instead, so a button is never blank). The text of the button is not drawn: it is
 ## the tooltip, and the code may still read and write it (Stack 23 ...). badge is a small number on the lower right.
 
 const UiThemes = preload("res://scripts/ui_themes.gd")
 
-const ICON_DIR := "res://images/ui/"
+const ICON_DIR := "res://images/ui_buttons/"
 const FONT_COLORS := ["font_color", "font_pressed_color", "font_hover_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]
 static var _textures := {}
 

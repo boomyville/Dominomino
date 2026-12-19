@@ -7,7 +7,7 @@ extends Control
 signal chosen(index)
 signal _next
 
-const PLAYER_BUST := "res://images/events/player_bust.png"
+const PLAYER_BUST := "res://images/event_art/player_bust.png"
 const DEADLY := Color(1.0, 0.25, 0.25)       # the colour of an option that would kill you
 
 @onready var splash: TextureRect = %Splash
@@ -35,9 +35,9 @@ func ask(game, first: bool = true) -> int:
 	_picked = false
 	_clear_options()
 	if first:
-		splash.texture = _load("res://images/events/%s.png" % ev.splash)
+		splash.texture = _load("res://images/event_art/%s.png" % ev.splash)
 		player_bust.texture = _load(PLAYER_BUST)
-		npc_bust.texture = _load("res://images/events/%s_bust.png" % ev.npc) if str(ev.npc) != "" else null
+		npc_bust.texture = _load("res://images/event_art/%s_bust.png" % ev.npc) if str(ev.npc) != "" else null
 		npc_bust.visible = npc_bust.texture != null
 	title_l.text = str(ev.title)
 	visible = true

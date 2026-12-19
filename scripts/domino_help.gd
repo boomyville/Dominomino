@@ -54,7 +54,7 @@ Fixed is a number. Unstable (a range) is rolled at the start of every battle and
 "Short text" is the little line under the domino in your hand, "long text" is the sentence on its card. Both are templates:
 [code]{0}        the number of effect 0 (the first one) right now, with Fury, Power and Impair included
 {v0}       the base number of effect 0 (damage per hit, per pip...)
-{damage}   an icon: {damage} {shield} {draw} {heal} {fire} {light} ... (img/icons/README.md)[/code]
+{damage}   an icon: {damage} {shield} {draw} {heal} {fire} {light} ... (images/effect_icons/README.md)[/code]
 Number the effects from 0 in the order of the list: "{0}{damage} {1}{shield}" for a damage effect and a shield effect. Leave both empty and the game writes them itself from the effects. An effect the text does not mention is added to the text automatically.
 
 [b]8. Upgrade levels and the downgrade[/b]

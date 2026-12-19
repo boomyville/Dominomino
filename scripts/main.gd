@@ -4,9 +4,9 @@ extends Node2D
 ## side of the input. Everything else on screen lives in scenes/hud.tscn (scripts/hud.gd).
 ## The rules and turn flow live in game.gd, which calls the hooks below (refresh, pause, pick, ...).
 ## Images (all optional, placeholders are drawn if missing):
-##   res://images/isometric_tile.png  32x16, 2:1 isometric diamond
-##   res://images/player.png, enemy.png
-##   res://images/domino_dot.png      2x2 black pixel
+##   res://images/board_tiles/isometric_tile.png  32x16, 2:1 isometric diamond
+##   res://images/battler_sprites/player_still.png, enemy.png
+##   res://images/board_tiles/domino_dot.png      2x2 black pixel
 
 const Game = preload("res://scripts/game.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
@@ -76,10 +76,10 @@ func _ready() -> void:
 	scale = Vector2(ZOOM, ZOOM)
 	_place_board()
 	# the filter comes from the window (Settings.apply_display): nearest, or linear when the picture is stretched smoothly
-	tile_tex = _tex("res://images/isometric_tile.png")
-	player_tex = _tex("res://images/player.png")
-	enemy_tex = _tex("res://images/enemy.png")
-	dot_tex = _tex("res://images/domino_dot.png")
+	tile_tex = _tex("res://images/board_tiles/isometric_tile.png")
+	player_tex = _tex("res://images/battler_sprites/player_still.png")
+	enemy_tex = _tex("res://images/battler_sprites/enemy_still.png")
+	dot_tex = _tex("res://images/board_tiles/domino_dot.png")
 	chor = Choreographer.new()
 	chor.host = self
 	add_child(chor)

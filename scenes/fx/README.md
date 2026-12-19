@@ -10,7 +10,7 @@ shape so you can see where and when the effect plays.
 
 ## Make an effect
 
-1. Put your sprite sheet in `images/fx/` (any folder will do).
+1. Put your sprite sheet in `images/effect_animations/` (any folder will do).
 2. Double click `slash_hit.tres` (or right click the FileSystem panel > New Resource > SpriteFrames, save it here as `<name>.tres`).
 3. In the SpriteFrames panel select the animation `play` (the game plays `play`, or else the first animation that has frames).
 4. Click "Add Frames from Sprite Sheet", pick the sheet, set Horizontal / Vertical to the number of cells and select the frames in order.

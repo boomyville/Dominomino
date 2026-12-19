@@ -53,7 +53,7 @@ func test_pool() -> void:
 	expect(Events.LIST.size() == 6, "6 events: the shrine, the cache and the 4 others")
 	var all_known := true
 	for id in Events.LIST:
-		all_known = all_known and ResourceLoader.exists("res://images/events/%s.png" % Events.LIST[id].splash)
+		all_known = all_known and ResourceLoader.exists("res://images/event_art/%s.png" % Events.LIST[id].splash)
 	expect(all_known, "every event has its splash picture")
 	var picked := {}
 	for node in 200:
