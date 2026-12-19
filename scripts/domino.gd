@@ -33,6 +33,11 @@ var mark := ""
 var mark_n := 0
 var uptick_total := 0      # how much this domino's pips have been raised for good by events (shown in its info; the pips themselves hold the change)
 var extra_ephemeral := false   # a copy made ephemeral by an effect (Rampage): discarded if it is in your hand when the turn ends
+## Which pips are not the natural ones: tmp[i] = this half was changed for this battle only (Uptick, reroll), perm[i] = its core
+## pip was changed for good by an event. The art colours them orange (this battle) and green (for good).
+var tmp := [false, false]
+var perm := [false, false]
+var base_level := -1       # the level when the battle began (-1 outside a battle): a different level now is an upgrade for this battle
 var played_first := false   # it was the first domino played this turn (set when it is played; Opening Guard style effects read it)
 
 
@@ -177,6 +182,7 @@ func total_span() -> Vector2i:
 
 ## Start of a battle: every unstable and volatile half gets a value, every stable half is its core pip.
 func roll_all(rng: RandomNumberGenerator) -> void:
+	tmp = [false, false]
 	for i in 2:
 		set_current(i, specs[i].roll(rng) if specs[i].ranged() else specs[i].lo)
 	rolled = true
@@ -186,6 +192,7 @@ func roll_all(rng: RandomNumberGenerator) -> void:
 func roll_volatile(rng: RandomNumberGenerator) -> void:
 	for i in 2:
 		if specs[i].is_volatile():
+			tmp[i] = false
 			set_current(i, specs[i].roll(rng))
 
 
@@ -207,14 +214,20 @@ func can_uptick_core() -> bool:
 func reroll_core(rng: RandomNumberGenerator) -> void:
 	for i in 2:
 		if not specs[i].ranged():
+			var old: int = specs[i].lo
 			specs[i] = PipSpec.stable(rng.randi() % (PipSpec.MAX_PIP + 1))
+			if specs[i].lo != old:
+				perm[i] = true
 	reset_to_core()
 
 
 ## An event raises the pips for good: each half goes up by n, never past 6 (a 3|6 domino with +2 is 5|6, a 1|2 is 3|4).
 func uptick_core(n: int) -> void:
 	for i in 2:
+		var old: int = specs[i].lo
 		specs[i].shift(n)
+		if specs[i].lo != old:
+			perm[i] = true
 	uptick_total += n
 	reset_to_core()
 
@@ -228,21 +241,30 @@ func pin_tag() -> String:
 ## Temporary: it only changes the current pips.
 func reroll(rng: RandomNumberGenerator) -> void:
 	for i in 2:
+		var old := current(i)
 		if specs[i].ranged():
 			set_current(i, specs[i].roll(rng))
 		else:
 			set_current(i, rng.randi() % (PipSpec.MAX_PIP + 1))
+		if current(i) != old:
+			tmp[i] = true
 
 
 ## An Uptick: both current pips go up by 1, never past 6. Temporary.
 func uptick() -> void:
-	set_current(0, a + 1)
-	set_current(1, b + 1)
+	for i in 2:
+		var old := current(i)
+		set_current(i, old + 1)
+		if current(i) != old:
+			tmp[i] = true
 
 
 ## Change a core pip for good (for events): moves a stable pip or a whole range by delta, 0 to 6.
 func shift_core(side: int, delta: int) -> void:
+	var old: int = specs[side].lo
 	specs[side].shift(delta)
+	if specs[side].lo != old:
+		perm[side] = true
 	if not has_ranged() or not rolled:
 		a = specs[0].lo
 		b = specs[1].lo
@@ -254,7 +276,28 @@ func shift_core(side: int, delta: int) -> void:
 func reset_to_core() -> void:
 	a = specs[0].lo
 	b = specs[1].lo
+	tmp = [false, false]
 	rolled = false
+
+
+## How one half's pip differs from the natural one: "t" changed for this battle only, "p" changed for good, "" natural.
+func pip_kind(side: int) -> String:
+	if tmp[side]:
+		return "t"
+	return "p" if perm[side] else ""
+
+
+## A domino that only exists for this battle (made by a weapon, an artifact or another domino, or a copy made by an effect).
+func is_temporary() -> bool:
+	return origin != "collection" or extra_ephemeral
+
+
+## How the level differs from the natural one: "t" upgraded for this battle only, "p" upgraded for good, "" none (and for a downgrade).
+func level_kind() -> String:
+	var lv := level()
+	if base_level >= 0 and lv > base_level:
+		return "t"
+	return "p" if lv > 1 and origin == "collection" else ""
 
 
 func get_state() -> Dictionary:
@@ -266,6 +309,7 @@ func get_state() -> Dictionary:
 		"lv": level(), "a": a, "b": b, "rolled": rolled,
 		"origin": origin, "ht": hand_turn, "ang": ang,
 		"specs": saved_specs, "pin": pin, "mk": mark, "mn": mark_n, "uptick": uptick_total, "xe": extra_ephemeral,
+		"tmp": [tmp[0], tmp[1]], "perm": [perm[0], perm[1]], "bl": base_level,
 	}
 
 
@@ -293,6 +337,11 @@ func set_state(s: Dictionary) -> void:
 		mark_n = 0
 	uptick_total = maxi(0, int(s.get("uptick", 0)))
 	extra_ephemeral = bool(s.get("xe", false))
+	var t: Array = s.get("tmp", [false, false])
+	var pm: Array = s.get("perm", [uptick_total > 0, uptick_total > 0])
+	tmp = [bool(t[0]), bool(t[1])]
+	perm = [bool(pm[0]), bool(pm[1])]
+	base_level = int(s.get("bl", -1))
 
 
 func copy():
@@ -308,4 +357,7 @@ func copy():
 	c.pin = pin
 	c.uptick_total = uptick_total
 	c.extra_ephemeral = extra_ephemeral
+	c.tmp = [tmp[0], tmp[1]]
+	c.perm = [perm[0], perm[1]]
+	c.base_level = base_level
 	return c

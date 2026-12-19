@@ -348,6 +348,7 @@ func start_battle() -> void:
 	var bottom := []
 	for d in collection:
 		var c = d.copy()
+		c.base_level = c.level()
 		if c.data.top or c.pin == "top":
 			top.append(c)            # a domino with "top": true (or one blessed with the top of the stack) starts on top
 		elif c.pin == "bottom":
@@ -1566,6 +1567,8 @@ func place(m: Dictionary, who: String, d = null) -> void:
 	for k in 2:
 		occ[cs[k]] = {"id": uid, "owner": who, "pip": pips[k]}
 	var entry := {"x": m.x, "y": m.y, "rot": m.rot, "a": m.a, "b": m.b, "owner": who, "id": uid}
+	if d != null and who == "p":
+		entry["pk"] = [d.pip_kind(0), d.pip_kind(1)]         # orange / green pips stay coloured on the board
 	if d != null and d.mark != "":
 		entry["mark"] = d.mark                     # a marked domino keeps its mark on the board
 		entry["mark_n"] = d.mark_n

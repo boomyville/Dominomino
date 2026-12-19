@@ -81,6 +81,10 @@ const ENTRIES := {
 		"text": "An attack that touches its target. Thorns hurt the attacker"},
 	"melee": {"name": "Melee", "icon": "damage",
 		"text": "A close combat domino"},
+	"tmp_pips": {"name": "Changed this battle", "icon": "uptick",
+		"text": "Its pips were changed for this battle only (shown in orange). They go back when the battle ends"},
+	"tmp_level": {"name": "Upgraded this battle", "icon": "uptick",
+		"text": "Its level was raised for this battle only (the mark is orange). It goes back when the battle ends"},
 	# enhancements: what an event did to this one domino for good ("uptick:N" is made by entry())
 	"pin_top": {"name": "Top of the stack", "icon": "uptick",
 		"text": "Starts every battle on top of the stack: drawn first"},
@@ -99,13 +103,13 @@ const CATEGORY_IDS := ["contact", "melee"]
 static func entry(id: String) -> Dictionary:
 	if id.begins_with("uptick:"):
 		var n := int(id.substr(7))
-		return {"name": "Uptick +%d" % n, "icon": "uptick", "text": "Every pip was raised by %d for good (never past 6)" % n}
+		return {"name": "Uptick +%d" % n, "icon": "uptick", "text": "Every pip was raised by %d for good (permanent, shown in green; never past 6)" % n}
 	return ENTRIES[id]
 
 
 ## Does this card always show (without the "status effect information" setting)?
 static func always(id: String) -> bool:
-	return PROPERTIES.has(id) or CATEGORY_IDS.has(id) or id.begins_with("uptick:") or id.begins_with("pin_")
+	return PROPERTIES.has(id) or CATEGORY_IDS.has(id) or id.begins_with("uptick:") or id.begins_with("pin_") or id.begins_with("tmp_")
 
 ## Colour of a keyword in a description (and of the name on its card).
 const KEYWORD_COLOR := "#ffd36b"
@@ -223,6 +227,10 @@ static func for_domino(d, kw: Array = []) -> Array:
 		out.append("uptick:%d" % d.uptick_total)
 	if d.pin != "":
 		out.append("pin_" + d.pin)
+	if d.tmp[0] or d.tmp[1]:
+		out.append("tmp_pips")
+	if d.level_kind() == "t":
+		out.append("tmp_level")
 	var volatile := false
 	var unstable := false
 	for spec in d.specs:

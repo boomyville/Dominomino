@@ -1057,11 +1057,12 @@ func _draw_iso(m: Dictionary, z: float, t: float, style: String) -> void:
 		draw_line(_P(x + 0.12, y + 1, z1), _P(x + 0.88, y + 1, z1), line_c, 1.0)
 	var cs := Game.cells_of(m)
 	var pips := [m.a, m.b]
+	var pk: Array = m.get("pk", ["", ""])
 	for k in 2:
 		for idx in DominoArt.PIPS[pips[k]]:
 			var gx: float = cs[k].x + 0.27 + (idx % 3) * 0.23
 			var gy: float = cs[k].y + 0.27 + int(idx / 3.0) * 0.23
-			DominoArt.dot(self, _P(gx, gy, z1) - Vector2(1, 1), pip_white, dot_tex)
+			DominoArt.dot(self, _P(gx, gy, z1) - Vector2(1, 1), pip_white, dot_tex, str(pk[k]))
 	if Marks.valid(mk.k):
 		DominoArt.draw_badge(self, _P(x, y + d.y, z1) + Vector2(9, -3), mk.k, mk.n, 7.0)
 

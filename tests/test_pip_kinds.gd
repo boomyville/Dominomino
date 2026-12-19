@@ -1,0 +1,40 @@
+extends "res://tests/harness.gd"
+## Natural / temporary (this battle) / permanent (event) pips and levels.
+
+const Domino = preload("res://scripts/domino.gd")
+const DominoArt = preload("res://scripts/domino_art.gd")
+const Glossary = preload("res://scripts/glossary.gd")
+
+
+func _init() -> void:
+	var g = preload("res://scripts/game.gd").new()
+	var d = g.make_domino(0, 2, 3)
+	expect(d.pip_kind(0) == "" and d.pip_kind(1) == "", "natural pips have no kind")
+	d.uptick()
+	expect(d.pip_kind(0) == "t" and d.pip_kind(1) == "t", "Uptick is temporary")
+	var c = d.copy()
+	expect(c.pip_kind(0) == "t", "copy keeps kinds")
+	var s = Domino.new(null, 2, 3)
+	s.set_state(d.get_state())
+	expect(s.pip_kind(1) == "t", "state keeps kinds")
+	d.reset_to_core()
+	expect(d.pip_kind(0) == "", "reset clears temporary")
+	d.uptick_core(1)
+	expect(d.pip_kind(0) == "p" and d.pip_kind(1) == "p", "event uptick is permanent")
+	d.uptick()
+	expect(d.pip_kind(0) == "t", "temporary wins over permanent")
+	var six = g.make_domino(0, 6, 6)
+	six.uptick()
+	expect(six.pip_kind(0) == "", "an uptick that changes nothing is not marked")
+	var look = DominoArt.sides(d)
+	expect(look.halves[0].kind == "t", "art gets the kind")
+	expect(Glossary.for_domino(d).has("tmp_pips"), "info panel says this battle")
+	var u = g.make_domino(0, 1, 1)
+	u.base_level = u.level()
+	expect(u.level_kind() == "", "no upgrade")
+	u.upgrade()
+	expect(u.level_kind() == "t", "upgrade in battle is temporary")
+	var tmpd = g.make_domino(0, 1, 1)
+	tmpd.origin = "created"
+	expect(DominoArt.sides(tmpd).temp, "created domino is temporary")
+	finish()
