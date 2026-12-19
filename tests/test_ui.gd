@@ -377,7 +377,7 @@ func _initialize() -> void:
 	g.lives = 3
 	var pendant = null
 	for r in g.relics:
-		if r.id == "time_pendant":
+		if r.id == "piece_of_time":
 			pendant = r
 	g.unequip_relic(pendant)
 	main._refresh_ui()

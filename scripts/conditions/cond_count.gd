@@ -114,7 +114,7 @@ func _text() -> String:
 func measure(game, i: int) -> int:
 	match measure_id:
 		"tPlay":
-			# played_this_turn also counts (a turn restored from a save or the Time Pendant has it without the log)
+			# played_this_turn also counts (a turn restored from a save or the Piece of Time has it without the log)
 			return maxi(game.history.count("domino_played", {"turn": game.history.turn}), 1 if game.played_this_turn else 0)
 		"bPlay":
 			return game.history.count("domino_played")

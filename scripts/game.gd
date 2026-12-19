@@ -34,6 +34,7 @@ const Marks = preload("res://scripts/marks.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 const Special = preload("res://scripts/special_tiles.gd")
+const StatusEqualisation = preload("res://scripts/status/status_equalisation.gd")
 const FxCursor = preload("res://scripts/anim/fx_cursor.gd")
 
 const N := 16
@@ -63,7 +64,7 @@ var battle_log: Array = []
 ## order and the enemy's plans of a battle come out the same if you restart the battle.
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
-## A new game starts with the Short Sword and the Time Pendant. (Tests turn this off.)
+## A new game starts with the Short Sword and the Piece of Time. (Tests turn this off.)
 static var starter_gear := true
 ## false: no conditional or effect tiles are scattered (the tests turn them off so a random tile never gets in the way of a
 ## domino they place; test_tiles.gd and test_effect_tiles.gd turn them on)
@@ -98,7 +99,7 @@ var next_event := ""         # an event id: the next event node is this event (t
 var reward_ids: Array = []  # the kinds of domino the last victory offered: the shop does not sell them again
 var victory_summary := {} # {dealt, lost, gems, battle} for the victory screen
 var battle_snap := {}     # the start of this battle (for Restart battle)
-var turn_snap := {}       # the start of this turn (for the Time Pendant)
+var turn_snap := {}       # the start of this turn (for the Piece of Time)
 var relics := []          # equipped artifacts (only these do anything), at most EQUIP_SLOTS
 var stored_relics := []   # owned but not equipped
 var max_hp_bonus := 0     # extra max HP for the whole run (a boon)
@@ -177,7 +178,7 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	foe = make_foe()
 	if starter_gear:
 		weapon = Relics.by_id("short_sword")
-		add_relic(Relics.by_id("time_pendant"))
+		add_relic(Relics.by_id("piece_of_time"))
 	if begin:
 		map.go(map.available()[0])      # (no map screen: the first battle is the first node of the map)
 		start_battle()
@@ -697,7 +698,7 @@ func equip_weapon(w) -> bool:
 	return true
 
 
-## The Time Pendant is equipped: the Rewind turn button exists.
+## The Piece of Time is equipped: the Rewind turn button exists.
 func has_rewind() -> bool:
 	return relic_sum("rewind") > 0
 
@@ -745,7 +746,7 @@ func _restore_pile(states: Array) -> Array:
 	return out
 
 
-## Time Pendant: go back to the start of this turn and pay 1 life for it. Returns false if it cannot.
+## Piece of Time: go back to the start of this turn and pay 1 life for it. Returns false if it cannot.
 func restart_turn() -> bool:
 	if not can_rewind_turn():
 		return false
@@ -1402,6 +1403,8 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 			burn_in += pm.n
 		elif pm.k == "electrified":
 			elec_in += pm.n
+	if who == "p" and pl.value("equalisation") > 0:
+		cost = StatusEqualisation.COST       # Equalisation: every domino costs the same, whatever it touches (the pips still had to match above)
 	var unlock := mark_n if mark == "electrified" else 0     # electrified: this much extra energy to play it
 	cost += unlock
 	if cost > energy and not free:

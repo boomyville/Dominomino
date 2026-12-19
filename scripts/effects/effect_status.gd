@@ -42,6 +42,9 @@ const KINDS := {
 	"poisonE": {"status": "poison", "sign": 1, "enemy": true, "text": "Apply %d Poison to the enemy"},
 	"paralysisE": {"status": "paralysis", "sign": 1, "enemy": true, "text": "Apply %d Paralysis to the enemy"},
 	"frozenE": {"status": "frozen", "sign": 1, "enemy": true, "text": "Apply %d Frozen to the enemy"},
+	"equalisation": {"status": "equalisation", "sign": 1, "icon": "energy", "text": "Become Equalised (every domino costs 3 energy)"},
+	"induction": {"status": "induction", "sign": 1, "icon": "lightning", "text": "Gain %d Induction"},
+	"endurance": {"status": "endurance", "sign": 1, "icon": "life", "text": "Gain %d Endurance"},
 }
 
 

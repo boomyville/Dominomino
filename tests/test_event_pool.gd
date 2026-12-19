@@ -291,12 +291,12 @@ func test_waters() -> void:
 	expect(n >= 14 and not drink.is_empty(), "with %d dominoes you can drink" % n)
 	await Events.claim(g, drink)
 	expect(g.collection.size() == n - 7, "7 dominoes leave your stack for good (%d left)" % g.collection.size())
-	expect(g.relic_ids().has("corrupted_power"), "you get Corrupted Power")
+	expect(g.relic_ids().has("mark_of_valour"), "you get Mark of Valour")
 	g.start_battle()
-	expect(g.pl.value("power") == 3, "Corrupted Power: 3 Power at the start of a battle (%d)" % g.pl.value("power"))
+	expect(g.pl.value("power") == 3, "Mark of Valour: 3 Power at the start of a battle (%d)" % g.pl.value("power"))
 	# you cannot drink twice, and with few dominoes not at all
 	var again := _option(g, "corrupted_waters", "water_drink")
-	expect(again.is_empty(), "with Corrupted Power already, or %d dominoes left, no drink" % g.collection.size())
+	expect(again.is_empty(), "with Mark of Valour already, or %d dominoes left, no drink" % g.collection.size())
 	# it is shown which were lost
 	var h := _game()
 	h.pl.hp = 30
@@ -309,13 +309,13 @@ func test_waters() -> void:
 	var pool: Array = Rewards._relic_pool(_game(), false, "", "")
 	var in_pool := false
 	for r in pool:
-		in_pool = in_pool or r.id == "corrupted_power"
+		in_pool = in_pool or r.id == "mark_of_valour"
 	var rolled := false
 	for i in 40:
 		for r in Relics.roll([], 6, RandomNumberGenerator.new()):
-			rolled = rolled or r.id == "corrupted_power"
-	expect(not in_pool and not rolled, "Corrupted Power is never offered as a reward or sold")
-	expect(Relics.by_id("corrupted_power") != null and Relics.by_id("corrupted_power").event_only, "it is flagged event-only")
+			rolled = rolled or r.id == "mark_of_valour"
+	expect(not in_pool and not rolled, "Mark of Valour is never offered as a reward or sold")
+	expect(Relics.by_id("mark_of_valour") != null and Relics.by_id("mark_of_valour").event_only, "it is flagged event-only")
 	# rare domino for HP
 	var k := _game()
 	k.pl.hp = 40

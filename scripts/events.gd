@@ -244,10 +244,10 @@ static func _option(g, id: String, heal_pct: int, hurt_pct: int, ev: Dictionary 
 			then = "probe"
 		# ---- Corrupted Waters
 		"water_drink":
-			slots = [{"k": "remove_random", "n": DRINK_COSTS}, {"k": "give_relic", "what": "corrupted_power", "skip": false, "title": "The waters answer", "sub": "Take it."}]
-			var r = _relic("corrupted_power")
+			slots = [{"k": "remove_random", "n": DRINK_COSTS}, {"k": "give_relic", "what": "mark_of_valour", "skip": false, "title": "The waters answer", "sub": "Take it."}]
+			var r = _relic("mark_of_valour")
 			name = "Drink the waters"
-			text = "%d random dominoes leave your stack for good (you will see which). Gain %s: %s" % [DRINK_COSTS, r.title if r != null else "Corrupted Power", _plain(r.text) if r != null else ""]
+			text = "%d random dominoes leave your stack for good (you will see which). Gain %s: %s" % [DRINK_COSTS, r.title if r != null else "Mark of Valour", _plain(r.text) if r != null else ""]
 			need = DRINK_NEEDS
 		"water_rare":
 			var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.rare_pct), "pct": true, "lethal": true})

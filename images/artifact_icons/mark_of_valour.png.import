@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cmyxx0567qpls"
-path="res://.godot/imported/starter_spark.png-d2291f411695ebf28828ffc551198b21.ctex"
+uid="uid://bsvd7e04pylep"
+path="res://.godot/imported/mark_of_valour.png-949f238b1637c0fa06193bc4856e7a05.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/starter_spark.png"
-dest_files=["res://.godot/imported/starter_spark.png-d2291f411695ebf28828ffc551198b21.ctex"]
+source_file="res://images/artifact_icons/mark_of_valour.png"
+dest_files=["res://.godot/imported/mark_of_valour.png-949f238b1637c0fa06193bc4856e7a05.ctex"]
 
 [params]
 

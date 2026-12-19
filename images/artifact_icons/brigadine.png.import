@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsvd7e04pylep"
-path="res://.godot/imported/corrupted_power.png-033cdf6c5c7950e0104894f24e5a7fa6.ctex"
+uid="uid://c6jsu6wti400v"
+path="res://.godot/imported/brigadine.png-f68cd03630755b706df3cb7126c25604.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/corrupted_power.png"
-dest_files=["res://.godot/imported/corrupted_power.png-033cdf6c5c7950e0104894f24e5a7fa6.ctex"]
+source_file="res://images/artifact_icons/brigadine.png"
+dest_files=["res://.godot/imported/brigadine.png-f68cd03630755b706df3cb7126c25604.ctex"]
 
 [params]
 

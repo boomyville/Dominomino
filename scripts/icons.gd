@@ -125,9 +125,10 @@ static func clear_cache() -> void:
 	_custom.clear()
 
 
-## The helper icon PNG for this name (from any of the helper icon folders), or null when there is none.
+## The helper icon PNG for this name (from any of the helper icon folders), or null when there is none. A picture of an
+## artifact or weapon can be used as an icon too (the Thorns card wears spiked_buckler), so those folders are searched last.
 static func custom_texture(icon_name: String) -> Texture2D:
-	for dir in ICON_DIRS:
+	for dir in ICON_DIRS + RELIC_DIRS:
 		var tex := _png(dir + icon_name + ".png")
 		if tex != null:
 			return tex

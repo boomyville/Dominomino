@@ -22,7 +22,7 @@ run_map.gd       RunMap       the map of an act (Slay the Spire style, drawn lan
                               To add a node kind (event, mini boss, rest): a row in RunMap.TYPES, an icon in images/map_icons/, a branch in Game._visit
 new effect types (domino_schema.gd EFFECT): discard_for_shield, damage_equal_shield, lose_all_shield, fury_per_hp_lost, shield_if_first_play,
                               damage_less_per_hand, gain_shield_percent, damage_unless_fatal_lose_lives, copy_self,
-                              fury_to_shield, damage_grows_while_held (discard, reroll, uptick, upgrade, mark: see effects/effect_targets.gd). New statuses: Double Damage, Fortitude.
+                              fury_to_shield, damage_grows_while_held (discard, reroll, uptick, upgrade, mark: see effects/effect_targets.gd). New statuses: Double Damage, Fortitude, Equalisation (every domino costs 3 energy: `Game.check`), Induction (energy per attack domino played) and Endurance (saves you once from 0 HP or 0 lives, through the `on_death` hook; given by the Equaliser, the Dynamo and the Phoenix Feather).
 domino categories: a row's "categories" (domino_schema.gd CATEGORIES: contact, melee). Only a "contact" attack triggers Thorns; the info cards
                               under a domino show its categories, and what events did to it (Uptick +N, top/bottom of the stack). A domino
                               with "retired": true is out of the game (never rolled, never in the starting deck) but keeps its place in the list
@@ -400,7 +400,7 @@ between battles): not drawn = full, in hand = bordered and faded, drawn = faded 
 `game.seed_value` is set when a game starts (shown read-only in Settings). All game randomness goes through `game.rng`;
 `start_battle()` reseeds it from the seed and the battle number, and the enemy plan of each turn comes only from
 (seed, battle, turn). So **Restart battle** (`restart_battle()`) gives the same stack order, hand and plans, with HP,
-lives and stats from the start of the battle. The **Time Pendant** (artifact, `rewind` passive) shows the Rewind turn
+lives and stats from the start of the battle. The **Piece of Time** (artifact, `rewind` passive) shows the Rewind turn
 button: `snapshot_turn()` saves the turn start (piles, board, fighters, energy, random state) and `restart_turn()` puts it
 back for 1 life (not with 1 life left).
 

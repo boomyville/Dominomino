@@ -130,8 +130,8 @@ func _tests() -> void:
 	for r in all:
 		rc[r.rarity] += 1
 		ids[r.id] = true
-	expect(all.size() == 51 and ids.size() == 51, "51 artifacts (43 + 5 new + 2 for boons + 1 only an event gives) with unique ids")
-	expect(rc == {"c": 18, "u": 23, "r": 10}, "artifact rarities 18 common / 23 uncommon / 10 rare (one of them only an event gives) %s" % rc)
+	expect(all.size() == 53 and ids.size() == 53, "53 artifacts (43 + 5 new + 2 for boons + 1 only an event gives + the Equaliser and the Dynamo) with unique ids")
+	expect(rc == {"c": 18, "u": 23, "r": 12}, "artifact rarities 18 common / 23 uncommon / 12 rare (one of them only an event gives) %s" % rc)
 	expect(Relics.by_id("gamblers_purse") != null and Relics.by_id("gamblers_purse").title == "Gambler's Purse", "ids drop apostrophes and spaces")
 	var owned := ids.keys().slice(2)
 	var left := Relics.roll(owned, 3)
@@ -292,19 +292,19 @@ func _tests() -> void:
 	expect(plan.loss == hp0 - g.pl.hp and plan.entries[1].text == "Attack 3: -3 HP", "the preview equals what the enemy really does (Impair ticking, shield soaking: %d HP)" % plan.loss)
 
 	# ---------- relics: energy ----------
-	g = fresh("overcharged_core")
+	g = fresh("iced_coffee")
 	await next_turn(g)
-	expect(g.energy == 11, "Overcharged Core: 11 energy next turn")
+	expect(g.energy == 11, "Iced Coffee: 11 energy next turn")
 	g = fresh("deep_well")
 	expect(g.energy_cap() == 12, "Deep Well: energy cap 12")
 	await next_turn(g)
 	expect(g.energy == 12, "Deep Well: start the next turn with 12")
 	g = fresh()
-	g.add_relic(Relics.by_id("starter_spark"))
+	g.add_relic(Relics.by_id("atropine"))
 	g.start_battle()
-	expect(g.energy == 13, "Starter Spark: 3 extra energy on turn 1")
+	expect(g.energy == 13, "Atropine: 3 extra energy on turn 1")
 	await next_turn(g)
-	expect(g.energy == 10, "Starter Spark: only on turn 1")
+	expect(g.energy == 10, "Atropine: only on turn 1")
 	g = fresh("reserve_tank")
 	g.hand = [dom("Sword Slash", 1, 1)]
 	await play(g, dom("Sword Slash", 1, 1), 0)
@@ -375,9 +375,9 @@ func _tests() -> void:
 	await next_turn(g)
 	expect(g.hand.size() == 5, "Brimming Cup: nothing otherwise")
 	g = fresh()
-	g.add_relic(Relics.by_id("bulwark_seed"))
+	g.add_relic(Relics.by_id("brigadine"))
 	g.start_battle()
-	expect(g.pl.max_shield == 17, "Bulwark Seed: +8 max shield at the start of a battle")
+	expect(g.pl.max_shield == 17, "Brigadine: +8 max shield at the start of a battle")
 	g = fresh("seedling_plate")
 	await next_turn(g)
 	expect(g.pl.max_shield == 10, "Seedling Plate: +1 max shield when you have no shield")
@@ -421,9 +421,9 @@ func _tests() -> void:
 	g.lives = 2
 	g.add_relic(Relics.by_id("phoenix_feather"))
 	g.start_battle()
-	expect(g.lives == 3, "Phoenix Feather: a life back when you have lost one")
-	g.start_battle()
-	expect(g.lives == 3, "Phoenix Feather: nothing at full lives")
+	expect(g.lives == 2 and g.pl.value("endurance") == 1, "Phoenix Feather: 1 Endurance at the start of a battle, no life given")
+	g.pl.hp = 0
+	expect(g._death_reason() == "" and g.pl.hp == 1 and g.pl.value("endurance") == 0, "Phoenix Feather: Endurance saves you from 0 HP once")
 	g = fresh("gamblers_purse")
 	expect(g._begin_reward().size() == 4, "Gambler's Purse: 4 dominoes on the reward screen")
 	expect(fresh()._begin_reward().size() == 3, "3 dominoes without it")
@@ -497,10 +497,10 @@ func _tests() -> void:
 	for id in filler:
 		expect(g.add_relic(Relics.by_id(id)), "%s goes into a free slot" % id)
 	expect(g.relics.size() == 8 and g.EQUIP_SLOTS == 8, "8 equip slots")
-	var extra = Relics.by_id("overcharged_core")
+	var extra = Relics.by_id("iced_coffee")
 	expect(not g.add_relic(extra) and g.relics.size() == 8 and g.stored_relics == [extra], "the 9th artifact waits unequipped")
 	await next_turn(g)
-	expect(g.energy == 10, "an unequipped artifact does nothing (Overcharged Core gives no energy)")
+	expect(g.energy == 10, "an unequipped artifact does nothing (Iced Coffee gives no energy)")
 	expect(not g.equip_relic(extra), "cannot equip with all slots full")
 	g.unequip_relic(g.relics[0])
 	expect(g.relics.size() == 7 and g.stored_relics.size() == 2, "unequip moves it to the inventory")
@@ -508,7 +508,7 @@ func _tests() -> void:
 	await next_turn(g)
 	expect(g.energy == 11, "once equipped it works (11 energy)")
 	expect(g.relic_ids().size() == 9, "relic_ids lists equipped and unequipped")
-	expect(Relics.roll(g.relic_ids(), 80).size() == Relics.build().size() - 9 - 1 - 1, "an offer never repeats any relic you own, equipped or not, nor the starter Time Pendant, nor the one only an event gives")
+	expect(Relics.roll(g.relic_ids(), 80).size() == Relics.build().size() - 9 - 1 - 1, "an offer never repeats any relic you own, equipped or not, nor the starter Piece of Time, nor the one only an event gives")
 
 	# ---------- rewards: domino, or 20% a choice of domino / artifact ----------
 	expect(Game.RELIC_CHANCE == 0.2, "20% chance of the artifact choice")
@@ -757,8 +757,8 @@ func _tests() -> void:
 	Game.starter_gear = true
 	g = Game.new()
 	Game.starter_gear = false
-	expect(g.weapon != null and g.weapon.title == "Short Sword" and g.has_relic("time_pendant"), "a new game starts with the Short Sword and the Time Pendant")
-	expect(g.relics.size() == 1 and g.relics[0].id == "time_pendant" and g.has_rewind(), "the Time Pendant takes an artifact slot")
+	expect(g.weapon != null and g.weapon.title == "Short Sword" and g.has_relic("piece_of_time"), "a new game starts with the Short Sword and the Piece of Time")
+	expect(g.relics.size() == 1 and g.relics[0].id == "piece_of_time" and g.has_rewind(), "the Piece of Time takes an artifact slot")
 	var deck := g.battle_deck_entries()
 	var by := {}
 	for e in deck:
@@ -771,7 +771,7 @@ func _tests() -> void:
 			qs.append(e.d)
 	expect(qs[0].total() == 2 and qs[0].data.ephemeral, "Quick Strike has small pips (2 energy) and is ephemeral")
 	g = fresh()
-	g.add_relic(Relics.by_id("time_pendant"))
+	g.add_relic(Relics.by_id("piece_of_time"))
 	expect(Relics.by_id("short_sword").weapon and Relics.build_weapons().size() == 8, "8 weapons")
 	var cases := [["long_sword", "Heavy Blade", 2, "bottom"], ["shining_blade", "Cutting Edge", 1, "top"], ["sawtooth_blade", "Rip and Shred", 2, "any"]]
 	for c in cases:
@@ -834,7 +834,7 @@ func _tests() -> void:
 	expect(not g.equip_weapon(Relics.by_id("duelists_blade")), "you can only equip a weapon you own")
 	expect(g.relic_ids().has("long_sword") and g.relic_ids().has("short_sword"), "owned weapons count as owned")
 
-	# ---------- the Time Pendant ----------
+	# ---------- the Piece of Time ----------
 	g = _game_with_gear()
 	g.relic_chance = 0.0
 	expect(g.can_rewind_turn() and g.has_rewind(), "with the pendant you can rewind (3 lives)")
@@ -997,14 +997,14 @@ func _tests() -> void:
 	g.gems = 0
 	g._begin_reward()
 	expect(g.gems >= 3 and g.gems <= 4, "Jeweler's Loupe: 1 more gem after a battle (%d)" % g.gems)
-	g = fresh("spare_heart")
+	g = fresh("second_heart")
 	g.battle_no = 3
 	g._begin_reward()
-	expect(g.lives == 4, "Spare Heart: a life after the 3rd battle")
-	g = fresh("spare_heart")
+	expect(g.lives == 4, "Second Heart: a life after the 3rd battle")
+	g = fresh("second_heart")
 	g.battle_no = 2
 	g._begin_reward()
-	expect(g.lives == 3, "Spare Heart: nothing after the 2nd battle")
+	expect(g.lives == 3, "Second Heart: nothing after the 2nd battle")
 	g = fresh("warm_hearth")
 	g.lives = 1
 	g.battle_no = 2
@@ -1014,17 +1014,17 @@ func _tests() -> void:
 	g.battle_no = 2
 	g._begin_reward()
 	expect(g.lives == 3, "Warm Hearth: nothing with more lives")
-	g = fresh("bottomless_satchel")
+	g = fresh("backpack")
 	g.hand = [dom("Sword Slash", 1, 1)]
 	await next_turn(g)
-	expect(g.hand.size() == 1 + 4 + 1 and Relics.by_id("bottomless_satchel").rarity == "r", "Bottomless Satchel (rare): 1 extra domino every turn")
-	expect(Relics.by_id("jewelers_loupe").rarity == "r" and Relics.by_id("time_pendant").starter, "Jeweler's Loupe is rare; the Time Pendant is a starter")
+	expect(g.hand.size() == 1 + 4 + 1 and Relics.by_id("backpack").rarity == "r", "Backpack (rare): 1 extra domino every turn")
+	expect(Relics.by_id("jewelers_loupe").rarity == "r" and Relics.by_id("piece_of_time").starter, "Jeweler's Loupe is rare; the Piece of Time is a starter")
 	var ro := Relics.roll([], 200)
 	var seen_pendant := false
 	var cnt := {"c": 0, "u": 0, "r": 0}
 	for r in ro:
 		cnt[r.rarity] += 1
-		if r.id == "time_pendant":
+		if r.id == "piece_of_time":
 			seen_pendant = true
 	expect(not seen_pendant and cnt.c > cnt.u * 0 and cnt.r <= cnt.c, "starter artifacts are never offered; rare ones are the least common")
 

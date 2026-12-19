@@ -1,5 +1,5 @@
 extends RefCounted
-## The relic catalogue: 51 artifacts (the weapons are in WEAPONS below). Edit the table to rebalance or add one (see relic.gd for what
+## The relic catalogue: 53 artifacts (the weapons are in WEAPONS below). Edit the table to rebalance or add one (see relic.gd for what
 ## "on", "if" and "do" can be). Each row: {n: name, r: rarity (c, u, r), on: hook, if: condition,
 ## do: action, v: amount, pip: pip number for the "pip" condition, once: once per turn, breaks: true to crumble
 ## after doing its action once, text}.
@@ -7,19 +7,23 @@ extends RefCounted
 ## WEAPONS (below) are relics that add dominoes; you have exactly one equipped.
 ## In text, :name: shows that icon (:energy: :shield: :fury: :power: :impair: :heal: :draw: ...).
 ## A relic's own picture is images/artifact_icons/<its name in lowercase with underscores>.png (a weapon: images/weapon_icons/), for example
-## images/artifact_icons/overcharged_core.png (a gem is drawn when there is no file).
+## images/artifact_icons/iced_coffee.png (a gem is drawn when there is no file).
 
 const Relic = preload("res://scripts/relics/relic.gd")
 const Icons = preload("res://scripts/icons.gd")
 
 const TABLE := [
 	# ---- energy
-	{"n": "Overcharged Core", "r": "r", "on": "turn", "do": "energy", "v": 1,
+	{"n": "Iced Coffee", "r": "r", "on": "turn", "do": "energy", "v": 1,
 		"text": "Gain 1 extra :energy: at the start of every turn."},
-	{"n": "Starter Spark", "r": "u", "on": "battle", "do": "energy", "v": 3,
+	{"n": "Atropine", "r": "u", "on": "battle", "do": "energy", "v": 3,
 		"text": "Gain 3 extra :energy: on the first turn of every battle."},
 	{"n": "Reserve Tank", "r": "u", "on": "play", "if": "spentAll", "once": true, "do": "energy", "v": 2,
 		"text": "Once per turn, if you use up all your :energy:, gain 2 :energy:."},
+	{"n": "Equaliser", "r": "r", "on": "battle", "do": "equalisation", "v": 1,
+		"text": "Start every battle with Equalisation: every domino costs 3 energy to play, however many of its pips match the board. Pips still have to match to place it, and Paralysis still applies."},
+	{"n": "Dynamo", "r": "r", "on": "battle", "do": "induction", "v": 1,
+		"text": "Start every battle with 1 Induction: gain 1 energy for every attack domino you play."},
 	{"n": "Quiet Mind", "r": "u", "on": "turn", "if": "noAtkLast", "do": "energy", "v": 2,
 		"text": "At the start of your turn, gain 2 :energy: if you played no attacks last turn."},
 	{"n": "Deep Well", "r": "u", "on": "passive", "do": "max_energy", "v": 2,
@@ -35,7 +39,7 @@ const TABLE := [
 		"text": "If you end your turn with no :shield:, gain 4 :shield:."},
 	{"n": "Brimming Cup", "r": "c", "on": "turn", "if": "fullShield", "do": "draw", "v": 1,
 		"text": "At the start of your turn, if your :shield: equals your max shield, draw 1 extra domino."},
-	{"n": "Bulwark Seed", "r": "r", "on": "battle", "do": "max_shield", "v": 8,
+	{"n": "Brigadine", "r": "r", "on": "battle", "do": "max_shield", "v": 8,
 		"text": "Gain 8 max :shield: at the start of every battle."},
 	{"n": "Seedling Plate", "r": "u", "on": "turn", "if": "n:sh:lt:1", "do": "max_shield", "v": 1,
 		"text": "At the start of your turn, if you have no :shield:, gain 1 max :shield:."},
@@ -46,7 +50,7 @@ const TABLE := [
 		"text": "Start every battle with 3 :fury:."},
 	{"n": "War Drum", "r": "c", "on": "battle", "do": "power", "v": 1,
 		"text": "Start every battle with 1 :power:."},
-	{"n": "Corrupted Power", "r": "r", "on": "battle", "do": "power", "v": 3, "event_only": true,
+	{"n": "Mark of Valour", "r": "r", "on": "battle", "do": "power", "v": 3, "event_only": true,
 		"text": "Start every battle with 3 :power:. It was paid for with dominoes you will not see again."},
 	{"n": "Venom Fang", "r": "u", "on": "battle", "do": "impE", "v": 3,
 		"text": "Apply 3 :impair: to the enemy at the start of every battle."},
@@ -56,8 +60,8 @@ const TABLE := [
 		"text": "Gain 5 max HP (it does not heal you)."},
 	{"n": "Whetstone", "r": "c", "on": "battle", "do": "boost", "v": 2,
 		"text": "Start every battle with 2 :boost:."},
-	{"n": "Phoenix Feather", "r": "r", "on": "battle", "if": "lowLives", "do": "life", "v": 1,
-		"text": "At the start of a battle, if you have lost a life, gain 1 life."},
+	{"n": "Phoenix Feather", "r": "r", "on": "battle", "do": "endurance", "v": 1,
+		"text": "Start every battle with 1 Endurance: when your HP or your lives run out, it is used up to leave you with 1 HP or give you 1 life instead."},
 	# ---- when you play a domino
 	{"n": "Tile Armor", "r": "c", "on": "play", "do": "shield", "v": 1,
 		"text": "Whenever you play a domino, gain 1 :shield:."},
@@ -81,13 +85,13 @@ const TABLE := [
 	{"n": "Bandage Roll", "r": "u", "on": "turn_end", "if": "n:hpPct:le:50", "do": "heal", "v": 4,
 		"text": "If you end your turn with half your HP or less, heal 4 HP."},
 	# ---- lives, cards, gems and the shop
-	{"n": "Time Pendant", "r": "r", "starter": true, "on": "passive", "do": "rewind", "v": 1,
+	{"n": "Piece of Time", "r": "r", "starter": true, "on": "passive", "do": "rewind", "v": 1,
 		"text": "Adds a Rewind turn button: restart the current turn for the cost of 1 life (not with only 1 life left)."},
-	{"n": "Spare Heart", "r": "r", "on": "victory", "if": "every3", "do": "life", "v": 1,
+	{"n": "Second Heart", "r": "r", "on": "victory", "if": "every3", "do": "life", "v": 1,
 		"text": "Gain 1 life after every 3rd battle you win."},
 	{"n": "Warm Hearth", "r": "u", "on": "victory", "if": "oneLife", "do": "life", "v": 1,
 		"text": "If you win a battle with only 1 life, gain 1 life."},
-	{"n": "Bottomless Satchel", "r": "r", "on": "turn", "do": "draw", "v": 1,
+	{"n": "Backpack", "r": "r", "on": "turn", "do": "draw", "v": 1,
 		"text": "Draw 1 extra domino at the start of every turn."},
 	{"n": "Jeweler's Loupe", "r": "r", "on": "passive", "do": "gems", "v": 1,
 		"text": "Gain 1 more gem after every battle."},
@@ -96,7 +100,7 @@ const TABLE := [
 	# ---- boons (heal / max HP rewards and the bad events: see rewards.gd "tiers")
 	{"n": "Fortune Idol", "r": "u", "on": "passive", "do": "boon_up", "v": 1,
 		"text": "Boons that heal you or give max HP are one level stronger."},
-	{"n": "Devil's Bargain", "r": "r", "on": "passive", "do": "bargain", "v": 1,
+	{"n": "Pendulum", "r": "r", "on": "passive", "do": "bargain", "v": 1,
 		"text": "Boons are one level stronger, and so are the bad things that happen to you (lost HP, lost max HP)."},
 	# ---- rule benders and doubled turns
 	{"n": "Loose Grip", "r": "u", "on": "passive", "do": "ignore_hand", "v": 1,
@@ -181,8 +185,18 @@ static func build_weapons() -> Array:
 	return out
 
 
-## One artifact or weapon by id ("overcharged_core", "short_sword") or null.
+## Artifacts that were renamed: old id -> new id. Saved runs (and anything else that stored an id) written before
+## the rename still find their artifact.
+const RENAMED := {
+	"overcharged_core": "iced_coffee", "bulwark_seed": "brigadine", "corrupted_power": "mark_of_valour",
+	"time_pendant": "piece_of_time", "spare_heart": "second_heart", "bottomless_satchel": "backpack",
+	"devils_bargain": "pendulum", "starter_spark": "atropine",
+}
+
+
+## One artifact or weapon by id ("iced_coffee", "short_sword") or null. An id from before a rename works too.
 static func by_id(relic_id: String):
+	relic_id = RENAMED.get(relic_id, relic_id)
 	for row in TABLE + WEAPONS:
 		if Icons.slug(row.n) == relic_id:
 			return make(row)

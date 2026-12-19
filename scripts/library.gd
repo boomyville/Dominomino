@@ -7,6 +7,8 @@ extends RefCounted
 ## Keys are "domino:<title>", "artifact:<id>" and "weapon:<id>". Nothing is written to disk until flush().
 ## Tests set `path` to another file so they never touch the player's numbers.
 
+const Relics = preload("res://scripts/relics/relics.gd")
+
 static var path := "user://library.dat"
 static var stats := {}
 static var _loaded := false
@@ -25,6 +27,20 @@ static func ensure_loaded() -> void:
 		var v = str_to_var(FileAccess.get_file_as_string(path))
 		if v is Dictionary:
 			stats = v
+			_migrate_renamed()
+
+
+## Numbers kept under the id an artifact had before it was renamed (Relics.RENAMED) move to its new id.
+static func _migrate_renamed() -> void:
+	for old_id in Relics.RENAMED:
+		var old_key := key("artifact", old_id)
+		if not stats.has(old_key):
+			continue
+		var new_key := key("artifact", Relics.RENAMED[old_id])
+		if not stats.has(new_key):
+			stats[new_key] = stats[old_key]
+		stats.erase(old_key)
+		_dirty = true
 
 
 ## Forget everything in memory (tests) and read again on the next use.

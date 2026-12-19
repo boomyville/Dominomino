@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2ec0aiok57a8"
-path="res://.godot/imported/time_pendant.png-041609fc89b050f0dc4be87ec7a3917f.ctex"
+uid="uid://buykvpy3ex1av"
+path="res://.godot/imported/second_heart.png-c1cb543db2393d8f9592ea58ce1df5aa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/time_pendant.png"
-dest_files=["res://.godot/imported/time_pendant.png-041609fc89b050f0dc4be87ec7a3917f.ctex"]
+source_file="res://images/artifact_icons/second_heart.png"
+dest_files=["res://.godot/imported/second_heart.png-c1cb543db2393d8f9592ea58ce1df5aa.ctex"]
 
 [params]
 

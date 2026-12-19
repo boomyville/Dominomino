@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bpdahessiufvi"
-path="res://.godot/imported/overcharged_core.png-f9c0b483033b6056ff5d3595d49194e4.ctex"
+uid="uid://2ec0aiok57a8"
+path="res://.godot/imported/piece_of_time.png-d8b838006b031e3c41676a4d75c54115.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/overcharged_core.png"
-dest_files=["res://.godot/imported/overcharged_core.png-f9c0b483033b6056ff5d3595d49194e4.ctex"]
+source_file="res://images/artifact_icons/piece_of_time.png"
+dest_files=["res://.godot/imported/piece_of_time.png-d8b838006b031e3c41676a4d75c54115.ctex"]
 
 [params]
 

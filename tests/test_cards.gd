@@ -201,8 +201,8 @@ func test_relic_cards(g: Game) -> void:
 		info.show_item(g, r)
 		expect(info.cards.get_child_count() == ids.size(), "%s shows %d card(s)" % [r.display_name(), ids.size()])
 		checked += 1
-	var bulwark = Relics.by_id("bulwark_seed")
-	expect(Glossary.keywords(DominoText.linked_text(bulwark)) == ["max_shield"], "Bulwark Seed (max :shield:) shows Max Shield only")
+	var bulwark = Relics.by_id("brigadine")
+	expect(Glossary.keywords(DominoText.linked_text(bulwark)) == ["max_shield"], "Brigadine (max :shield:) shows Max Shield only")
 	Settings.show_status_cards = was
 	info.queue_free()
 	expect(checked > 20, "the artifacts were checked (%d)" % checked)
@@ -371,8 +371,8 @@ func test_vitals(g: Game) -> void:
 	expect(Rewards.prepare(h, heal).v == 20 and Rewards.prepare(h, hurt).v == 10, "normal: the middle tier")
 	h.add_relic(Relics.by_id("fortune_idol"))
 	expect(Rewards.prepare(h, heal).v == 30 and Rewards.prepare(h, hurt).v == 10, "Fortune Idol: boons one level stronger, bad events unchanged")
-	h.add_relic(Relics.by_id("devils_bargain"))
-	expect(Rewards.prepare(h, heal).v == 30 and Rewards.prepare(h, hurt).v == 15, "Devil's Bargain: bad events one level worse (tiers stop at the last one)")
+	h.add_relic(Relics.by_id("pendulum"))
+	expect(Rewards.prepare(h, heal).v == 30 and Rewards.prepare(h, hurt).v == 15, "Pendulum: bad events one level worse (tiers stop at the last one)")
 	expect(Rewards.card(Rewards.prepare(h, hurt)).text.contains("Lose 15 HP"), "and the card says it")
 
 

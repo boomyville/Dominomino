@@ -27,11 +27,14 @@ const StatusEcho = preload("res://scripts/status/status_echo.gd")
 const StatusVigour = preload("res://scripts/status/status_vigour.gd")
 const StatusDoubled = preload("res://scripts/status/status_doubled.gd")
 const StatusFortitude = preload("res://scripts/status/status_fortitude.gd")
+const StatusEqualisation = preload("res://scripts/status/status_equalisation.gd")
+const StatusInduction = preload("res://scripts/status/status_induction.gd")
+const StatusEndurance = preload("res://scripts/status/status_endurance.gd")
 
 ## Order the statuses are listed in on a tag.
 const STATUS_ORDER := ["fury", "power", "boost", "enhance", "vigour", "berserk", "stalwart", "regenerative", "burn", "poison",
 		"paralysis", "frozen", "chaotic", "enfeeble", "vulnerable", "thorns", "regen", "invincibility", "haste", "encumbered",
-		"stun", "echo", "doubled", "fortitude"]
+		"stun", "echo", "doubled", "fortitude", "induction", "equalisation", "endurance"]
 
 var hp := 50
 var max_hp := 50
@@ -98,6 +101,12 @@ static func _make_status(id: String):
 			return StatusDoubled.new()
 		"fortitude":
 			return StatusFortitude.new()
+		"equalisation":
+			return StatusEqualisation.new()
+		"induction":
+			return StatusInduction.new()
+		"endurance":
+			return StatusEndurance.new()
 	push_error("unknown status: " + id)
 	return null
 
