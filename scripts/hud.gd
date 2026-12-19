@@ -592,13 +592,15 @@ func _style_hint() -> void:
 
 var _applied_theme := ""
 
-## Put the theme of Settings.ui_theme (ui_themes.gd) on the whole HUD: its Theme (every window is inside it), the tray, the hint line,
+## Put the colours and the border of Settings.ui_theme / ui_skin (ui_themes.gd) on the whole HUD: its Theme (every window is inside it), the tray, the hint line,
 ## the round buttons, the toasts, the title screen and the colour behind the board. Does nothing when it is on already.
 func _apply_ui_theme() -> void:
-	if _applied_theme == Settings.ui_theme:
+	var key := Settings.ui_theme + "/" + Settings.ui_skin
+	if _applied_theme == key:
 		return
-	_applied_theme = Settings.ui_theme
+	_applied_theme = key
 	UiThemes.active = Settings.ui_theme
+	UiThemes.active_skin = Settings.ui_skin
 	theme = UiThemes.build()
 	tray.add_theme_stylebox_override("panel", UiThemes.tray_style())
 	_style_hint()

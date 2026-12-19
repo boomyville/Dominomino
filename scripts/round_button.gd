@@ -34,13 +34,10 @@ func _ready() -> void:
 func restyle() -> void:
 	var p := UiThemes.pal()
 	var r := int(diameter / 2.0)
-	var classic: bool = UiThemes.active == "classic"
-	var border: Color = p.get("round_border", p.border)
-	var border_hi: Color = p.get("round_border", p.border_hi)
-	add_theme_stylebox_override("normal", _style(Color(0.24, 0.25, 0.28) if classic else p.get("round_bg", p.bg), border, r))
-	add_theme_stylebox_override("hover", _style(Color(0.32, 0.34, 0.39) if classic else p.get("round_hover", p.hover), Color(0.82, 0.86, 0.92) if classic else border_hi, r))
-	add_theme_stylebox_override("pressed", _style(Color(0.16, 0.17, 0.2) if classic else p.get("round_press", p.press), Color(0.82, 0.86, 0.92) if classic else border_hi, r))
-	add_theme_stylebox_override("disabled", _style(Color(0.2, 0.21, 0.24) if classic else p.get("round_dis", p.dis), Color(0.4, 0.42, 0.46) if classic else p.border_dis, r))
+	add_theme_stylebox_override("normal", _style(p.get("round_bg", p.bg), p.border, r))
+	add_theme_stylebox_override("hover", _style(p.get("round_hover", p.hover), p.border_hi, r))
+	add_theme_stylebox_override("pressed", _style(p.get("round_press", p.press), p.border_hi, r))
+	add_theme_stylebox_override("disabled", _style(p.get("round_dis", p.dis), p.border_dis, r))
 	add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	queue_redraw()
 

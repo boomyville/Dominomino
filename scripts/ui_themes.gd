@@ -1,53 +1,56 @@
 extends RefCounted
-## The look of the windows, buttons and panels. Five themes, picked in Settings ("Theme"), saved as Settings.ui_theme.
-## A theme is only a palette (PALETTES) plus a few shape numbers: build() turns it into a Theme (a copy of themes/main_theme.tres, so
-## the fonts and the text roles stay, with the boxes and colours replaced). The HUD puts that Theme on itself, so every window follows.
-## Things drawn in code read pal() (round_button.gd, toast_stack.gd, stack_window.gd, hud.gd's hint line and tray).
-## To add a theme: a row in PALETTES, its id in ORDER and a name in NAMES.
+## The look of the windows, buttons and panels, in two parts picked in Settings: the colours ("Theme": green felt, walnut) and the
+## border art ("Border": a window skin in the RPG Maker way, img/windowskins/<name>.png). Saved as Settings.ui_theme / ui_skin.
+##
+## Colours: a palette (PALETTES). Border: a skin (SKINS). build() turns the pair into a Theme, a copy of themes/main_theme.tres (so the
+## fonts and text roles stay) with the boxes and colours replaced. The HUD puts that Theme on itself, so every window follows.
+## Things drawn in code read pal() (round_button.gd, toast_stack.gd, stack_window.gd, domino_view.gd, hud.gd's hint line and tray).
+##
+## A skin PNG is a sheet like the RPG Maker windowskin: only the frame is used (the picture inside is transparent). The frame is cut
+## in 9 and every transparent pixel of it gets the fill colour of the box (panel, button, hovered button ...), so one skin works with
+## every palette. A skin can also be colour swapped (the palette has "skin_ramp": dark, middle, light) to match the scheme.
+## To add a skin: the PNG in img/windowskins, a row in SKINS, its id in SKIN_ORDER and a name in SKIN_NAMES.
+## To add a colour scheme: a row in PALETTES, its id in ORDER and a name in NAMES.
 
 const BASE: Theme = preload("res://themes/main_theme.tres")
 
-const ORDER := ["classic", "ebony", "felt", "walnut", "bone"]
+const ORDER := ["felt", "walnut"]
 const NAMES := {
-	"classic": "Classic",
-	"ebony": "Ebony",
 	"felt": "Green felt",
 	"walnut": "Walnut",
-	"bone": "Bone",
 }
 
-## bg / hover / press / dis: a button's fill in each state. panel: windows. border / border_hi / border_dis: frames.
-## text, text_press, text_dis: button and label text. heading: titles. fill / bar_bg: HP-style bars. clear: the screen behind the board.
+const SKIN_ORDER := ["walnut", "regal"]
+const SKIN_NAMES := {
+	"walnut": "Walnut",
+	"regal": "Regal",
+}
+
+## file: the PNG. frame / margin / band: the window frame (a rectangle of the PNG, the size of its corners, the width of its line).
+## small / small_margin / small_band: the same for buttons, text fields and small panels. swap: use the palette's skin_ramp.
+## tile: repeat the edges of the frame (they have a pattern) instead of stretching them.
+const SKINS := {
+	"walnut": {
+		"file": "res://img/windowskins/walnut.png",
+		"frame": Rect2i(96, 0, 96, 96), "margin": 8, "band": 8,
+		"small": Rect2i(96, 0, 96, 96), "small_margin": 8, "small_band": 8,
+		"swap": true, "tile": false,
+	},
+	"regal": {
+		"file": "res://img/windowskins/regal.png",
+		"frame": Rect2i(96, 0, 96, 96), "margin": 32, "band": 9,
+		"small": Rect2i(96, 96, 48, 48), "small_margin": 10, "small_band": 6,
+		"swap": false, "tile": true,
+	},
+}
+
+## bg / hover / press / dis: a button's fill in each state. panel: windows. field: text fields. border / border_hi / border_dis: frames
+## when there is no skin. text, text_press, text_dis: button and label text. heading: titles. fill / bar_bg: HP-style bars.
+## clear: the screen behind the board. dim: the wash behind a window.
 ## hint_bg / hint_bar / hint_text: the "what to do next" strip. toast_info / toast_warn: [strong, soft] ends of a toast.
-## dim: the wash behind a window. round_*: optional, round picture buttons (the icons are white: a light theme needs dark buttons).
-## cap_bg / cap_text: optional, a light label behind the captions under a domino (their icons are black) on a dark tray.
-## radius / bw / pad: corner radius, border width, extra padding of the boxes.
+## cap_bg / cap_text: a light label behind the captions under a domino (their icons are black). skin_ramp: see above.
+## radius / bw / pad / shadow: shape of the boxes without a skin.
 const PALETTES := {
-	"classic": {
-		"bg": Color(0.23, 0.24, 0.27), "hover": Color(0.29, 0.32, 0.37), "press": Color(0.14, 0.3, 0.4), "dis": Color(0.2, 0.21, 0.23),
-		"panel": Color(0.24, 0.25, 0.28), "field": Color(0.19, 0.2, 0.22),
-		"border": Color(0.62, 0.66, 0.72), "border_hi": Color(0.62, 0.66, 0.72), "border_press": Color(0.22, 0.43, 0.54), "border_dis": Color(0.48, 0.5, 0.54),
-		"text": Color(1, 1, 1), "text_press": Color(1, 1, 1), "text_dis": Color(1, 1, 1), "heading": Color(1, 1, 1),
-		"fill": Color(0.2, 0.55, 0.72), "bar_bg": Color(0.19, 0.2, 0.22), "clear": Color(0.18, 0.19, 0.21),
-		"hint_bg": Color(0.04, 0.06, 0.11, 0.80), "hint_bar": Color(1.0, 0.82, 0.30), "hint_text": Color(1, 1, 1),
-		"toast_info": [Color(0.10, 0.40, 1.0), Color(0.25, 0.65, 1.0)], "toast_warn": [Color(1.0, 0.34, 0.08), Color(1.0, 0.62, 0.18)],
-		"dim": Color(1, 1, 1, 0.8),
-		"radius": 0, "bw": 2, "pad": 0, "shadow": 0,
-	},
-	# black tiles with ivory edges, red pips
-	"ebony": {
-		"bg": Color(0.10, 0.10, 0.11), "hover": Color(0.19, 0.18, 0.18), "press": Color(0.93, 0.90, 0.80), "dis": Color(0.08, 0.08, 0.09),
-		"panel": Color(0.07, 0.07, 0.08), "field": Color(0.03, 0.03, 0.04),
-		"border": Color(0.84, 0.81, 0.71), "border_hi": Color(1.0, 0.97, 0.88), "border_press": Color(1.0, 0.97, 0.88), "border_dis": Color(0.36, 0.35, 0.32),
-		"text": Color(0.96, 0.94, 0.88), "text_press": Color(0.08, 0.08, 0.09), "text_dis": Color(0.5, 0.49, 0.46), "heading": Color(1.0, 0.97, 0.88),
-		"fill": Color(0.82, 0.2, 0.2), "bar_bg": Color(0.03, 0.03, 0.04), "clear": Color(0.04, 0.04, 0.05),
-		"hint_bg": Color(0.02, 0.02, 0.03, 0.88), "hint_bar": Color(0.86, 0.2, 0.2), "hint_text": Color(0.96, 0.94, 0.88),
-		"toast_info": [Color(0.55, 0.52, 0.45), Color(0.93, 0.90, 0.80)], "toast_warn": [Color(0.78, 0.14, 0.14), Color(1.0, 0.42, 0.3)],
-		"cap_bg": Color(0.93, 0.90, 0.80, 0.94), "cap_text": Color(0.1, 0.1, 0.12),
-		"dim": Color(0, 0, 0, 0.72),
-		"radius": 6, "bw": 3, "pad": 1, "shadow": 3,
-	},
-	# the baize of a card-room table, brass trim
 	"felt": {
 		"bg": Color(0.09, 0.33, 0.21), "hover": Color(0.13, 0.43, 0.27), "press": Color(0.04, 0.17, 0.11), "dis": Color(0.08, 0.21, 0.15),
 		"panel": Color(0.06, 0.26, 0.17), "field": Color(0.03, 0.15, 0.10),
@@ -57,10 +60,10 @@ const PALETTES := {
 		"hint_bg": Color(0.02, 0.1, 0.07, 0.85), "hint_bar": Color(0.9, 0.72, 0.28), "hint_text": Color(0.98, 0.95, 0.84),
 		"toast_info": [Color(0.07, 0.4, 0.26), Color(0.3, 0.7, 0.45)], "toast_warn": [Color(0.8, 0.28, 0.1), Color(0.95, 0.6, 0.2)],
 		"cap_bg": Color(0.93, 0.90, 0.80, 0.94), "cap_text": Color(0.1, 0.1, 0.12),
+		"skin_ramp": [Color(0.03, 0.09, 0.05), Color(0.6, 0.44, 0.14), Color(1.0, 0.93, 0.62)],
 		"dim": Color(0.01, 0.07, 0.04, 0.78),
 		"radius": 9, "bw": 3, "pad": 1, "shadow": 2,
 	},
-	# the wooden domino box: dark wood, brass corners
 	"walnut": {
 		"bg": Color(0.34, 0.20, 0.11), "hover": Color(0.45, 0.28, 0.15), "press": Color(0.15, 0.08, 0.04), "dis": Color(0.2, 0.13, 0.08),
 		"panel": Color(0.25, 0.14, 0.08), "field": Color(0.13, 0.07, 0.04),
@@ -73,25 +76,14 @@ const PALETTES := {
 		"dim": Color(0.06, 0.03, 0.01, 0.78),
 		"radius": 3, "bw": 3, "pad": 3, "shadow": 3,
 	},
-	# the light one: ivory tiles with black ink
-	"bone": {
-		"bg": Color(0.88, 0.84, 0.72), "hover": Color(0.97, 0.94, 0.84), "press": Color(0.12, 0.12, 0.13), "dis": Color(0.78, 0.75, 0.66),
-		"panel": Color(0.93, 0.90, 0.80), "field": Color(0.99, 0.97, 0.9),
-		"border": Color(0.12, 0.12, 0.13), "border_hi": Color(0.7, 0.14, 0.14), "border_press": Color(0.12, 0.12, 0.13), "border_dis": Color(0.55, 0.52, 0.45),
-		"text": Color(0.1, 0.1, 0.12), "text_press": Color(0.96, 0.94, 0.86), "text_dis": Color(0.45, 0.42, 0.36), "heading": Color(0.1, 0.1, 0.12),
-		"fill": Color(0.75, 0.16, 0.16), "bar_bg": Color(0.78, 0.75, 0.66), "clear": Color(0.1, 0.26, 0.18),
-		"hint_bg": Color(0.07, 0.07, 0.08, 0.88), "hint_bar": Color(0.86, 0.2, 0.2), "hint_text": Color(0.96, 0.94, 0.86),
-		"toast_info": [Color(0.12, 0.12, 0.13), Color(0.5, 0.48, 0.42)], "toast_warn": [Color(0.72, 0.12, 0.12), Color(1.0, 0.45, 0.3)],
-		"round_bg": Color(0.12, 0.12, 0.13), "round_hover": Color(0.28, 0.28, 0.3), "round_press": Color(0.04, 0.04, 0.05), "round_dis": Color(0.3, 0.3, 0.32),
-		"round_border": Color(0.93, 0.90, 0.80), "round_text": Color(0.96, 0.94, 0.86),
-		"dim": Color(0.04, 0.10, 0.07, 0.75),
-		"radius": 6, "bw": 3, "pad": 1, "shadow": 2,
-	},
 }
 
-## The theme in use (Settings.load_settings / set_ui_theme keep it equal to Settings.ui_theme).
-static var active := "classic"
+## The colours and the border in use (Settings.load_settings / set_ui_theme / set_ui_skin keep them equal to the saved ones).
+static var active := "felt"
+static var active_skin := "walnut"
 static var _cache := {}
+static var _tex_cache := {}
+static var _src_cache := {}
 
 
 static func pal(id: String = "") -> Dictionary:
@@ -99,7 +91,7 @@ static func pal(id: String = "") -> Dictionary:
 	return PALETTES[k]
 
 
-## A rounded (or square) box in this palette's shape. Content margins: 6 x 4 as in main_theme.tres, plus the palette's pad.
+## A rounded (or square) flat box in this palette's shape. Content margins: 6 x 4 as in main_theme.tres, plus the palette's pad.
 static func box(p: Dictionary, bg: Color, border: Color, radius_override := -1, shadow := true) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
@@ -141,23 +133,95 @@ static func hint_style(id: String = "") -> StyleBoxFlat:
 	return sb
 
 
-## The Theme for this id: main_theme.tres with the boxes and colours of the palette. Built once.
-static func build(id: String = "") -> Theme:
+## The Theme for this colour scheme and this border. Built once.
+static func build(id: String = "", skin: String = "") -> Theme:
 	var k := id if PALETTES.has(id) else active
-	if _cache.has(k):
-		return _cache[k]
+	var s := skin if SKINS.has(skin) else active_skin
+	var key := k + "/" + s
+	if _cache.has(key):
+		return _cache[key]
 	var t: Theme = BASE.duplicate()
-	if k != "classic":
-		_style(t, PALETTES[k])
-	_cache[k] = t
+	_style(t, PALETTES[k], k, s)
+	_cache[key] = t
 	return t
 
 
-static func _style(t: Theme, p: Dictionary) -> void:
-	var normal := box(p, p.bg, p.border)
-	var hover := box(p, p.hover, p.border_hi)
-	var pressed := box(p, p.press, p.border_press, -1, false)
-	var disabled := box(p, p.dis, p.border_dis, -1, false)
+## A box with the border art when the skin can be read (small: for buttons and small panels), else a flat one.
+## bright: the hovered look. fill: the colour inside the frame.
+static func _mk(p: Dictionary, scheme: String, skin: String, small: bool, fill: Color, border: Color, bright := 1.0, shadow := true) -> StyleBox:
+	var tex := _skin_texture(skin, scheme, small, fill)
+	if tex == null:
+		return box(p, fill, border, -1, shadow)
+	var s: Dictionary = SKINS[skin]
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	var m: int = s.small_margin if small else s.margin
+	sb.set_texture_margin_all(m)
+	if s.tile:
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	sb.modulate_color = Color(bright, bright, bright, 1.0)
+	var band: int = s.small_band if small else s.band
+	# the text may touch the inner line of a small frame (a button is only about 30 high); windows get some air
+	sb.content_margin_left = band + (3.0 if small else 2.0)
+	sb.content_margin_right = band + (3.0 if small else 2.0)
+	sb.content_margin_top = band - 3.0 if small else float(band)
+	sb.content_margin_bottom = band - 3.0 if small else float(band)
+	return sb
+
+
+## The frame of a skin with its transparent pixels filled (and its colours swapped for a scheme that has a skin_ramp), as a texture.
+static func _skin_texture(skin: String, scheme: String, small: bool, fill: Color) -> Texture2D:
+	var s: Dictionary = SKINS[skin]
+	var key := "%s|%s|%s|%s" % [skin, scheme if s.swap else "", small, fill.to_html()]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var src := _skin_source(skin)
+	var tex: Texture2D = null
+	if src != null:
+		var rect: Rect2i = s.small if small else s.frame
+		var img := Image.create(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8)
+		img.blit_rect(src, rect, Vector2i.ZERO)
+		var ramp = PALETTES[scheme].get("skin_ramp") if s.swap else null
+		for y in rect.size.y:
+			for x in rect.size.x:
+				var c := img.get_pixel(x, y)
+				if c.a < 0.5:
+					img.set_pixel(x, y, fill)
+				elif ramp != null:
+					var l := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+					var sw: Color = ramp[0].lerp(ramp[1], l * 2.0) if l < 0.5 else ramp[1].lerp(ramp[2], (l - 0.5) * 2.0)
+					img.set_pixel(x, y, Color(sw, c.a))
+		tex = ImageTexture.create_from_image(img)
+	_tex_cache[key] = tex
+	return tex
+
+
+static func _skin_source(skin: String) -> Image:
+	if _src_cache.has(skin):
+		return _src_cache[skin]
+	var path: String = SKINS[skin].file
+	var img: Image = null
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is Texture2D:
+			img = res.get_image()
+	elif FileAccess.file_exists(path):
+		# not imported yet (running from the project folder): read the file directly
+		img = Image.load_from_file(path)
+	if img != null and not img.is_empty():
+		img.convert(Image.FORMAT_RGBA8)
+	else:
+		img = null
+	_src_cache[skin] = img
+	return img
+
+
+static func _style(t: Theme, p: Dictionary, scheme: String, skin: String) -> void:
+	var normal := _mk(p, scheme, skin, true, p.bg, p.border)
+	var hover := _mk(p, scheme, skin, true, p.hover, p.border_hi, 1.2)
+	var pressed := _mk(p, scheme, skin, true, p.press, p.border_press, 0.9, false)
+	var disabled := _mk(p, scheme, skin, true, p.dis, p.border_dis, 0.6, false)
 	for type in ["Button", "OptionButton", "MenuButton"]:
 		t.set_stylebox("normal", type, normal)
 		t.set_stylebox("hover", type, hover)
@@ -177,9 +241,13 @@ static func _style(t: Theme, p: Dictionary) -> void:
 		t.set_color("font_disabled_color", type, p.text_dis)
 		for s in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 			t.set_stylebox(s, type, StyleBoxEmpty.new())
-	var panel := box(p, p.panel, p.border)
+	# windows: the scenes' root PanelContainers have the variation WindowPanel (big frame); any other panel gets the small one
+	var panel := _mk(p, scheme, skin, true, p.panel, p.border)
+	var window := _mk(p, scheme, skin, false, p.panel, p.border)
 	t.set_stylebox("panel", "Panel", panel)
 	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_type_variation("WindowPanel", "PanelContainer")
+	t.set_stylebox("panel", "WindowPanel", window)
 	t.set_stylebox("panel", "PopupPanel", panel)
 	t.set_stylebox("panel", "PopupMenu", panel)
 	t.set_stylebox("hover", "PopupMenu", box(p, p.hover, p.border_hi, -1, false))
@@ -187,18 +255,18 @@ static func _style(t: Theme, p: Dictionary) -> void:
 	for c in ["font_color", "font_hover_color", "font_accelerator_color"]:
 		t.set_color(c, "PopupMenu", p.text)
 	t.set_color("font_disabled_color", "PopupMenu", p.text_dis)
-	t.set_stylebox("panel", "TooltipPanel", box(p, p.panel, p.border_hi, -1, false))
+	t.set_stylebox("panel", "TooltipPanel", _mk(p, scheme, skin, true, p.panel, p.border_hi, 1.0, false))
 	t.set_color("font_color", "TooltipLabel", p.text)
 	# text fields
-	var field := box(p, p.field, p.border, -1, false)
-	t.set_stylebox("normal", "LineEdit", field)
-	t.set_stylebox("focus", "LineEdit", box(p, p.field, p.border_hi, -1, false))
-	t.set_stylebox("read_only", "LineEdit", box(p, p.dis, p.border_dis, -1, false))
+	t.set_stylebox("normal", "LineEdit", _mk(p, scheme, skin, true, p.field, p.border, 1.0, false))
+	t.set_stylebox("focus", "LineEdit", _mk(p, scheme, skin, true, p.field, p.border_hi, 1.2, false))
+	t.set_stylebox("read_only", "LineEdit", _mk(p, scheme, skin, true, p.dis, p.border_dis, 0.6, false))
 	t.set_color("font_color", "LineEdit", p.text)
 	t.set_color("font_uneditable_color", "LineEdit", p.text_dis)
 	t.set_color("font_placeholder_color", "LineEdit", Color(p.text, 0.45))
 	t.set_color("caret_color", "LineEdit", p.text)
 	t.set_color("selection_color", "LineEdit", Color(p.fill, 0.55))
+	var field := box(p, p.field, p.border, -1, false)
 	t.set_stylebox("normal", "TextEdit", field)
 	t.set_stylebox("focus", "TextEdit", box(p, p.field, p.border_hi, -1, false))
 	t.set_color("font_color", "TextEdit", p.text)
@@ -214,6 +282,22 @@ static func _style(t: Theme, p: Dictionary) -> void:
 	t.set_stylebox("background", "ProgressBar", bar_bg)
 	t.set_stylebox("fill", "ProgressBar", bar_fill)
 	t.set_color("font_color", "ProgressBar", p.text)
+	# sliders (volume): a groove, the part to the left of the knob in the bar colour, and a small knob
+	var groove := box(p, p.bar_bg, p.border, 3, false)
+	groove.set_border_width_all(1)
+	var filled := box(p, p.fill, p.fill, 3, false)
+	filled.set_border_width_all(1)
+	for sb in [groove, filled]:
+		sb.content_margin_left = 0.0
+		sb.content_margin_right = 0.0
+		sb.content_margin_top = 4.0
+		sb.content_margin_bottom = 4.0
+	t.set_stylebox("slider", "HSlider", groove)
+	t.set_stylebox("grabber_area", "HSlider", filled)
+	t.set_stylebox("grabber_area_highlight", "HSlider", filled)
+	t.set_icon("grabber", "HSlider", _knob(p, false))
+	t.set_icon("grabber_highlight", "HSlider", _knob(p, true))
+	t.set_icon("grabber_disabled", "HSlider", _knob(p, false))
 	# scroll bars
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color(p.field, 0.8)
@@ -248,6 +332,25 @@ static func _style(t: Theme, p: Dictionary) -> void:
 		t.set_color("font_color", type, p.text)
 	for type in ["HeadingText", "DisplayHeading"]:
 		t.set_color("font_color", type, p.heading)
+
+
+## The knob of a slider: 12 x 20, a dark edge, the border colour inside, two grip lines.
+static func _knob(p: Dictionary, hot: bool) -> Texture2D:
+	var w := 12
+	var h := 20
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var fill: Color = p.border_hi if hot else p.border
+	for y in h:
+		for x in w:
+			if (x == 0 or x == w - 1) and (y == 0 or y == h - 1):
+				continue
+			if x == 0 or y == 0 or x == w - 1 or y == h - 1:
+				img.set_pixel(x, y, p.clear)
+			elif (x == 4 or x == 7) and y >= 5 and y <= h - 6:
+				img.set_pixel(x, y, Color(p.clear, 0.55))
+			else:
+				img.set_pixel(x, y, fill)
+	return ImageTexture.create_from_image(img)
 
 
 static func _line(color: Color, thickness: int, vertical := false) -> StyleBoxLine:

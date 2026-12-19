@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/victory_window.gd" id="1"]
 
 [node name="VictoryWindow" type="PanelContainer"]
+theme_type_variation = &"WindowPanel"
 custom_minimum_size = Vector2(380, 0)
 layout_mode = 2
 script = ExtResource("1")

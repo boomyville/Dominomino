@@ -42,8 +42,9 @@ null_ui.gd       NullUI       stand-in for the screen in tests. game.gd calls ui
                               ui.pick() ... and main.gd answers them
 main.gd          the board     draws the isometric board, dominoes and characters, handles the board side
                               of the input, and answers the hooks game.gd calls
-ui_themes.gd     UiThemes     the look of windows, buttons and panels: PALETTES (classic, ebony, felt, walnut, bone) -> build() a Theme from main_theme.tres.
-                              Settings.ui_theme picks it (Settings window, "Theme"); hud._apply_ui_theme() puts it on the HUD, the tray, hint line, round buttons, toasts
+ui_themes.gd     UiThemes     the look of windows, buttons and panels: a colour scheme (PALETTES: felt, walnut) and a border art (SKINS: a RPG Maker style window skin
+                              in img/windowskins: walnut, regal) -> build() a Theme from main_theme.tres. Settings.ui_theme / ui_skin pick them (Settings window);
+                              hud._apply_ui_theme() puts it on the HUD, the tray, hint line, round buttons, toasts. Window scenes have theme_type_variation WindowPanel.
 hud.gd           the HUD       scenes/hud.tscn: containers for the top bar, bottom bar, hand tray, tags,
                               floating numbers, toast and the windows. main.gd calls hud.refresh()
 icons.gd         icons: your PNG from img/icons/<name>.png if it exists, else a built-in 8x8 pixel icon
@@ -386,7 +387,9 @@ godot --headless -s tests/test_schema.gd         # the readable catalogue, its c
 ## Windows and settings
 `hud.tscn` has a ModalLayer holding the settings, stack, inventory and intermission windows; it blocks the game under it
 while any is open. `settings.gd` holds the options (saved to user://settings.cfg): show estimated damage taken, show
-status names, show status info cards. `glossary.gd` has the text of those cards; `domino_info.gd` is the info panel
+status names, show status info cards, animation speed, volume, window and theme options. The Settings window (`settings_window.gd`) has five
+folder tabs, one page each: General (volume, animation speed), Game (the toggles, camera), Graphics (window mode and size, colours, border),
+Run (seed, battle log, reset, menu) and Debug (end battle, add to hand, mark hand, create a domino). `glossary.gd` has the text of those cards; `domino_info.gd` is the info panel
 (used by the HUD and the stack window). The names of the dominoes in a weapon's text (the reward window, the inventory, the shop, the
 HUD) are links: a click opens `domino_modal.gd`, a CanvasLayer of its own above every window with the cards of all the dominoes the weapon
 adds (the clicked one first), closed by its Close button, a click outside it or Escape. In the choice window a weapon's card is as tall as its

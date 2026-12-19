@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/inventory_window.gd" id="1"]
 
 [node name="InventoryWindow" type="PanelContainer"]
+theme_type_variation = &"WindowPanel"
 custom_minimum_size = Vector2(700, 440)
 layout_mode = 2
 script = ExtResource("1")

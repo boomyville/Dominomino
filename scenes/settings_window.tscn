@@ -3,7 +3,8 @@
 [ext_resource type="Script" path="res://scripts/settings_window.gd" id="1"]
 
 [node name="SettingsWindow" type="PanelContainer"]
-custom_minimum_size = Vector2(460, 0)
+theme_type_variation = &"WindowPanel"
+custom_minimum_size = Vector2(520, 0)
 layout_mode = 2
 script = ExtResource("1")
 
@@ -16,7 +17,7 @@ theme_override_constants/margin_bottom = 10
 
 [node name="Box" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 6
 
 [node name="Title" type="Label" parent="Margin/Box"]
 layout_mode = 2
@@ -24,24 +25,79 @@ theme_type_variation = &"HeadingText"
 horizontal_alignment = 1
 text = "SETTINGS"
 
-[node name="Options" type="VBoxContainer" parent="Margin/Box"]
+[node name="Tabs" type="HBoxContainer" parent="Margin/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = -2
+
+[node name="Body" type="PanelContainer" parent="Margin/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 268)
+layout_mode = 2
+
+[node name="BodyMargin" type="MarginContainer" parent="Margin/Box/Body"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="Pages" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin"]
+layout_mode = 2
+
+[node name="General" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Game" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Options" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages/Game"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="SeedRow" type="HBoxContainer" parent="Margin/Box"]
+[node name="Graphics" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Run" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RunNote" type="Label" parent="Margin/Box/Body/BodyMargin/Pages/Run"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "No run is going on. Start one from the menu."
+
+[node name="SeedRow" type="HBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages/Run"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="SeedLabel" type="Label" parent="Margin/Box/SeedRow"]
+[node name="SeedLabel" type="Label" parent="Margin/Box/Body/BodyMargin/Pages/Run/SeedRow"]
 layout_mode = 2
 text = "Seed (this run, cannot be changed):"
 
-[node name="Seed" type="LineEdit" parent="Margin/Box/SeedRow"]
+[node name="Seed" type="LineEdit" parent="Margin/Box/Body/BodyMargin/Pages/Run/SeedRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 editable = false
+
+[node name="Debug" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 6
 
 [node name="Close" type="Button" parent="Margin/Box"]
 unique_name_in_owner = true

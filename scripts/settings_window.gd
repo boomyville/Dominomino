@@ -1,5 +1,10 @@
 extends PanelContainer
-## The Settings window: one toggle button per option in settings.gd. Changes are saved at once.
+## The Settings window: five folder tabs (General, Game, Graphics, Run, Debug), one page each. Changes are saved at once.
+##   General   volume (Master, Music, Effects), animation speed
+##   Game      one toggle per option in settings.gd that changes how a battle looks and plays, the camera
+##   Graphics  window mode and size, the colours and the border of the windows (ui_themes.gd)
+##   Run       seed, battle log, reset game, menu: only while a run is going on
+##   Debug     end the battle, add any domino to the hand, mark the hand, create a domino
 
 signal changed
 signal closed
@@ -22,16 +27,29 @@ const LABELS := {
 	"show_domino_names": "Show domino names in the hand",
 }
 
-@onready var list: VBoxContainer = %Options
+## id, text of the tab. The pages are the nodes of the same name in the scene.
+const TABS := [["general", "General"], ["game", "Game"], ["graphics", "Graphics"], ["run", "Run"], ["debug", "Debug"]]
+
+@onready var list: VBoxContainer = %Options      # the toggles of the Game page: nothing else is in it
 @onready var close_b: Button = %Close
 @onready var seed_edit: LineEdit = %Seed
+@onready var tabs_row: HBoxContainer = %Tabs
+@onready var body: PanelContainer = %Body
+@onready var run_note: Label = %RunNote
+@onready var seed_row: HBoxContainer = %SeedRow
 
+var _pages := {}
+var _tab_buttons := {}
+var _tab := "general"
 var _buttons := {}
 var _speed_buttons := {}
 var _camera_buttons := {}
 var _mode_buttons := {}
 var _res_buttons := {}
 var _theme_buttons := {}
+var _skin_buttons := {}
+var _volume_sliders := {}
+var _volume_labels := {}
 var _last_window_size := Vector2i.ZERO
 var display_box: VBoxContainer      # Window and Size rows (not on phones)
 var res_row: HBoxContainer          # the Size row (not in a browser)
@@ -43,6 +61,7 @@ var reset_b: Button
 var menu_b: Button
 var end_b: Button              # debug
 var create_b: Button           # dev tool: it can always make an entry to copy, saving into dominoes.gd only works from the editor
+var debug_note: Label          # debug: why the rows below are not there
 var debug_row: HBoxContainer   # debug: add any domino of the library to the hand (only during a battle)
 var debug_filter: LineEdit
 var debug_pick: OptionButton
@@ -55,35 +74,149 @@ var _debug_game = null
 
 func _ready() -> void:
 	visible = false
+	_pages = {"general": %General, "game": %Game, "graphics": %Graphics, "run": %Run, "debug": %Debug}
 	battle_l = Label.new()
 	battle_l.modulate.a = 0.75
-	# on the seed's line, so the debug "Add to hand" row fits: the window must stay within the 540 high screen
-	var seed_row := seed_edit.get_parent()
 	seed_row.add_child(battle_l)
 	seed_row.move_child(battle_l, 0)
 	for key in Settings.KEYS:
 		var b := Button.new()
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(0, 28)      # (the window must stay within the 540 high screen)
+		b.custom_minimum_size = Vector2(0, 28)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggled.connect(_on_toggled.bind(key))
 		list.add_child(b)
 		_buttons[key] = b
-	_build_speed_row()
-	_build_camera_row()
-	_build_theme_row()
-	_build_display_rows()
-	_build_run_row()
+	_build_volume_rows(_pages["general"])
+	_build_speed_row(_pages["general"])
+	_build_camera_row(_pages["game"])
+	_build_display_rows(_pages["graphics"])
+	_build_theme_rows(_pages["graphics"])
+	_build_run_row(_pages["run"])
+	_build_debug_page(_pages["debug"])
+	_build_tabs()
 	close_b.pressed.connect(close)
 	_last_window_size = get_window().size
 
 
-## "Animation speed" and one button for each of Slow, Medium, Fast and Instant, under the toggles.
-func _build_speed_row() -> void:
+# ---- the tabs ----
+
+## The folder tabs: a row of toggle buttons (one is always down) above the page. They are drawn by _style_tabs in the colours of the
+## theme: the open tab has the colour of the page and no line under it, the others are darker and a little lower.
+func _build_tabs() -> void:
+	var group := ButtonGroup.new()
+	for t in TABS:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.button_group = group
+		b.text = t[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_vertical = Control.SIZE_SHRINK_END
+		b.pressed.connect(_select_tab.bind(t[0]))
+		tabs_row.add_child(b)
+		_tab_buttons[t[0]] = b
+	_select_tab(_tab)
+
+
+func _select_tab(id: String) -> void:
+	if not _pages.has(id):
+		return
+	_tab = id
+	for k in _pages:
+		_pages[k].visible = k == id
+	_style_tabs()
+
+
+func _style_tabs() -> void:
+	var p := UiThemes.pal()
+	var bw := 2
+	var page_fill: Color = p.panel.lerp(p.field, 0.55)
+	var page := StyleBoxFlat.new()
+	page.bg_color = page_fill
+	page.border_color = p.border
+	page.set_border_width_all(bw)
+	page.corner_radius_top_right = 8
+	page.corner_radius_bottom_left = 8
+	page.corner_radius_bottom_right = 8
+	body.add_theme_stylebox_override("panel", page)
+	for id in _tab_buttons:
+		var b: Button = _tab_buttons[id]
+		var open_tab: bool = id == _tab
+		b.set_pressed_no_signal(open_tab)
+		var box := _tab_box(page_fill if open_tab else p.dis, p.border if open_tab else p.border_dis, open_tab, bw)
+		for st in ["normal", "pressed", "hover_pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, box)
+		b.add_theme_stylebox_override("hover", box if open_tab else _tab_box(p.hover, p.border, false, bw))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		var c: Color = p.heading if open_tab else p.text_dis
+		for col in ["font_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]:
+			b.add_theme_color_override(col, c)
+		b.add_theme_color_override("font_hover_color", p.heading if open_tab else p.text)
+		b.custom_minimum_size = Vector2(92, 34 if open_tab else 28)
+		b.z_index = 1 if open_tab else 0      # the open tab is drawn over the top line of the page
+
+
+func _tab_box(fill: Color, edge: Color, open_tab: bool, bw: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fill
+	sb.border_color = edge
+	sb.border_width_left = bw
+	sb.border_width_top = bw
+	sb.border_width_right = bw
+	sb.border_width_bottom = 0 if open_tab else bw
+	sb.corner_radius_top_left = 8
+	sb.corner_radius_top_right = 8
+	sb.expand_margin_bottom = float(bw) if open_tab else 0.0      # over the page's top line
+	sb.content_margin_left = 12.0
+	sb.content_margin_right = 12.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	return sb
+
+
+# ---- General ----
+
+## "Master volume", "Music" and "Effects": a slider each (Settings.VOLUMES). They work at once.
+func _build_volume_rows(page: Control) -> void:
+	for id in Settings.VOLUME_ORDER:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var l := Label.new()
+		l.text = Settings.VOLUMES[id]
+		l.custom_minimum_size = Vector2(120, 0)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(l)
+		var sl := HSlider.new()
+		sl.min_value = 0
+		sl.max_value = 100
+		sl.step = 5
+		sl.custom_minimum_size = Vector2(0, 26)
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sl)
+		var pct := Label.new()
+		pct.custom_minimum_size = Vector2(46, 0)
+		pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		pct.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(pct)
+		sl.value_changed.connect(_on_volume.bind(id))
+		page.add_child(row)
+		_volume_sliders[id] = sl
+		_volume_labels[id] = pct
+
+
+func _on_volume(value: float, id: String) -> void:
+	_volume_labels[id].text = "%d%%" % int(value)
+	Settings.set_volume(id, value / 100.0)
+
+
+## "Animation speed" and one button for each of Slow, Medium, Fast and Instant.
+func _build_speed_row(page: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	var l := Label.new()
 	l.text = "Animation speed"
+	l.custom_minimum_size = Vector2(120, 0)
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(l)
 	var group := ButtonGroup.new()
@@ -97,13 +230,13 @@ func _build_speed_row() -> void:
 		b.pressed.connect(_on_speed.bind(id))
 		row.add_child(b)
 		_speed_buttons[id] = b
-	var box := list.get_parent()
-	box.add_child(row)
-	box.move_child(row, list.get_index() + 1)
+	page.add_child(row)
 
 
-## "Camera recentres" and one button for each of the times (see Settings.CAMERA_MODES).
-func _build_camera_row() -> void:
+# ---- Game ----
+
+## "Recentre the camera" and one button for each of the times (see Settings.CAMERA_MODES).
+func _build_camera_row(page: Control) -> void:
 	var col := VBoxContainer.new()
 	var l := Label.new()
 	l.text = "Recentre the camera"
@@ -122,42 +255,37 @@ func _build_camera_row() -> void:
 		b.pressed.connect(_on_camera.bind(id))
 		row.add_child(b)
 		_camera_buttons[id] = b
-	var box := list.get_parent()
-	box.add_child(col)
-	box.move_child(col, list.get_index() + 2)
+	page.add_child(col)
 
 
-## "Theme" and one button for each look (ui_themes.gd). The window changes as soon as one is pressed.
-func _build_theme_row() -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	var l := Label.new()
-	l.text = "Theme"
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(l)
+# ---- Graphics ----
+
+## "Colours" (UiThemes.NAMES) and "Border" (UiThemes.SKIN_NAMES) with a button for each. The windows change as soon as one is pressed.
+func _build_theme_rows(page: Control) -> void:
+	var row := _display_row("Colours", page)
 	var group := ButtonGroup.new()
 	for id in UiThemes.ORDER:
-		var b := Button.new()
-		b.toggle_mode = true
-		b.button_group = group
-		b.text = UiThemes.NAMES[id]
-		b.custom_minimum_size = Vector2(56, 30)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_on_theme.bind(id))
-		row.add_child(b)
-		_theme_buttons[id] = b
-	var box := list.get_parent()
-	box.add_child(row)
-	box.move_child(row, list.get_index() + 3)
+		_theme_buttons[id] = _display_button(row, group, UiThemes.NAMES[id], _on_theme.bind(id))
+	row = _display_row("Border", page)
+	group = ButtonGroup.new()
+	for id in UiThemes.SKIN_ORDER:
+		_skin_buttons[id] = _display_button(row, group, UiThemes.SKIN_NAMES[id], _on_skin.bind(id))
 
 
 func _on_theme(id: String) -> void:
 	Settings.set_ui_theme(id)
 	changed.emit()
+	_style_tabs()
 
 
-## "Window" (Windowed, Fullscreen) and "Size" (1x, 2x, Custom, Pixel perfect). Two rows only: the screen is just 540 high.
-func _build_display_rows() -> void:
+func _on_skin(id: String) -> void:
+	Settings.set_ui_skin(id)
+	changed.emit()
+	_style_tabs()
+
+
+## "Window" (Windowed, Fullscreen) and "Size" (1x, 2x, Custom, Pixel perfect).
+func _build_display_rows(page: Control) -> void:
 	display_box = VBoxContainer.new()
 	display_box.add_theme_constant_override("separation", 4)
 	var mode_row := _display_row("Window", display_box)
@@ -175,9 +303,7 @@ func _build_display_rows() -> void:
 	pixel_b.tooltip_text = "Only whole-number sizes (2x, 3x ...), with black bars. Every pixel is the same size. Only when the picture scales to the window."
 	pixel_b.toggled.connect(_on_pixel_perfect)
 	res_row.add_child(pixel_b)
-	var box := list.get_parent()
-	box.add_child(display_box)
-	box.move_child(display_box, list.get_index() + 4)
+	page.add_child(display_box)
 
 
 func _display_row(label: String, parent: Control) -> HBoxContainer:
@@ -205,36 +331,42 @@ func _display_button(row: HBoxContainer, group: ButtonGroup, text: String, on_pr
 
 
 ## Battle log, Reset game and Menu (they used to be buttons on the battle screen).
-func _build_run_row() -> void:
+func _build_run_row(page: Control) -> void:
 	run_row = HBoxContainer.new()
 	run_row.add_theme_constant_override("separation", 6)
 	log_b = _run_button("Battle log", log_pressed)
 	reset_b = _run_button("Reset game", reset_pressed)
 	menu_b = _run_button("Menu", menu_pressed)
-	end_b = _run_button("End battle (debug)", end_battle_pressed)
-	var box := list.get_parent()
-	box.add_child(run_row)
-	box.move_child(run_row, close_b.get_index())
-	_build_debug_row(box)
-	# Close and Create a domino share the last row, so the window is no taller than it was (the screen is only 540 high)
-	var end_row := HBoxContainer.new()
-	end_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	end_row.add_theme_constant_override("separation", 10)
-	box.add_child(end_row)
-	box.move_child(end_row, close_b.get_index())
-	box.remove_child(close_b)
-	end_row.add_child(close_b)
+	page.add_child(run_row)
+
+
+## The Debug page: End battle and Create a domino, then (during a battle) "filter", a drop-down of every domino in the library, its level
+## and "Add to hand", and the mark row.
+func _build_debug_page(page: Control) -> void:
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	end_b = Button.new()
+	end_b.text = "End battle (debug)"
+	end_b.custom_minimum_size = Vector2(64, 32)
+	end_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	end_b.pressed.connect(func(): end_battle_pressed.emit())
+	top.add_child(end_b)
 	create_b = Button.new()
-	create_b.text = "Create (dev)"
+	create_b.text = "Create a domino (dev)"
 	create_b.tooltip_text = "Create a domino"
-	create_b.custom_minimum_size = Vector2(90, 32)
+	create_b.custom_minimum_size = Vector2(64, 32)
+	create_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	create_b.pressed.connect(func(): create_domino_pressed.emit())
-	end_row.add_child(create_b)
-	end_row.add_child(mark_row)
+	top.add_child(create_b)
+	page.add_child(top)
+	debug_note = Label.new()
+	debug_note.text = "Start a battle to add dominoes to the hand or to mark them."
+	page.add_child(debug_note)
+	_build_debug_row(page)
 
 
 ## Debug: "filter", a drop-down of every domino in the library, its level and "Add to hand". Only shown during a battle.
-func _build_debug_row(box: Control) -> void:
+func _build_debug_row(page: Control) -> void:
 	debug_row = HBoxContainer.new()
 	debug_row.add_theme_constant_override("separation", 6)
 	debug_filter = LineEdit.new()
@@ -253,16 +385,15 @@ func _build_debug_row(box: Control) -> void:
 	debug_level.tooltip_text = "Level: 0 is the downgrade, 1 the normal domino, 2 and up the upgrades"
 	debug_row.add_child(debug_level)
 	var add_b := Button.new()
-	add_b.text = "Add to hand (debug)"
+	add_b.text = "Add to hand"
 	add_b.custom_minimum_size = Vector2(64, 30)
 	add_b.pressed.connect(_on_debug_add)
 	debug_row.add_child(add_b)
-	box.add_child(debug_row)
-	box.move_child(debug_row, run_row.get_index() + 1)
-	mark_row = HBoxContainer.new()   # filled and placed beside Close (see _build_run_row) so the window stays short
+	page.add_child(debug_row)
+	mark_row = HBoxContainer.new()
 	mark_row.add_theme_constant_override("separation", 6)
 	mark_kind = OptionButton.new()
-	mark_kind.custom_minimum_size = Vector2(90, 30)
+	mark_kind.custom_minimum_size = Vector2(110, 30)
 	for k in Marks.KINDS:
 		mark_kind.add_item(Marks.NAMES[k])
 	mark_row.add_child(mark_kind)
@@ -270,7 +401,7 @@ func _build_debug_row(box: Control) -> void:
 	mark_n.min_value = 1
 	mark_n.max_value = 9
 	mark_n.value = 3
-	mark_n.custom_minimum_size = Vector2(56, 30)
+	mark_n.custom_minimum_size = Vector2(70, 30)
 	mark_row.add_child(mark_n)
 	var mark_b := Button.new()
 	mark_b.text = "Mark hand"
@@ -280,6 +411,7 @@ func _build_debug_row(box: Control) -> void:
 		if _debug_game != null:
 			_debug_game.debug_mark_hand(Marks.KINDS[mark_kind.selected], int(mark_n.value)))
 	mark_row.add_child(mark_b)
+	page.add_child(mark_row)
 
 
 ## The library (the game's kinds of domino), A to Z, narrowed by the filter. Each item's id is the kind's position.
@@ -387,17 +519,22 @@ func _on_speed(id: String) -> void:
 	changed.emit()
 
 
-## in_run: a run is going on (so Battle log, Reset game and Menu make sense). The title screen opens it without.
+## in_run: a run is going on (so the Run tab and End battle make sense). The title screen opens it without.
 func open(game = null, in_run: bool = true) -> void:
+	var running: bool = game != null and in_run
 	seed_edit.text = str(game.seed_value) if game != null else ""
-	battle_l.visible = game != null and in_run and game.in_battle
+	battle_l.visible = running and game.in_battle
 	if battle_l.visible:
 		battle_l.text = "Battle %d, turn %d" % [game.battle_no, game.history.turn]
-	seed_edit.get_parent().get_node("SeedLabel").text = "Seed:" if battle_l.visible else "Seed (this run, cannot be changed):"
-	run_row.visible = game != null and in_run
+	seed_row.get_node("SeedLabel").text = "Seed:" if battle_l.visible else "Seed (this run, cannot be changed):"
+	run_note.visible = not running
+	seed_row.visible = running
+	run_row.visible = running
+	end_b.visible = running
 	_debug_game = game
-	debug_row.visible = game != null and in_run and game.in_battle
+	debug_row.visible = battle_l.visible
 	mark_row.visible = debug_row.visible
+	debug_note.visible = not debug_row.visible
 	if debug_row.visible:
 		_fill_debug_list()
 	for id in _camera_buttons:
@@ -409,7 +546,14 @@ func open(game = null, in_run: bool = true) -> void:
 		_speed_buttons[id].set_pressed_no_signal(id == Settings.anim_speed)
 	for id in _theme_buttons:
 		_theme_buttons[id].set_pressed_no_signal(id == Settings.ui_theme)
+	for id in _skin_buttons:
+		_skin_buttons[id].set_pressed_no_signal(id == Settings.ui_skin)
+	for id in _volume_sliders:
+		var v := int(round(float(Settings.volume[id]) * 100.0))
+		_volume_sliders[id].set_value_no_signal(v)
+		_volume_labels[id].text = "%d%%" % v
 	_refresh_display()
+	_select_tab(_tab)
 	visible = true
 
 

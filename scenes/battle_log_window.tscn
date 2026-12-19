@@ -3,5 +3,6 @@
 [ext_resource type="Script" path="res://scripts/battle_log_window.gd" id="1"]
 
 [node name="BattleLogWindow" type="PanelContainer"]
+theme_type_variation = &"WindowPanel"
 layout_mode = 2
 script = ExtResource("1")

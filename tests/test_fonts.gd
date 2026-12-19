@@ -53,7 +53,7 @@ func _initialize() -> void:
 			"counter controls use Nano")
 	expect(counter.get_theme_font_size("font_size") == 11,
 			"counter controls use compact size")
-	expect(counter.get_theme_color("font_color") == theme.get_color("font_color", "CounterText"),
+	expect(counter.get_theme_color("font_color") == load("res://scripts/ui_themes.gd").build().get_color("font_color", "CounterText"),
 			"counter controls use their role color")
 
 	var heading := Label.new()

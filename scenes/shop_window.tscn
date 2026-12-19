@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/domino_info.tscn" id="2"]
 
 [node name="ShopWindow" type="PanelContainer"]
+theme_type_variation = &"WindowPanel"
 custom_minimum_size = Vector2(800, 0)
 layout_mode = 2
 script = ExtResource("1")

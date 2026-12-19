@@ -31,8 +31,16 @@ const SPEEDS := {"slow": 1.75, "medium": 1.0, "fast": 0.5, "instant": 0.0}
 const SPEED_ORDER := ["slow", "medium", "fast", "instant"]
 static var anim_speed := "medium"
 
-## Look of the windows and buttons (ui_themes.gd: classic, ebony, felt, walnut, bone).
-static var ui_theme := "classic"
+## Volume, 0 to 1, of the master bus and of the two buses the game's sounds will play on ("Music", "SFX": made when missing, see
+## apply_audio). The game has no sounds yet: the sliders are in the Settings window (General) ready for them.
+const VOLUMES := {"master": "Master volume", "music": "Music", "sfx": "Effects"}
+const VOLUME_ORDER := ["master", "music", "sfx"]
+const BUSES := {"master": "Master", "music": "Music", "sfx": "SFX"}
+static var volume := {"master": 1.0, "music": 1.0, "sfx": 1.0}
+
+## Look of the windows and buttons (ui_themes.gd): the colours (felt, walnut) and the border art (a window skin: walnut, regal).
+static var ui_theme := "felt"
+static var ui_skin := "walnut"
 
 ## When the camera goes back to the middle of the board after it was dragged: "play" (when a domino is played), "turn"
 ## (at the start of every turn) or "never" (double click, or the round button, always does).
@@ -93,6 +101,30 @@ static func speed_scale() -> float:
 	return SPEEDS[anim_speed]
 
 
+## Change a volume (0 to 1) and save it. An unknown id is ignored.
+static func set_volume(id: String, value: float) -> void:
+	if VOLUMES.has(id):
+		volume[id] = clampf(value, 0.0, 1.0)
+		apply_audio()
+		save()
+
+
+## Put the volumes on the audio buses. The Music and SFX buses are made (sending to Master) when the project does not have them yet, so
+## a sound only has to say bus = "Music" or "SFX". At zero a bus is muted.
+static func apply_audio() -> void:
+	for id in BUSES:
+		var bus_name: String = BUSES[id]
+		var i := AudioServer.get_bus_index(bus_name)
+		if i < 0:
+			AudioServer.add_bus()
+			i = AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus_name)
+			AudioServer.set_bus_send(i, "Master")
+		var v: float = volume[id]
+		AudioServer.set_bus_mute(i, v <= 0.001)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
+
+
 ## Change when the camera recentres and save it. An unknown id is ignored.
 static func set_camera(id: String) -> void:
 	if CAMERA_MODES.has(id):
@@ -100,11 +132,19 @@ static func set_camera(id: String) -> void:
 		save()
 
 
-## Change the look of the windows and save it. An unknown id is ignored. (The HUD notices and restyles itself.)
+## Change the colours of the windows and save it. An unknown id is ignored. (The HUD notices and restyles itself.)
 static func set_ui_theme(id: String) -> void:
 	if UiThemes.PALETTES.has(id):
 		ui_theme = id
 		UiThemes.active = id
+		save()
+
+
+## Change the border art of the windows (a window skin) and save it. An unknown id is ignored.
+static func set_ui_skin(id: String) -> void:
+	if UiThemes.SKINS.has(id):
+		ui_skin = id
+		UiThemes.active_skin = id
 		save()
 
 
@@ -227,6 +267,7 @@ static func note_window_resized(win: Window) -> void:
 static func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
+		apply_audio()
 		return
 	for k in KEYS:
 		set_value(k, bool(cfg.get_value("options", k, get_value(k))))
@@ -240,9 +281,15 @@ static func load_settings() -> void:
 	resolution = res if RESOLUTIONS.has(res) else "scale"
 	pixel_perfect = bool(cfg.get_value("options", "pixel_perfect", false))
 	hint_foresight = bool(cfg.get_value("options", "hint_foresight", false))
-	var th := str(cfg.get_value("options", "ui_theme", "classic"))
-	ui_theme = th if UiThemes.PALETTES.has(th) else "classic"
+	var th := str(cfg.get_value("options", "ui_theme", "felt"))
+	ui_theme = th if UiThemes.PALETTES.has(th) else "felt"
 	UiThemes.active = ui_theme
+	var sk := str(cfg.get_value("options", "ui_skin", "walnut"))
+	ui_skin = sk if UiThemes.SKINS.has(sk) else "walnut"
+	UiThemes.active_skin = ui_skin
+	for vid in VOLUMES:
+		volume[vid] = clampf(float(cfg.get_value("options", "volume_" + vid, 1.0)), 0.0, 1.0)
+	apply_audio()
 
 
 static func save() -> void:
@@ -256,4 +303,7 @@ static func save() -> void:
 	cfg.set_value("options", "pixel_perfect", pixel_perfect)
 	cfg.set_value("options", "hint_foresight", hint_foresight)
 	cfg.set_value("options", "ui_theme", ui_theme)
+	cfg.set_value("options", "ui_skin", ui_skin)
+	for id in VOLUMES:
+		cfg.set_value("options", "volume_" + id, volume[id])
 	cfg.save(PATH)

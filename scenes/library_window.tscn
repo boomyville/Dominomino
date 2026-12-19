@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/library_window.gd" id="1"]
 
 [node name="LibraryWindow" type="PanelContainer"]
+theme_type_variation = &"WindowPanel"
 custom_minimum_size = Vector2(900, 480)
 layout_mode = 2
 script = ExtResource("1")
