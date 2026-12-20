@@ -4,6 +4,6 @@
 
 [node name="SimWindow" type="PanelContainer"]
 theme_type_variation = &"WindowPanel"
-custom_minimum_size = Vector2(900, 480)
+custom_minimum_size = Vector2(860, 470)
 layout_mode = 2
 script = ExtResource("1")

@@ -4,11 +4,11 @@ extends Node
 ##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool, random_start: bool,
 ##            max_cycles: 0 = until stopped, seed: first seed, workers: number of threads (0 = no threads, the main loop plays
 ##            in small slices between frames)}
-## The normal mode (workers = 0): one SimRun plays between frames, in slices of SLICE_MS, so the screen stays smooth.
-## EXPERIMENTAL: workers > 0 plays on that many threads at once (several times faster on a many core machine). Each worker owns a
-## SimRun and never yields. Godot 4.1 does not run GDScript safely in several threads at once in every case (a search can very
-## rarely read a half written value and fail with a script error), so it is off by default; results are collected on the main
-## thread, so SimStats is only ever touched by one thread. Use it for a quick overnight run, not for numbers you must trust.
+## workers = 0: one SimRun plays between frames, in slices of SLICE_MS, so the screen stays smooth (the web build, slow).
+## workers > 0 plays on that many threads at once (about 20 gauntlets a minute on 8 threads of a 12 thread desktop CPU). Each worker owns a
+## SimRun and never yields. Godot 4.1 does not promise that GDScript is safe in several threads at once (in a test a search once
+## read a half written value and printed a script error; the search now ignores it and goes on). Results are collected on the main
+## thread, so SimStats is only ever touched by one thread. If the output shows script errors from search.gd, use fewer threads.
 ## stop() ends the cycles at once: the gauntlets in progress are thrown away (they would be biased towards short runs).
 
 const SimRun = preload("res://scripts/sim/sim_run.gd")
@@ -42,9 +42,12 @@ var _library_was := true
 var _last_scores_at := 0
 
 
-## Threads are off unless asked for (see above).
+## A good number of threads for this machine: some cores are left for the game and the system (12 logical cores: 8, which works;
+## more than 8 is not offered, 10 made a 12 thread machine unusable). Web: none.
 static func default_threads() -> int:
-	return 0
+	if OS.has_feature("web"):
+		return 0
+	return clampi(OS.get_processor_count() - 4, 0, 8)
 
 
 func start(cfg: Dictionary) -> void:
@@ -64,26 +67,26 @@ func start(cfg: Dictionary) -> void:
 	_library_was = Library.recording
 	Library.recording = false          # a simulation is not the player's history (library.gd)
 	var workers := int(config.get("workers", default_threads()))
-	if workers > 0:
-		for i in workers:
-			var run = _make_run()
-			_runs.append(run)
-			var t := Thread.new()
-			if t.start(_worker.bind(run)) != OK:
-				_runs.pop_back()
-				continue
-			_threads.append(t)
+	_runs = []
+	for i in workers:
+		_runs.append(null)
+	for i in workers:
+		var t := Thread.new()
+		if t.start(_worker.bind(i)) != OK:
+			continue
+		_threads.append(t)
 	if _threads.is_empty():
-		_slow_run = _make_run()
-		_slow_run.set_host(self)
 		_slow_loop()
 
 
 ## Stop now. The report can be read at once; finished is emitted when the workers are done.
 func stop() -> void:
 	_stopping = true
+	_mutex.lock()
 	for r in _runs:
-		r.abort = true
+		if r != null:
+			r.abort = true
+	_mutex.unlock()
 	if _slow_run != null:
 		_slow_run.abort = true
 
@@ -130,12 +133,20 @@ func _claim_cycle() -> int:
 	return n
 
 
-func _worker(run) -> void:
+## Every gauntlet is played by a NEW SimRun: a game object that has played one run does not start the next one exactly like a new
+## object (some state of the game is not reset by new_game), and a seed must always play the same run.
+func _worker(idx: int) -> void:
 	while true:
 		var n := _claim_cycle()
 		if n < 0:
 			break
+		var run = _make_run()
+		_mutex.lock()
+		_runs[idx] = run
+		run.abort = _stopping
+		_mutex.unlock()
 		var res = await play_cycle(run, n)
+		run.release()
 		if res == null or res.aborted:
 			break
 		_mutex.lock()
@@ -149,8 +160,12 @@ func _slow_loop() -> void:
 		if n < 0:
 			break
 		_slice_t0 = Time.get_ticks_msec()
-		var res: Dictionary = await play_cycle(_slow_run, n)
-		if res.aborted:
+		_slow_run = _make_run()
+		_slow_run.set_host(self)
+		_slow_run.abort = _stopping
+		var res = await play_cycle(_slow_run, n)
+		_slow_run.release()
+		if res == null or res.aborted:
 			break
 		_mutex.lock()
 		_results.append(res)
@@ -160,7 +175,6 @@ func _slow_loop() -> void:
 
 
 func _slow_done() -> void:
-	_slow_run.release()
 	_slow_run = null
 
 
@@ -211,8 +225,6 @@ func _finish() -> void:
 	for t in _threads:
 		t.wait_to_finish()
 	_threads = []
-	for r in _runs:
-		r.release()
 	_runs = []
 	running = false
 	Library.recording = _library_was

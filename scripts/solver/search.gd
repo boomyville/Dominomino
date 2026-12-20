@@ -123,7 +123,11 @@ func _next_depth() -> void:
 
 
 func _rank_before(p: Dictionary, q: Dictionary, rank: String) -> bool:
-	return better(p.rank[rank], q.rank[rank])
+	var a = p.rank.get(rank)
+	var b = q.rank.get(rank)
+	if a == null or b == null:         # (a search running in a thread once read a half written node: do not stop for it)
+		return false
+	return better(a, b)
 
 
 func _index_of(sid: int) -> int:

@@ -6,6 +6,8 @@ extends "res://scripts/null_ui.gd"
 ## (null_ui.gd keeps a log of everything for the tests. A simulation of thousands of battles must not, so the calls that log
 ## are overridden here.)
 
+const SimKey = preload("res://scripts/sim/sim_key.gd")
+
 var game = null                # the SimRun this UI belongs to
 var policy = null              # sim_policy.gd
 var host = null                # the runner: `await host.breathe()` now and then lets the screen draw a frame
@@ -45,10 +47,10 @@ func _note_offer(spec: Dictionary, answer: Array) -> void:
 	var shown := []
 	var taken := []
 	for i in spec.items.size():
-		shown.append(spec.items[i].data.title)
+		shown.append(SimKey.of(spec.items[i]))
 	for i in answer:
 		if int(i) >= 0 and int(i) < spec.items.size():
-			taken.append(spec.items[int(i)].data.title)
+			taken.append(SimKey.of(spec.items[int(i)]))
 	offers.append({"src": game.where, "shown": shown, "taken": taken, "can_skip": int(spec.min) == 0})
 
 

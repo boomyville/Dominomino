@@ -13,6 +13,7 @@ extends RefCounted
 ## the same for both.
 
 const Rewards = preload("res://scripts/rewards.gd")
+const SimKey = preload("res://scripts/sim/sim_key.gd")
 
 ## What a reward card (a slot of the REWARD window) is worth before looking at the player's HP.
 const SLOT_WEIGHT := {"domino": 6.0, "domino_many": 6.0, "upgrade_random": 4.0, "upgrade_pick": 4.5, "relic": 4.0, "equip": 3.0,
@@ -21,7 +22,7 @@ const SLOT_WEIGHT := {"domino": 6.0, "domino_many": 6.0, "upgrade_random": 4.0, 
 const RARITY_RANK := {"c": 1, "u": 2, "r": 3}
 
 var mode := "explore"          # "explore" or "greedy"
-var scores: Dictionary = {}    # domino title -> expected change of the battle score (greedy only)
+var scores: Dictionary = {}    # domino key (sim_key.gd, kind and level) -> expected change of the battle score (greedy only)
 var epsilon := 0.2             # greedy: the chance of choosing by chance anyway
 var skip_chance := 0.08        # the chance of taking nothing when a reward allows it
 var rng := RandomNumberGenerator.new()
@@ -38,7 +39,7 @@ static func is_domino(x) -> bool:
 
 ## What the policy thinks a domino is worth (greedy). A domino it has no number for is worth nothing yet.
 func value_of(d) -> float:
-	return float(scores.get(d.data.title, 0.0))
+	return float(scores.get(SimKey.of(d), scores.get(SimKey.of(d).get_slice("|", 0) + "|1", 0.0)))
 
 
 ## 0 .. n-1 in a random order (the policy's own random numbers, so a seed repeats a run).
@@ -235,7 +236,7 @@ func shop(g) -> Dictionary:
 	for i in g.shop.size():
 		var it: Dictionary = g.shop[i]
 		if it.kind == "domino":
-			rec.offered.append({"title": it.item.data.title, "price": g.shop_price(i), "afforded": g.gems >= g.shop_price(i)})
+			rec.offered.append({"title": SimKey.of(it.item), "price": g.shop_price(i), "afforded": g.gems >= g.shop_price(i)})
 	var guard := 0
 	while guard < 14:
 		guard += 1
@@ -254,7 +255,7 @@ func shop(g) -> Dictionary:
 		var it: Dictionary = g.shop[i]
 		var title := ""
 		if it.kind == "domino":
-			title = it.item.data.title
+			title = SimKey.of(it.item)
 		var target = _upgrade_target(g, it) if it.kind == "upgrade" else null
 		if it.kind == "upgrade" and str(it.get("mode", "")) in ["pick", "weapon"] and target == null:
 			it.sold = true                  # nothing to upgrade: forget it

@@ -28,7 +28,11 @@ extends RefCounted
 ## Rates (clear rate, win rate) have Wilson 95% intervals.
 
 const Dominoes = preload("res://scripts/dominoes.gd")
+const SimKey = preload("res://scripts/sim/sim_key.gd")
 
+## Every level of a kind is its own domino ("Slash|1", "Slash|2" ...: sim_key.gd), found as they turn up in decks, offers and shops.
+const MAX_KINDS := 640
+const REG_MIN := 15             # battles with a domino before the regression takes it in (a column with almost no data is noise)
 const MAX_STRATA := 15          # battle numbers 1 .. 15 (a later battle counts as 15)
 const MAX_COPIES := 3           # copies of one domino that the regression counts
 const PRIOR_SD := 0.04          # the ridge prior: a domino typically moves the score by about this much
@@ -37,10 +41,11 @@ const FDR := 0.10
 const MAX_ROWS := 100000        # raw battles kept for the CSV export
 
 # ---- the dominoes that are measured ----
-var names: Array = []           # k -> title
-var kind_of := {}               # title -> k
+var names: Array = []           # k -> key (kind and level, sim_key.gd)
+var kind_of := {}               # key -> k
 var rarity: Array = []          # k -> "c" / "u" / "r" / "l"
-var K := 0
+var eligible := {}              # the titles that are measured -> rarity
+var K := 0                      # kinds registered so far
 
 # ---- sums ----
 var runs := 0
@@ -52,6 +57,7 @@ var by_policy := {}
 var tot: Array = []             # [stratum] -> bucket
 var with_: Array = []           # [k][stratum] -> bucket (battles in which the deck had domino k)
 # bucket: [n, wins, loss, loss^2, score, score^2]
+var exposure: PackedFloat64Array  # battles with the domino
 var offered: PackedFloat64Array
 var picked: PackedFloat64Array
 var expected: PackedFloat64Array
@@ -64,7 +70,7 @@ var dealt_by: PackedFloat64Array
 var shield_by: PackedFloat64Array
 var cost_by: PackedFloat64Array
 # the regression: X'X, X'y for three outcomes, y'y
-var P := 0                      # MAX_STRATA stratum columns, then K domino columns
+var P := 0                      # MAX_STRATA stratum columns, then MAX_KINDS domino columns
 var xtx: PackedFloat64Array
 var xty_score: PackedFloat64Array
 var xty_win: PackedFloat64Array
@@ -79,25 +85,15 @@ var rows: Array = []            # raw battles for export: [run, strategy, policy
 
 
 func _init() -> void:
-	var data: Array = Dominoes.TY
-	for i in data.size():
-		var row: Dictionary = data[i]
+	for row in Dominoes.TY:
 		if row.r in ["c", "u", "r", "l"] and not row.get("ret", false):
-			kind_of[row.n] = names.size()
-			names.append(row.n)
-			rarity.append(row.r)
-	K = names.size()
-	P = MAX_STRATA + K
+			eligible[row.n] = row.r
+	P = MAX_STRATA + MAX_KINDS
 	for s in MAX_STRATA + 1:
 		tot.append(_bucket())
-	for k in K:
-		var per := []
-		for s in MAX_STRATA + 1:
-			per.append(_bucket())
-		with_.append(per)
-	for name in ["offered", "picked", "expected", "shop_offered", "shop_afforded", "shop_bought", "drawn", "played", "dealt_by", "shield_by", "cost_by"]:
+	for name in ["exposure", "offered", "picked", "expected", "shop_offered", "shop_afforded", "shop_bought", "drawn", "played", "dealt_by", "shield_by", "cost_by"]:
 		var a := PackedFloat64Array()
-		a.resize(K)
+		a.resize(MAX_KINDS)
 		set(name, a)
 	xtx = PackedFloat64Array()
 	xtx.resize(P * P)
@@ -105,6 +101,27 @@ func _init() -> void:
 	xty_score.resize(P)
 	xty_win = PackedFloat64Array()
 	xty_win.resize(P)
+	for row in Dominoes.TY:                 # every domino of the catalogue at level 1 is in the table from the start
+		if eligible.has(row.n):
+			_kind("%s|1" % row.n)
+
+
+## The number of a domino key, registering it when it is new. -1: not a domino that is measured (a weapon's domino, a token ...).
+func _kind(key: String) -> int:
+	if kind_of.has(key):
+		return kind_of[key]
+	var t := SimKey.title(key)
+	if not eligible.has(t) or K >= MAX_KINDS:
+		return -1
+	kind_of[key] = K
+	names.append(key)
+	rarity.append(eligible[t])
+	var per := []
+	for s in MAX_STRATA + 1:
+		per.append(_bucket())
+	with_.append(per)
+	K += 1
+	return K - 1
 
 
 static func _bucket() -> PackedFloat64Array:
@@ -150,23 +167,25 @@ func add_run(res: Dictionary) -> void:
 			continue
 		var share: float = float(o.taken.size()) / n
 		for t in o.shown:
-			if kind_of.has(t):
-				var k: int = kind_of[t]
+			var k := _kind(t)
+			if k >= 0:
 				offered[k] += 1.0
 				expected[k] += share
 		for t in o.taken:
-			if kind_of.has(t):
-				picked[kind_of[t]] += 1.0
+			var kt := _kind(t)
+			if kt >= 0:
+				picked[kt] += 1.0
 	for sh in res.shops:
 		for it in sh.offered:
-			if kind_of.has(it.title):
-				var k2: int = kind_of[it.title]
+			var k2 := _kind(it.title)
+			if k2 >= 0:
 				shop_offered[k2] += 1.0
 				if it.afforded:
 					shop_afforded[k2] += 1.0
 		for t in sh.bought:
-			if kind_of.has(t):
-				shop_bought[kind_of[t]] += 1.0
+			var kb := _kind(t)
+			if kb >= 0:
+				shop_bought[kb] += 1.0
 
 
 func _add_battle(b: Dictionary, res: Dictionary) -> void:
@@ -179,9 +198,10 @@ func _add_battle(b: Dictionary, res: Dictionary) -> void:
 	var active := [s - 1]                     # the columns of this battle: its stratum ...
 	var vals := [1.0]
 	for title in b.deck:
-		if not kind_of.has(title):
+		var k := _kind(title)
+		if k < 0:
 			continue
-		var k: int = kind_of[title]
+		exposure[k] += 1.0
 		_put(with_[k][s], win, loss, score)
 		active.append(MAX_STRATA + k)         # ... and the dominoes it holds
 		vals.append(float(mini(int(b.deck[title]), MAX_COPIES)))
@@ -195,11 +215,12 @@ func _add_battle(b: Dictionary, res: Dictionary) -> void:
 	yty_win += win * win
 	sum_score += score
 	for title in b.drawn:
-		if kind_of.has(title):
-			drawn[kind_of[title]] += float(b.drawn[title])
+		var kd := _kind(title)
+		if kd >= 0:
+			drawn[kd] += float(b.drawn[title])
 	for title in b.played:
-		if kind_of.has(title):
-			var k3: int = kind_of[title]
+		var k3 := _kind(title)
+		if k3 >= 0:
 			played[k3] += float(b.played[title])
 			dealt_by[k3] += float(b.dealt_by.get(title, 0))
 			shield_by[k3] += float(b.shield_by.get(title, 0))
@@ -207,7 +228,7 @@ func _add_battle(b: Dictionary, res: Dictionary) -> void:
 	if rows.size() < MAX_ROWS:
 		var parts := []
 		for title in b.deck:
-			parts.append("%s x%d" % [title, int(b.deck[title])])
+			parts.append("%s x%d" % [SimKey.label(title), int(b.deck[title])])
 		parts.sort()
 		rows.append([runs, str(res.strategy), str(res.policy), int(b.n), str(b.foe), 1 if b.won else 0, int(b.hp_lost), int(b.turns),
 				snappedf(score, 0.0001), "; ".join(parts)])
@@ -332,44 +353,65 @@ func design_effect() -> Dictionary:
 	return {"icc": icc, "deff": 1.0 + (mean_len - 1.0) * icc}
 
 
-## The ridge regression of the battle score (and of the win) on the battle number and the copies of every domino.
-## Returns {ok, beta_score[k], se[k], beta_win[k], sigma2, lambda}.
+## The ridge regression of the battle score (and of the win) on the battle number and the copies of every domino that was seen in
+## at least REG_MIN battles. Returns {ok, beta{k: score effect}, beta_win{k}, se{k}, sigma2, lambda} (k: the number of the domino).
 func regression(deff: float) -> Dictionary:
 	var n := float(battles)
-	if battles < P + 10:
+	var cols := []                                  # the columns of X'X that are used: the battle numbers, then the active dominoes
+	for s in MAX_STRATA:
+		cols.append(s)
+	var active := []
+	for k in K:
+		if exposure[k] >= REG_MIN:
+			active.append(k)
+			cols.append(MAX_STRATA + k)
+	var p := cols.size()
+	if battles < p + 10 or active.is_empty():
 		return {"ok": false}
 	var mean := sum_score / n
 	var var_y := maxf(1e-6, yty_score / n - mean * mean)
 	var lambda := var_y / (PRIOR_SD * PRIOR_SD)
-	var a := xtx.duplicate()
-	for i in P:
-		a[i * P + i] += lambda if i >= MAX_STRATA else 1e-6
-	var l := _cholesky(a, P)
+	var a := PackedFloat64Array()
+	a.resize(p * p)
+	var bs_rhs := PackedFloat64Array()
+	var bw_rhs := PackedFloat64Array()
+	bs_rhs.resize(p)
+	bw_rhs.resize(p)
+	for i in p:
+		bs_rhs[i] = xty_score[cols[i]]
+		bw_rhs[i] = xty_win[cols[i]]
+		for j in p:
+			a[i * p + j] = xtx[int(cols[i]) * P + int(cols[j])]
+	var plain := a.duplicate()
+	for i in p:
+		a[i * p + i] += lambda if i >= MAX_STRATA else 1e-6
+	var l := _cholesky(a, p)
 	if l.is_empty():
 		return {"ok": false}
-	var linv := _invert_lower(l, P)
-	var bs := _solve_with(linv, xty_score, P)
-	var bw := _solve_with(linv, xty_win, P)
+	var linv := _invert_lower(l, p)
+	var bs := _solve_with(linv, bs_rhs, p)
+	var bw := _solve_with(linv, bw_rhs, p)
 	var fit := 0.0                                   # beta' X'X beta
-	for i in P:
+	for i in p:
 		var row := 0.0
-		for j in P:
-			row += xtx[i * P + j] * bs[j]
+		for j in p:
+			row += plain[i * p + j] * bs[j]
 		fit += bs[i] * row
-	var rss := maxf(0.0, yty_score - 2.0 * _dot(bs, xty_score) + fit)
-	var sigma2 := rss / maxf(1.0, n - P)
-	var beta := []
-	var beta_w := []
-	var se := []
-	for k in K:
-		var c := MAX_STRATA + k
+	var rss := maxf(0.0, yty_score - 2.0 * _dot(bs, bs_rhs) + fit)
+	var sigma2 := rss / maxf(1.0, n - p)
+	var beta := {}
+	var beta_w := {}
+	var se := {}
+	for ai in active.size():
+		var c := MAX_STRATA + ai
 		var inv_cc := 0.0                              # (A^-1)[c][c] = the squared length of column c of L^-1
-		for j in range(c, P):
-			var v: float = linv[j * P + c]
+		for j in range(c, p):
+			var v: float = linv[j * p + c]
 			inv_cc += v * v
-		beta.append(bs[c])
-		beta_w.append(bw[c])
-		se.append(sqrt(sigma2 * inv_cc * deff))        # (conservative: ignores that the penalty shrinks the variance too)
+		var k: int = active[ai]
+		beta[k] = bs[c]
+		beta_w[k] = bw[c]
+		se[k] = sqrt(sigma2 * inv_cc * deff)           # (conservative: ignores that the penalty shrinks the variance too)
 	return {"ok": true, "beta": beta, "beta_win": beta_w, "se": se, "sigma2": sigma2, "lambda": lambda}
 
 
@@ -434,7 +476,7 @@ static func _solve_with(linv: PackedFloat64Array, b: PackedFloat64Array, p: int)
 ## Everything the window shows.
 ## {runs, cleared, clear_rate, clear_ci, battles, win_rate, win_ci, mean_score, mean_loss, nodes_mean, strategies: [...], policies: [...],
 ##  dominoes: [row], best: [titles], worst: [titles], icc, deff, regression_ok}
-## A domino row: see the keys below. Effects are in points of 100 (see the top of this file).
+## A domino row: see _domino_row. Effects are in points of 100 (see the top of this file).
 func report() -> Dictionary:
 	var out := {"runs": runs, "cleared": cleared, "battles": battles}
 	out["clear_rate"] = float(cleared) / maxf(1.0, runs)
@@ -456,22 +498,16 @@ func report() -> Dictionary:
 	var de := design_effect()
 	out["icc"] = de.icc
 	out["deff"] = de.deff
-	var reg := regression(sqrt(float(de.deff)) * 0.0 + float(de.deff))
+	var reg := regression(float(de.deff))
 	out["regression_ok"] = reg.ok
 	var list := []
-	var p_values := []
-	var rows_with_p := []
 	for k in K:
-		var r := _domino_row(k, de.deff, reg)
-		list.append(r)
-		if r.n1 >= MIN_EXPOSURE and r.has("p"):
-			p_values.append(r.p)
-			rows_with_p.append(r)
-	var q := bh_q(p_values)
-	for i in rows_with_p.size():
-		rows_with_p[i]["q"] = q[i]
-	for r in list:
-		r["verdict"] = _verdict(r)
+		if exposure[k] > 0.0 or offered[k] > 0.0 or shop_offered[k] > 0.0:      # (the ones never seen are not worth a line)
+			list.append(_domino_row(k, de.deff, reg))
+			list[-1]["sim_runs"] = runs
+			list[-1]["sim_battles"] = battles
+			list[-1]["sim_cleared"] = cleared
+	finish_rows(list)
 	out["dominoes"] = list
 	var ranked: Array = list.filter(func(r): return r.n1 >= MIN_EXPOSURE and r.has("beta"))
 	ranked.sort_custom(func(a, b): return a.beta > b.beta)
@@ -480,6 +516,26 @@ func report() -> Dictionary:
 	tail.reverse()
 	out["worst"] = tail.slice(0, 5).map(func(r): return r.title)
 	return out
+
+
+## z, p, q (Benjamini-Hochberg over all the rows) and the verdict of rows that have "beta" and "beta_se". Also used on rows read from
+## files and on rows made by adding up several files (sim_files.gd).
+static func finish_rows(list: Array) -> void:
+	var p_values := []
+	var with_p := []
+	for r in list:
+		r.erase("q")
+		if r.has("beta") and r.has("beta_se") and float(r.beta_se) > 0.0:
+			r["z"] = float(r.beta) / float(r.beta_se)
+			r["p"] = p_value(float(r.z))
+			if float(r.n1) >= MIN_EXPOSURE:
+				p_values.append(r.p)
+				with_p.append(r)
+	var q := bh_q(p_values)
+	for i in with_p.size():
+		with_p[i]["q"] = q[i]
+	for r in list:
+		r["verdict"] = verdict_of(r)
 
 
 func _group_rows(table: Dictionary) -> Array:
@@ -495,16 +551,28 @@ func _group_rows(table: Dictionary) -> Array:
 	return rows_out
 
 
+## One line of the domino table. title: "Slash+" (what people read), key: "Slash|2", base: "Slash", level: 2.
+## offered / picked: new dominoes in reward windows; pick_lift; shop_*: the shop; n1: battles with it in the deck;
+## win_with / score_with: the win rate and average score (in %) of those battles; drawn, played, play_rate, dmg_play, shield_play,
+## cost_play: what it did in battles; d_score, d_win, d_loss (+ _se): the stratified differences; beta, beta_se, beta_win: the ridge
+## regression; z, p, q, verdict. A number that could not be worked out (too little data) is missing.
 func _domino_row(k: int, deff: float, reg: Dictionary) -> Dictionary:
 	var sd := sqrt(deff)
 	var sc := stratified(k, "score")
 	var wn := stratified(k, "win")
 	var ls := stratified(k, "loss")
 	var n1: float = sc.n1
-	var r := {"title": names[k], "rarity": rarity[k], "k": k,
+	var wins := 0.0
+	var scores := 0.0
+	for s in range(1, MAX_STRATA + 1):
+		wins += with_[k][s][1]
+		scores += with_[k][s][4]
+	var r := {"title": SimKey.label(names[k]), "key": names[k], "base": SimKey.title(names[k]), "level": SimKey.level(names[k]),
+			"rarity": rarity[k],
 			"offered": offered[k], "picked": picked[k], "pick_lift": (picked[k] / expected[k]) if expected[k] > 0.0 else 0.0,
 			"shop_offered": shop_offered[k], "shop_afforded": shop_afforded[k], "shop_bought": shop_bought[k],
-			"n1": n1, "drawn": drawn[k], "played": played[k],
+			"n1": n1, "win_with": 100.0 * wins / maxf(1.0, n1), "score_with": 100.0 * scores / maxf(1.0, n1),
+			"drawn": drawn[k], "played": played[k],
 			"play_rate": played[k] / drawn[k] if drawn[k] > 0.0 else 0.0,
 			"dmg_play": dealt_by[k] / played[k] if played[k] > 0.0 else 0.0,
 			"shield_play": shield_by[k] / played[k] if played[k] > 0.0 else 0.0,
@@ -515,17 +583,14 @@ func _domino_row(k: int, deff: float, reg: Dictionary) -> Dictionary:
 		r["d_win"] = 100.0 * float(wn.delta)
 		r["d_win_se"] = 100.0 * float(wn.se) * sd
 		r["d_loss"] = 100.0 * float(ls.delta)
-	if reg.ok:
+	if reg.ok and reg.beta.has(k):
 		r["beta"] = 100.0 * float(reg.beta[k])
 		r["beta_se"] = 100.0 * float(reg.se[k])
 		r["beta_win"] = 100.0 * float(reg.beta_win[k])
-		if float(reg.se[k]) > 0.0:
-			r["z"] = float(reg.beta[k]) / float(reg.se[k])
-			r["p"] = p_value(r.z)
 	return r
 
 
-static func _verdict(r: Dictionary) -> String:
+static func verdict_of(r: Dictionary) -> String:
 	if float(r.n1) < MIN_EXPOSURE or not r.has("beta"):
 		return "low data"
 	var agree_up: bool = float(r.beta) > 0.0 and float(r.get("d_score", 0.0)) > 0.0
@@ -542,14 +607,14 @@ static func _verdict(r: Dictionary) -> String:
 	return "-"
 
 
-## The numbers the greedy policy uses: domino title -> ridge effect on the score (a part of 1, not points).
+## The numbers the greedy policy uses: domino key -> ridge effect on the score (a part of 1, not points).
 func learned_scores() -> Dictionary:
 	var out := {}
 	var de := design_effect()
 	var reg := regression(float(de.deff))
 	if not reg.ok:
 		return out
-	for k in K:
+	for k in reg.beta:
 		out[names[k]] = float(reg.beta[k])
 	return out
 
@@ -563,15 +628,22 @@ static func _csv(v) -> String:
 	return s
 
 
+## The columns of the domino CSV (sim_files.gd reads the same ones back).
+const CSV_COLUMNS := ["title", "base", "level", "rarity", "offered", "picked", "pick_lift", "shop_offered", "shop_afforded", "shop_bought", "n1",
+		"win_with", "score_with", "drawn", "played", "play_rate", "dmg_play", "shield_play", "cost_play", "d_score", "d_score_se", "d_win",
+		"d_win_se", "d_loss", "beta", "beta_se", "beta_win", "z", "p", "q", "verdict", "sim_runs", "sim_battles", "sim_cleared"]
+
+
 ## The domino table as CSV text.
 func domino_csv(rep: Dictionary) -> String:
-	var cols := ["title", "rarity", "offered", "picked", "pick_lift", "shop_offered", "shop_afforded", "shop_bought", "n1", "drawn",
-			"played", "play_rate", "dmg_play", "shield_play", "cost_play", "d_score", "d_score_se", "d_win", "d_win_se", "d_loss",
-			"beta", "beta_se", "beta_win", "z", "p", "q", "verdict"]
-	var lines := [",".join(cols)]
-	for r in rep.dominoes:
+	return rows_csv(rep.dominoes)
+
+
+static func rows_csv(list: Array) -> String:
+	var lines := [",".join(CSV_COLUMNS)]
+	for r in list:
 		var cells := []
-		for c in cols:
+		for c in CSV_COLUMNS:
 			var v = r.get(c, "")
 			cells.append(_csv(snappedf(v, 0.0001) if v is float else v))
 		lines.append(",".join(cells))

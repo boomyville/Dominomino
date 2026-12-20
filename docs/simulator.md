@@ -3,9 +3,19 @@
 The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) again and again, then ranks the dominoes.
 
 ## How to use it
-1. Pick the 10 nodes (or a preset), the strategy, how it chooses dominoes, how hard it thinks, the starting stack.
-2. **Start**. The window counts cycles. **Stop and show the report** ends it; **Report so far** looks without stopping.
-3. Click a column title to sort. **Export CSV** writes `user://sim_dominoes.csv` and `user://sim_battles.csv` (one line per battle, for Python / R).
+1. Tabs **Gauntlet** (the 10 nodes, when to stop) and **Player** (strategy, deck choices, thinking, starting stack, threads, autosave).
+   The settings are remembered in `user://sim_settings.cfg`.
+2. **Start simulation** (bottom bar). The bar counts cycles and cycles per minute. **Stop and save** ends it.
+3. A finished run is saved with a time stamp: `user://sim/sim_dominoes_<date>_<time>.csv` (the table) and
+   `user://sim/sim_battles_<date>_<time>.csv` (one line per battle, for Python / R).
+4. **Report** tab, three sources: **Last run**, **Open CSV...** (a list of saved files, or Browse), **Aggregate all CSVs**
+   (effects are added like a meta-analysis: each file weighted by 1 / se^2, counts added, rates re-made from the counts).
+5. Every table except the aggregate has columns that compare it with the newest OTHER saved file (`Win/last`, `Adj/last`) and with
+   all the OTHER saved files added up (`Win/all`, `Adj/all`): this table minus that one, so you see if a batch is off the norm.
+6. Click a column title to sort. Point at a domino name for its card (the same card as the library).
+
+## Levels
+Every upgrade level of a domino is its own row (`Slash`, `Slash+`, `Slash++`, `Slash-` is downgraded). Key in code: `Slash|2` (`sim_key.gd`).
 
 ## Files (`scripts/sim/`)
 | file | job |
@@ -15,7 +25,9 @@ The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) a
 | `sim_policy.gd` | deck choices: `explore` (by chance, fair for measuring), `greedy` (best so far, checks a ranking), shop and event rules |
 | `sim_ui.gd` | headless UI that answers every question for the bot, keeps no logs |
 | `sim_stats.gd` | the statistics (see the header of the file) |
-| `sim_runner.gd` | runs cycles in the background (time slices; threads are experimental) |
+| `sim_runner.gd` | runs cycles in the background, on threads (up to 8) or in time slices; every cycle uses a NEW `SimRun` |
+| `sim_files.gd` | save (dated), list, read, aggregate and compare the CSV tables |
+| `sim_key.gd`, `sim_tree.gd` | domino key = kind + level; the table with card tooltips |
 | `sim_window.gd` | the screen |
 
 ## Why "random 20 dominoes" is the default starting stack

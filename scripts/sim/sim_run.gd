@@ -9,6 +9,7 @@ extends "res://scripts/game.gd"
 ## One SimRun can play any number of gauntlets one after the other (play_gauntlet starts a new run each time).
 
 const SimUI = preload("res://scripts/sim/sim_ui.gd")
+const SimKey = preload("res://scripts/sim/sim_key.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimPolicy = preload("res://scripts/sim/sim_policy.gd")
 
@@ -63,7 +64,8 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true) -> Dictio
 	cur = {}
 	ui.reset_run()
 	policy.seed_with(run_seed)
-	new_game(run_seed, false)
+	uid = 0                # the counter of domino ids is not reset by new_game, and ids feed the random numbers: without this the
+	new_game(run_seed, false)         # same seed would play differently the second time on the same object
 	if intro:
 		await run_intro()
 	else:
@@ -84,7 +86,7 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true) -> Dictio
 func _deck_titles() -> Array:
 	var out := []
 	for d in collection:
-		out.append(d.data.title)
+		out.append(SimKey.of(d))
 	return out
 
 
@@ -155,7 +157,8 @@ func _open_record() -> void:
 	battle_serial += 1
 	var deck := {}
 	for d in collection:
-		deck[d.data.title] = int(deck.get(d.data.title, 0)) + 1
+		var k := SimKey.of(d)
+		deck[k] = int(deck.get(k, 0)) + 1
 	cur = {"n": battle_no, "node": pos, "foe": foe.title, "foe_hp": foe.max_hp, "hp0": pl.hp, "max_hp": pl.max_hp, "lives0": lives,
 			"deck": deck, "won": false, "loss": 1.0, "score": 0.0, "hp_lost": 0, "lives_lost": 0, "turns": 0,
 			"drawn": {}, "played": {}, "dealt_by": {}, "shield_by": {}, "cost_by": {}, "timeout": false,
@@ -195,7 +198,7 @@ func finish(r: String) -> void:
 func note_draw(card, source: String) -> void:
 	if source != "stack" or cur == null or cur.is_empty():
 		return
-	var t: String = card.data.title
+	var t: String = SimKey.of(card)
 	cur.drawn[t] = int(cur.drawn.get(t, 0)) + 1
 
 

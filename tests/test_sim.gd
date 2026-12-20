@@ -4,6 +4,8 @@ extends "res://tests/harness.gd"
 ##   godot --headless -s tests/test_sim.gd
 
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
+const SimKey = preload("res://scripts/sim/sim_key.gd")
+const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
@@ -15,6 +17,7 @@ const SEQ := ["battle", "shop", "battle", "event", "battle"]
 func _initialize() -> void:
 	test_math()
 	test_known_effect()
+	await test_window()
 	await test_gauntlet()
 	await test_runner()
 	finish()
@@ -32,17 +35,28 @@ func test_math() -> void:
 	expect(q[0] < 0.01, "a very small p stays small after the correction")
 
 
+func row_of(rep: Dictionary, key: String) -> Dictionary:
+	for r in rep.dominoes:
+		if r.key == key:
+			return r
+	return {}
+
+
 ## Battles made up with a known answer: a domino that adds 0.15 to the score, one that takes 0.15 away, the others nothing.
 func test_known_effect() -> void:
 	var st := SimStats.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
+	var base_k: int = st.K
 	var good: String = st.names[3]
 	var bad: String = st.names[10]
+	var upgraded: String = SimKey.title(good) + "|2"          # the upgraded version of the good one is another domino: it does nothing here
 	for run_i in 400:
 		var deck := {}
 		while deck.size() < 15:
-			deck[st.names[rng.randi() % st.K]] = 1
+			deck[st.names[rng.randi() % base_k]] = 1
+		if rng.randf() < 0.1:
+			deck[upgraded] = 1
 		var battles := []
 		for n in range(1, 5):
 			var s := 0.6 - 0.05 * n + rng.randfn(0.0, 0.15)
@@ -58,14 +72,18 @@ func test_known_effect() -> void:
 	var rep := st.report()
 	expect(rep.runs == 400 and rep.battles == 1600, "every run and battle is counted")
 	expect(rep.regression_ok, "enough battles for the regression")
-	expect(rep.best[0] == good, "the domino that helps is ranked first")
-	expect(rep.worst[0] == bad, "the domino that hurts is ranked last")
-	var row_good: Dictionary = rep.dominoes[3]
-	var row_bad: Dictionary = rep.dominoes[10]
+	expect(rep.best[0] == SimKey.label(good), "the domino that helps is ranked first")
+	expect(rep.worst[0] == SimKey.label(bad), "the domino that hurts is ranked last")
+	var row_good := row_of(rep, good)
+	var row_bad := row_of(rep, bad)
 	expect(row_good.beta > 10.0 and row_good.beta < 17.0, "its adjusted effect is about +15 points (%.1f)" % row_good.beta)
 	expect(row_bad.beta < -10.0 and row_bad.beta > -17.0, "the other one about -15 points (%.1f)" % row_bad.beta)
 	expect(row_good.d_score > 10.0 and row_bad.d_score < -10.0, "the stratified difference agrees")
 	expect(row_good.verdict == "GOOD" and row_bad.verdict == "BAD", "verdicts GOOD and BAD")
+	var row_up := row_of(rep, upgraded)
+	expect(not row_up.is_empty() and row_up.level == 2 and row_up.base == SimKey.title(good), "the upgraded version has a row of its own")
+	expect(row_up.n1 > 100.0 and row_up.n1 < 260.0, "and its own count of battles (%d)" % row_up.n1)
+	expect(absf(row_up.get("beta", 0.0)) < 8.0, "it does not inherit the effect of the plain one (%.1f)" % row_up.get("beta", 0.0))
 	var quiet := 0
 	for r in rep.dominoes:
 		if r.verdict == "GOOD" or r.verdict == "BAD":
@@ -73,8 +91,65 @@ func test_known_effect() -> void:
 	expect(quiet <= 4, "dominoes that do nothing are (nearly) never called good or bad (%d)" % quiet)
 	expect(row_good.play_rate == 0.5 and row_good.dmg_play == 6.0, "plays per draw and damage per play")
 	expect(row_good.picked == 400.0 and absf(row_good.pick_lift - 3.0) < 0.01, "taken every time out of 3 offered is a lift of 3")
-	expect(st.domino_csv(rep).split("\n").size() == st.K + 2, "the domino CSV has a line for each domino")
+	var csv: String = st.domino_csv(rep)
+	expect(csv.split("\n").size() == rep.dominoes.size() + 2, "the domino CSV has a line for each domino")
 	expect(rep.deff >= 1.0, "the design effect is at least 1")
+	test_files(st, rep, csv, good)
+	_csv = csv
+
+
+func test_files(st, rep: Dictionary, csv: String, good: String) -> void:
+	var back := SimFiles.parse(csv)
+	expect(back.rows.size() == rep.dominoes.size(), "a saved table reads back with all its rows")
+	expect(back.runs == 400 and back.battles == 1600 and back.cleared == 400, "and the totals of the run")
+	var rb := row_of({"dominoes": back.rows}, good)
+	expect(absf(rb.beta - row_of(rep, good).beta) < 0.001 and rb.title == SimKey.label(good), "the numbers and the names survive the file")
+	var two := SimFiles.aggregate([back, SimFiles.parse(csv)])
+	var ra := row_of({"dominoes": two.rows}, good)
+	expect(two.runs == 800 and ra.n1 == rb.n1 * 2.0, "adding two files adds the counts")
+	expect(absf(ra.beta - rb.beta) < 0.01 and absf(ra.beta_se - rb.beta_se / sqrt(2.0)) < 0.01, "the same effect twice: same size, error / sqrt 2")
+	var other := SimFiles.parse(csv)
+	for r in other.rows:
+		r["win_with"] = float(r.get("win_with", 0.0)) - 5.0
+	SimFiles.add_compare(back.rows, other.rows, "last")
+	expect(absf(row_of({"dominoes": back.rows}, good).c_last_win - 5.0) < 0.01, "the compare column is this table minus the other")
+	expect(SimFiles.split_line("a,\"b,c\",\"d\"\"e\"") == ["a", "b,c", "d\"e"], "quoted cells are read")
+	var dir := "user://sim_test"
+	var path := SimFiles.save(st, rep, "2026-01-02_03-04-05", dir)
+	expect(path.ends_with("sim_dominoes_2026-01-02_03-04-05.csv") and FileAccess.file_exists(path), "a saved file has the date and time in its name")
+	expect(SimFiles.load_file(path).rows.size() == rep.dominoes.size(), "and can be opened again")
+	for f in DirAccess.open(dir).get_files():
+		DirAccess.remove_absolute(dir + "/" + f)
+	DirAccess.remove_absolute(dir)
+	expect(SimKey.label("Slash|3") == "Slash++" and SimKey.label("Slash|0") == "Slash-" and SimKey.label("Slash|1") == "Slash", "level tags")
+
+
+var _csv := ""
+
+
+## The window: it builds, shows a table read from a file, has its tabs, and its tooltip makes a domino card.
+func test_window() -> void:
+	var win = load("res://scenes/sim_window.tscn").instantiate()
+	root.add_child(win)
+	win.open()
+	expect(win.tabs.get_tab_count() == 3, "the window has three tabs")
+	var data := SimFiles.parse(_csv)
+	data["title"] = "test"
+	win._present(data.rows, data, "", {}, false)
+	expect(win.tree.get_root().get_child_count() == data.rows.size(), "the table shows a line for each domino")
+	expect(win.tree.get_root().get_child(0).get_tooltip_text(0).begins_with("card:"), "a name has the card as its tooltip")
+	win._sort_by(0, 0)
+	expect(win.tree.get_root().get_child_count() == data.rows.size(), "sorting keeps every line")
+	var card = win.card_for("Twin Strike|2")
+	expect(card != null, "the tooltip makes a card")
+	root.add_child(card)
+	await process_frame
+	expect(card.title.text == "Twin Strike+", "of the upgraded domino (%s)" % card.title.text)
+	expect(win.card_for("No Such Domino|1") == null, "and none for a name that is not a domino")
+	root.remove_child(card)
+	card.free()
+	root.remove_child(win)
+	win.free()
 
 
 func battle_key(res: Dictionary) -> String:
@@ -94,7 +169,10 @@ func test_gauntlet() -> void:
 	run.bot.effort = "fast"
 	Library.recording = false
 	var a: Dictionary = await runner.play_cycle(run, 0)
-	var b: Dictionary = await runner.play_cycle(run, 0)
+	var run2 := SimRun.new()                 # (a new object for every gauntlet, see SimRunner._worker)
+	run2.random_start = true
+	run2.bot.effort = "fast"
+	var b: Dictionary = await runner.play_cycle(run2, 0)
 	Library.recording = true
 	expect(a.battles.size() >= 1, "a gauntlet plays at least one battle")
 	expect(battle_key(a) == battle_key(b), "the same seed plays the same run")

@@ -17,6 +17,7 @@ extends RefCounted
 ##   adaptive      switches by the situation: kills the enemy when it can, defends when low on HP or when the enemy's plan
 ##                 would hurt, attacks when the enemy is nearly dead or its own HP is high, otherwise balanced.
 
+const SimKey = preload("res://scripts/sim/sim_key.gd")
 const SimGame = preload("res://scripts/solver/sim_game.gd")
 const Search = preload("res://scripts/solver/search.gd")
 
@@ -160,7 +161,7 @@ func _run_steps(g, p: Dictionary, serial: int, rec: Dictionary) -> int:
 			var c = p.by_sid.get(int(sid))
 			wanted.append(c.get_meta("real") if c != null and c.has_meta("real") else null)
 		ui.want_reals = wanted
-		var title: String = d.data.title
+		var title: String = SimKey.of(d)
 		var dealt0: int = g.stats.dealt
 		var shield0: int = g.stats.shield
 		await g.play_domino(m)

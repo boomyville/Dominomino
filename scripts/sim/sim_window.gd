@@ -1,14 +1,25 @@
 extends PanelContainer
-## The simulator: pick a gauntlet of 10 nodes, pick how the player plays, press Start. The game then plays that gauntlet again and
-## again in the background (sim_runner.gd) while the window counts the cycles. Stop (or the cycle limit) ends it and the report
-## shows what every domino did (sim_stats.gd explains the methods; the Method box at the bottom of the report says it short).
-## The report can also be opened while the simulation runs.
+## The simulator. Three tabs and a bar at the bottom:
+##   Gauntlet   the 10 nodes (battle / shop / event) that are played in order, and when to stop.
+##   Player     how the simulated player plays and chooses (strategy, deck choices, thinking, starting stack, threads).
+##   Report     the table of dominoes. Three sources: the last run, one saved CSV file, or all saved CSV files added up.
+##   Bottom bar Start / Stop and what is going on. Stop (or the cycle limit) saves the report to user://sim/ with the date and time.
+## The report compares what it shows with the newest other saved file and with all the other saved files added up, so you can see
+## whether a batch of cycles is far from the norm.
+## Point at a domino name to see its card. The settings of the tabs are remembered (user://sim_settings.cfg).
+## (sim_stats.gd explains the statistics; the Method button of the report says it short.)
 
 signal closed
 
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
-const SimBot = preload("res://scripts/sim/sim_bot.gd")
+const SimStats = preload("res://scripts/sim/sim_stats.gd")
+const SimFiles = preload("res://scripts/sim/sim_files.gd")
+const SimKey = preload("res://scripts/sim/sim_key.gd")
+const SimTree = preload("res://scripts/sim/sim_tree.gd")
+const Game = preload("res://scripts/game.gd")
+const InfoScene = preload("res://scenes/domino_info.tscn")
 
+const SETTINGS := "user://sim_settings.cfg"
 const PRESETS := {
 	"Standard": ["battle", "battle", "shop", "battle", "event", "battle", "battle", "shop", "battle", "battle"],
 	"All battles": ["battle", "battle", "battle", "battle", "battle", "battle", "battle", "battle", "battle", "battle"],
@@ -16,50 +27,63 @@ const PRESETS := {
 }
 const KINDS := ["battle", "shop", "event"]
 const STRATEGY_NAMES := ["adaptive", "balanced", "aggressive", "conservative", "tempo", "rotate"]
-const STRATEGY_TIPS := "adaptive: switches by the situation. balanced / aggressive / conservative / tempo: one way of judging a turn. rotate: a different one every cycle, to compare them in the report."
 const POLICY_NAMES := ["explore", "greedy", "mixed"]
 const EFFORT_NAMES := ["fast", "normal", "deep"]
+## [title, width, key of the row]. The compare columns are added when there is something to compare with.
 const COLUMNS := [
-	["Domino", 130, "title"], ["R", 22, "rarity"], ["Offered", 52, "offered"], ["Taken", 48, "picked"], ["Lift", 40, "pick_lift"],
-	["Bought", 50, "shop_bought"], ["Battles", 54, "n1"], ["Play%", 46, "play_rate"], ["Dmg/play", 56, "dmg_play"],
-	["Score", 48, "d_score"], ["+-", 40, "d_score_se"], ["Win", 44, "d_win"], ["Adj.", 48, "beta"], ["+-", 40, "beta_se"], ["q", 42, "q"],
-	["Verdict", 62, "verdict"]]
+	["Domino", 120, "title"], ["Taken", 54, "taken"], ["Lift", 36, "pick_lift"], ["Shop", 50, "shop"], ["Battles", 50, "n1"],
+	["Win%", 42, "win_with"], ["Play%", 42, "play_rate"], ["Dmg", 42, "dmg_play"], ["Score", 44, "d_score"], ["+-", 36, "d_score_se"],
+	["Win", 42, "d_win"], ["Adj.", 44, "beta"], ["+-", 36, "beta_se"], ["q", 38, "q"]]
+const COMPARE_LAST := [["Win/last", 54, "c_last_win"], ["Adj/last", 54, "c_last_beta"]]
+const COMPARE_TOTAL := [["Win/all", 54, "c_total_win"], ["Adj/all", 54, "c_total_beta"]]
+const VERDICT_COLUMN := ["Verdict", 60, "verdict"]
+const METHOD := "[font_size=11]Click a column title to sort; point at a name for its card. [b]Win%[/b]: win rate of the battles with the domino in the deck. [b]Score[/b] / [b]Win[/b]: change of the battle score / win rate in points of 100, battles with it against without, compared within the same battle number (stratified). [b]Adj.[/b]: effect of one more copy with every other domino held equal (ridge regression, the ranking). [b]+-[/b]: standard error, widened because battles of one run share a deck. [b]q[/b]: Benjamini-Hochberg false discovery rate. [b]Lift[/b]: taken / taken if all offered were equal. [b]Win/last, Adj/last[/b]: this table minus the newest other saved one; [b]/all[/b]: minus all the other saved ones added up. A + or - after a name is an upgrade level (- is downgraded). GOOD / BAD: q below 0.10 and both estimators agree.[/font_size]"
 
 var runner: Node = null
-var report: Dictionary = {}
+var tabs: TabContainer
 var kind_buttons: Array = []
 var strategy_b: OptionButton
 var policy_b: OptionButton
 var effort_b: OptionButton
 var start_deck_b: OptionButton
 var intro_c: CheckBox
+var autosave_c: CheckBox
 var cycles_s: SpinBox
 var workers_s: SpinBox
-var setup_box: VBoxContainer
-var run_box: VBoxContainer
-var report_box: VBoxContainer
 var status_l: Label
+var start_b: Button
 var stop_b: Button
-var live_b: Button
+var source_l: Label
 var summary_l: RichTextLabel
 var tree: Tree
-var method_l: RichTextLabel
+var files_box: VBoxContainer
+var files_list: ItemList
+var file_dialog: FileDialog
 var export_l: Label
+var rows: Array = []              # the table that is shown (row dictionaries, see SimStats._domino_row)
+var meta: Dictionary = {}         # {title, runs, battles, cleared, files, has_last, has_total} of the table that is shown
+var report: Dictionary = {}       # the report of the last run (when that is what is shown, else {})
+var shown_path := ""              # the saved file that is shown ("" when it is not one)
+var saved_path := ""              # where the last run was saved
 var sort_key := "beta"
 var sort_down := true
+var _files: Array = []
 var _timer: Timer
+var _game = null
+var _card_game = null
+var _ids := {}
 
 
 func _ready() -> void:
 	visible = false
-	custom_minimum_size = Vector2(900, 480)
+	custom_minimum_size = Vector2(860, 470)
 	theme_type_variation = &"WindowPanel"
 	var margin := MarginContainer.new()
 	for side in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 10)
+		margin.add_theme_constant_override("margin_" + side, 18)
 	add_child(margin)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
 	var head := HBoxContainer.new()
 	box.add_child(head)
@@ -72,23 +96,54 @@ func _ready() -> void:
 	close_b.text = "Close"
 	close_b.pressed.connect(close)
 	head.add_child(close_b)
-	_build_setup(box)
-	_build_running(box)
-	_build_report(box)
+	tabs = TabContainer.new()
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(tabs)
+	_build_gauntlet()
+	_build_player()
+	_build_report()
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 8)
+	box.add_child(bar)
+	status_l = Label.new()
+	status_l.text = "Idle."
+	status_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_l.clip_text = true
+	bar.add_child(status_l)
+	stop_b = Button.new()
+	stop_b.text = "Stop and save"
+	stop_b.disabled = true
+	stop_b.pressed.connect(_stop)
+	bar.add_child(stop_b)
+	start_b = Button.new()
+	start_b.text = "Start simulation"
+	start_b.custom_minimum_size = Vector2(160, 32)
+	start_b.pressed.connect(_start)
+	bar.add_child(start_b)
 	_timer = Timer.new()
 	_timer.wait_time = 0.5
 	_timer.timeout.connect(_tick)
 	add_child(_timer)
-	_show("setup")
+	_load_settings()
 
 
-# ---- the three pages ---------------------------------------------------------------------------------------------------
+# ---- the tabs -------------------------------------------------------------------------------------------------------------
 
-func _label(text: String, tip: String = "") -> Label:
+func _tab(name: String) -> VBoxContainer:
+	var page := VBoxContainer.new()
+	page.name = name
+	page.add_theme_constant_override("separation", 10)
+	tabs.add_child(page)
+	return page
+
+
+func _note(parent: Control, text: String) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.tooltip_text = tip
-	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.custom_minimum_size = Vector2(300, 0)
+	parent.add_child(l)
 	return l
 
 
@@ -97,17 +152,18 @@ func _option(items: Array, tip: String) -> OptionButton:
 	for it in items:
 		o.add_item(str(it))
 	o.tooltip_text = tip
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return o
 
 
-func _build_setup(parent: Control) -> void:
-	setup_box = VBoxContainer.new()
-	setup_box.add_theme_constant_override("separation", 8)
-	parent.add_child(setup_box)
-	setup_box.add_child(_label("The gauntlet: 10 nodes, played in order. The player starts a new run, plays them one after the other, and then it starts again with a new seed."))
+func _build_gauntlet() -> void:
+	var page := _tab("Gauntlet")
+	_note(page, "The player plays these 10 nodes in order, then starts again with a new seed.")
 	var presets := HBoxContainer.new()
-	setup_box.add_child(presets)
-	presets.add_child(_label("Presets:"))
+	page.add_child(presets)
+	var pl := Label.new()
+	pl.text = "Presets:"
+	presets.add_child(pl)
 	for name in PRESETS:
 		var b := Button.new()
 		b.text = name
@@ -116,154 +172,183 @@ func _build_setup(parent: Control) -> void:
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 8)
-	setup_box.add_child(grid)
+	grid.add_theme_constant_override("v_separation", 8)
+	page.add_child(grid)
 	for i in 10:
-		var o := _option(["Battle", "Shop", "Event"], "Node %d" % (i + 1))
-		o.custom_minimum_size = Vector2(150, 30)
+		var o := OptionButton.new()
+		for it in ["Battle", "Shop", "Event"]:
+			o.add_item(it)
+		o.tooltip_text = "Node %d" % (i + 1)
+		o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		kind_buttons.append(o)
 		grid.add_child(o)
 	_apply_preset("Standard")
-	var opts := GridContainer.new()
-	opts.columns = 4
-	opts.add_theme_constant_override("h_separation", 10)
-	opts.add_theme_constant_override("v_separation", 6)
-	setup_box.add_child(opts)
-	strategy_b = _option(STRATEGY_NAMES, STRATEGY_TIPS)
-	policy_b = _option(["explore (by chance: best for measuring)", "greedy (takes the best so far)", "mixed (half and half)"],
-			"How it chooses dominoes, artifacts and events. explore: every offered domino is equally likely, which is what lets the statistics tell what a domino does. greedy: takes the best scored domino so far (checks the ranking). mixed: alternates.")
-	effort_b = _option(["fast", "normal", "deep"], "How hard it thinks about a turn. Deeper plays better and slower.")
-	effort_b.select(1)
-	start_deck_b = _option(["Random 20 dominoes (best for measuring)", "The usual starting stack"],
-			"With the usual stack every run holds the same 20 dominoes, so nothing can be compared between them. A random stack gives every domino a fair turn.")
-	opts.add_child(_label("Strategy"))
-	opts.add_child(strategy_b)
-	opts.add_child(_label("Deck choices"))
-	opts.add_child(policy_b)
-	opts.add_child(_label("Thinking"))
-	opts.add_child(effort_b)
-	opts.add_child(_label("Starting stack"))
-	opts.add_child(start_deck_b)
 	intro_c = CheckBox.new()
-	intro_c.text = "Start of a run (boon and 3 rewards)"
+	intro_c.text = "Start every run like the game does (the boon and 3 starting rewards)"
 	intro_c.button_pressed = true
-	opts.add_child(intro_c)
+	page.add_child(intro_c)
 	var cyc := HBoxContainer.new()
-	cyc.add_child(_label("Stop after cycles (0 = until stopped)"))
+	page.add_child(cyc)
+	var cl := Label.new()
+	cl.text = "Stop by itself after this many cycles (0 = only when stopped):"
+	cyc.add_child(cl)
 	cycles_s = SpinBox.new()
 	cycles_s.max_value = 1000000
 	cycles_s.step = 10
 	cyc.add_child(cycles_s)
-	opts.add_child(cyc)
-	var wk := HBoxContainer.new()
-	wk.add_child(_label("Threads (experimental, 0 = off)", "How many threads play at once: faster on a many core machine, but Godot 4.1 can rarely fail with script errors when it does. 0 (recommended) plays in small slices between frames."))
+
+
+func _build_player() -> void:
+	var page := _tab("Player")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 8)
+	page.add_child(grid)
+	strategy_b = _option(STRATEGY_NAMES, "adaptive: switches by the situation. balanced / aggressive / conservative / tempo: one way of judging a turn. rotate: a different one every cycle, to compare them in the report.")
+	policy_b = _option(["explore (by chance: best for measuring)", "greedy (takes the best so far)", "mixed (half and half)"],
+			"How it chooses dominoes, artifacts and events. explore: every offered domino is equally likely, which is what lets the statistics tell what a domino does. greedy: takes the best scored domino so far (checks the ranking). mixed: alternates.")
+	effort_b = _option(EFFORT_NAMES, "How hard it thinks about a turn. Deeper plays better and slower.")
+	effort_b.select(1)
+	start_deck_b = _option(["Random 20 dominoes (best for measuring)", "The usual starting stack"],
+			"With the usual stack every run holds the same 20 dominoes, so nothing can be compared between them. A random stack gives every domino a fair turn.")
 	workers_s = SpinBox.new()
-	workers_s.max_value = 16
+	workers_s.max_value = 8
 	workers_s.value = SimRunner.default_threads()
-	wk.add_child(workers_s)
-	opts.add_child(wk)
-	var start_b := Button.new()
-	start_b.text = "Start simulation"
-	start_b.custom_minimum_size = Vector2(200, 36)
-	start_b.pressed.connect(_start)
-	setup_box.add_child(start_b)
-	var last := Button.new()
-	last.text = "Show the last report"
-	last.pressed.connect(func():
-		if runner != null and runner.stats != null:
-			_show_report())
-	setup_box.add_child(last)
+	workers_s.tooltip_text = "How many threads play at once (0: in small slices between frames, slow). More than 8 is not offered."
+	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Starting stack", start_deck_b], ["Threads", workers_s]]:
+		var l := Label.new()
+		l.text = pair[0]
+		grid.add_child(l)
+		grid.add_child(pair[1])
+	autosave_c = CheckBox.new()
+	autosave_c.text = "Save the report (dated) when the simulation ends"
+	autosave_c.button_pressed = true
+	page.add_child(autosave_c)
+	_note(page, "Why explore and a random stack: the dominoes in a deck are then there by chance, so a difference in how battles go is the domino and not the taste of the player. Threads: Godot 4.1 does not promise GDScript is safe on several threads; if the output shows script errors from search.gd, use fewer.")
 
 
-func _build_running(parent: Control) -> void:
-	run_box = VBoxContainer.new()
-	run_box.add_theme_constant_override("separation", 10)
-	parent.add_child(run_box)
-	status_l = Label.new()
-	status_l.theme_type_variation = &"HeadingText"
-	run_box.add_child(status_l)
-	var row := HBoxContainer.new()
-	run_box.add_child(row)
-	stop_b = Button.new()
-	stop_b.text = "Stop and show the report"
-	stop_b.custom_minimum_size = Vector2(220, 36)
-	stop_b.pressed.connect(func():
-		if runner != null:
-			runner.stop()
-		_show_report())
-	row.add_child(stop_b)
-	live_b = Button.new()
-	live_b.text = "Report so far (keeps running)"
-	live_b.pressed.connect(_show_report)
-	row.add_child(live_b)
-
-
-func _build_report(parent: Control) -> void:
-	report_box = VBoxContainer.new()
-	report_box.add_theme_constant_override("separation", 4)
-	report_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	parent.add_child(report_box)
+func _build_report() -> void:
+	var page := _tab("Report")
+	page.add_theme_constant_override("separation", 4)
+	var src := HBoxContainer.new()
+	src.add_theme_constant_override("separation", 6)
+	page.add_child(src)
+	for item in [["Last run", _show_last], ["Open CSV...", _open_files], ["Aggregate all CSVs", _show_aggregate]]:
+		var b := Button.new()
+		b.text = item[0]
+		b.pressed.connect(item[1])
+		src.add_child(b)
+	source_l = Label.new()
+	source_l.clip_text = true
+	source_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	src.add_child(source_l)
+	files_box = VBoxContainer.new()
+	files_box.visible = false
+	page.add_child(files_box)
+	files_list = ItemList.new()
+	files_list.custom_minimum_size = Vector2(0, 110)
+	files_list.item_activated.connect(func(_i): _open_selected())
+	files_box.add_child(files_list)
+	var frow := HBoxContainer.new()
+	files_box.add_child(frow)
+	for item in [["Open", _open_selected], ["Browse...", _browse], ["Cancel", func(): files_box.visible = false]]:
+		var b := Button.new()
+		b.text = item[0]
+		b.pressed.connect(item[1])
+		frow.add_child(b)
 	summary_l = RichTextLabel.new()
 	summary_l.bbcode_enabled = true
 	summary_l.fit_content = true
 	summary_l.scroll_active = false
-	report_box.add_child(summary_l)
-	tree = Tree.new()
-	tree.columns = COLUMNS.size()
+	page.add_child(summary_l)
+	tree = SimTree.new()
+	tree.card_maker = card_for
 	tree.column_titles_visible = true
 	tree.hide_root = true
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tree.custom_minimum_size = Vector2(0, 200)
-	for i in COLUMNS.size():
-		tree.set_column_title(i, COLUMNS[i][0])
-		tree.set_column_expand(i, i == 0)
-		tree.set_column_custom_minimum_width(i, COLUMNS[i][1])
+	tree.custom_minimum_size = Vector2(0, 170)
+	tree.add_theme_font_size_override("font_size", 12)
 	tree.column_title_clicked.connect(_sort_by)
-	report_box.add_child(tree)
-	method_l = RichTextLabel.new()
+	page.add_child(tree)
+	var method_l := RichTextLabel.new()
 	method_l.bbcode_enabled = true
 	method_l.fit_content = true
 	method_l.scroll_active = false
-	method_l.text = "[font_size=11]Click a column title to sort. [b]Score[/b] / [b]Win[/b]: change of the battle score / win rate in points of 100, battles with the domino against battles without it, compared within the same battle number (stratified, Mantel-Haenszel weights). [b]Adj.[/b]: ridge regression effect of one more copy with every other domino held equal (the ranking). [b]+-[/b]: standard error, widened for battles of one run sharing a deck. [b]q[/b]: Benjamini-Hochberg false discovery rate. [b]Lift[/b]: taken / taken if all offered were equal. GOOD / BAD: q below 0.10 and both estimators agree.[/font_size]"
-	report_box.add_child(method_l)
+	method_l.text = METHOD
+	method_l.visible = false
+	page.add_child(method_l)
 	var row := HBoxContainer.new()
-	report_box.add_child(row)
-	var back := Button.new()
-	back.text = "Back"
-	back.pressed.connect(func(): _show("run" if runner != null and runner.running else "setup"))
-	row.add_child(back)
+	page.add_child(row)
+	var help := Button.new()
+	help.text = "Method"
+	help.toggle_mode = true
+	help.toggled.connect(func(on): method_l.visible = on)
+	row.add_child(help)
 	var export_b := Button.new()
-	export_b.text = "Export CSV"
+	export_b.text = "Save as CSV now"
 	export_b.pressed.connect(_export)
 	row.add_child(export_b)
 	export_l = Label.new()
+	export_l.clip_text = true
+	export_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(export_l)
+	file_dialog = FileDialog.new()
+	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	file_dialog.filters = PackedStringArray(["*.csv ; Simulator tables"])
+	file_dialog.file_selected.connect(_open_path)
+	add_child(file_dialog)
 
 
-# ---- the flow ----------------------------------------------------------------------------------------------------------
+# ---- settings -------------------------------------------------------------------------------------------------------------
 
-func open(_game = null) -> void:
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS) != OK:
+		return
+	var seq: Array = cfg.get_value("sim", "seq", [])
+	if seq.size() == 10:
+		for i in 10:
+			kind_buttons[i].select(maxi(0, KINDS.find(str(seq[i]))))
+	strategy_b.select(clampi(int(cfg.get_value("sim", "strategy", 0)), 0, STRATEGY_NAMES.size() - 1))
+	policy_b.select(clampi(int(cfg.get_value("sim", "policy", 0)), 0, POLICY_NAMES.size() - 1))
+	effort_b.select(clampi(int(cfg.get_value("sim", "effort", 1)), 0, EFFORT_NAMES.size() - 1))
+	start_deck_b.select(clampi(int(cfg.get_value("sim", "start_deck", 0)), 0, 1))
+	intro_c.button_pressed = bool(cfg.get_value("sim", "intro", true))
+	autosave_c.button_pressed = bool(cfg.get_value("sim", "autosave", true))
+	cycles_s.value = int(cfg.get_value("sim", "cycles", 0))
+	workers_s.value = clampi(int(cfg.get_value("sim", "workers", SimRunner.default_threads())), 0, 8)
+
+
+func _save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("sim", "seq", _sequence())
+	cfg.set_value("sim", "strategy", strategy_b.selected)
+	cfg.set_value("sim", "policy", policy_b.selected)
+	cfg.set_value("sim", "effort", effort_b.selected)
+	cfg.set_value("sim", "start_deck", start_deck_b.selected)
+	cfg.set_value("sim", "intro", intro_c.button_pressed)
+	cfg.set_value("sim", "autosave", autosave_c.button_pressed)
+	cfg.set_value("sim", "cycles", int(cycles_s.value))
+	cfg.set_value("sim", "workers", int(workers_s.value))
+	cfg.save(SETTINGS)
+
+
+# ---- the flow -------------------------------------------------------------------------------------------------------------
+
+func open(game = null) -> void:
+	_game = game
 	visible = true
-	_show("run" if runner != null and runner.running else "setup")
+	_tick()
 
 
 func close() -> void:
 	if runner != null and runner.running:
 		runner.stop()
+	_save_settings()
 	visible = false
 	closed.emit()
-
-
-func _show(page: String) -> void:
-	setup_box.visible = page == "setup"
-	run_box.visible = page == "run"
-	report_box.visible = page == "report"
-	if _timer != null:
-		if page == "run":
-			_timer.start()
-		else:
-			_timer.stop()
-	if page == "run":
-		_tick()
 
 
 func _apply_preset(name: String) -> void:
@@ -280,20 +365,47 @@ func _sequence() -> Array:
 
 
 func _start() -> void:
+	if runner != null and runner.running:
+		return
 	var seq := _sequence()
 	if not seq.has("battle"):
 		seq[0] = "battle"
+	_save_settings()
 	if runner != null:
 		runner.queue_free()
 	runner = SimRunner.new()
 	add_child(runner)
-	runner.finished.connect(func():
-		if run_box.visible:
-			_show_report())
+	runner.finished.connect(_finished)
+	saved_path = ""
 	runner.start({"seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": POLICY_NAMES[policy_b.selected],
 			"effort": EFFORT_NAMES[effort_b.selected], "random_start": start_deck_b.selected == 0, "intro": intro_c.button_pressed,
 			"max_cycles": int(cycles_s.value), "workers": int(workers_s.value), "seed": 100000 + randi() % 900000000})
-	_show("run")
+	start_b.disabled = true
+	stop_b.disabled = false
+	_timer.start()
+	_tick()
+
+
+func _stop() -> void:
+	if runner != null and runner.running:
+		runner.stop()
+		stop_b.disabled = true
+		status_l.text = "Stopping ..."
+
+
+func _finished() -> void:
+	_timer.stop()
+	start_b.disabled = false
+	stop_b.disabled = true
+	if runner.stats.runs == 0:
+		status_l.text = "Stopped before a cycle was finished."
+		return
+	var text: String = "Finished: %d cycles." % runner.cycles
+	if autosave_c.button_pressed:
+		saved_path = SimFiles.save(runner.stats, runner.stats.report())
+		text += " Saved " + (saved_path.get_file() if saved_path != "" else "- could not save the report")
+	status_l.text = text
+	_show_last()
 
 
 func _tick() -> void:
@@ -301,25 +413,119 @@ func _tick() -> void:
 		return
 	var secs: float = maxf(1.0, runner.elapsed_msec / 1000.0)
 	var limit := int(cycles_s.value)
-	status_l.text = "Running: %d cycles completed%s\n%.1f per minute, %d s" % [runner.cycles, (" of %d" % limit) if limit > 0 else "", runner.cycles * 60.0 / secs, int(secs)]
+	status_l.text = "Running: %d cycles completed%s - %.1f per minute, %d s" % [runner.cycles, (" of %d" % limit) if limit > 0 else "", runner.cycles * 60.0 / secs, int(secs)]
 
 
-func _show_report() -> void:
-	if runner == null or runner.stats == null:
+# ---- the report: three sources --------------------------------------------------------------------------------------------
+
+func _go_report() -> void:
+	tabs.current_tab = tabs.get_tab_idx_from_control(tabs.get_node("Report"))
+
+
+func _show_last() -> void:
+	_go_report()
+	if runner == null or runner.stats == null or runner.stats.runs == 0:
+		source_l.text = "No run yet in this session. Open a saved CSV."
 		return
 	report = runner.stats.report()
-	_fill()
-	_show("report")
+	shown_path = saved_path if not runner.running else ""
+	_present(report.dominoes, {"title": "Last run", "runs": report.runs, "battles": report.battles, "cleared": report.cleared, "files": 1},
+			shown_path, report)
+
+
+func _open_files() -> void:
+	_files = SimFiles.list()
+	files_list.clear()
+	for f in _files:
+		files_list.add_item("%s     %s" % [f.name, Time.get_datetime_string_from_unix_time(int(f.time), true)])
+	if _files.is_empty():
+		files_list.add_item("No saved reports yet (a run saves one when it ends). Use Browse ...")
+	files_box.visible = true
+
+
+func _open_selected() -> void:
+	var sel := files_list.get_selected_items()
+	if sel.is_empty() or _files.is_empty():
+		return
+	_open_path(_files[sel[0]].path)
+
+
+func _browse() -> void:
+	file_dialog.current_dir = ProjectSettings.globalize_path(SimFiles.DIR)
+	file_dialog.popup_centered(Vector2i(700, 400))
+
+
+func _open_path(path: String) -> void:
+	var data := SimFiles.load_file(path)
+	files_box.visible = false
+	if data.rows.is_empty():
+		source_l.text = "Could not read " + path.get_file()
+		return
+	data["title"] = path.get_file()
+	report = {}
+	shown_path = path
+	_present(data.rows, data, path, {})
+
+
+func _show_aggregate() -> void:
+	var sets := []
+	for f in SimFiles.list():
+		var d := SimFiles.load_file(f.path)
+		if not d.rows.is_empty():
+			sets.append(d)
+	if sets.is_empty():
+		source_l.text = "No saved reports to add up."
+		return
+	var data := SimFiles.aggregate(sets)
+	data["title"] = "All %d saved files added up" % sets.size()
+	report = {}
+	shown_path = ""
+	_present(data.rows, data, "", {}, false)
+
+
+## Show a table. own_path: the saved file the rows come from (left out of the comparison). compare: false for the aggregate.
+func _present(table: Array, info: Dictionary, own_path: String, rep: Dictionary, compare: bool = true) -> void:
+	_go_report()
+	rows = table
+	meta = info
+	for r in rows:
+		r["taken"] = "%d/%d" % [int(r.get("picked", 0)), int(r.get("offered", 0))]
+		r["shop"] = "%d/%d" % [int(r.get("shop_bought", 0)), int(r.get("shop_afforded", 0))]
+	var others := []
+	if compare:
+		for f in SimFiles.list():
+			if f.path != own_path:
+				others.append(f)
+	meta["has_last"] = not others.is_empty()
+	meta["has_total"] = not others.is_empty()
+	if not others.is_empty():
+		SimFiles.add_compare(rows, SimFiles.load_file(others[0].path).rows, "last")
+		var sets := []
+		for f in others:
+			sets.append(SimFiles.load_file(f.path))
+		SimFiles.add_compare(rows, SimFiles.aggregate(sets).rows, "total")
+	source_l.text = "%s%s" % [info.title, (" - compared with %s and with the %d other file(s) added up" % [others[0].name, others.size()]) if not others.is_empty() else " - nothing saved to compare with"]
+	_fill(rep)
+
+
+func _columns() -> Array:
+	var cols: Array = COLUMNS.duplicate()
+	if meta.get("has_last", false):
+		cols.append_array(COMPARE_LAST)
+	if meta.get("has_total", false):
+		cols.append_array(COMPARE_TOTAL)
+	cols.append(VERDICT_COLUMN)
+	return cols
 
 
 func _sort_by(column: int, _button: int) -> void:
-	var key: String = COLUMNS[column][2]
+	var key: String = _columns()[column][2]
 	if key == sort_key:
 		sort_down = not sort_down
 	else:
 		sort_key = key
 		sort_down = key != "title"
-	_fill()
+	_fill(report)
 
 
 func _fmt(v, digits: int = 1) -> String:
@@ -328,41 +534,54 @@ func _fmt(v, digits: int = 1) -> String:
 	return str(v)
 
 
-func _fill() -> void:
-	var r := report
-	var ci: Vector2 = r.clear_ci
-	var wci: Vector2 = r.win_ci
-	var t := "[b]%d cycles[/b], %d battles. Cleared the whole gauntlet: %.1f%% (95%%: %.1f to %.1f). Battles won: %.1f%% (%.1f to %.1f). Average battle score %.1f, HP lost per battle %.1f%%, nodes cleared %.1f.\n" % [
-			r.runs, r.battles, 100.0 * r.clear_rate, 100.0 * ci.x, 100.0 * ci.y, 100.0 * r.win_rate, 100.0 * wci.x, 100.0 * wci.y,
-			100.0 * r.mean_score, 100.0 * r.mean_loss, r.nodes_mean]
-	for group in [["Strategy", r.strategies], ["Deck choices", r.policies]]:
-		if group[1].size() > 1 or group[0] == "Strategy":
-			var parts := []
-			for s in group[1]:
-				parts.append("%s: %d runs, clear %.0f%% (%.0f-%.0f), score %.1f" % [s.name, s.runs, 100.0 * s.clear_rate, 100.0 * s.clear_ci.x, 100.0 * s.clear_ci.y, 100.0 * s.score])
-			t += "%s: %s\n" % [group[0], "  |  ".join(parts)]
-	if r.regression_ok:
-		t += "[color=#7fd67f]Best: %s[/color]   [color=#e08080]Worst: %s[/color]   (battles of a run are alike: ICC %.2f, errors widened x%.2f)" % [
-				", ".join(r.best), ", ".join(r.worst), r.icc, sqrt(r.deff)]
+func _fill(rep: Dictionary) -> void:
+	var text := "[b]%d cycles[/b], %d battles." % [int(meta.runs), int(meta.battles)]
+	if int(meta.runs) > 0:
+		var ci := SimStats.wilson(float(meta.cleared), float(meta.runs))
+		text += " Gauntlet cleared in %.1f%% of cycles (95%%: %.1f to %.1f)." % [100.0 * float(meta.cleared) / float(meta.runs), 100.0 * ci.x, 100.0 * ci.y]
+	if not rep.is_empty() and rep.runs > 0:
+		var wci: Vector2 = rep.win_ci
+		text += " Battles won: %.1f%% (%.1f to %.1f). Average battle score %.1f, HP lost per battle %.1f%%, nodes cleared %.1f.\n" % [
+				100.0 * rep.win_rate, 100.0 * wci.x, 100.0 * wci.y, 100.0 * rep.mean_score, 100.0 * rep.mean_loss, rep.nodes_mean]
+		var parts := []
+		for s in rep.strategies:
+			parts.append("%s: %d runs, clear %.0f%% (%.0f-%.0f), score %.1f" % [s.name, s.runs, 100.0 * s.clear_rate, 100.0 * s.clear_ci.x, 100.0 * s.clear_ci.y, 100.0 * s.score])
+		text += "Strategy: " + "  |  ".join(parts) + "\n"
 	else:
-		t += "Not enough battles yet for the regression (the ranking needs a few hundred)."
-	summary_l.text = t
-	var rows: Array = r.dominoes.duplicate()
-	var text_key: bool = sort_key in ["title", "rarity", "verdict"]
+		text += "\n"
+	var ranked: Array = rows.filter(func(r): return float(r.get("n1", 0.0)) >= 30.0 and r.has("beta"))
+	ranked.sort_custom(func(a, b): return float(a.beta) > float(b.beta))
+	if ranked.size() >= 4:
+		var best := ranked.slice(0, 5).map(func(r): return r.title)
+		var tail := ranked.duplicate()
+		tail.reverse()
+		var worst := tail.slice(0, 5).map(func(r): return r.title)
+		text += "[color=#7fd67f]Best: %s[/color]   [color=#e08080]Worst: %s[/color]" % [", ".join(best), ", ".join(worst)]
+	else:
+		text += "Not enough battles yet for a ranking (it needs a few hundred)."
+	summary_l.text = text
+	var cols := _columns()
+	tree.clear()
+	tree.columns = cols.size()
+	for i in cols.size():
+		tree.set_column_title(i, cols[i][0])
+		tree.set_column_expand(i, i == 0)
+		tree.set_column_custom_minimum_width(i, cols[i][1])
+	var text_key: bool = sort_key in ["title", "verdict", "taken", "shop"]
 	var missing = "" if text_key else (-INF if sort_down else INF)
-	rows.sort_custom(func(a, b):
+	var sorted: Array = rows.duplicate()
+	sorted.sort_custom(func(a, b):
 		var x = a.get(sort_key, missing)
 		var y = b.get(sort_key, missing)
 		return x > y if sort_down else x < y)
-	tree.clear()
 	var root := tree.create_item()
-	for row in rows:
+	for row in sorted:
 		var item := tree.create_item(root)
-		for i in COLUMNS.size():
-			var key: String = COLUMNS[i][2]
+		for i in cols.size():
+			var key: String = cols[i][2]
 			var v = row.get(key, "")
 			var digits := 2 if key in ["pick_lift", "q"] else 1
-			if key in ["offered", "picked", "shop_bought", "n1"]:
+			if key == "n1":
 				v = int(v)
 			elif key == "play_rate":
 				v = 100.0 * float(v)
@@ -370,27 +589,46 @@ func _fill() -> void:
 			item.set_text(i, _fmt(v, digits))
 			if i > 0:
 				item.set_text_alignment(i, HORIZONTAL_ALIGNMENT_RIGHT)
-		var verdict := str(row.verdict)
+			if key.begins_with("c_") and v is float:
+				item.set_custom_color(i, Color(0.55, 0.85, 0.55) if v > 0.0 else Color(0.9, 0.55, 0.55))
+		item.set_tooltip_text(0, "card:" + str(row.get("key", "")))
+		var verdict := str(row.get("verdict", ""))
 		var col := Color(0.75, 0.75, 0.78)
-		if verdict.begins_with("GOOD") or verdict == "good?":
+		if verdict == "GOOD" or verdict == "good?":
 			col = Color(0.5, 0.85, 0.5)
-		elif verdict.begins_with("BAD") or verdict == "bad?":
+		elif verdict == "BAD" or verdict == "bad?":
 			col = Color(0.9, 0.5, 0.5)
-		item.set_custom_color(COLUMNS.size() - 1, col)
+		item.set_custom_color(cols.size() - 1, col)
 		item.set_custom_color(0, col)
 
 
+## The card of a domino key ("Slash|2"), for the tooltip of the table. Null when the kind is not known.
+func card_for(key: String):
+	var game = _game if _game != null else _card_game
+	if game == null:
+		_card_game = Game.new()
+		game = _card_game
+	if _ids.is_empty():
+		for d in game.data:
+			_ids[d.title] = d.id
+	var t := SimKey.title(key)
+	if not _ids.has(t):
+		return null
+	var d = game.make_domino(_ids[t])
+	d.set_level(SimKey.level(key))
+	var info = InfoScene.instantiate()
+	info.links_open_popup = false
+	info.ready.connect(func(): info.show_item(game, d), CONNECT_ONE_SHOT)
+	return info
+
+
 func _export() -> void:
-	if runner == null or runner.stats == null:
+	if runner == null or runner.stats == null or runner.stats.runs == 0:
+		export_l.text = "Nothing from a run to save."
 		return
-	var rep: Dictionary = runner.stats.report()
-	var a := FileAccess.open("user://sim_dominoes.csv", FileAccess.WRITE)
-	var b := FileAccess.open("user://sim_battles.csv", FileAccess.WRITE)
-	if a == null or b == null:
+	var path := SimFiles.save(runner.stats, runner.stats.report())
+	if path == "":
 		export_l.text = "Could not write the files."
 		return
-	a.store_string(runner.stats.domino_csv(rep))
-	b.store_string(runner.stats.battles_csv())
-	a.close()
-	b.close()
-	export_l.text = "Written: %s (and sim_battles.csv)" % ProjectSettings.globalize_path("user://sim_dominoes.csv")
+	saved_path = path
+	export_l.text = "Saved " + ProjectSettings.globalize_path(path)
