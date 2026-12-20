@@ -31,13 +31,19 @@ static func gain_shield(game, target, n: int) -> void:
 
 
 ## Remove all of a creature's shield. silent = true is for previews on copies.
-static func break_shield(game, target, silent: bool = false) -> void:
+## Remove shield: all of it (amount -1), or that much (never more than there is).
+static func break_shield(game, target, silent: bool = false, amount: int = -1) -> void:
 	if target.shield <= 0:
 		return
-	target.shield = 0
+	var removed: int = target.shield if amount < 0 else mini(amount, target.shield)
+	target.shield -= removed
 	if not silent and game != null:
-		game.ui.float_text(game.side_of(target), "Shield broken")
-		game.say(game.side_of(target), "%s's shield is broken." % game.who_name(game.side_of(target)))
+		if target.shield <= 0:
+			game.ui.float_text(game.side_of(target), "Shield broken")
+			game.say(game.side_of(target), "%s's shield is broken." % game.who_name(game.side_of(target)))
+		else:
+			game.ui.float_text(game.side_of(target), "-%d Shield" % removed)
+			game.say(game.side_of(target), "%s loses %d shield (%d left)." % [game.who_name(game.side_of(target)), removed, target.shield])
 
 
 static func gain_max_shield(game, target, n: int) -> void:

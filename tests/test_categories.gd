@@ -265,10 +265,10 @@ func test_dominoes() -> void:
 	g.pl.shield = 7
 	r = await run(g, "Toughness", 4, 2)
 	expect(r.sh == 14, "Toughness doubles your shield")
-	# En Garde: damage and shield
+	# Rapier Wit: damage and Enhance
 	g = fresh()
-	r = await run(g, "En Garde", 3, 4)
-	expect(r.dealt == 6 and r.sh == 6, "En Garde: 6 damage and 6 shield")
+	r = await run(g, "Rapier Wit", 1, 2)
+	expect(r.dealt == 3 and g.pl.value("enhance") == 1, "Rapier Wit: 3 damage and 1 Enhance")
 	# Finishing Blow: all or nothing
 	g = fresh()
 	g.foe.hp = 30

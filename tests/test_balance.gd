@@ -14,7 +14,12 @@ const EXEMPT := ["Garbage", "Soul Tithe", "Beginner's Luck",
 		# redesigned by hand (the categories update): their numbers are the designer's, not the balance table's. Take one out of this list
 		# when you have tuned it (tools/balance_report.gd shows the table)
 		"Slash", "Twin Strike", "Regenerate", "Barge", "Enrage", "Cripple", "Vengeance", "Desperate Attack", "Toughness", "All Out Attack",
-		"Fortify", "Gambit", "War Cry", "Chaotic Force", "Battle Trance", "Sharp Eyes", "Rampage", "Debilitate", "Iron Will", "Levelheaded", "Patient Strike", "Wild Swing", "Barrage", "Seething Rage", "Strategise", "Lunge", "Quick Guard", "Triple Attack", "Last Stand", "Shatter"]
+		"Fortify", "Gambit", "War Cry", "Chaotic Force", "Battle Trance", "Sharp Eyes", "Rampage", "Debilitate", "Iron Will", "Levelheaded", "Patient Strike", "Wild Swing", "Barrage", "Seething Rage", "Strategise", "Lunge", "Quick Guard", "Triple Attack", "Last Stand", "Shatter",
+		# the December balance pass (rarity, pips and numbers set by hand: levels 0 / 1 / 2 / 3 / 4 are the designer's)
+		"Enfeeble", "Indignation", "Quick Draw", "Berserk", "Patience", "Ravage", "Multi Strike", "Risky Manoeuvre", "Unstable Shields",
+		"Product Smash", "Annihilate", "Rekindle", "Frenzy", "Revelation", "Outrage", "Strategem", "Obliterate", "Resolution", "Overwhelm",
+		"Seek", "Shining Blade", "Overpower", "Sudden Raid", "Quick Strike", "Heavy Blade", "Rapier Wit", "Sword Slash", "Piercing Strike",
+		"Chop Chop", "Swift Strike"]
 
 
 
@@ -61,11 +66,9 @@ func test_bands() -> void:
 			sum += x
 		var avg: float = sum / by_rarity[r].size()
 		expect(abs(avg / Balance.TARGET[r] - 1.0) < 0.15, "%s dominoes average %.2f per energy (target %.1f)" % [r, avg, Balance.TARGET[r]])
-	for name in ["Warlord", "Ascension", "Soul Rend", "Overwhelm", "Annihilate", "Blood Frenzy", "Sunburst", "Cutting Edge"]:
+	for name in ["Sunburst", "Cutting Edge"]:
 		expect(worst[name] < 1.3, "%s is no longer far too strong (%.2f of its target)" % [name, worst[name]])
 	expect(Balance.score(g.make_domino(Dominoes.index_of("Slash"))) == 7.0, "Slash (1|4) is worth 7 damage points")
-	var warlord = g.make_domino(Dominoes.index_of("Warlord"))
-	expect(Balance.ratio(warlord) < 3.5, "Warlord gives %.1f points per energy" % Balance.ratio(warlord))
 
 
 func test_levels() -> void:
@@ -125,6 +128,8 @@ func test_run_everything() -> void:
 				elif e.kind == "hit":
 					expected += e.value(e.size_for(d)) * e.hits
 				elif ["playedpips", "fury", "boost", "power", "impE", "impS"].has(e.kind):
+					plain = false
+				if e.kind == "hit" and (e.hits_src != "" or e.dbl):
 					plain = false
 			if plain and expected > 0 and foe0 - g.foe.hp != expected:
 				mismatch.append("%s L%d %d vs %d" % [base.title, lv, foe0 - g.foe.hp, expected])

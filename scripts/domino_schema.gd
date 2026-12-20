@@ -16,6 +16,7 @@ extends RefCounted
 ##   retired           -> ret               true: out of the game (never rolled, never in the starting deck) but kept in the list, because
 ##                                          saved games remember dominoes by position
 ##   starts_on_top     -> top               true / false
+##   starts_on_bottom  -> bot               true / false (the bottom of the stack: drawn last)
 ##   short_text        -> s                 text template, see desc_text.gd
 ##   long_text         -> d                 text template, see desc_text.gd
 ##   effects           -> fx                list of effects (EFFECT_KEYS below)
@@ -197,11 +198,14 @@ const EFFECT := {
 	"copy_self": "copySelf",
 	"damage_grows_while_held": "waitDmg", "gain_doubled": "doubled", "gain_fortitude": "fortitude",
 	"apply_vulnerable_self": "vulnerableS",
+	"damage_percent_of_enemy_hp": "pctDmg", "discard_draw_pile": "stackOut", "play_from_pile": "playPile",
+	"return_from_discard": "backToStack", "risky_draw": "risky", "draw_attacks_downtick": "drawDown",
+	"damage_less_per_played": "playedDmg",
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
 const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_from_hand", "break_shield",
-		"discard_enemy", "end_turn", "lose_all_shield", "lose_fury"]
+		"discard_enemy", "end_turn", "lose_all_shield", "lose_fury", "discard_draw_pile", "play_from_pile", "return_from_discard", "risky_draw"]
 
 ## The categories a domino can have (the row key "categories"). Contact: an attack that touches its target, so Thorns hurt the
 ## attacker (only a domino with this category triggers Thorns). Melee: a close combat domino (nothing uses it yet).
@@ -223,11 +227,12 @@ const PIPS_USED := {"sum": "sum", "highest": "max", "lowest": "min", "difference
 const EFFECT_KEYS := {
 	"hits": "t", "domino": "d", "domino_type": "ty", "pick": "pick", "count": "n", "times": "times",
 	"pip_number": "p", "where": "w", "from": "fr", "per": "per", "mark_kind": "mk",
+	"hits_from": "hf", "double_if_no_shield": "dbl", "double_if_doubles": "dd",
 }
 
 ## Readable row key -> engine row key, for keys that are copied across as they are.
 const ROW_KEYS := {
-	"name": "n", "contact": "ct", "categories": "cat", "retired": "ret", "ephemeral": "e", "starts_on_top": "top", "short_text": "s", "long_text": "d",
+	"name": "n", "contact": "ct", "categories": "cat", "retired": "ret", "ephemeral": "e", "starts_on_top": "top", "starts_on_bottom": "bot", "short_text": "s", "long_text": "d",
 	"animation": "anim", "animation_fast": "quick",
 }
 
@@ -317,6 +322,8 @@ static func effect_row(e: Dictionary) -> Dictionary:
 			out["a"] = 0
 		elif key == "pips_used":
 			out["src"] = PIPS_USED.get(v, "sum")
+		elif key == "hits_from":
+			out["hf"] = PIPS_USED.get(v, "sum")
 		elif EFFECT_KEYS.has(key):
 			out[EFFECT_KEYS[key]] = v
 	return out
@@ -325,7 +332,7 @@ static func effect_row(e: Dictionary) -> Dictionary:
 ## Problems in one readable row, as readable sentences (an empty list = fine).
 static func validate(r: Dictionary, partial: bool = false) -> Array:
 	var errs := []
-	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "contact", "categories", "retired", "starts_on_top", "short_text",
+	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "contact", "categories", "retired", "starts_on_top", "starts_on_bottom", "short_text",
 			"long_text", "effects", "animation", "animation_fast", "levels"]
 	for key in r:
 		if not allowed.has(key):
@@ -339,7 +346,7 @@ static func validate(r: Dictionary, partial: bool = false) -> Array:
 			for c in r["categories"]:
 				if not CATEGORIES.has(c):
 					errs.append("category \"%s\" is not one of %s" % [c, ", ".join(CATEGORIES)])
-	for key in ["ephemeral", "contact", "retired", "starts_on_top"]:
+	for key in ["ephemeral", "contact", "retired", "starts_on_top", "starts_on_bottom"]:
 		if r.has(key) and typeof(r[key]) != TYPE_BOOL:
 			errs.append("\"%s\" must be true or false" % key)
 	for key in ["short_text", "long_text"]:
@@ -471,6 +478,8 @@ static func from_row(row: Dictionary) -> Dictionary:
 		out["retired"] = true
 	if row.get("top", false):
 		out["starts_on_top"] = true
+	if row.get("bot", false):
+		out["starts_on_bottom"] = true
 	if str(row.get("s", "")) != "":
 		out["short_text"] = row["s"]
 	if str(row.get("d", "")) != "":
@@ -507,6 +516,8 @@ static func readable_effect(e: Dictionary) -> Dictionary:
 			out[key] = _n(e[EFFECT_KEYS[key]])
 	if e.has("src") and str(e["src"]) != "sum":
 		out["pips_used"] = _invert(PIPS_USED).get(e["src"], "sum")
+	if e.has("hf"):
+		out["hits_from"] = _invert(PIPS_USED).get(e["hf"], "sum")
 	return out
 
 

@@ -252,29 +252,29 @@ const CATALOGUE := [
 	{
 		"name": "Fortify",
 		"rarity": "uncommon",
-		"pips": [2, 4],
+		"pips": [4, 2],
 		"condition": "always",
-		"categories": [],
 		"effects": [
-			{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
+			{"type": "max_shield", "scaling": "fixed", "amount": 6},
+			{"type": "shield", "scaling": "fixed", "amount": 5},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
+					{"type": "max_shield", "scaling": "fixed", "amount": 3},
+					{"type": "shield", "scaling": "fixed", "amount": 2},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0},
+					{"type": "max_shield", "scaling": "fixed", "amount": 8},
+					{"type": "shield", "scaling": "fixed", "amount": 8},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0},
+					{"type": "max_shield", "scaling": "fixed", "amount": 10},
+					{"type": "shield", "scaling": "fixed", "amount": 12},
 				],
 			},
 		},
@@ -920,38 +920,37 @@ const CATALOGUE := [
 		},
 	},
 	{
-		"name": "En Garde",
-		"rarity": "common",
-		"pips": [3, 4],
+		"name": "Rapier Wit",
+		"rarity": "weapon",
+		"weapon_tier": "common",
+		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["melee"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 6},
-			{"type": "shield", "scaling": "fixed", "amount": 6},
+			{"type": "damage", "scaling": "fixed", "amount": 3},
+			{"type": "gain_enhance", "scaling": "fixed", "amount": 1},
 		],
 		"levels": {
 			"0": {
 				"effects": [
 					{"type": "damage", "scaling": "fixed", "amount": 3},
-					{"type": "shield", "scaling": "fixed", "amount": 3},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 8},
-					{"type": "shield", "scaling": "fixed", "amount": 8},
+					{"type": "damage", "scaling": "fixed", "amount": 6},
+					{"type": "gain_enhance", "scaling": "fixed", "amount": 1},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 10},
-					{"type": "shield", "scaling": "fixed", "amount": 10},
+					{"type": "damage", "scaling": "fixed", "amount": 9},
+					{"type": "gain_enhance", "scaling": "fixed", "amount": 1},
 				],
 			},
 			"4": {
 				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 13},
-					{"type": "shield", "scaling": "fixed", "amount": 13},
+					{"type": "damage", "scaling": "fixed", "amount": 12},
+					{"type": "gain_enhance", "scaling": "fixed", "amount": 2},
 				],
 			},
 		},
@@ -1281,34 +1280,30 @@ const CATALOGUE := [
 	{
 		"name": "Rampage",
 		"rarity": "uncommon",
-		"pips": [3, 4],
+		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["contact"],
 		"effects": [
-			{"type": "fury", "scaling": "fixed", "amount": 2},
-			{"type": "damage", "scaling": "fixed", "amount": 3},
-			{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "stack_ephemeral", "count": 1},
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0},
+			{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral"},
 		],
 		"levels": {
 			"0": {
 				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 1},
-					{"type": "damage", "scaling": "fixed", "amount": 1},
-					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "stack_ephemeral", "count": 1},
+					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
+					{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral"},
 				],
 			},
 			"2": {
 				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 4},
-					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "stack_ephemeral", "count": 1},
+					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
+					{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral"},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 4},
-					{"type": "damage", "scaling": "fixed", "amount": 7},
-					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "stack", "count": 1},
+					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
+					{"type": "fury", "scaling": "fixed", "amount": 2},
+					{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral"},
 				],
 			},
 		},
@@ -1618,6 +1613,7 @@ const CATALOGUE := [
 		"name": "Stampede",
 		"rarity": "rare",
 		"pips": [5, 4],
+		"retired": true,
 		"condition": "always",
 		"effects": [
 			{"type": "multi_hit", "scaling": "rounded", "per_pip": 0.6, "plus": 2, "hits": 3},
@@ -1630,126 +1626,284 @@ const CATALOGUE := [
 		"pips": [4, 5],
 		"condition": "always",
 		"effects": [
-			{"type": "damage", "scaling": "rounded", "per_pip": 1.5, "plus": 4},
-			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+			{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": 25},
+			{"type": "discard_draw_pile", "pick": "same"},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": 20},
+					{"type": "discard_draw_pile", "pick": "same"},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": 30},
+				],
+			},
+		},
 	},
 	{
-		"name": "Bulwark of Ages",
-		"rarity": "rare",
-		"pips": [6, 1],
+		"name": "Patience",
+		"rarity": "uncommon",
+		"pips": [2, 6],
 		"condition": "always",
 		"effects": [
-			{"type": "shield", "scaling": "rounded", "per_pip": 1.5, "plus": 5},
-			{"type": "max_shield", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
+			{"type": "shield", "scaling": "fixed", "amount": 2, "per": "turn"},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "shield", "scaling": "fixed", "amount": 1, "per": "turn"},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "shield", "scaling": "fixed", "amount": 3, "per": "turn"},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "shield", "scaling": "fixed", "amount": 5, "per": "turn"},
+				],
+			},
+		},
 	},
 	{
-		"name": "Phoenix Draught",
+		"name": "Rekindle",
 		"rarity": "rare",
 		"pips": [5, 4],
 		"condition": "always",
 		"effects": [
-			{"type": "heal", "scaling": "rounded", "per_pip": 2, "plus": 6},
-			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 2},
-			{"type": "shield", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
+			{"type": "gain_energy", "scaling": "fixed", "amount": 1, "per": "discard_pile"},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "gain_energy", "scaling": "fixed", "amount": 1, "per": "discard_pair"},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "gain_energy", "scaling": "fixed", "amount": 2, "per": "discard_pile"},
+				],
+			},
+		},
 	},
 	{
-		"name": "Blood Frenzy",
+		"name": "Frenzy",
 		"rarity": "rare",
 		"pips": [1, 6],
 		"condition": "always",
 		"effects": [
-			{"type": "fury", "scaling": "rounded", "per_pip": 1, "plus": 3},
-			{"type": "damage", "scaling": "rounded", "per_pip": 1, "plus": 2},
-			{"type": "self_damage", "scaling": "rounded", "per_pip": 0, "plus": 3},
+			{"type": "gain_energy", "scaling": "fixed", "amount": 10},
+			{"type": "reroll", "pick": "all"},
+			{"type": "uptick", "scaling": "fixed", "amount": 2, "pick": "all"},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "gain_energy", "scaling": "fixed", "amount": 7},
+					{"type": "reroll", "pick": "all"},
+					{"type": "uptick", "scaling": "fixed", "amount": 3, "pick": "all"},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "gain_energy", "scaling": "fixed", "amount": 14},
+					{"type": "reroll", "pick": "all"},
+					{"type": "uptick", "scaling": "fixed", "amount": 2, "pick": "all"},
+				],
+			},
+		},
 	},
 	{
-		"name": "Time Warp",
+		"name": "Revelation",
 		"rarity": "rare",
-		"pips": [3, 2],
+		"pips": [4, 5],
 		"condition": "always",
 		"effects": [
-			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
-			{"type": "boost_next_attack", "scaling": "rounded", "per_pip": 1, "plus": 3},
+			{"type": "play_from_pile", "where": "stack", "pick": "choose", "count": 1, "times": 2},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "play_from_pile", "where": "discard", "pick": "choose", "count": 1, "times": 2},
+				],
+			},
+			"2": {
+				"starts_on_top": true,
+				"effects": [
+					{"type": "play_from_pile", "where": "stack", "pick": "choose", "count": 1, "times": 2},
+				],
+			},
+		},
 	},
 	{
-		"name": "Warlord",
+		"name": "Outrage",
 		"rarity": "rare",
 		"pips": [3, 4],
 		"condition": "always",
 		"effects": [
-			{"type": "power", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
-			{"type": "fury", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
+			{"type": "discard", "pick": "all"},
+			{"type": "fury", "scaling": "fixed", "amount": 1, "from": 0},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "discard", "pick": "all", "domino_type": "attack"},
+					{"type": "fury", "scaling": "fixed", "amount": 1, "from": 0},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "discard", "pick": "all"},
+					{"type": "fury", "scaling": "fixed", "amount": 2, "from": 0},
+				],
+			},
+		},
 	},
 	{
-		"name": "Grand Design",
+		"name": "Strategem",
 		"rarity": "rare",
-		"pips": [2, 2],
+		"pips": [2, 3],
 		"condition": "always",
 		"effects": [
-			{"type": "find_in_stack"},
-			{"type": "find_in_stack"},
-			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
+			{"type": "shield", "scaling": "fixed", "amount": 12},
+			{"type": "draw", "scaling": "fixed", "amount": 2},
+			{"type": "return_from_discard", "count": 1},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "shield", "scaling": "fixed", "amount": 12},
+					{"type": "draw", "scaling": "fixed", "amount": 1},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "shield", "scaling": "fixed", "amount": 17},
+					{"type": "draw", "scaling": "fixed", "amount": 3},
+					{"type": "return_from_discard", "count": 1},
+				],
+			},
+		},
 	},
 	{
-		"name": "Soul Rend",
+		"name": "Obliterate",
 		"rarity": "rare",
 		"pips": [3, 4],
 		"condition": "always",
 		"effects": [
-			{"type": "damage", "scaling": "rounded", "per_pip": 1, "plus": 4},
-			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 0.5, "plus": 1},
-			{"type": "heal", "scaling": "rounded", "per_pip": 0.25, "plus": 1},
+			{"type": "discard_draw_pile", "pick": "all"},
+			{"type": "damage", "scaling": "fixed", "amount": 2, "from": 0},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "discard_draw_pile", "pick": "all"},
+					{"type": "damage", "scaling": "fixed", "amount": 1, "from": 0},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "discard_draw_pile", "pick": "all"},
+					{"type": "damage", "scaling": "fixed", "amount": 3, "from": 0},
+				],
+			},
+		},
 	},
 	{
 		"name": "Fortress",
 		"rarity": "rare",
 		"pips": [4, 1],
+		"retired": true,
 		"condition": "shield_below_1",
 		"effects": [
 			{"type": "shield", "scaling": "rounded", "per_pip": 2.5, "plus": 8},
 		],
 	},
 	{
-		"name": "Pure Heart",
-		"rarity": "rare",
-		"pips": [5, 1],
-		"condition": "hp_lost_0_or_fewer_times_this_battle",
-		"effects": [
-			{"type": "damage", "scaling": "rounded", "per_pip": 3, "plus": 7},
-		],
-	},
-	{
-		"name": "Fortune's Wheel",
-		"rarity": "rare",
-		"pips": [1, 5],
+		"name": "Ravage",
+		"rarity": "uncommon",
+		"pips": [6, 2],
 		"condition": "always",
 		"effects": [
-			{"type": "reroll", "pick": "all"},
-			{"type": "draw", "scaling": "rounded", "per_pip": 0, "plus": 3},
-			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
+			{"type": "damage", "scaling": "fixed", "amount": 20},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 16},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 25},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 32},
+				],
+			},
+		},
 	},
 	{
-		"name": "Hundred Cuts",
+		"name": "Resolution",
 		"rarity": "rare",
-		"pips": [4, 1],
-		"condition": "no_6_pips_in_hand",
+		"pips": [4, 5],
+		"condition": "always",
 		"effects": [
-			{"type": "multi_hit", "scaling": "rounded", "per_pip": 1, "plus": 2, "hits": 3},
+			{"type": "play_from_pile", "where": "stack", "pick": "top", "count": 3},
+			{"type": "end_turn"},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "play_from_pile", "where": "stack", "pick": "top", "count": 2},
+					{"type": "end_turn"},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "play_from_pile", "where": "stack", "pick": "top", "count": 5},
+					{"type": "end_turn"},
+				],
+			},
+		},
+	},
+	{
+		"name": "Multi Strike",
+		"rarity": "uncommon",
+		"pips": [{"unstable": [3, 6]}, {"unstable": [3, 6]}],
+		"condition": "always",
+		"effects": [
+			{"type": "multi_hit", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest", "hits_from": "lowest"},
+		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "multi_hit", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "hits_from": "lowest"},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "multi_hit", "scaling": "linear", "per_pip": 1, "plus": 0, "hits_from": "lowest"},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "multi_hit", "scaling": "linear", "per_pip": 1, "plus": 0, "hits_from": "highest"},
+				],
+			},
+		},
 	},
 	{
 		"name": "Dominion",
 		"rarity": "rare",
 		"pips": [5, 3],
+		"retired": true,
 		"condition": "hand_has_6_or_more",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 1.5, "plus": 5},
@@ -1760,6 +1914,7 @@ const CATALOGUE := [
 		"name": "Last Gasp",
 		"rarity": "rare",
 		"pips": [4, 2],
+		"retired": true,
 		"condition": "hp_50_percent_or_less",
 		"effects": [
 			{"type": "damage", "scaling": "rounded", "per_pip": 3.5, "plus": 8},
@@ -1769,17 +1924,37 @@ const CATALOGUE := [
 	{
 		"name": "Overwhelm",
 		"rarity": "rare",
-		"pips": [3, 4],
+		"pips": [5, 4],
 		"condition": "always",
 		"effects": [
-			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 1, "plus": 2},
-			{"type": "boost_next_attack", "scaling": "rounded", "per_pip": 0.75, "plus": 3},
+			{"type": "impair_enemy", "scaling": "fixed", "amount": 3},
+			{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
+			{"type": "gain_enhance", "scaling": "fixed", "amount": 1},
+			{"type": "boost_next_attack", "scaling": "fixed", "amount": 3},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "impair_enemy", "scaling": "fixed", "amount": 2},
+					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
+					{"type": "boost_next_attack", "scaling": "fixed", "amount": 2},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "impair_enemy", "scaling": "fixed", "amount": 5},
+					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 3},
+					{"type": "gain_enhance", "scaling": "fixed", "amount": 2},
+					{"type": "boost_next_attack", "scaling": "fixed", "amount": 5},
+				],
+			},
+		},
 	},
 	{
 		"name": "Ascension",
 		"rarity": "rare",
 		"pips": [3, 3],
+		"retired": true,
 		"condition": "always",
 		"effects": [
 			{"type": "fury", "scaling": "rounded", "per_pip": 0.5, "plus": 2},
@@ -1912,35 +2087,80 @@ const CATALOGUE := [
 		},
 	},
 	{
-		"name": "Hex of Ruin",
+		"name": "Enfeeble",
 		"rarity": "uncommon",
-		"pips": [6, 2],
-		"condition": "more_than_1_lives",
+		"pips": [6, 3],
+		"condition": "always",
 		"effects": [
-			{"type": "pay_life", "scaling": "fixed", "amount": 1},
-			{"type": "impair_enemy", "scaling": "rounded", "per_pip": 1.75, "plus": 6},
+			{"type": "impair_enemy", "scaling": "fixed", "amount": 5},
+			{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 3},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "impair_enemy", "scaling": "fixed", "amount": 3},
+					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "impair_enemy", "scaling": "fixed", "amount": 7},
+					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 4},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "impair_enemy", "scaling": "fixed", "amount": 10},
+					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 6},
+				],
+			},
+		},
 	},
 	{
-		"name": "Crimson Ritual",
+		"name": "Seek",
 		"rarity": "rare",
-		"pips": [4, 3],
-		"condition": "more_than_1_lives",
+		"pips": [1, 2],
+		"condition": "always",
 		"effects": [
-			{"type": "pay_life", "scaling": "fixed", "amount": 1},
-			{"type": "fury", "scaling": "rounded", "per_pip": 1.2, "plus": 5},
-			{"type": "power", "scaling": "rounded", "per_pip": 0.3, "plus": 1},
+			{"type": "gain_energy", "scaling": "fixed", "amount": 6},
+			{"type": "find_in_stack", "pick": "hand", "count": 1},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "gain_energy", "scaling": "fixed", "amount": 3},
+					{"type": "find_in_stack", "pick": "top", "count": 1},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "gain_energy", "scaling": "fixed", "amount": 10},
+					{"type": "find_in_stack", "pick": "hand", "count": 2},
+				],
+			},
+		},
 	},
 	{
-		"name": "Sacrificial Blade",
+		"name": "Shining Blade",
 		"rarity": "rare",
-		"pips": [6, 2],
-		"condition": "more_than_1_lives",
+		"pips": [5, 5],
+		"condition": "always",
 		"effects": [
-			{"type": "pay_life", "scaling": "fixed", "amount": 1},
-			{"type": "multi_hit", "scaling": "rounded", "per_pip": 1.2, "plus": 3, "hits": 3},
+			{"type": "multi_hit", "scaling": "fixed", "amount": 5, "hits": 5},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 5},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "fury", "scaling": "fixed", "amount": 3},
+					{"type": "multi_hit", "scaling": "fixed", "amount": 5, "hits": 5},
+				],
+			},
+		},
 	},
 
 	# ---- ephemeral: stronger than the normal kind, but discarded at the end of the turn if you do not play them
@@ -2020,34 +2240,88 @@ const CATALOGUE := [
 		},
 	},
 	{
-		"name": "Focus",
+		"name": "Indignation",
 		"rarity": "uncommon",
 		"pips": [5, 3],
 		"condition": "always",
-		"ephemeral": true,
 		"effects": [
-			{"type": "fury", "scaling": "rounded", "per_pip": 1, "plus": 3},
+			{"type": "fury", "scaling": "fixed", "amount": 7},
+			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 2},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "fury", "scaling": "fixed", "amount": 5},
+					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 3},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "fury", "scaling": "fixed", "amount": 9},
+					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "fury", "scaling": "fixed", "amount": 14},
+					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
+				],
+			},
+		},
 	},
 	{
 		"name": "Quick Draw",
 		"rarity": "uncommon",
-		"pips": [3, 3],
+		"pips": [2, 3],
 		"condition": "always",
 		"ephemeral": true,
 		"effects": [
-			{"type": "draw", "scaling": "rounded", "per_pip": 0.5, "plus": 5},
+			{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
+				],
+			},
+			"2": {
+				"ephemeral": false,
+				"effects": [
+					{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
+				],
+			},
+			"3": {
+				"ephemeral": false,
+				"starts_on_top": true,
+				"effects": [
+					{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
+				],
+			},
+		},
 	},
 	{
 		"name": "Overpower",
 		"rarity": "rare",
-		"pips": [3, 2],
+		"pips": [6, 6],
 		"condition": "always",
-		"ephemeral": true,
 		"effects": [
-			{"type": "damage", "scaling": "rounded", "per_pip": 3, "plus": 9},
+			{"type": "damage", "scaling": "fixed", "amount": 60},
+			{"type": "discard_draw_pile", "pick": "top", "count": 7},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 40},
+					{"type": "discard_draw_pile", "pick": "top", "count": 9},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 90},
+					{"type": "discard_draw_pile", "pick": "top", "count": 5},
+				],
+			},
+		},
 	},
 
 	# ---- weapon dominoes (rarity w): only a weapon adds them, they are never offered as rewards
@@ -2061,18 +2335,66 @@ const CATALOGUE := [
 		"short_text": "{0}{damage} {first}",
 		"long_text": "Deal {0} damage.",
 		"effects": [
-			{"type": "damage", "scaling": "rounded", "per_pip": 2, "plus": 1},
+			{"type": "damage", "scaling": "fixed", "amount": 5},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 3},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 9},
+				],
+			},
+			"3": {
+				"ephemeral": false,
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 13},
+				],
+			},
+			"4": {
+				"ephemeral": false,
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 19},
+				],
+			},
+		},
 	},
 	{
 		"name": "Heavy Blade",
 		"rarity": "weapon",
-		"weapon_tier": "uncommon",
-		"pips": [4, 3],
+		"weapon_tier": "common",
+		"pips": [4, 5],
 		"condition": "always",
+		"starts_on_bottom": true,
 		"effects": [
-			{"type": "damage", "scaling": "rounded", "per_pip": 2, "plus": 5},
+			{"type": "damage", "scaling": "fixed", "amount": 18},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 15},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 21},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 25},
+				],
+			},
+			"4": {
+				"starts_on_bottom": false,
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 30},
+				],
+			},
+		},
 	},
 	{
 		"name": "Guard Stance",
@@ -2168,6 +2490,7 @@ const CATALOGUE := [
 		"name": "Skew Strike",
 		"rarity": "uncommon",
 		"pips": [{"unstable": [0, 6]}, {"unstable": [0, 6]}],
+		"retired": true,
 		"condition": "always",
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": 3, "plus": 3, "pips_used": "difference"},
@@ -2177,6 +2500,7 @@ const CATALOGUE := [
 		"name": "Rolling Thunder",
 		"rarity": "uncommon",
 		"pips": [{"unstable": [2, 5]}, {"unstable": [2, 5]}],
+		"retired": true,
 		"condition": "always",
 		"effects": [
 			{"type": "multi_hit", "scaling": "linear", "per_pip": 2, "plus": 2, "hits": 2, "pips_used": "lowest"},
@@ -2186,6 +2510,7 @@ const CATALOGUE := [
 		"name": "Chaos Force",
 		"rarity": "rare",
 		"pips": [{"unstable": [1, 6]}, 6],
+		"retired": true,
 		"condition": "always",
 		"effects": [
 			{"type": "power", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
@@ -2196,37 +2521,88 @@ const CATALOGUE := [
 	# ---- volatile pips (extremely rare): rolled again at the start of every turn, even in the stack and the discard pile
 	{
 		"name": "Risky Manoeuvre",
-		"rarity": "rare",
-		"pips": [{"volatile": [3, 6]}, {"volatile": [3, 6]}],
+		"rarity": "uncommon",
+		"pips": [1, 1],
 		"condition": "always",
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
+			{"type": "risky_draw", "pick": "lowest", "count": 1},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "risky_draw", "pick": "highest", "count": 1},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "risky_draw", "pick": "lowest", "count": 2},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "risky_draw", "pick": "lowest", "count": 3},
+				],
+			},
+		},
 	},
 	{
-		"name": "Flakey Shield",
-		"rarity": "rare",
+		"name": "Unstable Shields",
+		"rarity": "uncommon",
 		"pips": [{"volatile": [1, 6]}, {"volatile": [1, 6]}],
 		"condition": "always",
 		"effects": [
-			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 4, "pips_used": "difference"},
-			{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 1, "pips_used": "lowest"},
-			{"type": "draw", "scaling": "fixed", "amount": 2},
+			{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "difference"},
+			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "difference"},
+					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "difference"},
+					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0},
+					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
+				],
+			},
+		},
 	},
 	{
 		"name": "Product Smash",
-		"rarity": "rare",
+		"rarity": "uncommon",
 		"pips": [{"volatile": [4, 6]}, {"volatile": [3, 6]}],
 		"condition": "always",
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
 		],
+		"levels": {
+			"0": {
+				"pips": [{"volatile": [1, 6]}, {"volatile": [1, 6]}],
+			},
+			"2": {
+				"pips": [{"volatile": [4, 6]}, {"volatile": [5, 6]}],
+			},
+			"3": {
+				"pips": [{"volatile": [5, 6]}, {"volatile": [5, 6]}],
+				"effects": [
+					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product", "double_if_doubles": true},
+				],
+			},
+		},
 	},
 	{
 		"name": "Fickle Fury",
 		"rarity": "rare",
 		"pips": [{"volatile": [1, 5]}, {"volatile": [1, 5]}],
+		"retired": true,
 		"condition": "always",
 		"effects": [
 			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 2, "pips_used": "highest"},
@@ -2239,15 +2615,37 @@ const CATALOGUE := [
 		"name": "Sword Slash",
 		"rarity": "weapon",
 		"weapon_tier": "common",
-		"pips": [1, 4],
+		"pips": [1, 3],
 		"condition": "always",
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {0} damage.",
 		"animation": [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
 		"animation_fast": ["slash"],
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2},
+			{"type": "damage", "scaling": "fixed", "amount": 10},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 7},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 13},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 17},
+				],
+			},
+			"4": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 23},
+				],
+			},
+		},
 	},
 	{
 		"name": "Phantom Shiv",
@@ -2289,30 +2687,29 @@ const CATALOGUE := [
 	{
 		"name": "Berserk",
 		"rarity": "uncommon",
-		"pips": [2, 3],
-		"condition": "skills_played_0_or_fewer_this_turn",
+		"pips": [6, 3],
+		"condition": "always",
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 1},
-			{"type": "fury", "scaling": "fixed", "amount": 5},
-			{"type": "berserk", "scaling": "fixed", "amount": 1},
+			{"type": "berserk", "scaling": "fixed", "amount": 2},
+			{"type": "fury", "scaling": "fixed", "amount": 6},
 		],
 		"levels": {
 			"0": {
-				"condition": "played_0_or_fewer_this_turn",
+				"effects": [
+					{"type": "berserk", "scaling": "fixed", "amount": 3},
+					{"type": "fury", "scaling": "fixed", "amount": 4},
+				],
 			},
 			"2": {
 				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 1},
-					{"type": "fury", "scaling": "fixed", "amount": 7},
-					{"type": "berserk", "scaling": "fixed", "amount": 1},
+					{"type": "berserk", "scaling": "fixed", "amount": 2},
+					{"type": "fury", "scaling": "fixed", "amount": 8},
 				],
 			},
 			"3": {
 				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 1},
-					{"type": "fury", "scaling": "fixed", "amount": 7},
-					{"type": "berserk", "scaling": "fixed", "amount": 1},
-					{"type": "draw_attacks", "scaling": "fixed", "amount": 2},
+					{"type": "berserk", "scaling": "fixed", "amount": 2},
+					{"type": "fury", "scaling": "fixed", "amount": 12},
 				],
 			},
 		},
@@ -2348,37 +2745,105 @@ const CATALOGUE := [
 
 	# ---- more weapons, and the legendary domino that starts a run
 	{
-		"name": "Rapier Thrust",
+		"name": "Piercing Strike",
 		"rarity": "weapon",
 		"weapon_tier": "common",
 		"pips": [2, 3],
 		"condition": "always",
 		"effects": [
-			{"type": "break_shield"},
-			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2},
+			{"type": "break_shield", "scaling": "fixed", "amount": 10},
+			{"type": "damage", "scaling": "fixed", "amount": 5},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "break_shield", "scaling": "fixed", "amount": 5},
+					{"type": "damage", "scaling": "fixed", "amount": 3},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "break_shield", "scaling": "fixed", "amount": 20},
+					{"type": "damage", "scaling": "fixed", "amount": 7},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "break_shield", "scaling": "fixed", "amount": 30},
+					{"type": "damage", "scaling": "fixed", "amount": 10},
+				],
+			},
+			"4": {
+				"effects": [
+					{"type": "break_shield"},
+					{"type": "damage", "scaling": "fixed", "amount": 15},
+				],
+			},
+		},
 	},
 	{
-		"name": "Machete Chop",
+		"name": "Chop Chop",
 		"rarity": "weapon",
 		"weapon_tier": "common",
 		"pips": [2, 2],
 		"condition": "always",
 		"effects": [
-			{"type": "damage_double_vs_no_shield", "scaling": "linear", "per_pip": 1, "plus": 1},
+			{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 2, "double_if_no_shield": true},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 2},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "multi_hit", "scaling": "fixed", "amount": 4, "hits": 2, "double_if_no_shield": true},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "multi_hit", "scaling": "fixed", "amount": 6, "hits": 2, "double_if_no_shield": true},
+				],
+			},
+			"4": {
+				"effects": [
+					{"type": "multi_hit", "scaling": "fixed", "amount": 9, "hits": 2, "double_if_no_shield": true},
+				],
+			},
+		},
 	},
 	{
 		"name": "Swift Strike",
 		"rarity": "weapon",
 		"weapon_tier": "common",
-		"pips": [2, 2],
-		"condition": "turn_1_or_earlier",
+		"pips": [5, 6],
+		"condition": "always",
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 2},
-			{"type": "draw", "scaling": "fixed", "amount": 3},
-			{"type": "discard", "pick": "random", "count": 3},
+			{"type": "damage_less_per_played", "scaling": "fixed", "amount": 14, "count": 3},
 		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "damage_less_per_played", "scaling": "fixed", "amount": 11, "count": 5},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage_less_per_played", "scaling": "fixed", "amount": 17, "count": 2},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "damage_less_per_played", "scaling": "fixed", "amount": 20, "count": 1},
+				],
+			},
+			"4": {
+				"effects": [
+					{"type": "damage_less_per_played", "scaling": "fixed", "amount": 25, "count": 1},
+				],
+			},
+		},
 	},
 	{
 		"name": "Beginner's Luck",
@@ -2478,6 +2943,27 @@ const CATALOGUE := [
 			},
 		},
 	},
+	{
+		"name": "Sudden Raid",
+		"rarity": "rare",
+		"pips": [6, 6],
+		"condition": "always",
+		"effects": [
+			{"type": "draw_attacks_downtick", "scaling": "fixed", "amount": 3, "count": 3},
+		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "draw_attacks_downtick", "scaling": "fixed", "amount": 2, "count": 2},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "draw_attacks_downtick", "scaling": "fixed", "amount": 4, "count": 4},
+				],
+			},
+		},
+	},
 	# ==== NEW DOMINOES GO ABOVE THIS LINE (the "Create a domino" window inserts them here) ====
 ]
 
@@ -2511,6 +2997,7 @@ static func make_data(i: int, row: Dictionary):
 	d.rarity = row.r
 	d.tier = row.get("tier", row.r)
 	d.top = row.get("top", false)
+	d.bottom = row.get("bot", false)
 	d.short = row.get("s", "")
 	d.long = row.get("d", "")
 	d.condition = ConditionFactory.make(row.c)

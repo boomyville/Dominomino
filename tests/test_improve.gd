@@ -45,7 +45,7 @@ func test_self_improvement() -> void:
 	expect(not si.data.top and g.fx_lines(si)[0] == "Upgrade every other domino in your hand this battle", "level 1 upgrades every other domino in your hand: %s" % g.fx_lines(si)[0])
 	var slash = make(g, "Twin Strike")
 	var parry = make(g, "Brace")
-	var maxed = make(g, "Risky Manoeuvre")
+	var maxed = make(g, "Annihilate")
 	maxed.upgrade()
 	var sword = make(g, "Sword Slash")
 	sword.origin = "equipment"

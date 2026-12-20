@@ -38,6 +38,13 @@ const KINDS := {
 	"unlessFatal": preload("res://scripts/effects/effect_unless_fatal.gd"),
 	"copySelf": preload("res://scripts/effects/effect_copy_self.gd"),
 	"waitDmg": preload("res://scripts/effects/effect_wait_damage.gd"),
+	"pctDmg": preload("res://scripts/effects/effect_pct_damage.gd"),
+	"stackOut": preload("res://scripts/effects/effect_stack_out.gd"),
+	"playPile": preload("res://scripts/effects/effect_play_pile.gd"),
+	"backToStack": preload("res://scripts/effects/effect_return_discard.gd"),
+	"risky": preload("res://scripts/effects/effect_risky.gd"),
+	"drawDown": preload("res://scripts/effects/effect_raid.gd"),
+	"playedDmg": preload("res://scripts/effects/effect_damage_less_played.gd"),
 }
 
 

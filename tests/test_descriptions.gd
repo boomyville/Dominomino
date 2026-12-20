@@ -49,10 +49,10 @@ func test_tokens() -> void:
 
 func test_short() -> void:
 	var g := fresh()
-	var slash = make(g, "Sword Slash", 3, 4)
+	var slash = make(g, "Phantom Shiv", 3, 4)
 	g.hand = [slash]
 	var c := g.caps(0)
-	expect(c.size() == 1 and c[0].k == "damage" and c[0].num == "9", "Slash: the calculated damage and a sword (%s)" % [c])
+	expect(c.size() == 1 and c[0].k == "dmg" and c[0].num == "9", "Shiv: the calculated damage and a sword (%s)" % [c])
 	g.pl.add("power", 2)
 	expect(g.caps(0)[0].num == "11", "the number includes Power: 9 + 2")
 	var quick = make(g, "Quick Strike", 1, 1)
@@ -67,7 +67,7 @@ func test_short() -> void:
 	g.hand = [inferno]
 	expect(g.caps(0)[0].k == "damage" and g.caps(0)[0].num == "3", "Inferno: damage and a sword; it counts its own 4 pip (3 x 1)")
 	g = fresh()
-	var lvl = make(g, "Sword Slash", 3, 4)
+	var lvl = make(g, "Phantom Shiv", 3, 4)
 	var cond_data = Dominoes.make_data(lvl.data.id, _with(lvl.data.row, {"c": "n:tPlay:le:0"}))
 	lvl.data = cond_data
 	g.hand = [lvl]
@@ -80,7 +80,7 @@ func test_short() -> void:
 	expect(DescText.short_template(plain.data) == "{0}{heal}", "no custom text: every effect as {i}{icon}")
 	var fb = make(g, "Cheap Shot", 2, 4)
 	expect(DescText.short_template(fb.data).contains("{first}"), "a first-turn domino carries the marker")
-	var up = make(g, "Sword Slash", 3, 4)
+	var up = make(g, "Phantom Shiv", 3, 4)
 	up.data.effects.append(up.data.effects[0])         # an upgrade can add an effect the text does not name
 	g.hand = [up]
 	expect(g.caps(0).size() == 2, "an effect the short text does not name is added")
@@ -97,7 +97,7 @@ func test_long() -> void:
 	var g := fresh()
 	var rt := RichTextLabel.new()
 	rt.bbcode_enabled = true
-	var slash = make(g, "Sword Slash", 3, 4)
+	var slash = make(g, "Phantom Shiv", 3, 4)
 	g.hand = [slash]
 	DominoText.fill(rt, g, slash, 0)
 	expect(rt.get_parsed_text().contains("+ 2 (9) damage."), "Slash long text: the pips as dice, then the damage: (9) damage. (%s)" % rt.get_parsed_text().replace("\n", " | "))

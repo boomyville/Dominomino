@@ -259,6 +259,15 @@ func uptick() -> void:
 			tmp[i] = true
 
 
+## A Downtick: both current pips go down by 1, never below 0. Temporary.
+func downtick() -> void:
+	for i in 2:
+		var old := current(i)
+		set_current(i, old - 1)
+		if current(i) != old:
+			tmp[i] = true
+
+
 ## Change a core pip for good (for events): moves a stable pip or a whole range by delta, 0 to 6.
 func shift_core(side: int, delta: int) -> void:
 	var old: int = specs[side].lo

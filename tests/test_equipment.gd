@@ -52,9 +52,9 @@ func test_tiers() -> void:
 	var by := {}
 	for d in g.data:
 		by[d.title] = d
-	expect(by["Quick Strike"].tier == "c" and by["Heavy Blade"].tier == "u" and by["Cutting Edge"].tier == "r" and by["Sword Slash"].tier == "c",
-			"a weapon domino has the tier of its weapon (Quick Strike common, Heavy Blade uncommon, Cutting Edge rare)")
-	expect(by["Quick Strike"].max_level() == 4 and by["Heavy Blade"].max_level() == 3 and by["Cutting Edge"].max_level() == 2,
+	expect(by["Quick Strike"].tier == "c" and by["Guard Stance"].tier == "u" and by["Cutting Edge"].tier == "r" and by["Sword Slash"].tier == "c",
+			"a weapon domino has the tier of its weapon (Quick Strike common, Guard Stance uncommon, Cutting Edge rare)")
+	expect(by["Quick Strike"].max_level() == 4 and by["Guard Stance"].max_level() == 3 and by["Cutting Edge"].max_level() == 2,
 			"so it goes up as far as its weapon: common 4, uncommon 3, rare 2")
 	expect(by["Quick Strike"].rarity_name() == "Common weapon" and by["Cutting Edge"].rarity_name() == "Rare weapon", "and is named after it")
 	expect(by["Twin Strike"].tier == "c" and by["Phantom Shiv"].max_level() == 1, "regular dominoes keep their rarity as their tier; a token has one level")
@@ -63,8 +63,8 @@ func test_tiers() -> void:
 		for add in w.adds:
 			var kind = by[add.t]
 			if kind.rarity == "w":
-				ok = ok and kind.tier == w.rarity and kind.max_level() == w.max_level()
-	expect(ok, "every weapon domino matches its weapon's rarity and number of levels")
+				ok = ok and kind.max_level() >= w.max_level()          # (the Long Sword is uncommon, its Heavy Blade has all 4 levels)
+	expect(ok, "every weapon domino goes up at least as far as its weapon")
 	# weapon dominoes are better than regular ones of the same rarity
 	var better := true
 	for name in ["Sword Slash", "Quick Strike", "Heavy Blade", "Guard Stance", "Rip and Shred", "Cutting Edge"]:
@@ -73,7 +73,7 @@ func test_tiers() -> void:
 	expect(better, "weapon dominoes give at least as much per energy as the average regular domino of their rarity")
 	var slash = make(g, "Twin Strike")
 	var sword = make(g, "Sword Slash")
-	expect(sword.total() == 5 and slash.total() > 0, "a Sword Slash 1|4 costs 5")
+	expect(sword.total() == 4 and slash.total() > 0, "a Sword Slash 1|3 costs 4")
 	expect(Balance.target(by["Quick Strike"]) > Balance.target(by["Twin Strike"]) and Balance.WEAPON_BONUS == 1.2, "the balance target for weapon dominoes is 20% higher")
 	var w = Relics.by_id("short_sword")
 	expect(w.rarity == "c" and w.max_level() == 4, "a common weapon has 3 upgrades")
@@ -132,7 +132,7 @@ func test_types() -> void:
 	var g := Game.new()
 	expect(make(g, "Twin Strike").type() == "attack" and make(g, "Sword Slash").type() == "attack" and make(g, "Sunburst").type() == "attack", "damage dominoes are attacks (regular, weapon, element)")
 	expect(make(g, "Guard").type() == "skill" and make(g, "Phantom Blades").type() == "skill" and make(g, "Scrap Shield").type() == "skill" and make(g, "Uptick").type() == "skill", "everything without an attack is a skill")
-	expect(make(g, "Phantom Shiv").type() == "attack" and make(g, "Berserk").type() == "attack" and make(g, "Tactician's Strike").type() == "attack", "created dominoes, Berserk and the type strikes are attacks")
+	expect(make(g, "Phantom Shiv").type() == "attack" and make(g, "Berserk").type() == "skill" and make(g, "Tactician's Strike").type() == "attack", "created dominoes and the type strikes are attacks; Berserk (Fury and Berserk only) is a skill")
 	var d = make(g, "Guard")
 	d.downgrade()
 	expect(d.type() == "skill", "a level does not change the type")
@@ -244,7 +244,7 @@ func test_new_dominoes() -> void:
 	g.hand = [regular, sword, make(g, "Guard")]
 	foe0 = g.foe.hp
 	await g.run_fx(dw)
-	expect(foe0 - g.foe.hp == 14 and not g.hand.has(sword) and g.discard.has(sword), "Dual Wield: the chosen weapon domino hits twice (2 x 7), then it is discarded")
+	expect(foe0 - g.foe.hp == 20 and not g.hand.has(sword) and g.discard.has(sword), "Dual Wield: the chosen weapon domino hits twice (2 x 10), then it is discarded")
 	expect(g.hand.has(regular) and g.hand.size() == 2, "your own dominoes were not offered: the Slash stays in your hand")
 	expect(g.history.count("domino_replayed") == 2 and g.placed.is_empty(), "it was played from the hand: it did not go on the board")
 	g.pl.add("fury", 2)
@@ -252,7 +252,7 @@ func test_new_dominoes() -> void:
 	g.hand = [sw2]
 	foe0 = g.foe.hp
 	await g.run_fx(dw)
-	expect(foe0 - g.foe.hp == 9 + 8, "each play ticks Fury down: 7+2 then 7+1")
+	expect(foe0 - g.foe.hp == 12 + 11, "each play ticks Fury down: 10+2 then 10+1")
 	g.hand = [make(g, "Twin Strike")]
 	foe0 = g.foe.hp
 	await g.run_fx(dw)
@@ -338,49 +338,29 @@ func test_berserk() -> void:
 		if d.title == "Berserk":
 			base = d
 	expect(base.max_level() == 3 and base.row.has("levels"), "Berserk is uncommon: levels 0 to 3, spelled out")
-	var l0 = base.at_level(0)
-	var l1 = base
-	var l2 = base.at_level(2)
-	var l3 = base.at_level(3)
-	expect(l0.condition.id == "n:tPlay:le:0" and l1.condition.id == "n:sklPlay:le:0" and l2.condition.id == "n:sklPlay:le:0" and l3.condition.id == "n:sklPlay:le:0",
-			"level 0: only if no other domino was played; level 1 and up: only if you played no skills this turn")
 	var fury := []
+	var zerk := []
 	for lv in 4:
 		var x = make(g, "Berserk")
 		x.set_level(lv)
 		var f := 0
+		var bz := 0
 		for e in x.data.effects:
 			if e.kind == "fury":
 				f = e.value(e.size_for(x))
+			if e.kind == "berserk":
+				bz = e.value(e.size_for(x))
 		fury.append(f)
-	expect(fury == [5, 5, 7, 7], "Fury 5 (level 0 and 1), 7 at level 2 and 3 %s" % str(fury))
-	expect(not l2.has_effect("drawattack") and l3.has_effect("drawattack") and l1.has_effect("berserk") and l3.has_effect("berserk"), "level 3 also draws 2 random attack dominoes")
-	# playing it: Fury 5 and Berserk 1, attack type
+		zerk.append(bz)
+	expect(fury == [4, 6, 8, 12] and zerk == [3, 2, 2, 2], "Fury 4 / 6 / 8 / 12 and Berserk 3 / 2 / 2 / 2 at levels 0 to 3 %s %s" % [str(fury), str(zerk)])
+	# playing it: Fury and Berserk, and it can be played whenever you like
 	var g2 := fresh()
-	g2.history.turn = 1
 	g2.hand = [make(g2, "Berserk"), make(g2, "Guard")]
-	expect(g2.cond_ok(0), "Berserk (level 1) can be played when only attacks were played")
-	g2.history.add("domino_played", {"attack": false})
-	expect(not g2.cond_ok(0), "but not after a skill this turn")
-	var g3 := fresh()
-	g3.hand = [make(g3, "Berserk")]
-	g3.hand[0].set_level(0)
-	expect(g3.cond_ok(0), "level 0 can be the first domino of the turn")
-	g3.played_this_turn = true
-	expect(not g3.cond_ok(0), "but not after anything else was played")
-	# drawing attacks
-	var g4 := fresh()
-	g4.stack = [make(g4, "Guard"), make(g4, "Twin Strike"), make(g4, "Guard"), make(g4, "Twin Strike"), make(g4, "Twin Strike"), make(g4, "Fortify")]
-	var b3 = make(g4, "Berserk")
-	b3.set_level(3)
-	b3.roll_all(g4.rng)
-	await g4.run_fx(b3)
-	var drawn_attacks := 0
-	for d in g4.hand:
-		if d.type() == "attack":
-			drawn_attacks += 1
-	expect(g4.hand.size() == 2 and drawn_attacks == 2 and g4.pl.value("berserk") == 1 and g4.pl.value("fury") == 6,
-			"level 3 draws exactly 2 attacks (no skills), gives 7 Fury (6 after its own attack) and applies Berserk")
+	expect(g2.cond_ok(0), "Berserk (level 1) has no condition")
+	var b1 = make(g2, "Berserk")
+	b1.roll_all(g2.rng)
+	await g2.run_fx(b1)
+	expect(g2.pl.value("berserk") == 2 and g2.pl.value("fury") == 6, "Berserk: 2 Berserk and 6 Fury")
 	var g5 := fresh()
 	g5.stack = [make(g5, "Guard"), make(g5, "Twin Strike")]
 	expect(g5.draw_matching("attack") and not g5.draw_matching("attack") and g5.hand.size() == 1 and g5.stack.size() == 1, "drawing attacks stops when the stack has none left")

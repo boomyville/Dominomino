@@ -352,8 +352,8 @@ func start_battle() -> void:
 		c.base_level = c.level()
 		if c.data.top or c.pin == "top":
 			top.append(c)            # a domino with "top": true (or one blessed with the top of the stack) starts on top
-		elif c.pin == "bottom":
-			bottom.append(c)         # one pinned to the bottom starts at the bottom
+		elif c.pin == "bottom" or c.data.bottom:
+			bottom.append(c)         # one pinned to the bottom (or a kind with "starts_on_bottom") starts at the bottom
 		else:
 			stack.append(c)
 	for w in _weapon_dominoes("battle"):
@@ -426,11 +426,12 @@ func draw_matching(type_id: String) -> bool:
 
 ## Play a domino from your hand again for free: its effects run `times` times, it does not go on the board, and then it
 ## is discarded (Dual Wield, Barrage).
-func replay_domino(d, times: int) -> void:
-	var i := hand.find(d)
+func replay_domino(d, times: int, from_pile: Array = []) -> void:
+	var pile: Array = from_pile if not from_pile.is_empty() else hand      # (a domino from your draw or discard pile: Resolution, Revelation)
+	var i := pile.find(d)
 	if i < 0:
 		return
-	hand.remove_at(i)
+	pile.remove_at(i)
 	_cache.clear()
 	ui.refresh()
 	for t in times:
@@ -498,7 +499,7 @@ func _weapon_dominoes(when: String) -> Array:
 			d.origin = "equipment"          # it belongs to the weapon: gone when the battle is over
 			d.set_level(weapon.level)       # the weapon's level (as far as this domino goes)
 			d.roll_all(rng)
-			out.append({"d": d, "pos": add.pos})
+			out.append({"d": d, "pos": "bottom" if d.data.bottom and add.pos == "stack" else add.pos})
 	return out
 
 
@@ -641,6 +642,50 @@ func tutor_take(order: Array, c: int) -> void:
 	ui.refresh()
 	await ui.pause(0.3)
 	ui.fresh(-1)
+
+
+## Put the chosen domino (position c in the sorted list) on top of the draw pile (Seek).
+func tutor_to_top(order: Array, c: int) -> void:
+	if c < 0 or c >= order.size() or order[c] >= stack.size():
+		return
+	var got = stack.pop_at(order[c])
+	stack.append(got)
+	ui.float_text("p", "Seek")
+	ui.refresh()
+
+
+## Dominoes of the draw pile go to the discard pile (Annihilate, Obliterate).
+func discard_from_stack(gone: Array) -> void:
+	for d in gone:
+		var at := stack.find(d)
+		if at < 0:
+			continue
+		stack.remove_at(at)
+		discard.append(d)
+		history.add("card_discarded", {"title": d.data.title})
+	_cache.clear()
+
+
+## A domino of the discard pile goes back into the draw pile: on top, or at a random place (Strategem).
+func discard_to_stack(d, on_top: bool = false) -> void:
+	var at := discard.find(d)
+	if at < 0:
+		return
+	discard.remove_at(at)
+	if on_top:
+		stack.append(d)
+	else:
+		stack.insert(rng.randi() % (stack.size() + 1), d)
+	_cache.clear()
+	ui.float_text("p", "Back in the draw pile")
+
+
+## Downtick: both current pips of a domino go down by n (never below 0) until the battle ends (Sudden Raid).
+func downtick_card(d, n: int) -> void:
+	for i in n:
+		d.downtick()
+	_cache.clear()
+	ui.float_text("p", "Downtick -%d" % n)
 
 
 # ---- relics ---------------------------------------------------------------

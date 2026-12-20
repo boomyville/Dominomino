@@ -101,10 +101,10 @@ func test_catalogue() -> void:
 		by[d.title] = d
 	expect(by["Chaos Force"].pip_stability() == ["unstable", "stable"] and by["Chaos Force"].pips[0].text() == "1-6" and by["Chaos Force"].pips[1].text() == "6",
 			"Chaos Force: one unstable 1-6 pip and a stable 6")
-	expect(by["Risky Manoeuvre"].pip_stability() == ["volatile", "volatile"] and by["Risky Manoeuvre"].pips[0].text() == "3-6" and by["Risky Manoeuvre"].pips[1].text() == "3-6",
-			"Risky Manoeuvre: volatile 3-6 and 3-6")
-	expect(by["Flakey Shield"].pips[0].text() == "1-6" and by["Flakey Shield"].pips[1].text() == "1-6" and by["Flakey Shield"].pips[0].is_volatile(),
-			"Flakey Shield: volatile 1-6 and 1-6")
+	expect(by["Risky Manoeuvre"].pip_stability() == ["stable", "stable"] and by["Risky Manoeuvre"].pips[0].text() == "1" and by["Risky Manoeuvre"].pips[1].text() == "1",
+			"Risky Manoeuvre: a stable 1|1")
+	expect(by["Unstable Shields"].pips[0].text() == "1-6" and by["Unstable Shields"].pips[1].text() == "1-6" and by["Unstable Shields"].pips[0].is_volatile(),
+			"Unstable Shields: volatile 1-6 and 1-6")
 	expect(by["Product Smash"].pips[0].text() == "4-6" and by["Product Smash"].pips[1].text() == "3-6" and by["Product Smash"].pips[1].is_volatile(),
 			"Product Smash: volatile 4-6 and 3-6")
 	expect(by["Uptick"].pips[0].text() == "1" and by["Uptick"].pips[1].text() == "1" and not by["Uptick"].has_ranged_pips(), "Uptick is a stable 1|1")
@@ -149,10 +149,10 @@ func test_balance() -> void:
 	var au: float = avg.call(sums.u)
 	var ar: float = avg.call(sums.r)
 	expect(ac < au and au < ar, "rarer dominoes have higher pips on average (%.1f, %.1f, %.1f)" % [ac, au, ar])
-	expect(worst_cost <= 11 and cheap, "no stable domino costs more than 11 energy (Finishing Blow), no common more than 9")
+	expect(worst_cost <= 12 and cheap, "no stable domino costs more than 12 energy (Overpower, Sudden Raid), no common more than 9")
 	# within one effect formula, more pips means more damage: Slash's number grows with the pips
-	var slash = make(g, "Sword Slash")
-	var pricey = g.make_domino(Dominoes.index_of("Sword Slash"), 6, 6)
+	var slash = make(g, "Product Smash")
+	var pricey = g.make_domino(Dominoes.index_of("Product Smash"), 6, 6)
 	var e = slash.data.effects[0]
 	expect(e.value(e.size_for(pricey)) > e.value(e.size_for(slash)), "bigger pips give a bigger effect")
 	var strong := 0.0
@@ -160,17 +160,17 @@ func test_balance() -> void:
 	for name in ["Annihilate", "Overpower", "Last Gasp"]:
 		var s = make(g, name)
 		strong += s.total()
-	for name in ["Jab", "Sword Slash", "Sting"]:
+	for name in ["Slash", "Sword Slash", "Quick Strike"]:
 		var s = make(g, name)
 		weak += s.total()
 	expect(strong > weak, "the big attacks have higher pips than the small ones")
-	expect(make(g, "Quick Strike").total() == 2 and make(g, "Heavy Blade").total() == 7 and make(g, "Cutting Edge").total() == 4 and make(g, "Rip and Shred").total() == 5,
+	expect(make(g, "Quick Strike").total() == 2 and make(g, "Heavy Blade").total() == 9 and make(g, "Cutting Edge").total() == 4 and make(g, "Rip and Shred").total() == 5,
 			"weapon dominoes have their own fixed pips")
 
 
 func test_battle_rolls() -> void:
 	var g := Game.new()
-	g.collection = [make(g, "Chaos Force"), make(g, "Risky Manoeuvre"), make(g, "Sword Slash"), make(g, "Wild Swing")]
+	g.collection = [make(g, "Chaos Force"), make(g, "Product Smash"), make(g, "Sword Slash"), make(g, "Wild Swing")]
 	g.weapon = null
 	g.start_battle()
 	var all: Array = g.stack + g.hand
@@ -188,7 +188,7 @@ func test_battle_rolls() -> void:
 	for d in all:
 		if d.data.title == "Chaos Force":
 			chaos = d
-		if d.data.title == "Risky Manoeuvre":
+		if d.data.title == "Product Smash":
 			risky = d
 	expect(chaos.b == 6 and chaos.a >= 1 and chaos.a <= 6, "Chaos Force: the stable pip is 6, the other is 1-6 (%d|%d)" % [chaos.a, chaos.b])
 	# unstable pips stay for the whole battle, volatile ones are rolled every turn (in any pile)
@@ -215,7 +215,7 @@ func test_battle_rolls() -> void:
 		expect(vals.size() > 2, "volatile pips are rerolled in the %s too" % pile_name)
 	# on the board the pips never change
 	var g3 := fresh()
-	var played = make(g3, "Risky Manoeuvre")
+	var played = make(g3, "Product Smash")
 	played.roll_all(g3.rng)
 	g3.placed.append({"owner": "p", "a": played.a, "b": played.b})
 	var pa: int = played.a
@@ -225,7 +225,7 @@ func test_battle_rolls() -> void:
 	expect(g3.placed[0].a == pa and g3.placed[0].b == pb, "once played on the board a volatile domino keeps its pips")
 	# a battle starts again from the same seed with the same pips
 	var g4 := Game.new()
-	g4.collection = [make(g4, "Risky Manoeuvre"), make(g4, "Chaos Force")]
+	g4.collection = [make(g4, "Product Smash"), make(g4, "Chaos Force")]
 	g4.weapon = null
 	g4.start_battle()
 	var before := []
@@ -252,25 +252,25 @@ func test_battle_rolls() -> void:
 func test_core_and_current() -> void:
 	var g := fresh()
 	var slash = make(g, "Sword Slash")
-	expect(slash.a == 1 and slash.b == 4 and slash.core(0) == 1 and slash.core(1) == 4, "Slash has its kind's pips: 1|4")
+	expect(slash.a == 1 and slash.b == 3 and slash.core(0) == 1 and slash.core(1) == 3, "Sword Slash has its kind's pips: 1|3")
 	var copy = slash.copy()
 	copy.specs[0].shift(3)
 	expect(slash.specs[0].lo == 1 and g.data[Dominoes.index_of("Sword Slash")].pips[0].lo == 1, "a copy has its own core pips; the kind is not changed")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	var risky = make(g, "Risky Manoeuvre")
+	var risky = make(g, "Product Smash")
 	risky.roll_all(rng)
 	var moved := false
 	for i in 40:
 		risky.reroll(rng)
 		moved = moved or risky.a != risky.core(0)
 		expect_silent(risky.a >= 3 and risky.b >= 3)
-	expect(risky.specs[0].text() == "3-6", "a reroll keeps the core pips")
+	expect(risky.specs[0].text() == "4-6", "a reroll keeps the core pips")
 	var stable_seen := {}
 	for i in 80:
 		slash.reroll(rng)
 		stable_seen[slash.a] = true
-	expect(stable_seen.size() > 3 and slash.core(0) == 1 and slash.core(1) == 4, "a reroll can give a stable pip any value but the core pips stay")
+	expect(stable_seen.size() > 3 and slash.core(0) == 1 and slash.core(1) == 3, "a reroll can give a stable pip any value but the core pips stay")
 	var inside := true
 	for i in 80:
 		risky.reroll(rng)
@@ -284,12 +284,12 @@ func test_core_and_current() -> void:
 	g.hand = [in_battle]
 	g.reroll_hand()
 	g.reroll_card(0)
-	expect(g.collection[0].a == 1 and g.collection[0].b == 4, "rerolled pips never change the domino in your collection")
+	expect(g.collection[0].a == 1 and g.collection[0].b == 3, "rerolled pips never change the domino in your collection")
 	g.start_battle()
 	var again = g.hand[0] if g.hand.size() > 0 else g.stack[0]
-	expect(again.a == 1 and again.b == 4, "the next battle starts from the core pips again")
+	expect(again.a == 1 and again.b == 3, "the next battle starts from the core pips again")
 	slash.reset_to_core()
-	expect(slash.a == 1 and slash.b == 4, "reset_to_core puts the core pips back")
+	expect(slash.a == 1 and slash.b == 3, "reset_to_core puts the core pips back")
 
 
 func expect_silent(cond: bool) -> void:
@@ -310,14 +310,14 @@ func test_uptick_and_permanent() -> void:
 	expect(d.core(0) == 1 and d.a == 1, "a permanent change moves the core pip (cheaper to play)")
 	d.shift_core(1, -9)
 	expect(d.core(1) == 0 and d.b == 0, "pips never go below 0")
-	var r = make(g, "Risky Manoeuvre")
+	var r = make(g, "Product Smash")
 	r.shift_core(0, -1)
-	expect(r.specs[0].text() == "2-5" and r.specs[1].text() == "3-6", "a permanent change moves a whole range")
+	expect(r.specs[0].text() == "3-5" and r.specs[1].text() == "3-6", "a permanent change moves a whole range")
 
 
 func test_pip_effects() -> void:
 	var g := fresh()
-	var d = make(g, "Risky Manoeuvre")
+	var d = make(g, "Product Smash")
 	d.roll_all(g.rng)
 	d.a = 4
 	d.b = 6
@@ -333,14 +333,14 @@ func test_pip_effects() -> void:
 	await g.run_fx(d)
 	expect(g.foe.hp == 500 - 15, "Product Smash: 5 x 3 = 15")
 	g = fresh()
-	d = make(g, "Flakey Shield")
+	d = make(g, "Unstable Shields")
 	d.roll_all(g.rng)
 	d.a = 2
 	d.b = 6
 	g.hand = [d]
 	var max0: int = g.pl.max_shield
 	await g.run_fx(d)
-	expect(g.pl.shield == 8 and g.pl.max_shield == max0 + 3, "Flakey Shield: shield = difference + 4 (8), max shield = lowest pip + 1 (3), draws 2")
+	expect(g.pl.shield == 8 and g.pl.max_shield == max0 + 4, "Unstable Shields: shield = sum of the pips (8), max shield = their difference (4)")
 	g = fresh()
 	d = make(g, "Chaos Force")
 	d.roll_all(g.rng)
@@ -373,7 +373,7 @@ func test_pip_effects() -> void:
 	expect(target.a == 3 and target.b == 6, "the Uptick domino raises both pips of the domino you pick")
 	# the preview agrees with the real damage for a pip-based attack
 	g = fresh()
-	d = make(g, "Risky Manoeuvre")
+	d = make(g, "Product Smash")
 	d.roll_all(g.rng)
 	d.a = 5
 	d.b = 4
@@ -383,12 +383,12 @@ func test_pip_effects() -> void:
 
 func test_text_and_art() -> void:
 	var g := fresh()
-	var d = make(g, "Risky Manoeuvre")
-	expect(d.unsettled() and d.pips_text() == "3-6|3-6", "before a battle the pips read as ranges")
+	var d = make(g, "Product Smash")
+	expect(d.unsettled() and d.pips_text() == "4-6|3-6", "before a battle the pips read as ranges")
 	var lines: Array = g.fx_lines(d)
-	expect(lines[0] == "Deal 9-36 damage (the product of the pips)", "so does the text: '%s'" % lines[0])
+	expect(lines[0] == "Deal 12-36 damage (the product of the pips)", "so does the text: '%s'" % lines[0])
 	var look: Dictionary = DominoArt.sides(d)
-	expect(look.halves[0].label == "3-6" and look.halves[0].mark == "v" and look.halves[1].mark == "v", "the picture shows the ranges and a volatile mark")
+	expect(look.halves[0].label == "4-6" and look.halves[0].mark == "v" and look.halves[1].mark == "v", "the picture shows the ranges and a volatile mark")
 	d.roll_all(g.rng)
 	d.a = 4
 	d.b = 5
@@ -400,14 +400,14 @@ func test_text_and_art() -> void:
 	g.hand = [make(g, "Wild Swing")]
 	expect(g.caps(0)[0].num == "4-16", "the number under a hand domino is a range too while unrolled (%s)" % g.caps(0)[0].num)
 	var slash = make(g, "Sword Slash")
-	expect(g.fx_lines(slash)[0] == "Deal 7 damage", "a stable domino reads as before")
+	expect(g.fx_lines(slash)[0] == "Deal 10 damage", "a stable domino reads as before")
 	var span: Vector2i = chaos.total_span()
 	expect(span.x == 7 and span.y == 12, "the total of Chaos Force is 7 to 12 until the battle")
 
 
 func test_rewind_states() -> void:
 	var g := fresh()
-	var d = make(g, "Risky Manoeuvre")
+	var d = make(g, "Product Smash")
 	d.roll_all(g.rng)
 	var states: Array = g._states([d])
 	var a0: int = d.a

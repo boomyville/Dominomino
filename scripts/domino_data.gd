@@ -16,6 +16,7 @@ var row := {}              # the catalogue row this was built from
 var short := ""            # short text template (icons and numbers under a hand domino), see desc_text.gd
 var long := ""             # long text template for the info window, "" = one line per effect
 var top := false           # starts every battle on top of the stack (a level of Self Improvement does this)
+var bottom := false        # starts every battle at the bottom of the stack (Heavy Blade)
 var tier := ""             # c, u or r: the class that sets the highest level and the balance. Same as rarity, except for
                            # weapon dominoes (rarity w), which take the tier of their weapon
 var level := 1             # upgrade level: 1 is the normal domino, 0 is downgraded, more is upgraded

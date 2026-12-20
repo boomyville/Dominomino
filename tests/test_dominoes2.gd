@@ -102,15 +102,15 @@ func test_dominoes() -> void:
 	await g.run_fx(dom("Sharp Eyes", 3, 1))
 	expect(g.pl.value("doubled") == 1, "Sharp Eyes: 1 stack of Double Damage")
 	await g.run_fx(dom("Sword Slash", 1, 4))
-	expect(200 - g.foe.hp == 14 and g.pl.value("doubled") == 0, "the next attack hits twice as hard (7 x 2) and uses the stack up")
+	expect(200 - g.foe.hp == 20 and g.pl.value("doubled") == 0, "the next attack hits twice as hard (10 x 2) and uses the stack up")
 	await g.run_fx(dom("Sword Slash", 1, 4))
-	expect(200 - g.foe.hp == 21, "the one after is normal (7)")
+	expect(200 - g.foe.hp == 30, "the one after is normal (10)")
 	g = fresh()
 	g.pl.add("doubled", 2)
 	await g.run_fx(dom("Sword Slash", 1, 4))
 	await g.run_fx(dom("Sword Slash", 1, 4))
 	await g.run_fx(dom("Sword Slash", 1, 4))
-	expect(200 - g.foe.hp == 14 + 14 + 7 and g.pl.value("doubled") == 0, "2 stacks: the next 2 attacks are doubled, one stack each")
+	expect(200 - g.foe.hp == 20 + 20 + 10 and g.pl.value("doubled") == 0, "2 stacks: the next 2 attacks are doubled, one stack each")
 	g = fresh()
 	g.pl.add("doubled", 1)
 	await g.run_fx(dom("Guard", 1, 1))
@@ -143,8 +143,8 @@ func test_dominoes() -> void:
 	expect(r.dealt == 9, "Triple Attack: 3 damage 3 times")
 	g = fresh()
 	var ms0: int = g.pl.max_shield
-	r = await run(g, "Fortify", 2, 4)
-	expect(g.pl.max_shield == ms0 + 2 and r.sh == 4, "Fortify: max shield by the lowest pip, shield by the highest")
+	r = await run(g, "Fortify", 4, 2)
+	expect(g.pl.max_shield == ms0 + 6 and r.sh == 5, "Fortify: 6 max shield and 5 shield")
 	g = fresh()
 	g.stack = [dom("Guard", 1, 1), dom("Guard", 1, 1)]
 	r = await run(g, "Gambit", 2, 3)
@@ -164,15 +164,14 @@ func test_dominoes() -> void:
 	g.stack = [dom("Guard", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)]
 	r = await run(g, "Battle Trance", 3, 2)
 	expect(r.hand == 2 and g.hand.all(func(d): return d.data.has_attack()), "Battle Trance: draws 2 attacks")
-	# Rampage: a temporary ephemeral copy goes into the stack
+	# Rampage: damage equal to the sum of the pips, and a temporary ephemeral copy upticked by 1 goes into your hand
 	g = fresh()
-	var s0: int = g.stack.size()
 	r = await run(g, "Rampage", 3, 4)
 	var copy_found := false
-	for d in g.stack:
+	for d in g.hand:
 		if d.data.title == "Rampage":
-			copy_found = d.extra_ephemeral and d.origin == "created"
-	expect(r.dealt == 5 and r.fury == 1 and g.stack.size() == s0 + 1 and copy_found, "Rampage: 2 Fury, 3 damage, a temporary ephemeral copy shuffled into the stack")
+			copy_found = d.extra_ephemeral and d.origin == "created" and d.a == 4 and d.b == 5
+	expect(r.dealt == 7 and r.hand == 1 and copy_found, "Rampage: damage equal to the pips (7), and a temporary ephemeral copy (4|5) goes into your hand")
 	# the copy is discarded when it is in the hand at the end of the turn
 	var ec = dom("Guard", 1, 1)
 	ec.extra_ephemeral = true
@@ -287,7 +286,7 @@ func test_levels() -> void:
 	var ra = g.make_named("Rampage")
 	ra.upgrade()
 	ra.upgrade()
-	expect(ra.data.effects[2].where == "stack", "Rampage level 3: the copy is no longer ephemeral")
+	expect(ra.data.effects[1].kind == "fury" and ra.data.effects[2].where == "hand_ephemeral", "Rampage level 3: 2 Fury as well, and the copy goes into your hand")
 	var ba = g.make_named("Barrage")
 	ba.downgrade()
 	expect(ba.data.effects[1].where == "stack", "Barrage level 0: the copy is shuffled into the draw pile")
@@ -298,6 +297,7 @@ func test_removed() -> void:
 	for n in ["Lucky Guard", "Scout", "Precision", "Lifesteal", "Crippling Blow", "Battle Lust", "Hard Bargain", "Veteran's Edge", "Bare Knuckle", "Meditate", "Whirlwind", "Overclock", "Blood Pact"]:
 		expect(g.make_named(n).data.retired, "%s is retired" % n)
 	expect(g.make_named("Salvo").data.title == "Salvo" and g.make_named("Stampede").data.title == "Stampede", "the old Barrage and Rampage were renamed Salvo and Stampede")
+	expect(g.make_named("Stampede").data.retired and g.make_named("Fortress").data.retired, "Stampede and Fortress are retired (Rampage and Fortify took their place)")
 	var rng := RandomNumberGenerator.new()
 	var bad := 0
 	for i in 300:

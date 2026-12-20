@@ -19,6 +19,9 @@ const READS := {
 	"hp_lost_turn": {"phrase": "for each time you have lost HP this turn", "enhance": false, "expect": 2.0},
 	"attacked_or_lost": {"phrase": "for each time you have been attacked or lost HP this battle", "enhance": false, "expect": 2.0},
 	"pips": {"phrase": "", "enhance": true, "expect": 2.0},       # the phrase depends on the row (pip_number, where)
+	"turn": {"phrase": "for each turn of this battle", "enhance": false, "expect": 3.0},
+	"discard_pile": {"phrase": "for each domino in your discard pile", "enhance": false, "expect": 6.0},
+	"discard_pair": {"phrase": "for every 2 dominoes in your discard pile", "enhance": false, "expect": 3.0},
 }
 
 const Elements = preload("res://scripts/elements.gd")
@@ -67,6 +70,12 @@ static func count(id: String, game, domino, sim, e, placed: bool = false) -> int
 			return game.times_attacked() + other
 		"pips":
 			return _pips(e, game, domino, placed)
+		"turn":
+			return game.history.turn
+		"discard_pile":
+			return game.discard.size()
+		"discard_pair":
+			return int(game.discard.size() / 2)
 	return 0
 
 

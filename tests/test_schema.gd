@@ -58,7 +58,7 @@ func _tests() -> void:
 
 	# ---------- the engine rows in the game ----------
 	var s: Dictionary = Dominoes.TY[Dominoes.index_of("Sword Slash")]
-	expect(s.n == "Sword Slash" and s.r == "w" and s.p == [1, 4] and s.fx[0].k == "dmg", "Dominoes.TY holds the converted Slash")
+	expect(s.n == "Sword Slash" and s.r == "w" and s.p == [1, 3] and s.fx[0].k == "dmg", "Dominoes.TY holds the converted Slash")
 	expect(Dominoes.build().size() == Dominoes.CATALOGUE.size(), "build() makes a DominoData for every row")
 
 	# ---------- validation ----------
@@ -206,20 +206,20 @@ func _creator_tests() -> void:
 	w.start("Berserk")
 	expect(w._level_ids == [1, 0, 2, 3] and w._levels.keys() == [0, 2, 3] and w.level_o.item_count == 4, "an uncommon domino has the base, the downgrade and levels 2 and 3")
 	w._switch_level(2)
-	expect(w.level_custom.button_pressed and w.level_custom.visible and w._effect_rows[1].b.value == 7 and not w.name_e.editable and w.rarity_o.disabled, "level 2 shows its own numbers with the name and rarity locked")
+	expect(w.level_custom.button_pressed and w.level_custom.visible and w._effect_rows[1].b.value == 8 and not w.name_e.editable and w.rarity_o.disabled, "level 2 shows its own numbers with the name and rarity locked")
 	expect(w.read_row() == w.catalogue_row("Berserk"), "looking at a level changes nothing")
 	w._effect_rows[1].b.value = 9
 	var levels9: Dictionary = w.read_row().levels
 	expect(levels9["2"].effects[1].amount == 9 and levels9["3"] == w.catalogue_row("Berserk").levels["3"], "changing a level changes only that level")
 	w._switch_level(0)
-	expect(w.long_e.editable and w.condition_o.get_item_text(w.condition_o.selected) == "played_X_or_fewer_this_turn" and w.cond_x.value == 0 and w._condition_name() == "played_0_or_fewer_this_turn", "the downgrade shows its condition")
+	expect(w.long_e.editable and w._effect_rows[1].b.value == 4 and w._condition_name() == "always", "the downgrade shows its own numbers (4 Fury)")
 	w._switch_level(1)
-	expect(w._condition_name() == "skills_played_0_or_fewer_this_turn" and w._effect_rows[1].b.value == 5 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
-	w.start("Sword Slash")
+	expect(w._condition_name() == "always" and w._effect_rows[1].b.value == 6 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
+	w.start("Tactician's Strike")
 	w._switch_level(2)
-	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Sword Slash"), "a level that is worked out by the game is shown greyed out")
+	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Tactician's Strike"), "a level that is worked out by the game is shown greyed out")
 	w.level_custom.button_pressed = true
-	var made_l2 := DominoSchema.from_row(load("res://scripts/upgrades.gd").level_row(Dominoes.TY[Dominoes.index_of("Sword Slash")], 2))
+	var made_l2 := DominoSchema.from_row(load("res://scripts/upgrades.gd").level_row(Dominoes.TY[Dominoes.index_of("Tactician's Strike")], 2))
 	expect(w.long_e.editable and w.read_row().levels == {"2": {"effects": made_l2.effects}}, "ticking the box starts a level as what the game makes")
 	w.long_e.text = "Level two text"
 	expect(w.read_row().levels == {"2": {"effects": made_l2.effects, "long_text": "Level two text"}}, "only what differs from the base is written")

@@ -189,7 +189,7 @@ func _tests() -> void:
 	expect(not g.cond_ok(0) and not g.can_play(0), "cannot be played with only 1 life")
 	expect(g.check_p({"x": 9, "y": 9, "rot": 0, "a": 3, "b": 3, "i": 0}).why == "Needs: you have more than 1 life", "the message says why")
 	expect(g.caps(0)[0].k == "x", "the caption shows the red X")
-	for n in ["Blood Pact", "Hex of Ruin", "Crimson Ritual", "Sacrificial Blade"]:
+	for n in ["Blood Pact"]:
 		g = fresh()
 		g.hand = [dom(n, 3, 3)]
 		expect(g.cond_ok(0), "%s playable with 3 lives" % n)
@@ -200,18 +200,15 @@ func _tests() -> void:
 	await g.run_fx(dom("Blood Pact", 4, 4))
 	expect(g.lives == 2 and g.foe.hp < 200, "Blood Pact: lose a life and hit")
 	g = fresh()
-	await g.run_fx(dom("Hex of Ruin", 5, 5))
-	expect(g.lives == 2 and g.foe.value("fury") == -24, "Hex of Ruin: Impair 1.75 x 10 + 6")
+	await g.run_fx(dom("Enfeeble", 6, 3))
+	expect(g.lives == 3 and g.foe.value("fury") == -5 and g.foe.value("vulnerable") == 3, "Enfeeble: 5 Impair and 3 Vulnerable on the enemy, no life paid")
 	g = fresh()
-	await g.run_fx(dom("Crimson Ritual", 5, 5))
-	expect(g.lives == 2 and g.pl.value("fury") == 17 and g.pl.value("power") == 4, "Crimson Ritual: Fury and Power")
-	g = fresh()
-	await g.run_fx(dom("Sacrificial Blade", 5, 5))
-	expect(g.lives == 2 and 200 - g.foe.hp == 3 * 15, "Sacrificial Blade: 3 hits of 15")
+	await g.run_fx(dom("Shining Blade", 5, 5))
+	expect(g.lives == 3 and 200 - g.foe.hp == 5 * 5, "Shining Blade: 5 hits of 5")
 
 	# ---------- the damage preview on the enemy ----------
 	g = fresh()
-	g.hand = [dom("Sword Slash", 3, 4), dom("Guard", 3, 3), dom("Toughness", 3, 3), dom("Rampage", 2, 2), dom("Twin Strike", 4, 4)]
+	g.hand = [dom("Phantom Shiv", 3, 4), dom("Guard", 3, 3), dom("Toughness", 3, 3), dom("Rampage", 2, 2), dom("Twin Strike", 4, 4)]
 	var pv: Dictionary = g.preview_player_attack(0)
 	expect(pv.attack and pv.hp == 9 and pv.absorbed == 0, "Slash 3|4 would take 9 HP")
 	g.pl.add("fury", 2)
@@ -227,7 +224,7 @@ func _tests() -> void:
 	expect(not g.preview_player_attack(2).attack, "a domino whose condition is not met shows no preview")
 	expect(g.foe.hp == 200 and g.foe.shield == 50 and g.pl.value("fury") == 2, "previewing changes nothing")
 	g.foe.shield = 0
-	expect(g.preview_player_attack(3).hp == 3 + (2 + 2), "Rampage: it gives 2 Fury first, then hits for 3 plus the Fury it now has (7)")
+	expect(g.preview_player_attack(3).hp == 4 + 2, "Rampage 2|2: damage equal to the pips (4) plus your Fury (2)")
 	expect(g.preview_player_attack(4).hp == 2 * (3 + 2), "multi-hit: every hit counts (Twin Strike = 2 hits of 3, plus Fury 2 each)")
 	# the preview must equal what really happens, for every attack domino at several pip totals
 	var mismatch := 0
@@ -627,8 +624,8 @@ func _tests() -> void:
 	expect(ents[0].name == "Fury" and ents[0].num == "2" and ents[1].name == "Power" and ents[1].num == "+1", "status entries carry a name and a number")
 	g.pl.add("fury", -5)
 	expect(g.pl.status_entries()[0].name == "Impair" and g.pl.status_entries()[0].num == "3" and g.pl.status_entries()[0].k == "impair", "Impair is its own name and icon")
-	expect(DominoText.card_ids(g, dom("Crimson Ritual", 1, 1)) == ["life", "fury", "power"], "glossary ids for a domino, in order")
-	expect(DominoText.card_ids(g, dom("Sword Slash", 1, 1)) == ["contact"] and DominoText.card_ids(g, dom("Hex of Ruin", 1, 1)) == ["life", "impair"], "a plain attack has only its Contact card; Impair for Hex of Ruin")
+	expect(DominoText.card_ids(g, dom("Overwhelm", 1, 1)) == ["impair", "vulnerable", "enhance", "boost"], "glossary ids for a domino, in order")
+	expect(DominoText.card_ids(g, dom("Sword Slash", 1, 1)) == ["contact"] and DominoText.card_ids(g, dom("Enfeeble", 1, 1)) == ["impair", "vulnerable"], "a plain attack has only its Contact card; Impair and Vulnerable for Enfeeble")
 	for id in Glossary.ENTRIES:
 		expect(Icons.exists(Glossary.ENTRIES[id].icon), "glossary icon exists: %s" % id)
 

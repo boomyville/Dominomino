@@ -82,6 +82,7 @@ var melee_c: CheckBox
 var retired_c: CheckBox
 var _cats_mode := true          # the row has "categories" (a row written the old way has only "contact": false for a ranged attack)
 var top_c: CheckBox
+var bottom_c: CheckBox
 var short_e: LineEdit
 var long_e: LineEdit
 var effects_box: VBoxContainer
@@ -366,6 +367,7 @@ func _build_form() -> void:
 	var flags := VBoxContainer.new()      # stacked: side by side they made the window wider than the screen
 	ephemeral_c = _check("Ephemeral (discarded at the end of the turn)")
 	top_c = _check("Starts on top of the stack")
+	bottom_c = _check("Starts on the bottom of the stack")
 	contact_c = _check("Contact attack (category: Thorns hurt the attacker)")
 	contact_c.set_pressed_no_signal(true)
 	melee_c = _check("Melee (category: a close combat domino)")
@@ -376,6 +378,7 @@ func _build_form() -> void:
 	flags.add_child(retired_c)
 	flags.add_child(ephemeral_c)
 	flags.add_child(top_c)
+	flags.add_child(bottom_c)
 	fields_box.add_child(_labelled("Options", flags))
 	short_e = LineEdit.new()
 	short_e.placeholder_text = "optional, e.g. {0}{damage}"
@@ -513,6 +516,7 @@ func _reset_form() -> void:
 	retired_c.set_pressed_no_signal(false)
 	_cats_mode = true
 	top_c.set_pressed_no_signal(false)
+	bottom_c.set_pressed_no_signal(false)
 	short_e.text = ""
 	long_e.text = ""
 	for row in _effect_rows:
@@ -555,6 +559,7 @@ func _load_row(r: Dictionary) -> void:
 		melee_c.set_pressed_no_signal(false)
 	retired_c.set_pressed_no_signal(r.get("retired", false))
 	top_c.set_pressed_no_signal(r.get("starts_on_top", false))
+	bottom_c.set_pressed_no_signal(r.get("starts_on_bottom", false))
 	short_e.text = str(r.get("short_text", ""))
 	long_e.text = str(r.get("long_text", ""))
 	for row in _effect_rows:
@@ -754,7 +759,7 @@ func _load_whole(row: Dictionary) -> void:
 ## The keys of a level's row that differ from the base row. A key the form no longer has is switched off with an empty value.
 func _diff(level: Dictionary, base: Dictionary) -> Dictionary:
 	var out := {}
-	for k in ["pips", "condition", "ephemeral", "contact", "starts_on_top", "short_text", "long_text", "effects"]:
+	for k in ["pips", "condition", "ephemeral", "contact", "starts_on_top", "starts_on_bottom", "short_text", "long_text", "effects"]:
 		if level.has(k):
 			if not base.has(k) or base[k] != level[k]:
 				out[k] = level[k]
@@ -762,7 +767,7 @@ func _diff(level: Dictionary, base: Dictionary) -> Dictionary:
 			match k:
 				"short_text", "long_text":
 					out[k] = ""
-				"ephemeral", "starts_on_top":
+				"ephemeral", "starts_on_top", "starts_on_bottom":
 					out[k] = false
 				"contact":
 					out[k] = true
@@ -1078,6 +1083,8 @@ func read_form() -> Dictionary:
 		r["retired"] = true
 	if top_c.button_pressed:
 		r["starts_on_top"] = true
+	if bottom_c.button_pressed:
+		r["starts_on_bottom"] = true
 	var fx := []
 	for row in _effect_rows:
 		fx.append(_read_effect(row))

@@ -59,7 +59,7 @@ Number the effects from 0 in the order of the list: "{0}{damage} {1}{shield}" fo
 
 [b]8. Upgrade levels and the downgrade[/b]
 Every domino has levels: 1 is the domino itself, 2 and up are upgrades (a common one goes up to 4, an uncommon one to 3, a rare one to 2) and 0 is the downgrade. Without anything extra the game works them out by itself (upgrades.gd: numbers rise by about a third per level, level 3 adds a small bonus, the downgrade lowers a number or adds a drawback or a restriction).
-To decide a level yourself, use the [b]Level[/b] drop-down at the top of the form, pick the level and tick [b]Write this level by hand[/b]. The form then shows that level, starting as a copy of the base domino: change what should be different (the effects, the condition, the texts, the pips, ephemeral, starts on top). Only what differs from the base is written, as a "levels" entry:
+To decide a level yourself, use the [b]Level[/b] drop-down at the top of the form, pick the level and tick [b]Write this level by hand[/b]. The form then shows that level, starting as a copy of the base domino: change what should be different (the effects, the condition, the texts, the pips, ephemeral, starts on top or bottom). Only what differs from the base is written, as a "levels" entry:
 [code]"levels": {
 	"0": {"condition": "played_0_or_fewer_this_turn"},
 	"2": {"effects": [ ...the whole list again... ]},
