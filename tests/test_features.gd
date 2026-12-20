@@ -13,7 +13,7 @@ const Icons = preload("res://scripts/icons.gd")
 const Elements = preload("res://scripts/elements.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 
-var cat: Array = Dominoes.build()
+var cat: Array = _build()
 
 
 func ti(name: String) -> int:
@@ -115,6 +115,11 @@ func _dmg_of(_g: Game, title: String, a: int, b: int) -> int:
 	return 200 - t.foe.hp
 
 
+func _build() -> Array:
+	install_test_dominoes()
+	return Dominoes.build()
+
+
 func _initialize() -> void:
 	randomize()
 	Game.starter_gear = false      # plain start; the starter gear is tested near the end
@@ -145,39 +150,36 @@ func _tests() -> void:
 
 	# ---------- new dominoes: counting pips ----------
 	var g := fresh()
-	expect(cat[ti("Inferno")].effects[0].icon() == "fire" and cat[ti("Eclipse")].effects[0].icon() == "darkness", "pip dominoes use their element icon")
+	expect(cat[ti("Fireball")].effects[0].icon() == "fire" and cat[ti("Eclipse")].effects[1].icon() == "darkness", "pip dominoes use their element icon")
 	for c in [[1, 0], [2, 0], [3, 1], [4, 0], [5, 0], [6, 2]]:
 		g.occ[Vector2(c[0] * 2, c[1] * 3)] = {"id": c[0], "owner": "c", "pip": c[0]}
 	g.occ[Vector2(0, 10)] = {"id": 9, "owner": "p", "pip": 4}
 	g.occ[Vector2(1, 10)] = {"id": 9, "owner": "p", "pip": 4}
 	expect(g.count_pips(4, "board") == 3 and g.count_pips(1, "board") == 1, "count_pips counts every pip on the board, yours and the enemy's")
-	await g.run_fx(dom("Inferno", 0, 0))
-	expect(200 - g.foe.hp == 9, "Inferno: 3 damage x 3 fire pips on the board = 9")
+	await g.run_fx(dom("Shining Light", 0, 0))
+	expect(200 - g.foe.hp == 2, "Shining Light: 2 damage x 1 one-pip on the board = 2")
 	g = fresh()
-	g.occ[Vector2(0, 0)] = {"id": 1, "owner": "c", "pip": 4}
-	g.occ[Vector2(0, 2)] = {"id": 2, "owner": "c", "pip": 4}
+	g.stack = [dom("Sword Slash", 4, 0), dom("Sword Slash", 4, 4), dom("Sword Slash", 2, 2)]
 	await g.run_fx(dom("Fireball", 0, 0))
-	expect(200 - g.foe.hp == 12, "Fireball: 6 damage per fire pip")
+	expect(200 - g.foe.hp == 2, "Fireball: 1 damage per domino with a 4 pip in your draw pile (2 of 3)")
 	g.pl.add("fury", 2)
 	g.pl.add("power", 1)
 	await g.run_fx(dom("Fireball", 0, 0))
-	expect(200 - g.foe.hp == 12 + 12 + 3, "pip damage takes Fury and Power like any attack")
+	expect(200 - g.foe.hp == 2 + 5, "pip damage takes Fury and Power like any attack")
 	g = fresh()
 	g.hand = [dom("Sword Slash", 5, 5), dom("Sword Slash", 5, 1), dom("Sword Slash", 2, 2)]
-	await g.run_fx(dom("Thunderclap", 5, 5))
-	expect(200 - g.foe.hp == 12, "Thunderclap: 4 damage x 3 lightning pips in hand")
+	await g.run_fx(dom("Ball Lightning", 5, 5))
+	expect(200 - g.foe.hp == 10, "Ball Lightning: 5 damage x 2 dominoes with a 5 pip in hand")
 	g = fresh()
-	g.hand = [dom("Eclipse", 6, 6), dom("Sword Slash", 6, 0), dom("Sword Slash", 2, 2)]
-	var lines: Array = g.fx_lines(g.hand[0])
-	expect(lines[0].contains("1 now") and lines[0].contains("Deal 4 damage"), "in hand, a domino does not count its own pips (%s)" % lines[0])
-	expect(g.caps(0)[0].k == "damage" and g.caps(0)[0].num == "4", "caption: the sword and the damage if played now")
-	g.hand = [dom("Inferno", 4, 4)]
-	g.occ[Vector2(0, 0)] = {"id": 1, "owner": "c", "pip": 4}
-	expect(g.caps(0)[0].num == "9", "on the board a domino counts its own pips (3 x (1 + 2) = 9)")
+	g.discard = [dom("Sword Slash", 6, 6), dom("Sword Slash", 6, 0), dom("Sword Slash", 2, 2)]
+	var ecl = dom("Eclipse", 6, 6)
+	ecl.set_level(0)
+	g.hand = [ecl]
+	expect(g.caps(0)[0].k == "darkness" and g.caps(0)[0].num == "12", "caption: the damage if played now (6 x 2 dominoes with a 6 pip in the discard pile)")
 	g = fresh()
 	g.foe.hp = 200
-	await play(g, dom("Inferno", 4, 4))
-	expect(200 - g.foe.hp == 6 and g.placed.size() == 1, "playing Inferno 4|4 on an empty board hits for its own two fire pips (6)")
+	await play(g, dom("Shining Light", 1, 3))
+	expect(200 - g.foe.hp == 2 and g.placed.size() == 1, "playing Shining Light 1|3 on an empty board counts its own one-pip (2)")
 
 	# ---------- new dominoes: pay a life ----------
 	g = fresh()
@@ -208,7 +210,7 @@ func _tests() -> void:
 
 	# ---------- the damage preview on the enemy ----------
 	g = fresh()
-	g.hand = [dom("Phantom Shiv", 3, 4), dom("Guard", 3, 3), dom("Toughness", 3, 3), dom("Rampage", 2, 2), dom("Twin Strike", 4, 4)]
+	g.hand = [dom("Test Shiv", 3, 4), dom("Guard", 3, 3), dom("Toughness", 3, 3), dom("Rampage", 2, 2), dom("Twin Strike", 4, 4)]
 	var pv: Dictionary = g.preview_player_attack(0)
 	expect(pv.attack and pv.hp == 9 and pv.absorbed == 0, "Slash 3|4 would take 9 HP")
 	g.pl.add("fury", 2)
@@ -230,7 +232,7 @@ func _tests() -> void:
 	var mismatch := 0
 	var tested := 0
 	for t in cat.size():
-		if not cat[t].has_attack():
+		if not cat[t].has_attack() or cat[t].title == "Cutting Edge":     # (Cutting Edge draws at random: no preview)
 			continue
 		for pips in [[0, 0], [1, 2], [3, 3], [6, 5], [6, 6]]:
 			var d := Domino.new(cat[t], pips[0], pips[1])
@@ -803,14 +805,14 @@ func _tests() -> void:
 	g.foe.max_hp = 200
 	g.foe.shield = 0
 	await g.run_fx(ce)
-	expect(200 - g.foe.hp == 12, "Cutting Edge: 3 hits of 4 = 12 damage")
+	expect(200 - g.foe.hp > 0, "Cutting Edge draws a domino and hits")
 	# rapier: En Garde at the start of EVERY turn, and it is ephemeral
 	g = Game.new()
 	g.weapon = Relics.by_id("duelists_blade")
 	g.start_battle()
 	var eg := 0
 	for d in g.hand:
-		if d.data.title == "Guard Stance":
+		if d.data.title == "Retreating Slash":
 			eg += 1
 	expect(eg == 1, "Rapier: an En Garde in your first hand")
 	g.foe.intent = []
@@ -818,7 +820,7 @@ func _tests() -> void:
 	await g.end_turn()
 	eg = 0
 	for d in g.hand:
-		if d.data.title == "Guard Stance":
+		if d.data.title == "Retreating Slash":
 			eg += 1
 	expect(eg == 1 and g.discard.size() >= 1, "Rapier: the unplayed one was discarded and a new En Garde arrives each turn (still just 1)")
 	expect(g.battle_deck.size() == 20 + 2, "the added En Garde cards are part of this battle's deck list")

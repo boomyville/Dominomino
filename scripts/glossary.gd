@@ -93,9 +93,9 @@ const ENTRIES := {
 		"text": "Its level was raised for this battle only (the mark is orange). It goes back when the battle ends"},
 	# enhancements: what an event did to this one domino for good ("uptick:N" is made by entry())
 	"pin_top": {"name": "Top of the stack", "icon": "uptick",
-		"text": "Starts every battle on top of the stack: drawn first"},
+		"text": "Starts every battle on top of the draw pile: drawn first"},
 	"pin_bottom": {"name": "Bottom of the stack", "icon": "impair",
-		"text": "Starts every battle at the bottom of the stack: drawn last"},
+		"text": "Starts every battle at the bottom of the draw pile: drawn last"},
 }
 
 ## What a domino itself is. These cards always show under a domino: the explanation used to be a line of its text, and a
@@ -233,6 +233,10 @@ static func for_domino(d, kw: Array = []) -> Array:
 		out.append("uptick:%d" % d.uptick_total)
 	if d.pin != "":
 		out.append("pin_" + d.pin)
+	elif d.data.top:                             # (a kind that starts there by itself: Quick Draw++, Mulligan)
+		out.append("pin_top")
+	elif d.data.bottom:
+		out.append("pin_bottom")
 	if d.tmp[0] or d.tmp[1]:
 		out.append("tmp_pips")
 	if d.level_kind() == "t":

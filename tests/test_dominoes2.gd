@@ -295,9 +295,14 @@ func test_levels() -> void:
 func test_removed() -> void:
 	var g := Game.new()
 	for n in ["Lucky Guard", "Scout", "Precision", "Lifesteal", "Crippling Blow", "Battle Lust", "Hard Bargain", "Veteran's Edge", "Bare Knuckle", "Meditate", "Whirlwind", "Overclock", "Blood Pact"]:
-		expect(g.make_named(n).data.retired, "%s is retired" % n)
-	expect(g.make_named("Salvo").data.title == "Salvo" and g.make_named("Stampede").data.title == "Stampede", "the old Barrage and Rampage were renamed Salvo and Stampede")
-	expect(g.make_named("Stampede").data.retired and g.make_named("Fortress").data.retired, "Stampede and Fortress are retired (Rampage and Fortify took their place)")
+		expect(not Dominoes.has_name(n), "%s was deleted from the game" % n)
+	for n in ["Salvo", "Stampede", "Fortress", "Dominion", "Last Gasp", "Ascension", "Skew Strike", "Rolling Thunder", "Chaos Force", "Fickle Fury", "Calm Mind", "Inferno"]:
+		expect(not Dominoes.has_name(n), "%s was deleted from the game" % n)
+	var left := 0
+	for t in Dominoes.TY:
+		if t.get("ret", false):
+			left += 1
+	expect(left == 0, "no retired domino is left in the catalogue")
 	var rng := RandomNumberGenerator.new()
 	var bad := 0
 	for i in 300:

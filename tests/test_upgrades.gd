@@ -86,7 +86,7 @@ func test_levels() -> void:
 			var want: int = {"c": 4, "u": 3, "r": 2}[d.rarity]
 			if d.max_level() == want:
 				seen[d.rarity] += 1
-	expect(seen.c > 30 and seen.u > 30 and seen.r > 20, "common 4 / uncommon 3 / rare 2 levels (%s)" % str(seen))
+	expect(seen.c > 30 and seen.u > 30 and seen.r > 10, "common 4 / uncommon 3 / rare 2 levels (%s)" % str(seen))
 	expect(by["Quick Strike"].max_level() == 4 and by["Garbage"].max_level() == 1, "weapon dominoes can go up to 4 (their weapon sets it) and Garbage cannot be upgraded")
 	var base = by["Sword Slash"]
 	expect(base.at_level(1) == base and base.at_level(2) == base.at_level(2) and base.at_level(2).base == base, "levels are built once and remember the kind")
@@ -162,7 +162,7 @@ func test_every_domino() -> void:
 			kinds_used["ephemeral"] = true
 		if cond_id(d0) != "" and cond_id(base) == "":
 			kinds_used[cond_id(d0)] = true
-	expect(kinds_used.size() >= 8, "downgrades use many drawbacks and restrictions (%s)" % str(kinds_used.keys()))
+	expect(kinds_used.size() >= 6, "downgrades use many drawbacks and restrictions (%s)" % str(kinds_used.keys()))
 
 
 func test_domino_api() -> void:

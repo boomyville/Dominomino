@@ -329,27 +329,27 @@ func test_moves() -> void:
 func test_cursors() -> void:
 	var g := Game.new()
 	g.foe.hp = 200
-	var d = dom("Dominion", 3, 1)        # damage, then shield
+	var d = dom("All Out Attack", 2, 1)        # damage, then Impair on yourself
 	var cur := FxCursor.new(g, d)
 	await cur.run_attack()
-	expect(g.foe.hp < 200 and g.pl.shield == 0 and cur.next == 1 and not cur.finished(),
+	expect(g.foe.hp < 200 and g.pl.value("fury") == 0 and cur.next == 1 and not cur.finished(),
 			"run_attack runs up to and including the attack, and stops")
 	await cur.run_rest()
-	expect(g.pl.shield > 0 and cur.finished(), "run_rest runs what is left")
+	expect(g.pl.value("fury") < 0 and cur.finished(), "run_rest runs what is left")
 	await cur.run_rest()
-	expect(g.pl.shield > 0, "nothing runs twice")
+	expect(g.pl.value("fury") < 0, "nothing runs twice")
 
 	g = Game.new()
 	g.foe.hp = 200
-	await g.run_fx(dom("Dominion", 3, 1))
-	expect(g.foe.hp < 200 and g.pl.shield > 0, "run_fx without a real ui still runs every effect")
+	await g.run_fx(dom("All Out Attack", 2, 1))
+	expect(g.foe.hp < 200 and g.pl.value("fury") < 0, "run_fx without a real ui still runs every effect")
 
 	g = Game.new()
 	g.foe.hp = 1
-	var killer := FxCursor.new(g, dom("Dominion", 3, 1))
+	var killer := FxCursor.new(g, dom("All Out Attack", 2, 1))
 	await killer.run_attack()
 	await killer.run_rest()
-	expect(g.foe.hp <= 0 and g.pl.shield == 0, "a domino stops when the enemy is dead, as before")
+	expect(g.foe.hp <= 0 and g.pl.value("fury") == 0, "a domino stops when the enemy is dead, as before")
 
 	var count := [0]
 	var act := ActCursor.new(func(): count[0] += 1)

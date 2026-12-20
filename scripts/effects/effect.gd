@@ -34,6 +34,7 @@ var per := ""
 var link_n := 1
 var link_pip := 1         # (for "per": "pips") which pip, and where: board or hand
 var link_where := "board"
+var link_ty := ""         # (for "per": "pip_dominoes") only dominoes of this type, attack or skill ("" = any)
 
 
 func setup(row: Dictionary) -> void:
@@ -47,6 +48,7 @@ func setup(row: Dictionary) -> void:
 	per = str(row.get("per", ""))
 	link_pip = int(row.get("p", 1))
 	link_where = str(row.get("w", "board"))
+	link_ty = str(row.get("ty", "")) if per == "pip_dominoes" else ""
 
 
 func has_number() -> bool:
@@ -233,7 +235,7 @@ func caption(_game, s: int) -> String:
 
 ## The icon shown for this effect: a kind or an icon name (see icons.gd). Defaults to the kind.
 func icon() -> String:
-	return Elements.icon(link_pip) if per == "pips" else kind
+	return Elements.icon(link_pip) if per == "pips" or per == "pip_dominoes" else kind
 
 
 ## text() / caption() for an effect that depends on the domino itself (for example one that counts

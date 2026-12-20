@@ -453,7 +453,7 @@ func _add_effect(preset = null) -> void:
 	ul.text = "number comes from"
 	var used_o := _option([DEFAULT_PIPS] + DominoSchema.PIPS_USED.keys(), str(preset.get("pips_used", DEFAULT_PIPS)))
 	var extra := LineEdit.new()
-	extra.placeholder_text = "extras: key=value, key=value (domino=Phantom Shiv, where=board...)"
+	extra.placeholder_text = "extras: key=value, key=value (domino=Throwing Knife, where=board...)"
 	var rest := []
 	for k in preset:
 		if not EFFECT_FIELDS.has(k):
@@ -628,7 +628,7 @@ func _select(o: OptionButton, text: String) -> void:
 func _max_level() -> int:
 	var rar := rarity_o.get_item_text(rarity_o.selected)
 	var key: String = DominoSchema.RARITY.get(rar, "c")
-	if rar == "weapon":
+	if rar == "weapon" or rar == "token":          # (a token has its own strength too: Throwing Knife is "uncommon")
 		key = DominoSchema.RARITY.get(tier_o.get_item_text(tier_o.selected), "c")
 	return DominoData.MAX_LEVEL.get(key, 1)
 
@@ -1051,8 +1051,8 @@ func read_form() -> Dictionary:
 	var r := {"name": name_e.text.strip_edges()}
 	var rarity := rarity_o.get_item_text(rarity_o.selected)
 	r["rarity"] = rarity
-	tier_row.visible = rarity == "weapon"
-	if rarity == "weapon":
+	tier_row.visible = rarity == "weapon" or rarity == "token"
+	if rarity == "weapon" or rarity == "token":
 		r["weapon_tier"] = tier_o.get_item_text(tier_o.selected)
 	var pips := []
 	for i in 2:

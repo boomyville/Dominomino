@@ -13,6 +13,7 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 
 
 func fresh() -> Game:
+	install_test_dominoes()
 	var g := Game.new()
 	g.foe = Foe.new(1)
 	g.foe.hp = 500
@@ -33,6 +34,7 @@ func make(g: Game, name: String):
 
 
 func _initialize() -> void:
+	install_test_dominoes()
 	test_specs()
 	test_catalogue()
 	test_balance()

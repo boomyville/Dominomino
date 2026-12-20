@@ -680,6 +680,38 @@ func discard_to_stack(d, on_top: bool = false) -> void:
 	ui.float_text("p", "Back in the draw pile")
 
 
+## One chosen domino of the draw pile goes into your hand (Rummage, Snowball, Cutting Edge). False if the hand is full.
+func draw_specific(d) -> bool:
+	var at := stack.find(d)
+	if at < 0:
+		return false
+	if hand.size() >= MAXH:
+		ui.hand_full()
+		return false
+	stack.remove_at(at)
+	_enter_hand(d, "stack")
+	stats.drawn += 1
+	emit("card_drawn", "after_card_drawn", {"title": d.data.title}, {"card": d})
+	return true
+
+
+## Dominoes of your hand (or discard pile) are shuffled into the draw pile (Reset, Mulligan, Landslide).
+func shuffle_into_stack(list: Array) -> void:
+	for d in list:
+		var h := hand.find(d)
+		if h >= 0:
+			hand.remove_at(h)
+		else:
+			var x := discard.find(d)
+			if x < 0:
+				continue
+			discard.remove_at(x)
+		stack.append(d)
+	rshuffle(stack)
+	_cache.clear()
+	ui.float_text("p", "Shuffled into the draw pile")
+
+
 ## Downtick: both current pips of a domino go down by n (never below 0) until the battle ends (Sudden Raid).
 func downtick_card(d, n: int) -> void:
 	for i in n:

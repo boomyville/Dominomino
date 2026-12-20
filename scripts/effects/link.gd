@@ -22,6 +22,8 @@ const READS := {
 	"turn": {"phrase": "for each turn of this battle", "enhance": false, "expect": 3.0},
 	"discard_pile": {"phrase": "for each domino in your discard pile", "enhance": false, "expect": 6.0},
 	"discard_pair": {"phrase": "for every 2 dominoes in your discard pile", "enhance": false, "expect": 3.0},
+	"energy": {"phrase": "for each energy you have left", "enhance": false, "expect": 2.0},
+	"pip_dominoes": {"phrase": "", "enhance": true, "expect": 2.0},     # the phrase depends on the row (pip_number, where: hand, stack or discard, ty)
 }
 
 const Elements = preload("res://scripts/elements.gd")
@@ -39,6 +41,10 @@ static func enhanced(id: String) -> bool:
 static func phrase(id: String, e) -> String:
 	if id == "pips":
 		return "for every :%s: pip %s" % [Elements.icon(e.link_pip), "on the board" if e.link_where == "board" else "in your hand"]
+	if id == "pip_dominoes":
+		var kind: String = "%s domino" % e.link_ty if e.link_ty != "" else "domino"
+		var pile: String = {"hand": "in your hand", "stack": "in your draw pile", "discard": "in your discard pile"}.get(e.link_where, "in your hand")
+		return "for every %s with a :%s: pip %s" % [kind, Elements.icon(e.link_pip), pile]
 	return READS.get(id, {}).get("phrase", "")
 
 
@@ -76,6 +82,10 @@ static func count(id: String, game, domino, sim, e, placed: bool = false) -> int
 			return game.discard.size()
 		"discard_pair":
 			return int(game.discard.size() / 2)
+		"energy":
+			return maxi(0, game.energy)
+		"pip_dominoes":
+			return _pip_dominoes(e, game, domino)
 	return 0
 
 
@@ -93,3 +103,20 @@ static func _pips(e, game, domino, placed: bool) -> int:
 	if e.link_where == "board":
 		return n + own
 	return n - own if game.hand.has(domino) else n
+
+
+## How many dominoes of a pile have the pip (a domino with it on both halves counts once). The domino being played does not count
+## itself, and "ty" ("attack" or "skill") leaves out the others.
+static func _pip_dominoes(e, game, domino) -> int:
+	var pile: Array = game.hand
+	if e.link_where == "stack":
+		pile = game.stack
+	elif e.link_where == "discard":
+		pile = game.discard
+	var n := 0
+	for d in pile:
+		if d == domino or (e.link_ty != "" and d.type() != e.link_ty):
+			continue
+		if d.a == e.link_pip or d.b == e.link_pip:
+			n += 1
+	return n

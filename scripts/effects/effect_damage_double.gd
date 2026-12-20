@@ -1,5 +1,5 @@
 extends "res://scripts/effects/effect.gd"
-## Damage that is doubled while the enemy has no shield (Machete Chop).
+## Damage that is doubled while the enemy has no shield (Chop Chop).
 
 
 func is_attack() -> bool:

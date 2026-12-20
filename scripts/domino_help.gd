@@ -41,7 +41,7 @@ Type extras into the "extras" box of that effect as key=value, separated by comm
 [/table]
 Examples from the catalogue (a plain "type": ... line in dominoes.gd):
 [code]{"type": "damage", "scaling": "fixed", "amount": 2, "per": "pips", "pip_number": 1, "where": "board"}
-{"type": "add_to_hand", "scaling": "fixed", "amount": 3, "domino": "Phantom Shiv"}
+{"type": "add_to_hand", "scaling": "fixed", "amount": 3, "domino": "Throwing Knife"}
 {"type": "replay_from_hand", "pick": "equipment", "count": 1, "times": 2}[/code]
 
 [b]5. Play conditions[/b]

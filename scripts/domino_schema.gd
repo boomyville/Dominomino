@@ -201,11 +201,14 @@ const EFFECT := {
 	"damage_percent_of_enemy_hp": "pctDmg", "discard_draw_pile": "stackOut", "play_from_pile": "playPile",
 	"return_from_discard": "backToStack", "risky_draw": "risky", "draw_attacks_downtick": "drawDown",
 	"damage_less_per_played": "playedDmg",
+	"draw_until": "drawUntil", "look_pick": "lookPick", "shuffle_hand_into_draw_pile": "shuffleHand",
+	"shuffle_into_draw_pile": "stackIn", "draw_matching_pip": "drawPip", "draw_gamble": "drawGamble",
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
 const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_from_hand", "break_shield",
-		"discard_enemy", "end_turn", "lose_all_shield", "lose_fury", "discard_draw_pile", "play_from_pile", "return_from_discard", "risky_draw"]
+		"discard_enemy", "end_turn", "lose_all_shield", "lose_fury", "discard_draw_pile", "play_from_pile", "return_from_discard", "risky_draw",
+		"shuffle_hand_into_draw_pile", "shuffle_into_draw_pile", "draw_matching_pip"]
 
 ## The categories a domino can have (the row key "categories"). Contact: an attack that touches its target, so Thorns hurt the
 ## attacker (only a domino with this category triggers Thorns). Melee: a close combat domino (nothing uses it yet).
@@ -228,6 +231,8 @@ const EFFECT_KEYS := {
 	"hits": "t", "domino": "d", "domino_type": "ty", "pick": "pick", "count": "n", "times": "times",
 	"pip_number": "p", "where": "w", "from": "fr", "per": "per", "mark_kind": "mk",
 	"hits_from": "hf", "double_if_no_shield": "dbl", "double_if_doubles": "dd",
+	"has_pip": "hp", "level": "lv", "temporary_ephemeral": "txe", "else_damage": "ed", "else_vulnerable": "ev", "equal_damage": "eq",
+	"upgrade_first": "upf",
 }
 
 ## Readable row key -> engine row key, for keys that are copied across as they are.
@@ -456,7 +461,7 @@ static func from_row(row: Dictionary) -> Dictionary:
 	var rar := _invert(RARITY)
 	var out := {"name": str(row.get("n", ""))}
 	out["rarity"] = rar.get(row.get("r", "c"), "common")
-	if row.get("r", "") == "w" and row.has("tier"):
+	if (row.get("r", "") == "w" or row.get("r", "") == "x") and row.has("tier"):
 		out["weapon_tier"] = rar.get(row["tier"], "common")
 	var pips := []
 	for x in row.get("p", [0, 0]):

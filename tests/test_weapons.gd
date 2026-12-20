@@ -13,6 +13,7 @@ const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 
 
 func fresh() -> Game:
+	install_test_dominoes()
 	var g := Game.new()
 	g.foe = Foe.new(1)
 	g.foe.hp = 500
@@ -120,7 +121,7 @@ func test_weapon_dominoes() -> void:
 	g3.weapon = Relics.by_id("duelists_blade")
 	g3.weapon.upgrade()
 	g3._weapon_turn()
-	expect(g3.hand.size() == 1 and g3.hand[0].data.title == "Guard Stance" and g3.hand[0].level() == 2, "a Rapier adds its Guard Stance at the Rapier's level every turn")
+	expect(g3.hand.size() == 1 and g3.hand[0].data.title == "Retreating Slash" and g3.hand[0].level() == 2, "a Rapier adds its Retreating Slash at the Rapier's level every turn")
 
 
 func shop_with_weapons(g: Game, n: int) -> int:

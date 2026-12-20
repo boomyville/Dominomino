@@ -15,6 +15,7 @@ var pick := "all"
 var count := 1
 var ty := "attack"
 var scope := "hand"
+var has_pip := -1          # only dominoes with this pip on one of their halves (Landslide); -1 = any
 
 
 func setup(row: Dictionary) -> void:
@@ -23,6 +24,7 @@ func setup(row: Dictionary) -> void:
 	count = int(row.get("n", 1))
 	ty = str(row.get("ty", "attack"))
 	scope = str(row.get("w", "hand"))
+	has_pip = int(row.get("hp", -1))
 
 
 ## ---- what a child says ----
@@ -70,7 +72,7 @@ func pool(game, domino) -> Array:
 	var piles := [game.hand, game.stack] if scope == "hand+stack" else [game.hand]
 	for pile in piles:
 		for d in pile:
-			if d != null and not (leaves_played() and d == domino) and can_target(d) and (pick != "type" or d.type() == ty):
+			if d != null and not (leaves_played() and d == domino) and can_target(d) and (pick != "type" or d.type() == ty) and (has_pip < 0 or d.a == has_pip or d.b == has_pip):
 				out.append(d)
 	return out
 
@@ -106,6 +108,16 @@ func targets(game, domino) -> Array:
 
 ## "every domino in your hand", "2 random dominoes in your hand", "up to 3 dominoes of your choice".
 func phrase() -> String:
+	var p := _phrase()
+	if has_pip < 0:
+		return p
+	var with := " with a :%s: pip" % Elements.icon(has_pip)
+	if p.contains("of your choice"):
+		return p.replace("of your choice", "of your choice" + with)
+	return p.replace(" in your hand", with + " in your hand")
+
+
+func _phrase() -> String:
 	match pick:
 		"all":
 			return "every domino in your hand and in your stack" if scope == "hand+stack" else "every domino in your hand"

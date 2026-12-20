@@ -12,6 +12,7 @@ const DominoText = preload("res://scripts/domino_text.gd")
 
 
 func fresh() -> Game:
+	install_test_dominoes()
 	var g := Game.new()
 	g.foe = Foe.new(1)
 	g.foe.hp = 1000
@@ -110,7 +111,7 @@ func test_card() -> void:
 	DominoText.fill(rt, g, product, -1, false, true, old)
 	expect(rt.get_parsed_text() == plain, "tinting a change does not change the words")
 	# the long text of a domino that counts pips on the board keeps its numbers
-	var inferno = made(g, "Inferno", 4, 2)
+	var inferno = made(g, "Shining Light", 1, 3)
 	DominoText.fill(rt, g, inferno, -1, false, true)
-	expect(rt.get_parsed_text().contains("Deal 3 damage for each"), "a per pip number that is fixed stays a number (%s)" % rt.get_parsed_text().replace("\n", " | "))
+	expect(rt.get_parsed_text().contains("Deal 2 damage for each"), "a per pip number that is fixed stays a number (%s)" % rt.get_parsed_text().replace("\n", " | "))
 	rt.free()

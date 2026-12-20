@@ -155,7 +155,7 @@ func test_deck_and_retired() -> void:
 	for n in ["Slash", "Mend", "Cheap Shot", "Regenerate"]:
 		expect(not names.has(n), "%s is not in the starting deck" % n)
 	for n in ["Mend", "Cheap Shot", "Steady Guard", "Spite", "Quick Patch"]:
-		expect(g.make_named(n).data.retired, "%s is retired" % n)
+		expect(not Dominoes.has_name(n), "%s was deleted from the game" % n)
 	var rng := RandomNumberGenerator.new()
 	var bad := 0
 	for i in 400:

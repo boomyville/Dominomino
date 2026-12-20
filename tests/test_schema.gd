@@ -16,7 +16,7 @@ func _tests() -> void:
 	_hardening_tests()
 	# ---------- the catalogue and the engine table line up ----------
 	expect(Dominoes.CATALOGUE.size() == Dominoes.TY.size(), "one engine row per readable row")
-	expect(Dominoes.CATALOGUE.size() >= 127, "the built-in 127 dominoes are there")
+	expect(Dominoes.CATALOGUE.size() >= 100, "the built-in 100 dominoes are there")
 	expect(Dominoes.CATALOGUE[Dominoes.GARBAGE].name == "Garbage", "Garbage stays at its index")
 	var all_ok := true
 	for i in Dominoes.CATALOGUE.size():
@@ -215,11 +215,11 @@ func _creator_tests() -> void:
 	expect(w.long_e.editable and w._effect_rows[1].b.value == 4 and w._condition_name() == "always", "the downgrade shows its own numbers (4 Fury)")
 	w._switch_level(1)
 	expect(w._condition_name() == "always" and w._effect_rows[1].b.value == 6 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
-	w.start("Tactician's Strike")
+	w.start("Momentum Strike")
 	w._switch_level(2)
-	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Tactician's Strike"), "a level that is worked out by the game is shown greyed out")
+	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Momentum Strike"), "a level that is worked out by the game is shown greyed out")
 	w.level_custom.button_pressed = true
-	var made_l2 := DominoSchema.from_row(load("res://scripts/upgrades.gd").level_row(Dominoes.TY[Dominoes.index_of("Tactician's Strike")], 2))
+	var made_l2 := DominoSchema.from_row(load("res://scripts/upgrades.gd").level_row(Dominoes.TY[Dominoes.index_of("Momentum Strike")], 2))
 	expect(w.long_e.editable and w.read_row().levels == {"2": {"effects": made_l2.effects}}, "ticking the box starts a level as what the game makes")
 	w.long_e.text = "Level two text"
 	expect(w.read_row().levels == {"2": {"effects": made_l2.effects, "long_text": "Level two text"}}, "only what differs from the base is written")

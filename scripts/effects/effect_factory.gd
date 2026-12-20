@@ -45,6 +45,12 @@ const KINDS := {
 	"risky": preload("res://scripts/effects/effect_risky.gd"),
 	"drawDown": preload("res://scripts/effects/effect_raid.gd"),
 	"playedDmg": preload("res://scripts/effects/effect_damage_less_played.gd"),
+	"drawUntil": preload("res://scripts/effects/effect_draw_until.gd"),
+	"lookPick": preload("res://scripts/effects/effect_look_pick.gd"),
+	"shuffleHand": preload("res://scripts/effects/effect_shuffle_hand.gd"),
+	"stackIn": preload("res://scripts/effects/effect_stack_in.gd"),
+	"drawPip": preload("res://scripts/effects/effect_draw_pip.gd"),
+	"drawGamble": preload("res://scripts/effects/effect_draw_gamble.gd"),
 }
 
 
