@@ -70,6 +70,7 @@ const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
 @onready var log_window = %BattleLogWindow
 @onready var title_screen = %TitleScreen
 @onready var library_window = %LibraryWindow
+@onready var sim_window = %SimWindow
 @onready var upgrade_window = %UpgradeWindow
 @onready var fly_layer: Control = %FlyLayer
 @onready var modal_layer: Control = %ModalLayer
@@ -177,7 +178,9 @@ func _ready() -> void:
 	title_screen.settings_pressed.connect(open_settings)
 	title_screen.create_domino_pressed.connect(func(): DominoCreator.of(get_tree()).open(_game))
 	title_screen.library_pressed.connect(open_library)
+	title_screen.simulator_pressed.connect(open_simulator)
 	library_window.closed.connect(_sync_modal)
+	sim_window.closed.connect(_sync_modal)
 	upgrade_window.closed.connect(_sync_modal)
 	settings_window.changed.connect(_on_settings_changed)
 	for w in [settings_window, stack_window, inventory_window, hint_window]:
@@ -722,6 +725,12 @@ func open_library() -> void:
 	_sync_modal()
 
 
+## The simulator (scripts/sim/): the computer plays gauntlets of battles, shops and events and ranks the dominoes.
+func open_simulator() -> void:
+	sim_window.open(_game)
+	_sync_modal()
+
+
 func open_settings() -> void:
 	settings_window.open(_game, not title_screen.visible)
 	_sync_modal()
@@ -846,7 +855,7 @@ func choose_node(game) -> int:
 ## The modal layer is only there (and only blocks the game under it) while a window is open.
 func _sync_modal() -> void:
 	var any: bool = settings_window.visible or stack_window.visible or inventory_window.visible \
-			or intermission_window.visible or map_window.visible or victory_window.visible or shop_window.visible or library_window.visible or upgrade_window.visible or log_window.visible or hint_window.visible
+			or intermission_window.visible or map_window.visible or victory_window.visible or shop_window.visible or library_window.visible or sim_window.visible or upgrade_window.visible or log_window.visible or hint_window.visible
 	modal_layer.visible = any
 	dim.visible = not (intermission_window.visible or map_window.visible)
 

@@ -109,8 +109,7 @@ func _next_depth() -> void:
 	var each := maxi(1, int(ceil(width / float(RANKS.size()))))
 	for rank in RANKS:
 		var sorted := _next.duplicate()
-		var me = get_script()        # (a lambda cannot call a static function by its bare name in Godot 4.1)
-		sorted.sort_custom(func(p, q): return me.better(p.rank[rank], q.rank[rank]))
+		sorted.sort_custom(_rank_before.bind(rank))      # (not a lambda: a lambda that captures a variable is not safe when the simulator runs several searches in threads)
 		var added := 0
 		for n in sorted:
 			if added >= each:
@@ -121,6 +120,10 @@ func _next_depth() -> void:
 	_frontier = keep.values()
 	_next = []
 	_queue_jobs()
+
+
+func _rank_before(p: Dictionary, q: Dictionary, rank: String) -> bool:
+	return better(p.rank[rank], q.rank[rank])
 
 
 func _index_of(sid: int) -> int:

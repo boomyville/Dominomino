@@ -1,0 +1,213 @@
+extends "res://scripts/game.gd"
+## A run of the real game that plays itself through a GAUNTLET: a fixed list of nodes (battle, shop, event) one after the other,
+## with no map. Everything is the real game: the rules, the enemies, the shops, the rewards, the events. Only the player is not a
+## person: sim_ui.gd answers the questions, sim_policy.gd builds the deck, sim_bot.gd plays the battles.
+##
+## What it writes down (the statistics are made from this, see sim_stats.gd):
+##   for every battle (`battles`): the deck it started with, the enemy, whether it was won, the damage taken, and for each domino how
+##   many times it was drawn and played and what its plays did.
+## One SimRun can play any number of gauntlets one after the other (play_gauntlet starts a new run each time).
+
+const SimUI = preload("res://scripts/sim/sim_ui.gd")
+const SimBot = preload("res://scripts/sim/sim_bot.gd")
+const SimPolicy = preload("res://scripts/sim/sim_policy.gd")
+
+const NODE_KINDS := ["battle", "shop", "event"]
+
+var seq: Array = []             # the gauntlet: "battle" / "shop" / "event"
+var pos := 0                    # how many nodes of it have been entered
+var sequence_done := false      # the last node is over
+var abort := false              # stop as soon as possible (the person pressed Stop)
+var battle_serial := 0          # counts the battles of this run, so a plan knows when its battle is over
+var where := ""                 # "intro" / "victory" / "shop" / "event": where the player is (for the notes about offers)
+var random_start := false       # the starting stack is 20 kinds picked by chance (see starter_collection)
+var battles: Array = []         # one record per battle, see _open_record
+var cur: Dictionary = {}        # the record of the battle in progress ({} between battles)
+var bot = null
+var policy = null
+
+
+func _init() -> void:
+	ui = SimUI.new()
+	ui.game = self
+	bot = SimBot.new()
+	bot.ui = ui
+	policy = SimPolicy.new()
+	ui.policy = policy
+
+
+## Hand the work to the runner (which lets the screen breathe): call this once after making the SimRun.
+func set_host(h) -> void:
+	ui.host = h
+	bot.host = h
+
+
+## Free the cycle between this game and its ui.
+func release() -> void:
+	ui.release()
+	bot.host = null
+	bot.ui = null
+
+
+## Play one gauntlet from a new run with this seed and return what happened:
+##   {seed, cleared, nodes_cleared, died_in, battles: [records], offers, shops, strategy, policy, deck: [titles at the end]}
+## sequence: Array of NODE_KINDS. intro: also play the start of a run (the boon and the three starting rewards).
+func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true) -> Dictionary:
+	seq = sequence.duplicate()
+	pos = 0
+	sequence_done = false
+	abort = false
+	battle_serial = 0
+	where = "intro"
+	battles = []
+	cur = {}
+	ui.reset_run()
+	policy.seed_with(run_seed)
+	new_game(run_seed, false)
+	if intro:
+		await run_intro()
+	else:
+		await travel(true)
+	var guard := 0
+	while not ended and in_battle and not abort and guard < 5000:
+		guard += 1
+		await bot.play_turn(self)
+	if abort and not ended:
+		finish("The simulation was stopped.")
+	var cleared := sequence_done and not (ended and reason != "")
+	return {"seed": run_seed, "cleared": cleared, "aborted": abort, "nodes": seq.size(),
+			"nodes_cleared": seq.size() if cleared else maxi(0, pos - 1), "died_in": "" if cleared else str(reason),
+			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
+			"policy": policy.mode, "deck": _deck_titles(), "gems": gems}
+
+
+func _deck_titles() -> Array:
+	var out := []
+	for d in collection:
+		out.append(d.data.title)
+	return out
+
+
+# ---- the gauntlet instead of the map ---------------------------------------------------------------------------------
+
+## The start of a run uses travel(); here it walks the gauntlet instead of the map. Shops and events are played at once (the
+## policy decides), and the call ends when a battle has started or the gauntlet is over.
+func travel(_first: bool = false) -> void:
+	var fighting := false
+	while not fighting and not ended and not abort:
+		if pos >= seq.size():
+			sequence_done = true
+			return
+		var kind := str(seq[pos])
+		pos += 1
+		match kind:
+			"shop":
+				where = "shop"
+				reseed("shop", pos)
+				enter_shop()
+				await ui.shop(self)
+				leave_shop()
+				shop = []
+			"event":
+				where = "event"
+				reseed("eventrun", pos)
+				await _run_event(pos)
+			_:
+				where = "battle"
+				_begin_battle(battle_serial == 0)
+				fighting = true
+
+
+func _reward_step(opts: Array) -> void:
+	where = "victory"
+	await super._reward_step(opts)
+
+
+## A different starting stack: 20 different kinds, picked by chance from every common, uncommon, rare or legendary domino. A run
+## then has some dominoes and not others for no reason, which is what lets the statistics tell what a domino does (the usual
+## starting stack is the same 20 in every run, so nothing could be compared).
+func starter_collection() -> Array:
+	if not random_start:
+		return super.starter_collection()
+	var pool := []
+	for i in Dominoes.TY.size():
+		var row: Dictionary = Dominoes.TY[i]
+		if row.r in ["c", "u", "r"] and not row.get("ret", false):
+			pool.append(i)
+	var out := []
+	while out.size() < 20 and not pool.is_empty():
+		out.append(make_domino(pool.pop_at(rng.randi() % pool.size())))
+	return out
+
+
+# ---- the records -----------------------------------------------------------------------------------------------------
+
+func start_battle() -> void:
+	_open_record()
+	super.start_battle()
+
+
+## A record per battle:
+##   n (battle number), node (place in the gauntlet), foe, foe_hp, hp0, max_hp, lives0, deck {title: copies},
+##   won, loss (HP lost as a part of max HP, 1 when it was lost), score (won ? 1 - loss : 0), hp_lost, lives_lost, turns,
+##   drawn {title: n}, played {title: n}, dealt_by, shield_by, cost_by {title: sum over its plays}, timeout
+func _open_record() -> void:
+	battle_serial += 1
+	var deck := {}
+	for d in collection:
+		deck[d.data.title] = int(deck.get(d.data.title, 0)) + 1
+	cur = {"n": battle_no, "node": pos, "foe": foe.title, "foe_hp": foe.max_hp, "hp0": pl.hp, "max_hp": pl.max_hp, "lives0": lives,
+			"deck": deck, "won": false, "loss": 1.0, "score": 0.0, "hp_lost": 0, "lives_lost": 0, "turns": 0,
+			"drawn": {}, "played": {}, "dealt_by": {}, "shield_by": {}, "cost_by": {}, "timeout": false,
+			"t_taken": stats.taken, "t_self": stats.selfdmg, "t_lost": stats.lost}
+	if battles == null:
+		battles = []
+
+
+## The battle is over: fill in how it went. (Called once; a second call does nothing.)
+func _close_record(won: bool) -> void:
+	if cur == null or cur.is_empty():
+		return
+	var lost: int = (int(stats.taken) - int(cur.t_taken)) + (int(stats.selfdmg) - int(cur.t_self))
+	cur["won"] = won
+	cur["hp_lost"] = lost
+	cur["lives_lost"] = int(stats.lost) - int(cur.t_lost)
+	cur["turns"] = history.turn
+	cur["loss"] = clampf(float(lost) / maxf(1.0, float(cur.max_hp)), 0.0, 1.0) if won else 1.0
+	cur["score"] = (1.0 - float(cur.loss)) if won else 0.0
+	for k in ["t_taken", "t_self", "t_lost"]:
+		cur.erase(k)
+	battles.append(cur)
+	cur = {}
+
+
+func battle_won() -> void:
+	_close_record(true)
+	await super.battle_won()
+
+
+func finish(r: String) -> void:
+	_close_record(false)
+	super.finish(r)
+
+
+## A domino of the stack went into the hand (ui.card_entered).
+func note_draw(card, source: String) -> void:
+	if source != "stack" or cur == null or cur.is_empty():
+		return
+	var t: String = card.data.title
+	cur.drawn[t] = int(cur.drawn.get(t, 0)) + 1
+
+
+## The bot played a domino. rec is the record of the battle it was played in (the battle may be over by now).
+func note_play(rec: Dictionary, title: String, dealt: int, shield: int, cost: int) -> void:
+	rec.played[title] = int(rec.played.get(title, 0)) + 1
+	rec.dealt_by[title] = int(rec.dealt_by.get(title, 0)) + maxi(0, dealt)
+	rec.shield_by[title] = int(rec.shield_by.get(title, 0)) + maxi(0, shield)
+	rec.cost_by[title] = int(rec.cost_by.get(title, 0)) + cost
+
+
+# ---- nobody reads the battle log ---------------------------------------------------------------------------------------
+
+func say(_who: String, _text: String) -> void:
+	pass

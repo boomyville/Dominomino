@@ -1,0 +1,170 @@
+extends RefCounted
+## The simulated player's battles. It plays like a person at the table:
+##   - it sees what a person sees: its hand, the board, the enemy's plan for this turn, its own statuses. It does NOT see the
+##     order of the draw pile, nor what random effects will roll, nor the enemy's plans for later turns. To look ahead it plays
+##     the turn in a private copy of the battle (solver/sim_game.gd, built with foresight = false) in which the draw pile is
+##     shuffled again, so a plan that needs a lucky draw is not a plan it can count on.
+##   - it searches the turns it could play (solver/search.gd, a beam search over which dominoes to play, in which order and where)
+##     and then chooses one of them. WHICH one depends on the strategy.
+##   - it plays the chosen turn on the real battle, domino by domino. If something it could not know changes the picture (a domino
+##     it drew, a reroll, an enemy that reacts) it looks again before the next domino.
+##
+## Strategies (they differ in how a finished turn is judged, see Search.score):
+##   aggressive    the most damage first, then the least damage taken
+##   conservative  the least damage taken first (and lives), then damage, then shield
+##   balanced      damage dealt minus 1.5 x damage taken, with lives counted heavily
+##   tempo         spend energy and play many dominoes (build up statuses, thin the hand)
+##   adaptive      switches by the situation: kills the enemy when it can, defends when low on HP or when the enemy's plan
+##                 would hurt, attacks when the enemy is nearly dead or its own HP is high, otherwise balanced.
+
+const SimGame = preload("res://scripts/solver/sim_game.gd")
+const Search = preload("res://scripts/solver/search.gd")
+
+const STRATEGIES := ["balanced", "aggressive", "conservative", "tempo", "adaptive"]
+const MODE_OF := {"balanced": "balanced", "aggressive": "attack", "conservative": "defend", "tempo": "tempo"}
+## How hard it thinks about a turn: the beam width, the places tried for each domino and how many plays it tries before it stops.
+const EFFORT := {
+	"fast": {"width": 12, "spots": 2, "nodes": 150},
+	"normal": {"width": 24, "spots": 3, "nodes": 500},
+	"deep": {"width": 40, "spots": 3, "nodes": 2500},
+}
+const MAX_TURNS := 60          # a battle that is still going after this many turns is given up (the run ends)
+
+var strategy := "adaptive"
+var effort := "normal"
+var host = null                # whoever lets the screen breathe (the runner): `await host.breathe()`
+var ui = null                  # the SimUI of the game: the bot tells it which dominoes to choose when a domino asks
+var sim = null                 # the private copy of the battle (one object, loaded again for every plan)
+var plans := 0                 # how many plans it has made (also the number of the possible future it plays in)
+var replans := 0               # plans made because the first one stopped working
+var mode_log := {}             # mode -> how many turns it was used (what "adaptive" did)
+
+
+func _breathe() -> void:
+	if host != null:
+		await host.breathe()
+
+
+func _live(g, serial: int) -> bool:
+	return not g.ended and g.in_battle and g.battle_serial == serial and not g.abort
+
+
+## One whole turn: plan, play, plan again while it can do more, then end the turn.
+func play_turn(g) -> void:
+	var serial: int = g.battle_serial
+	if g.history.turn > MAX_TURNS:
+		g.cur["timeout"] = true
+		g.finish("The simulation gave up: the battle took more than %d turns." % MAX_TURNS)
+		return
+	var rec: Dictionary = g.cur
+	var rounds := 0
+	while _live(g, serial) and rounds < 30:
+		rounds += 1
+		if g.hand.is_empty() or not g.playable_any():
+			break
+		var p: Dictionary = await plan(g)
+		var steps: Array = p.line.steps
+		if steps.is_empty():
+			break
+		var done: int = await _run_steps(g, p, serial, rec)
+		if done == 0:
+			break
+		if rounds > 1:
+			replans += 1
+	if _live(g, serial):
+		await g.end_turn()
+
+
+## The best turn the bot can find from the real state, as {line: {steps, m}, by_sid}.
+func plan(g) -> Dictionary:
+	if sim == null:
+		sim = SimGame.new()
+	sim.load_from(g, false)               # false: no foresight, the copy does not know the real draw pile
+	sim.deal_sample(plans)                # ... it shuffles the draw pile again, and rolls its own random numbers
+	plans += 1
+	var by_sid := {}
+	for pile in [sim.hand, sim.stack, sim.discard, sim.battle_deck]:
+		for d in pile:
+			if d.has_meta("sid"):
+				by_sid[int(d.get_meta("sid"))] = d
+	var known := {}
+	for d in sim.hand:
+		known[int(d.get_meta("sid"))] = true
+	var cfg: Dictionary = EFFORT.get(effort, EFFORT.normal)
+	var s = Search.new()
+	s.width = int(cfg.width)
+	s.spots = int(cfg.spots)
+	s.node_limit = int(cfg.nodes)
+	s.begin(sim, sim.keep_point(), known)
+	while not s.done:
+		s.step(8)
+		await _breathe()
+	var mode := _mode_for(g, s)
+	mode_log[mode] = int(mode_log.get(mode, 0)) + 1
+	var best = null
+	var best_score := []
+	for line in s.lines:
+		var sc: Array = Search.score(line.m, mode)
+		if best == null or Search.better(sc, best_score):
+			best = line
+			best_score = sc
+	return {"line": best, "by_sid": by_sid, "mode": mode}
+
+
+## Which way of judging a turn the strategy uses now.
+func _mode_for(g, s) -> String:
+	if MODE_OF.has(strategy):
+		return MODE_OF[strategy]
+	return adaptive_mode(g, s.lines)
+
+
+## "adaptive": look at the situation. lines[0] is the turn in which nothing is played, so its numbers are what the enemy
+## would do to us if we did nothing.
+static func adaptive_mode(g, lines: Array) -> String:
+	for line in lines:
+		if line.m.won and not line.m.dead:
+			return "attack"                         # a turn that kills the enemy without dying: take it
+	var max_hp := float(maxi(1, g.pl.max_hp))
+	var hp := float(g.pl.hp) / max_hp
+	var threat := float(lines[0].m.taken) / max_hp
+	if hp < 0.35 or hp - threat < 0.2:
+		return "defend"
+	var foe_max := float(maxi(1, g.foe.max_hp * maxi(1, g.foe.lives)))
+	if float(Search.foe_health(g)) / foe_max < 0.3 or hp > 0.8:
+		return "attack"
+	return "balanced"
+
+
+## Play the steps of a plan on the real battle. Returns how many dominoes it played. It stops (and the caller plans again) when
+## the plan no longer fits: the domino is gone, its pips changed, or it cannot be put there any more.
+func _run_steps(g, p: Dictionary, serial: int, rec: Dictionary) -> int:
+	var done := 0
+	for step in p.line.steps:
+		if not _live(g, serial):
+			break
+		var real = step.real
+		var i: int = g.hand.find(real) if real != null else -1
+		if i < 0:
+			break
+		var d = g.hand[i]
+		if d.a != step.a or d.b != step.b:
+			break
+		var m := {"x": step.m.x, "y": step.m.y, "rot": step.m.rot, "a": d.a, "b": d.b, "i": i}
+		if not g.can_queue():
+			break
+		var ck: Dictionary = g.check_p(m)
+		if not ck.ok:
+			break
+		var wanted := []
+		for sid in step.want:
+			var c = p.by_sid.get(int(sid))
+			wanted.append(c.get_meta("real") if c != null and c.has_meta("real") else null)
+		ui.want_reals = wanted
+		var title: String = d.data.title
+		var dealt0: int = g.stats.dealt
+		var shield0: int = g.stats.shield
+		await g.play_domino(m)
+		done += 1
+		g.note_play(rec, title, int(g.stats.dealt) - dealt0, int(g.stats.shield) - shield0, int(ck.cost))
+		await _breathe()
+	return done

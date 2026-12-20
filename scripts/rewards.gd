@@ -201,8 +201,9 @@ static func cards(slots: Array) -> Array:
 	return slots.map(func(s): return card(s))
 
 
+## "slot" is for programs (the simulator reads it); the window only shows the text.
 static func card(slot: Dictionary) -> Dictionary:
-	return {"text": "[b]%s[/b]\n%s" % [str(slot.get("name", _name(slot))), str(slot.get("text", _text(slot)))]}
+	return {"text": "[b]%s[/b]\n%s" % [str(slot.get("name", _name(slot))), str(slot.get("text", _text(slot)))], "slot": slot}
 
 
 static func _s(n: int) -> String:
@@ -327,10 +328,11 @@ static func _sub(slot: Dictionary, fallback: String, skip: bool) -> String:
 
 
 ## Ask for one of the cards in list. -1 only when the player skipped (and may skip). Without a Skip button a cancel asks again.
-static func _ask(g, title: String, sub: String, list: Array, skip: bool, change: String = "") -> int:
+## kind: the kind of the slot that asks (it goes into the spec, see options.gd).
+static func _ask(g, title: String, sub: String, list: Array, skip: bool, change: String = "", kind: String = "") -> int:
 	var c := -1
 	while c < 0 or c >= list.size():
-		c = await Options.single(g.ui, title, sub, list, "Skip" if skip else "", change)
+		c = await Options.single(g.ui, title, sub, list, "Skip" if skip else "", change, "pick", kind)
 		if c < 0 and skip:
 			return -1
 	return c
@@ -378,7 +380,7 @@ static func _change_pick(g, slot: Dictionary, up: bool) -> void:
 		return
 	for i in n:
 		var word := "Upgrade" if up else "Downgrade"
-		var c: int = await _ask(g, _title(slot, i, n, word + " a domino"), _sub(slot, "Choose a domino to go %s a level" % ("up" if up else "down"), skip), pool.duplicate(), skip, "upgrade" if up else "downgrade")
+		var c: int = await _ask(g, _title(slot, i, n, word + " a domino"), _sub(slot, "Choose a domino to go %s a level" % ("up" if up else "down"), skip), pool.duplicate(), skip, "upgrade" if up else "downgrade", str(slot.k))
 		if c >= 0:
 			shown.append(_change(pool.pop_at(c), up))
 	await _show_changes(g, shown, up)
@@ -447,7 +449,7 @@ static func _pip_pick(g, slot: Dictionary) -> void:
 		if pool.is_empty():
 			break
 		var can_stop := skip or (upto and i > 0)             # "up to n": you may stop once you have chosen one
-		var c: int = await _ask(g, _title(slot, i, n, words[0]), _sub(slot, words[1], can_stop), pool.duplicate(), can_stop)
+		var c: int = await _ask(g, _title(slot, i, n, words[0]), _sub(slot, words[1], can_stop), pool.duplicate(), can_stop, "", str(slot.k))
 		if c < 0:
 			break
 		shown.append(_pip_apply(g, pool.pop_at(c), what, slot))
@@ -563,7 +565,7 @@ static func _gain_dominoes(g, slot: Dictionary) -> void:
 				Library.offer("domino", d.data.title, "reward")
 		if opts.is_empty():
 			break
-		var c: int = await _ask(g, _title(slot, i, n, "Choose a domino"), _sub(slot, "Choose a domino to add to your stack", skip), opts, skip)
+		var c: int = await _ask(g, _title(slot, i, n, "Choose a domino"), _sub(slot, "Choose a domino to add to your stack", skip), opts, skip, "", str(slot.k))
 		g.take_domino(c, opts)
 
 
@@ -583,7 +585,7 @@ static func _gain_dominoes_many(g, slot: Dictionary) -> void:
 	var most := mini(int(slot.get("max", opts.size())), opts.size())
 	var least := mini(int(slot.get("min", 1)), most)
 	var sub := "Choose %s. Click a card to pick it or put it back, then press Choose" % _range_text({"min": least, "max": most})
-	var picks: Array = await Options.many(g.ui, str(slot.get("title", "Choose dominoes")), str(slot.get("sub", sub + ("." if least > 0 else ", or skip."))), opts, least, most)
+	var picks: Array = await Options.many(g.ui, str(slot.get("title", "Choose dominoes")), str(slot.get("sub", sub + ("." if least > 0 else ", or skip."))), opts, least, most, "", "", "", "domino_many")
 	var ok := []
 	for i in picks:
 		if int(i) >= 0 and int(i) < opts.size() and not ok.has(int(i)) and ok.size() < most:
@@ -600,7 +602,7 @@ static func _give_domino(g, slot: Dictionary) -> void:
 	var skip := skippable(slot)
 	var d = g.make_named(str(slot.what))
 	Library.offer("domino", d.data.title, "reward")
-	var c: int = await _ask(g, str(slot.get("title", "A new domino")), _sub(slot, "This domino is added to your stack", skip), [d], skip)
+	var c: int = await _ask(g, str(slot.get("title", "A new domino")), _sub(slot, "This domino is added to your stack", skip), [d], skip, "", str(slot.k))
 	g.take_domino(c, [d])
 
 
@@ -637,7 +639,7 @@ static func _remove_pick(g, slot: Dictionary) -> void:
 	for i in n:
 		if g.collection.size() <= 1:
 			break
-		var c: int = await _ask(g, _title(slot, i, n, "Remove a domino"), _sub(slot, "Choose a domino to take out of your collection for good", skip), g.collection.duplicate(), skip)
+		var c: int = await _ask(g, _title(slot, i, n, "Remove a domino"), _sub(slot, "Choose a domino to take out of your collection for good", skip), g.collection.duplicate(), skip, "", str(slot.k))
 		if c >= 0:
 			gone.append(g.collection.pop_at(c))
 	var text := "You removed nothing."
@@ -684,7 +686,7 @@ static func _gain_relics(g, slot: Dictionary, weapons: bool) -> void:
 			break
 		for r in opts:
 			Library.offer(kind, r.id, "reward")
-		var c: int = await _ask(g, _title(slot, i, n, "Choose a " + kind), _sub(slot, "Choose a " + kind + (" (it is equipped, the old one goes to your inventory)" if weapons else ""), skip), opts, skip)
+		var c: int = await _ask(g, _title(slot, i, n, "Choose a " + kind), _sub(slot, "Choose a " + kind + (" (it is equipped, the old one goes to your inventory)" if weapons else ""), skip), opts, skip, "", str(slot.k))
 		_settle_relics(g, opts, c, weapons)
 
 
@@ -695,7 +697,7 @@ static func _give_relic(g, slot: Dictionary, weapons: bool) -> void:
 		return
 	var kind := "weapon" if weapons else "artifact"
 	Library.offer(kind, r.id, "reward")
-	var c: int = await _ask(g, str(slot.get("title", "A new " + kind)), _sub(slot, "You gain this " + kind, skip), [r], skip)
+	var c: int = await _ask(g, str(slot.get("title", "A new " + kind)), _sub(slot, "You gain this " + kind, skip), [r], skip, "", str(slot.k))
 	_settle_relics(g, [r], c, weapons)
 
 

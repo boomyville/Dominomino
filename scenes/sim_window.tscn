@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/sim/sim_window.gd" id="1"]
+
+[node name="SimWindow" type="PanelContainer"]
+theme_type_variation = &"WindowPanel"
+custom_minimum_size = Vector2(900, 480)
+layout_mode = 2
+script = ExtResource("1")

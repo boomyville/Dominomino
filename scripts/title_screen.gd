@@ -6,6 +6,7 @@ signal new_game_pressed
 signal load_game_pressed
 signal achievements_pressed
 signal library_pressed
+signal simulator_pressed
 signal settings_pressed
 signal create_domino_pressed
 signal quit_pressed
@@ -57,6 +58,7 @@ func _ready() -> void:
 	achievements_b.disabled = true
 	achievements_b.tooltip_text = "Coming soon"
 	_button(box, "Library", library_pressed)
+	_button(box, "Simulator (dev)", simulator_pressed)
 	_button(box, "Settings", settings_pressed)
 	_button(box, "Create a domino (dev)", create_domino_pressed)
 	var quit_b := _button(box, "Quit game", quit_pressed)

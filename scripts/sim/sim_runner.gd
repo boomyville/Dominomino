@@ -1,0 +1,229 @@
+extends Node
+## Plays gauntlets again and again in the background and feeds the results to sim_stats.gd.
+##   config: {seq: [10 x "battle"/"shop"/"event"], strategy: one of SimBot.STRATEGIES or "rotate" (every cycle the next one),
+##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool, random_start: bool,
+##            max_cycles: 0 = until stopped, seed: first seed, workers: number of threads (0 = no threads, the main loop plays
+##            in small slices between frames)}
+## The normal mode (workers = 0): one SimRun plays between frames, in slices of SLICE_MS, so the screen stays smooth.
+## EXPERIMENTAL: workers > 0 plays on that many threads at once (several times faster on a many core machine). Each worker owns a
+## SimRun and never yields. Godot 4.1 does not run GDScript safely in several threads at once in every case (a search can very
+## rarely read a half written value and fail with a script error), so it is off by default; results are collected on the main
+## thread, so SimStats is only ever touched by one thread. Use it for a quick overnight run, not for numbers you must trust.
+## stop() ends the cycles at once: the gauntlets in progress are thrown away (they would be biased towards short runs).
+
+const SimRun = preload("res://scripts/sim/sim_run.gd")
+const SimBot = preload("res://scripts/sim/sim_bot.gd")
+const SimStats = preload("res://scripts/sim/sim_stats.gd")
+const Library = preload("res://scripts/library.gd")
+
+const SLICE_MS := 10
+const SCORE_EVERY := 25           # cycles between new numbers for the greedy policy
+
+signal progress(cycles: int)
+signal finished
+
+var config: Dictionary = {}
+var stats = null                   # SimStats of this simulation
+var cycles := 0                    # gauntlets finished and counted
+var running := false
+var started_msec := 0
+var elapsed_msec := 0
+var scores: Dictionary = {}        # for the greedy policy (copied by the workers at the start of every gauntlet)
+
+var _mutex := Mutex.new()
+var _threads: Array = []
+var _runs: Array = []              # one SimRun per worker (to abort)
+var _results: Array = []           # finished gauntlets waiting to be counted
+var _next_cycle := 0               # the number of the next gauntlet to start
+var _stopping := false
+var _slice_t0 := 0
+var _slow_run = null
+var _library_was := true
+var _last_scores_at := 0
+
+
+## Threads are off unless asked for (see above).
+static func default_threads() -> int:
+	return 0
+
+
+func start(cfg: Dictionary) -> void:
+	if running:
+		return
+	config = cfg.duplicate(true)
+	stats = SimStats.new()
+	cycles = 0
+	_results = []
+	_next_cycle = 0
+	_stopping = false
+	scores = {}
+	_last_scores_at = 0
+	running = true
+	started_msec = Time.get_ticks_msec()
+	elapsed_msec = 0
+	_library_was = Library.recording
+	Library.recording = false          # a simulation is not the player's history (library.gd)
+	var workers := int(config.get("workers", default_threads()))
+	if workers > 0:
+		for i in workers:
+			var run = _make_run()
+			_runs.append(run)
+			var t := Thread.new()
+			if t.start(_worker.bind(run)) != OK:
+				_runs.pop_back()
+				continue
+			_threads.append(t)
+	if _threads.is_empty():
+		_slow_run = _make_run()
+		_slow_run.set_host(self)
+		_slow_loop()
+
+
+## Stop now. The report can be read at once; finished is emitted when the workers are done.
+func stop() -> void:
+	_stopping = true
+	for r in _runs:
+		r.abort = true
+	if _slow_run != null:
+		_slow_run.abort = true
+
+
+func _make_run():
+	var run = SimRun.new()
+	run.random_start = bool(config.get("random_start", true))
+	run.bot.effort = str(config.get("effort", "normal"))
+	return run
+
+
+## The settings of cycle n: {seed, strategy, policy}.
+func plan_for(n: int) -> Dictionary:
+	var strategy := str(config.get("strategy", "adaptive"))
+	if strategy == "rotate":
+		strategy = SimBot.STRATEGIES[n % SimBot.STRATEGIES.size()]
+	var policy := str(config.get("policy", "explore"))
+	if policy == "mixed":
+		policy = "greedy" if n % 2 == 1 else "explore"
+	return {"seed": int(config.get("seed", 100000)) + n, "strategy": strategy, "policy": policy}
+
+
+## Play cycle n on this SimRun and return its result (also used by the tests).
+func play_cycle(run, n: int) -> Dictionary:
+	var p := plan_for(n)
+	run.bot.strategy = p.strategy
+	run.policy.mode = p.policy
+	_mutex.lock()
+	run.policy.scores = scores
+	_mutex.unlock()
+	var res: Dictionary = await run.play_gauntlet(config.get("seq", []), int(p.seed), bool(config.get("intro", true)))
+	return res
+
+
+func _claim_cycle() -> int:
+	_mutex.lock()
+	var n := _next_cycle
+	var max_cycles := int(config.get("max_cycles", 0))
+	if _stopping or (max_cycles > 0 and n >= max_cycles):
+		n = -1
+	else:
+		_next_cycle += 1
+	_mutex.unlock()
+	return n
+
+
+func _worker(run) -> void:
+	while true:
+		var n := _claim_cycle()
+		if n < 0:
+			break
+		var res = await play_cycle(run, n)
+		if res == null or res.aborted:
+			break
+		_mutex.lock()
+		_results.append(res)
+		_mutex.unlock()
+
+
+func _slow_loop() -> void:
+	while true:
+		var n := _claim_cycle()
+		if n < 0:
+			break
+		_slice_t0 = Time.get_ticks_msec()
+		var res: Dictionary = await play_cycle(_slow_run, n)
+		if res.aborted:
+			break
+		_mutex.lock()
+		_results.append(res)
+		_mutex.unlock()
+		await get_tree().process_frame
+	_slow_done()
+
+
+func _slow_done() -> void:
+	_slow_run.release()
+	_slow_run = null
+
+
+## Called by the game inside a gauntlet (the time-sliced mode only): let the screen draw when the slice is used up.
+func breathe() -> void:
+	if Time.get_ticks_msec() - _slice_t0 >= SLICE_MS:
+		await get_tree().process_frame
+		_slice_t0 = Time.get_ticks_msec()
+
+
+func _process(_delta: float) -> void:
+	if not running:
+		return
+	_mutex.lock()
+	var batch := _results
+	_results = []
+	_mutex.unlock()
+	for res in batch:
+		stats.add_run(res)
+		cycles += 1
+	if not batch.is_empty():
+		emit_signal("progress", cycles)
+		if str(config.get("policy", "explore")) != "explore" and cycles - _last_scores_at >= SCORE_EVERY:
+			_last_scores_at = cycles
+			var fresh: Dictionary = stats.learned_scores()
+			_mutex.lock()
+			scores = fresh
+			_mutex.unlock()
+	if not _stopping:
+		elapsed_msec = Time.get_ticks_msec() - started_msec
+	var alive := _slow_run != null
+	for t in _threads:
+		if t.is_alive():
+			alive = true
+	if not alive and (_stopping or _no_more_cycles() or not _threads.is_empty() or _runs.size() > 0):
+		_finish()
+
+
+func _no_more_cycles() -> bool:
+	var max_cycles := int(config.get("max_cycles", 0))
+	_mutex.lock()
+	var done := max_cycles > 0 and _next_cycle >= max_cycles and _results.is_empty()
+	_mutex.unlock()
+	return done
+
+
+func _finish() -> void:
+	for t in _threads:
+		t.wait_to_finish()
+	_threads = []
+	for r in _runs:
+		r.release()
+	_runs = []
+	running = false
+	Library.recording = _library_was
+	emit_signal("finished")
+
+
+func _exit_tree() -> void:
+	if running:
+		stop()
+		for t in _threads:
+			t.wait_to_finish()
+		_threads = []
+		Library.recording = _library_was
+		running = false

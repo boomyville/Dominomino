@@ -10,6 +10,8 @@ extends RefCounted
 const Relics = preload("res://scripts/relics/relics.gd")
 
 static var path := "user://library.dat"
+## false while the simulator plays (scripts/sim/): its offers, skips and plays are not the player's and are not noted.
+static var recording := true
 static var stats := {}
 static var _loaded := false
 static var _dirty := false
@@ -60,17 +62,23 @@ static func entry(kind: String, id: String) -> Dictionary:
 
 ## source: "reward" or "shop"
 static func offer(kind: String, id: String, source: String) -> void:
+	if not recording:
+		return
 	entry(kind, id)["offered_" + source] += 1
 	_dirty = true
 
 
 static func skip(kind: String, id: String, source: String) -> void:
+	if not recording:
+		return
 	entry(kind, id)["skipped_" + source] += 1
 	_dirty = true
 
 
 ## A domino was played after waiting `waited` turns in your hand.
 static func use(title: String, waited: int) -> void:
+	if not recording:
+		return
 	var e := entry("domino", title)
 	e["used"] += 1
 	e["wait"] += maxi(0, waited)

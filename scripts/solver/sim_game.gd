@@ -36,17 +36,7 @@ func load_from(g, look := false) -> void:
 	specials = g.specials.duplicate(true)    # the effect tiles: a plan that steps on one gets what it does
 	tiles = g.tiles.duplicate(true)          # the conditional tiles are rules of the board: a plan has to follow them too
 	next_sid = 0
-	var copies := {}
-	var clone := func(d):
-		if not copies.has(d):
-			var c = d.copy()
-			c.mark = d.mark                  # a mark (Burned, Electrified ...) is part of the domino: the plan has to pay for it
-			c.mark_n = d.mark_n
-			c.set_meta("sid", next_sid)
-			c.set_meta("real", d)
-			next_sid += 1
-			copies[d] = c
-		return copies[d]
+	var clone := _clone_domino.bind({})     # (one dictionary of copies for all the piles; not a lambda, see search.gd _rank_before)
 	hand = g.hand.map(clone)
 	stack = g.stack.map(clone)
 	discard = g.discard.map(clone)
@@ -78,6 +68,19 @@ func load_from(g, look := false) -> void:
 	if foresight:
 		rng.state = g.rng.state
 	_cache.clear()
+
+
+## A private copy of a real domino (the same copy every time it is asked for the same one).
+func _clone_domino(d, copies: Dictionary):
+	if not copies.has(d):
+		var c = d.copy()
+		c.mark = d.mark                  # a mark (Burned, Electrified ...) is part of the domino: the plan has to pay for it
+		c.mark_n = d.mark_n
+		c.set_meta("sid", next_sid)
+		c.set_meta("real", d)
+		next_sid += 1
+		copies[d] = c
+	return copies[d]
 
 
 ## One possible future: its own random numbers, its own order of the draw pile and its own enemy plans.
