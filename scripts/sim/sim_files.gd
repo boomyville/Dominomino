@@ -50,6 +50,18 @@ static func list() -> Array:
 	return out
 
 
+## Delete a saved domino table and the battles file that was saved with it. Only files made by the simulator (sim_dominoes*.csv).
+static func delete(path: String) -> bool:
+	var name := path.get_file()
+	if not (name.begins_with("sim_dominoes") and name.ends_with(".csv")) or not FileAccess.file_exists(path):
+		return false
+	var ok := DirAccess.remove_absolute(path) == OK
+	var battles := path.get_base_dir() + "/" + name.replace("sim_dominoes", "sim_battles")
+	if FileAccess.file_exists(battles):
+		DirAccess.remove_absolute(battles)
+	return ok
+
+
 # ---- reading ------------------------------------------------------------------------------------------------------------
 
 ## One CSV line into cells (quotes and doubled quotes as written by SimStats._csv).

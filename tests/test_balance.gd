@@ -22,7 +22,9 @@ const EXEMPT := ["Garbage", "Soul Tithe", "Beginner's Luck",
 		"Chop Chop", "Swift Strike",
 		# the patch after it (rarity, pips and every level by hand)
 		"Reroll", "Scramble", "Rummage", "Reset", "Mulligan", "Shining Light", "Landslide", "Fireball", "Snowball", "Ball Lightning",
-		"Eclipse", "Retreating Slash", "Cutting Edge", "Uptick", "Throwing Knife", "Hidden Blades", "Dual Wield", "Tactical Strike"]
+		"Eclipse", "Retreating Slash", "Cutting Edge", "Uptick", "Throwing Knife", "Hidden Blades", "Dual Wield", "Tactical Strike",
+		# the Killing Edge's domino: an instant kill has no damage number, so the balance table cannot score it
+		"Death Blow"]
 
 
 

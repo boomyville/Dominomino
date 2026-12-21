@@ -12,7 +12,9 @@ The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) a
    (effects are added like a meta-analysis: each file weighted by 1 / se^2, counts added, rates re-made from the counts).
 5. Every table except the aggregate has columns that compare it with the newest OTHER saved file (`Win/last`, `Adj/last`) and with
    all the OTHER saved files added up (`Win/all`, `Adj/all`): this table minus that one, so you see if a batch is off the norm.
-6. Click a column title to sort. Point at a domino name for its card (the same card as the library).
+6. **Columns** (report tab): the name plus at most 6 columns. Default: Battles, Win%, Score, Adj., q, Verdict. A seventh drops the one chosen
+   first; the choice is remembered. **Open CSV... > Delete** removes a saved table and its battles file (asks first).
+7. Click a column title to sort. Point at a domino name for its card (the same card as the library).
 
 ## One seed, many cycles, and saved runs
 - **Gauntlet tab > Seed**: "One fixed seed" plays the SAME world (enemies, shops, rewards on offer, starting stack) in every cycle; only the

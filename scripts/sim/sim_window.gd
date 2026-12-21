@@ -29,14 +29,32 @@ const KINDS := ["battle", "shop", "event"]
 const STRATEGY_NAMES := ["adaptive", "balanced", "aggressive", "conservative", "tempo", "rotate"]
 const POLICY_NAMES := ["explore", "greedy", "mixed"]
 const EFFORT_NAMES := ["fast", "normal", "deep"]
-## [title, width, key of the row]. The compare columns are added when there is something to compare with.
-const COLUMNS := [
-	["Domino", 120, "title"], ["Taken", 54, "taken"], ["Lift", 36, "pick_lift"], ["Shop", 50, "shop"], ["Battles", 50, "n1"],
-	["Win%", 42, "win_with"], ["GIH%", 42, "gih_win"], ["IWD", 40, "iwd"], ["Play%", 42, "play_rate"], ["Dmg", 42, "dmg_play"], ["Score", 44, "d_score"], ["+-", 36, "d_score_se"],
-	["Win", 42, "d_win"], ["Adj.", 44, "beta"], ["+-", 36, "beta_se"], ["q", 38, "q"]]
-const COMPARE_LAST := [["Win/last", 54, "c_last_win"], ["Adj/last", 54, "c_last_beta"]]
-const COMPARE_TOTAL := [["Win/all", 54, "c_total_win"], ["Adj/all", 54, "c_total_beta"]]
-const VERDICT_COLUMN := ["Verdict", 60, "verdict"]
+## Every column the table can show: [title, width, key of the row, text in the Columns menu]. The name is always shown; at most MAX_COLUMNS of
+## these at a time (too many and the table is crammed). The compare columns exist only when there is something to compare with.
+const ALL_COLUMNS := [
+	["Battles", 84, "n1", "Battles (with it in the deck)"],
+	["Win%", 76, "win_with", "Win% (battles with it in the deck)"],
+	["GIH%", 76, "gih_win", "GIH% (win rate when drawn)"],
+	["IWD", 70, "iwd", "IWD (improvement when drawn)"],
+	["Score", 76, "d_score", "Score (effect with / without)"],
+	["Win", 70, "d_win", "Win (effect with / without)"],
+	["Adj.", 76, "beta", "Adj. (effect, other dominoes held equal)"],
+	["+-", 66, "beta_se", "+- (error of Adj.)"],
+	["q", 64, "q", "q (chance it is luck)"],
+	["Verdict", 84, "verdict", "Verdict"],
+	["Lift", 62, "pick_lift", "Lift (taken vs expected)"],
+	["Taken", 76, "taken", "Taken (taken/offered)"],
+	["Shop", 76, "shop", "Shop (bought/afforded)"],
+	["Play%", 72, "play_rate", "Play% (played per draw)"],
+	["Dmg", 66, "dmg_play", "Dmg (per play)"],
+	["Win/last", 84, "c_last_win", "Win vs newest other file"],
+	["Adj/last", 84, "c_last_beta", "Adj. vs newest other file"],
+	["Win/all", 84, "c_total_win", "Win vs all other files"],
+	["Adj/all", 84, "c_total_beta", "Adj. vs all other files"]]
+const MAX_COLUMNS := 6
+## The ones worth looking at first: how much data, the plain win rate, the effect, the ranking number, whether it is luck, and the call.
+const DEFAULT_COLUMNS := ["n1", "win_with", "d_score", "beta", "q", "verdict"]
+const NAME_COLUMN := ["Domino", 190, "title"]
 const METHOD := "[font_size=11]Click a column title to sort; point at a name for its card. [b]Win%[/b]: win rate of the battles with the domino in the deck. [b]GIH%[/b]: win rate of those in which it was drawn. [b]IWD[/b]: GIH% minus the win rate of the battles that had it in the deck but never drew it (improvement when drawn; it leans a little on long battles drawing more). [b]Score[/b] / [b]Win[/b]: change of the battle score / win rate in points of 100, battles with it against without, compared within the same battle number (stratified). [b]Adj.[/b]: effect of one more copy with every other domino held equal (ridge regression, the ranking). [b]+-[/b]: standard error, widened because battles of one run share a deck. [b]q[/b]: Benjamini-Hochberg false discovery rate. [b]Lift[/b]: taken / taken if all offered were equal. [b]Win/last, Adj/last[/b]: this table minus the newest other saved one; [b]/all[/b]: minus all the other saved ones added up. A + or - after a name is an upgrade level (- is downgraded). GOOD / BAD: q below 0.10 and both estimators agree.[/font_size]"
 
 var runner: Node = null
@@ -51,6 +69,10 @@ var autosave_c: CheckBox
 var cycles_s: SpinBox
 var seed_mode_b: OptionButton
 var seed_edit: LineEdit
+var columns_b: MenuButton
+var delete_dialog: ConfirmationDialog
+var shown_keys: Array = DEFAULT_COLUMNS.duplicate()   # the columns that are shown (in the order of ALL_COLUMNS)
+var _delete_path := ""
 var workers_s: SpinBox
 var status_l: Label
 var start_b: Button
@@ -273,7 +295,7 @@ func _build_report() -> void:
 	files_box.add_child(files_list)
 	var frow := HBoxContainer.new()
 	files_box.add_child(frow)
-	for item in [["Open", _open_selected], ["Browse...", _browse], ["Cancel", func(): files_box.visible = false]]:
+	for item in [["Open", _open_selected], ["Browse...", _browse], ["Delete", _ask_delete], ["Cancel", func(): files_box.visible = false]]:
 		var b := Button.new()
 		b.text = item[0]
 		b.pressed.connect(item[1])
@@ -289,7 +311,6 @@ func _build_report() -> void:
 	tree.hide_root = true
 	tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tree.custom_minimum_size = Vector2(0, 170)
-	tree.add_theme_font_size_override("font_size", 12)
 	tree.column_title_clicked.connect(_sort_by)
 	page.add_child(tree)
 	var method_l := RichTextLabel.new()
@@ -301,6 +322,18 @@ func _build_report() -> void:
 	page.add_child(method_l)
 	var row := HBoxContainer.new()
 	page.add_child(row)
+	columns_b = MenuButton.new()
+	columns_b.flat = false
+	columns_b.tooltip_text = "Which columns the table shows (at most %d). Choosing a seventh drops the one chosen first." % MAX_COLUMNS
+	var pm := columns_b.get_popup()
+	pm.hide_on_checkable_item_selection = false
+	for c in ALL_COLUMNS:
+		pm.add_check_item(c[3])
+	pm.add_separator()
+	pm.add_item("Reset to the default columns", 1000)
+	pm.id_pressed.connect(_column_menu_pressed)
+	row.add_child(columns_b)
+	_sync_column_menu()
 	var help := Button.new()
 	help.text = "Method"
 	help.toggle_mode = true
@@ -319,6 +352,11 @@ func _build_report() -> void:
 	export_l.clip_text = true
 	export_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(export_l)
+	delete_dialog = ConfirmationDialog.new()
+	delete_dialog.title = "Delete report"
+	delete_dialog.ok_button_text = "Delete"
+	delete_dialog.confirmed.connect(_delete_confirmed)
+	add_child(delete_dialog)
 	file_dialog = FileDialog.new()
 	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -346,6 +384,14 @@ func _load_settings() -> void:
 	cycles_s.value = int(cfg.get_value("sim", "cycles", 0))
 	seed_mode_b.select(clampi(int(cfg.get_value("sim", "seed_mode", 0)), 0, 1))
 	seed_edit.text = str(cfg.get_value("sim", "seed_text", ""))
+	var keys: Array = cfg.get_value("sim", "columns", DEFAULT_COLUMNS)
+	var known := ALL_COLUMNS.map(func(c): return c[2])
+	var ok := []
+	for k in keys:
+		if known.has(k) and not ok.has(k):
+			ok.append(k)
+	shown_keys = ok.slice(0, MAX_COLUMNS) if not ok.is_empty() else DEFAULT_COLUMNS.duplicate()
+	_sync_column_menu()
 	workers_s.value = clampi(int(cfg.get_value("sim", "workers", SimRunner.default_threads())), 0, 8)
 
 
@@ -361,6 +407,7 @@ func _save_settings() -> void:
 	cfg.set_value("sim", "cycles", int(cycles_s.value))
 	cfg.set_value("sim", "seed_mode", seed_mode_b.selected)
 	cfg.set_value("sim", "seed_text", seed_edit.text)
+	cfg.set_value("sim", "columns", shown_keys)
 	cfg.set_value("sim", "workers", int(workers_s.value))
 	cfg.save(SETTINGS)
 
@@ -495,6 +542,26 @@ func _open_selected() -> void:
 	_open_path(_files[sel[0]].path)
 
 
+func _ask_delete() -> void:
+	var sel := files_list.get_selected_items()
+	if sel.is_empty() or _files.is_empty():
+		return
+	_delete_path = _files[sel[0]].path
+	delete_dialog.dialog_text = "Delete %s and its battles file?\nThis cannot be undone." % _delete_path.get_file()
+	delete_dialog.popup_centered()
+
+
+func _delete_confirmed() -> void:
+	if _delete_path == "":
+		return
+	var ok := SimFiles.delete(_delete_path)
+	source_l.text = ("Deleted " + _delete_path.get_file()) if ok else ("Could not delete " + _delete_path.get_file())
+	if shown_path == _delete_path:
+		shown_path = ""
+	_delete_path = ""
+	_open_files()
+
+
 func _browse() -> void:
 	file_dialog.current_dir = ProjectSettings.globalize_path(SimFiles.DIR)
 	file_dialog.popup_centered(Vector2i(700, 400))
@@ -553,14 +620,55 @@ func _present(table: Array, info: Dictionary, own_path: String, rep: Dictionary,
 	_fill(rep)
 
 
+## True when a column can be shown for the table that is on screen (the compare columns need another file).
+func _available(key: String) -> bool:
+	if key.begins_with("c_last"):
+		return bool(meta.get("has_last", false))
+	if key.begins_with("c_total"):
+		return bool(meta.get("has_total", false))
+	return true
+
+
 func _columns() -> Array:
-	var cols: Array = COLUMNS.duplicate()
-	if meta.get("has_last", false):
-		cols.append_array(COMPARE_LAST)
-	if meta.get("has_total", false):
-		cols.append_array(COMPARE_TOTAL)
-	cols.append(VERDICT_COLUMN)
+	var cols := [NAME_COLUMN]
+	for c in ALL_COLUMNS:
+		if shown_keys.has(c[2]) and _available(c[2]):
+			cols.append(c)
 	return cols
+
+
+## Put a column on or off. At most MAX_COLUMNS are shown: a seventh takes the place of the one that was put on first.
+func _toggle_column(key: String) -> void:
+	if shown_keys.has(key):
+		if shown_keys.size() > 1:
+			shown_keys.erase(key)
+	else:
+		shown_keys.append(key)
+		while shown_keys.size() > MAX_COLUMNS:
+			shown_keys.pop_front()
+	_sync_column_menu()
+	_fill(report)
+
+
+func _reset_columns() -> void:
+	shown_keys = DEFAULT_COLUMNS.duplicate()
+	_sync_column_menu()
+	_fill(report)
+
+
+func _sync_column_menu() -> void:
+	var pm := columns_b.get_popup()
+	for i in ALL_COLUMNS.size():
+		pm.set_item_checked(i, shown_keys.has(ALL_COLUMNS[i][2]))
+		pm.set_item_disabled(i, not _available(ALL_COLUMNS[i][2]))
+	columns_b.text = "Columns (%d/%d)" % [shown_keys.size(), MAX_COLUMNS]
+
+
+func _column_menu_pressed(id: int) -> void:
+	if id == 1000:
+		_reset_columns()
+	elif id >= 0 and id < ALL_COLUMNS.size():
+		_toggle_column(ALL_COLUMNS[id][2])
 
 
 func _sort_by(column: int, _button: int) -> void:
@@ -622,6 +730,12 @@ func _fill(rep: Dictionary) -> void:
 	var root := tree.create_item()
 	for row in sorted:
 		var item := tree.create_item(root)
+		var verdict := str(row.get("verdict", ""))
+		var col := Color(0.75, 0.75, 0.78)
+		if verdict == "GOOD" or verdict == "good?":
+			col = Color(0.5, 0.85, 0.5)
+		elif verdict == "BAD" or verdict == "bad?":
+			col = Color(0.9, 0.5, 0.5)
 		for i in cols.size():
 			var key: String = cols[i][2]
 			var v = row.get(key, "")
@@ -636,14 +750,9 @@ func _fill(rep: Dictionary) -> void:
 				item.set_text_alignment(i, HORIZONTAL_ALIGNMENT_RIGHT)
 			if key.begins_with("c_") and v is float:
 				item.set_custom_color(i, Color(0.55, 0.85, 0.55) if v > 0.0 else Color(0.9, 0.55, 0.55))
+			if key == "verdict":
+				item.set_custom_color(i, col)
 		item.set_tooltip_text(0, "card:" + str(row.get("key", "")))
-		var verdict := str(row.get("verdict", ""))
-		var col := Color(0.75, 0.75, 0.78)
-		if verdict == "GOOD" or verdict == "good?":
-			col = Color(0.5, 0.85, 0.5)
-		elif verdict == "BAD" or verdict == "bad?":
-			col = Color(0.9, 0.5, 0.5)
-		item.set_custom_color(cols.size() - 1, col)
 		item.set_custom_color(0, col)
 
 

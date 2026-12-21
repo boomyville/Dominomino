@@ -906,6 +906,7 @@ const CATALOGUE := [
 	{
 		"name": "Rapier Wit",
 		"rarity": "weapon",
+		"retired": true,
 		"weapon_tier": "common",
 		"pips": [1, 2],
 		"condition": "always",
@@ -2380,6 +2381,7 @@ const CATALOGUE := [
 	{
 		"name": "Retreating Slash",
 		"rarity": "weapon",
+		"retired": true,
 		"weapon_tier": "uncommon",
 		"pips": [2, 2],
 		"condition": "always",
@@ -2576,6 +2578,7 @@ const CATALOGUE := [
 	{
 		"name": "Sword Slash",
 		"rarity": "weapon",
+		"retired": true,
 		"weapon_tier": "common",
 		"pips": [1, 3],
 		"condition": "always",
