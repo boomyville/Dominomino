@@ -14,6 +14,7 @@ extends PanelContainer
 signal closed
 
 const FlatScene = preload("res://scenes/flat_domino.tscn")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const InfoScene = preload("res://scenes/domino_info.tscn")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
@@ -145,6 +146,7 @@ func _ready() -> void:
 	scroll.custom_minimum_size = Vector2(420, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
+	ScrollPager.attach(scroll)
 	list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
@@ -153,6 +155,7 @@ func _ready() -> void:
 	side.custom_minimum_size = Vector2(230, 0)
 	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side)
+	ScrollPager.attach(side)
 	var side_box := VBoxContainer.new()
 	side_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_box.add_theme_constant_override("separation", 8)

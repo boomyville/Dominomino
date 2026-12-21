@@ -8,6 +8,7 @@ extends PanelContainer
 signal closed
 
 const FlatScene = preload("res://scenes/flat_domino.tscn")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const OPACITY := {"stack": 1.0, "hand": 0.6, "drawn": 0.3}
@@ -24,6 +25,8 @@ var _selected = null
 
 func _ready() -> void:
 	visible = false
+	ScrollPager.attach(grid.get_parent())
+	ScrollPager.attach(info.get_parent())
 	close_b.pressed.connect(close)
 
 

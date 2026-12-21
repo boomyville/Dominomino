@@ -9,6 +9,7 @@ extends PanelContainer
 signal closed
 
 const FlatScene = preload("res://scenes/flat_domino.tscn")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const InfoScene = preload("res://scenes/domino_info.tscn")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
@@ -53,19 +54,20 @@ func _ready() -> void:
 	list_scroll.custom_minimum_size = Vector2(240, 300)
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(list_scroll)
+	ScrollPager.attach(list_scroll)
 	list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
 	list_scroll.add_child(list)
 	before_box = _side(body, "BEFORE")
-	before_panel = before_box.get_child(1).get_child(0)
+	before_panel = before_box.get_child(1).get_child(0).get_child(0)      # box > pager > scroll > panel
 	arrow_l = Label.new()
 	arrow_l.text = ">"
 	arrow_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	body.add_child(arrow_l)
 	var after_box := _side(body, "AFTER")
 	after_l = after_box.get_child(0)
-	after_panel = after_box.get_child(1).get_child(0)
+	after_panel = after_box.get_child(1).get_child(0).get_child(0)      # box > pager > scroll > panel
 	ok_b = Button.new()
 	ok_b.text = "OK"
 	ok_b.custom_minimum_size = Vector2(120, 32)
@@ -87,6 +89,7 @@ func _side(parent: Control, heading: String) -> VBoxContainer:
 	scroll.custom_minimum_size = Vector2(230, 300)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
+	ScrollPager.attach(scroll)
 	var panel = InfoScene.instantiate()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(panel)

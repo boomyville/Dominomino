@@ -14,6 +14,7 @@ extends CanvasLayer
 ## the readable row format of dominoes.gd, see domino_schema.gd.
 
 const DominoSchema = preload("res://scripts/domino_schema.gd")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Actions = preload("res://scripts/anim/actions.gd")
 const DominoHelp = preload("res://scripts/domino_help.gd")
@@ -167,6 +168,7 @@ func _init() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cols.add_child(scroll)
+	ScrollPager.attach(scroll)
 	form = VBoxContainer.new()
 	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	form.add_theme_constant_override("separation", 6)
@@ -176,6 +178,7 @@ func _init() -> void:
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cols.add_child(side_scroll)
+	ScrollPager.attach(side_scroll)
 	preview_box = VBoxContainer.new()
 	preview_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_box.add_theme_constant_override("separation", 8)

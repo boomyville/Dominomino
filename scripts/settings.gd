@@ -14,12 +14,17 @@ static var show_status_names := false
 static var show_status_cards := true
 ## Show each domino's name (up to two lines) under it in the hand.
 static var show_domino_names := false
+## Page up / page down buttons ("^" and "v") under every list or text that scrolls and does not fit (scroll_pager.gd). For phones,
+## where dragging a list is hard.
+static var show_scroll_buttons := true
+## The scroll bar next to a scrolling list. Off, the list still scrolls (wheel, drag, the buttons above), it just has no bar.
+static var show_scrollbars := true
 
 ## Pan the camera to the enemy when you attack it or put an effect on it (to you for an effect on yourself, and to you when the
 ## enemy attacks you), then back once the action has resolved.
 static var pan_on_action := false
 
-const KEYS := ["show_damage_taken", "show_status_names", "show_status_cards", "pan_on_action", "show_domino_names"]
+const KEYS := ["show_damage_taken", "show_status_names", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars"]
 
 ## The hint window's Foresight switch: the hint knows the real draws, random numbers and enemy plans (solver/sim_game.gd).
 ## It lives in the hint window, not in the Settings window, so it is not one of KEYS.
@@ -76,6 +81,10 @@ static func get_value(key: String) -> bool:
 			return pan_on_action
 		"show_domino_names":
 			return show_domino_names
+		"show_scroll_buttons":
+			return show_scroll_buttons
+		"show_scrollbars":
+			return show_scrollbars
 	push_error("unknown setting: " + key)
 	return false
 
@@ -92,6 +101,10 @@ static func set_value(key: String, value: bool) -> void:
 			pan_on_action = value
 		"show_domino_names":
 			show_domino_names = value
+		"show_scroll_buttons":
+			show_scroll_buttons = value
+		"show_scrollbars":
+			show_scrollbars = value
 		_:
 			push_error("unknown setting: " + key)
 

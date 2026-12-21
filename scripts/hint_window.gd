@@ -6,6 +6,7 @@ signal closed
 signal show_pressed(steps: Array)
 
 const Solver = preload("res://scripts/solver/solver.gd")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const Search = preload("res://scripts/solver/search.gd")
 const Glossary = preload("res://scripts/glossary.gd")
 const Settings = preload("res://scripts/settings.gd")
@@ -96,6 +97,7 @@ func _card(mode: String) -> Control:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
+	ScrollPager.attach(scroll)
 	var text := Label.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

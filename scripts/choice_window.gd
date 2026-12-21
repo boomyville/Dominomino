@@ -13,6 +13,7 @@ extends PanelContainer
 signal chosen(index)
 
 const FlatScene = preload("res://scenes/flat_domino.tscn")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
 
@@ -48,6 +49,8 @@ var _touch := false
 func _ready() -> void:
 	visible = false
 	_touch = DisplayServer.is_touchscreen_available()
+	ScrollPager.attach(list_scroll)
+	ScrollPager.attach(info_scroll)
 	skip_b.pressed.connect(_choose.bind(-1))
 	choose_b.pressed.connect(func(): _choose(highlighted))     # (only shown by ask_many)
 	choose_b.visible = false

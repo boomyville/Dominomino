@@ -11,6 +11,7 @@ signal stack_pressed
 signal inventory_pressed
 
 const RunMap = preload("res://scripts/run_map.gd")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 
 const COL_W := 92.0          # distance between two columns
 const ROW_H := 62.0          # distance between two lanes
@@ -88,6 +89,7 @@ func _ready() -> void:
 	canvas.set_process(false)       # it only animates (the pulse) while the map is asked for
 	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(canvas)
+	ScrollPager.attach(scroll)
 	stack_b.pressed.connect(func(): stack_pressed.emit())
 	inv_b.pressed.connect(func(): inventory_pressed.emit())
 	reroll_b.pressed.connect(_debug_reroll)

@@ -18,6 +18,7 @@ signal debug_add_pressed(type_id: int, level: int)      # debug: put a domino of
 const Settings = preload("res://scripts/settings.gd")
 const Marks = preload("res://scripts/marks.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 
 const LABELS := {
 	"show_damage_taken": "Show estimated damage taken",
@@ -25,6 +26,8 @@ const LABELS := {
 	"show_status_cards": "Show status cards under the domino info",
 	"pan_on_action": "Pan the camera to the target of an attack or effect",
 	"show_domino_names": "Show domino names in the hand",
+	"show_scroll_buttons": "Show page up / down buttons on long lists",
+	"show_scrollbars": "Show scroll bars",
 }
 
 ## id, text of the tab. The pages are the nodes of the same name in the scene.
@@ -566,6 +569,8 @@ func _on_toggled(on: bool, key: String) -> void:
 	Settings.set_value(key, on)
 	Settings.save()
 	_update_text(key)
+	if key == "show_scroll_buttons" or key == "show_scrollbars":
+		ScrollPager.refresh_all(get_tree())
 	changed.emit()
 
 

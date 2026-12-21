@@ -10,6 +10,7 @@ extends PanelContainer
 signal closed
 
 const FlatScene = preload("res://scenes/flat_domino.tscn")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
 const InfoScript = preload("res://scripts/domino_info.gd")
@@ -34,6 +35,8 @@ var selected := -1       # the row whose card is shown
 
 func _ready() -> void:
 	visible = false
+	ScrollPager.attach(list_scroll)
+	ScrollPager.attach(info_scroll)
 	# Artifacts and weapons have no picture or title, so their text can use the room (~300px) instead of the usual 5 lines.
 	info.item_text_height = ITEM_TEXT_HEIGHT
 	info_after.item_text_height = ITEM_TEXT_HEIGHT

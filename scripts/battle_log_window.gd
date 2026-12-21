@@ -5,6 +5,7 @@ extends PanelContainer
 signal closed
 
 const BattleLog = preload("res://scripts/battle_log.gd")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 
 var text_l: RichTextLabel
 var all_b: Button
@@ -38,6 +39,7 @@ func _ready() -> void:
 	text_l.scroll_following = true
 	text_l.custom_minimum_size = Vector2(600, 340)
 	box.add_child(text_l)
+	ScrollPager.attach(text_l)
 	close_b = Button.new()
 	close_b.text = "Close"
 	close_b.custom_minimum_size = Vector2(120, 32)
