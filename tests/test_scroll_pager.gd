@@ -51,7 +51,7 @@ func test_vertical() -> void:
 	expect(ScrollPager.attach(sc) == pager, "attaching twice gives the same pager")
 	expect(pager.overflows(), "30 rows do not fit in 200 px")
 	expect(pager.strip.visible, "so the strip is shown")
-	expect(pager.back_b.text == "^" and pager.fwd_b.text == "v", "with a ^ and a v")
+	expect(pager.back_b.icon != null and pager.fwd_b.icon != null and pager.back_b.icon != pager.fwd_b.icon, "with an up and a down icon")
 	expect(pager.back_b.disabled and not pager.fwd_b.disabled, "at the top ^ is greyed out")
 	expect(pager.strip.size.y <= 24.0, "the strip is thin (%s)" % pager.strip.size.y)
 	expect(sc.size.y <= 200.0 - 18.0, "the list is shorter by the strip (%s)" % sc.size.y)
@@ -130,7 +130,7 @@ func test_sideways() -> void:
 	sc.add_child(wide)
 	var pager = ScrollPager.attach(sc)
 	await create_timer(0.3).timeout
-	expect(pager.horizontal and pager.back_b.text == "<" and pager.fwd_b.text == ">", "a sideways scroller gets < and >")
+	expect(pager.horizontal and pager.back_b.icon != null and pager.back_b.icon.resource_path.ends_with("scroll_left.png") and pager.fwd_b.icon.resource_path.ends_with("scroll_right.png"), "a sideways scroller gets left and right icons")
 	expect(pager.strip.visible, "a wide map shows the strip")
 	pager.fwd_b.pressed.emit()
 	await process_frame

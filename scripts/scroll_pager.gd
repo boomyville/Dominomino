@@ -10,6 +10,7 @@ extends VBoxContainer
 const Settings = preload("res://scripts/settings.gd")
 
 const GROUP := "scroll_pager"
+const ICON_DIR := "res://images/ui_buttons/"     # scroll_up / scroll_down / scroll_left / scroll_right .png; a missing one falls back to ^ v < >
 const STRIP_H := 20.0
 const BUTTON_W := 40.0
 const PAGE_FRACTION := 0.85      # one press moves this much of what is on screen
@@ -80,15 +81,22 @@ func _build_strip() -> void:
 	strip.custom_minimum_size = Vector2(0, STRIP_H)
 	strip.visible = false
 	add_child(strip)
-	back_b = _make_button("<" if horizontal else "^")
-	fwd_b = _make_button(">" if horizontal else "v")
+	back_b = _make_button("left" if horizontal else "up", "<" if horizontal else "^")
+	fwd_b = _make_button("right" if horizontal else "down", ">" if horizontal else "v")
 	back_b.pressed.connect(_page.bind(-1))
 	fwd_b.pressed.connect(_page.bind(1))
 
 
-func _make_button(text: String) -> Button:
+func _make_button(icon_name: String, fallback: String) -> Button:
 	var b := Button.new()
-	b.text = text
+	var path := ICON_DIR + "scroll_%s.png" % icon_name
+	if ResourceLoader.exists(path):
+		b.icon = load(path)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = icon_name.capitalize()
+	else:
+		b.text = fallback
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(BUTTON_W, STRIP_H)
 	b.add_theme_font_size_override("font_size", 12)
