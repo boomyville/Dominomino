@@ -47,7 +47,7 @@ func test_self_improvement() -> void:
 	var parry = make(g, "Brace")
 	var maxed = make(g, "Annihilate")
 	maxed.upgrade()
-	var sword = make(g, "Sword Slash")
+	var sword = make(g, "Slash")
 	sword.origin = "equipment"
 	var in_stack = make(g, "Twin Strike")
 	g.hand = [slash, parry, maxed, sword, si]

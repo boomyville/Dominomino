@@ -236,7 +236,7 @@ report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_va
   `Domino.type()`. Weapon, regular and created dominoes all count. The info card says it ("Common attack").
 - **Weapon dominoes** have rarity `w` and a `"tier"` (c, u, r): the rarity of their weapon. The tier sets how far they level up (common 4, uncommon 3,
   rare 2, the same as the weapon) and their balance target, which is 20% above a regular domino of that rarity (`Balance.WEAPON_BONUS`).
-  A weapon's `adds` list can mix weapon-only dominoes and regular ones (the Short Sword adds Sword Slash, a better Slash).
+  A weapon's `adds` list can mix weapon-only dominoes and regular ones (the Short Sword adds a Slash and a Quick Strike).
 - **Equipment tag:** `Domino.origin` is `"collection"` (yours), `"equipment"` (made by a weapon or artifact) or `"created"` (made by a domino, like a Phantom Shiv).
   Only the first stays: `Game._strip_temporary_dominoes()` removes the others from the collection when a battle ends or starts.
   `Domino.is_equipment()` is what Dual Wield looks for.

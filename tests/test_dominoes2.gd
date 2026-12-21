@@ -101,16 +101,16 @@ func test_dominoes() -> void:
 	g = fresh()
 	await g.run_fx(dom("Sharp Eyes", 3, 1))
 	expect(g.pl.value("doubled") == 1, "Sharp Eyes: 1 stack of Double Damage")
-	await g.run_fx(dom("Sword Slash", 1, 4))
-	expect(200 - g.foe.hp == 20 and g.pl.value("doubled") == 0, "the next attack hits twice as hard (10 x 2) and uses the stack up")
-	await g.run_fx(dom("Sword Slash", 1, 4))
-	expect(200 - g.foe.hp == 30, "the one after is normal (10)")
+	await g.run_fx(dom("Slash", 1, 4))
+	expect(200 - g.foe.hp == 14 and g.pl.value("doubled") == 0, "the next attack hits twice as hard (7 x 2) and uses the stack up")
+	await g.run_fx(dom("Slash", 1, 4))
+	expect(200 - g.foe.hp == 21, "the one after is normal (7)")
 	g = fresh()
 	g.pl.add("doubled", 2)
-	await g.run_fx(dom("Sword Slash", 1, 4))
-	await g.run_fx(dom("Sword Slash", 1, 4))
-	await g.run_fx(dom("Sword Slash", 1, 4))
-	expect(200 - g.foe.hp == 20 + 20 + 10 and g.pl.value("doubled") == 0, "2 stacks: the next 2 attacks are doubled, one stack each")
+	await g.run_fx(dom("Slash", 1, 4))
+	await g.run_fx(dom("Slash", 1, 4))
+	await g.run_fx(dom("Slash", 1, 4))
+	expect(200 - g.foe.hp == 14 + 14 + 7 and g.pl.value("doubled") == 0, "2 stacks: the next 2 attacks are doubled, one stack each")
 	g = fresh()
 	g.pl.add("doubled", 1)
 	await g.run_fx(dom("Guard", 1, 1))
@@ -161,7 +161,7 @@ func test_dominoes() -> void:
 	expect(g.hand[0].a == 3 and g.hand[0].b == 3 and g.hand[1].a == 6 and g.hand[1].b == 6 and g.hand[2].a == 3 and g.energy == e0 + 4, "Chaotic Force 2|4: every domino in hand up by 2 (at most 6), energy +4")
 	# Battle Trance
 	g = fresh()
-	g.stack = [dom("Guard", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)]
+	g.stack = [dom("Guard", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)]
 	r = await run(g, "Battle Trance", 3, 2)
 	expect(r.hand == 2 and g.hand.all(func(d): return d.data.has_attack()), "Battle Trance: draws 2 attacks")
 	# Rampage: damage equal to the sum of the pips, and a temporary ephemeral copy upticked by 1 goes into your hand
@@ -220,7 +220,7 @@ func test_dominoes() -> void:
 	# Strategise
 	g = fresh()
 	g.hand = [dom("Guard", 1, 1), dom("Guard", 2, 2), dom("Guard", 3, 3)]
-	g.stack = [dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)]
+	g.stack = [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)]
 	g.ui.picks = [0, 0]
 	r = await run(g, "Strategise", 1, 2)
 	expect(r.hand == 4 and r.disc == 2, "Strategise: draw 3, discard 2 of your choice (3 + 3 - 2 = 4)")

@@ -176,7 +176,7 @@ static func linked_text(relic) -> String:
 	for a in relic.adds:
 		if not names.has(a.t):
 			names.append(a.t)
-	names.sort_custom(func(x, y): return x.length() > y.length())     # "Sword Slash" before "Slash"
+	names.sort_custom(func(x, y): return x.length() > y.length())     # longest first, so "Chop Chop" is found before "Chop"
 	for i in names.size():
 		out = out.replace(names[i], "{%d}" % i)
 	for i in names.size():

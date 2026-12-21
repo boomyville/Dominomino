@@ -118,10 +118,10 @@ func test_weapon_dominoes() -> void:
 	expect(high_damage > low_damage + 4, "upgraded weapon dominoes hit harder (%d instead of %d)" % [high_damage, low_damage])
 	# a weapon that adds to your hand every turn
 	var g3 := fresh()
-	g3.weapon = Relics.make({"n": "Test Rapier", "r": "u", "weapon": true, "adds": [{"t": "Retreating Slash", "n": 1, "when": "turn", "pos": "hand"}], "text": "a weapon that adds to the hand every turn"})
+	g3.weapon = Relics.make({"n": "Test Rapier", "r": "u", "weapon": true, "adds": [{"t": "Quick Strike", "n": 1, "when": "turn", "pos": "hand"}], "text": "a weapon that adds to the hand every turn"})
 	g3.weapon.upgrade()
 	g3._weapon_turn()
-	expect(g3.hand.size() == 1 and g3.hand[0].data.title == "Retreating Slash" and g3.hand[0].level() == 2, "a Rapier adds its Retreating Slash at the Rapier's level every turn")
+	expect(g3.hand.size() == 1 and g3.hand[0].data.title == "Quick Strike" and g3.hand[0].level() == 2, "a Rapier adds its Quick Strike at the Rapier's level every turn")
 
 
 func shop_with_weapons(g: Game, n: int) -> int:

@@ -29,9 +29,9 @@ func mk(g: Game, name: String, level: int = 1, a: int = -1, b: int = -1):
 	return d
 
 
-## Plain dominoes to fill piles: (a, b) pips, a Sword Slash each.
+## Plain dominoes to fill piles: (a, b) pips, a Slash each.
 func filler(g: Game, a: int, b: int):
-	return mk(g, "Sword Slash", 1, a, b)
+	return mk(g, "Slash", 1, a, b)
 
 
 func dealt(g: Game, d) -> int:
@@ -53,9 +53,9 @@ func test_removed() -> void:
 	for n in ["Scout", "Mend", "Calm Mind", "Inferno", "Salvo", "Dominion", "Loaded Dice", "Light Hands", "Sunburst", "Tidal Crash", "Thunderclap",
 			"Guard Stance", "Phantom Shiv", "Phantom Blades", "Tactician's Strike"]:
 		expect(not Dominoes.has_name(n), "%s is gone" % n)
-	for n in ["Reroll", "Scramble", "Shining Light", "Snowball", "Ball Lightning", "Retreating Slash", "Throwing Knife", "Hidden Blades", "Tactical Strike"]:
+	for n in ["Reroll", "Scramble", "Shining Light", "Snowball", "Ball Lightning", "Throwing Knife", "Hidden Blades", "Tactical Strike"]:
 		expect(Dominoes.has_name(n), "%s exists" % n)
-	expect(Dominoes.GARBAGE == 96 and Dominoes.TY[Dominoes.GARBAGE].n == "Garbage", "Garbage follows the last regular domino (index %d)" % Dominoes.GARBAGE)
+	expect(Dominoes.GARBAGE == 93 and Dominoes.TY[Dominoes.GARBAGE].n == "Garbage", "Garbage follows the last regular domino (index %d)" % Dominoes.GARBAGE)
 
 
 func test_draw_dominoes() -> void:
@@ -223,7 +223,7 @@ func test_knives() -> void:
 	# Dual Wield L1: a random attack plays twice and is discarded
 	g = fresh()
 	var dw = mk(g, "Dual Wield", 1)
-	var atk = mk(g, "Sword Slash", 1, 0, 0)
+	var atk = mk(g, "Slash", 1, 0, 0)
 	g.hand = [dw, atk]
 	var before: int = g.foe.hp
 	await g.run_fx(dw)

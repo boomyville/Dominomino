@@ -16,7 +16,7 @@ func _tests() -> void:
 	_hardening_tests()
 	# ---------- the catalogue and the engine table line up ----------
 	expect(Dominoes.CATALOGUE.size() == Dominoes.TY.size(), "one engine row per readable row")
-	expect(Dominoes.CATALOGUE.size() >= 100, "the built-in 100 dominoes are there")
+	expect(Dominoes.CATALOGUE.size() >= 97, "the built-in 97 dominoes are there")
 	expect(Dominoes.CATALOGUE[Dominoes.GARBAGE].name == "Garbage", "Garbage stays at its index")
 	var all_ok := true
 	for i in Dominoes.CATALOGUE.size():
@@ -28,12 +28,12 @@ func _tests() -> void:
 
 	# ---------- readable -> engine, row by row ----------
 	var slash := DominoSchema.to_row({
-		"name": "Sword Slash", "rarity": "common", "pips": [1, 4], "condition": "always",
+		"name": "Slash", "rarity": "common", "pips": [1, 4], "condition": "always",
 		"short_text": "{0}{damage}", "long_text": "Deal {0} damage.",
 		"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}],
 		"animation_fast": ["slash"],
 	})
-	expect(slash == {"n": "Sword Slash", "r": "c", "p": [1, 4], "c": "", "s": "{0}{damage}", "d": "Deal {0} damage.",
+	expect(slash == {"n": "Slash", "r": "c", "p": [1, 4], "c": "", "s": "{0}{damage}", "d": "Deal {0} damage.",
 			"fx": [{"k": "dmg", "m": "S", "a": 1, "b": 2}], "quick": ["slash"]}, "Slash converts to its engine row")
 	var fang := DominoSchema.to_row({"name": "Twin Fang", "rarity": "common", "pips": [3, 1], "condition": "always",
 			"effects": [{"type": "multi_hit", "scaling": "divided_up", "pips_per_point": 2, "plus": 1, "hits": 2}]})
@@ -57,8 +57,8 @@ func _tests() -> void:
 			"level patches convert and are not filled in")
 
 	# ---------- the engine rows in the game ----------
-	var s: Dictionary = Dominoes.TY[Dominoes.index_of("Sword Slash")]
-	expect(s.n == "Sword Slash" and s.r == "w" and s.p == [1, 3] and s.fx[0].k == "dmg", "Dominoes.TY holds the converted Slash")
+	var s: Dictionary = Dominoes.TY[Dominoes.index_of("Slash")]
+	expect(s.n == "Slash" and s.r == "w" and s.p == [1, 2] and s.fx[0].k == "dmg", "Dominoes.TY holds the converted Slash")
 	expect(Dominoes.build().size() == Dominoes.CATALOGUE.size(), "build() makes a DominoData for every row")
 
 	# ---------- validation ----------
@@ -194,9 +194,9 @@ func _creator_tests() -> void:
 	w._add_effect()
 	expect(w._effect_rows.size() == before + 1 and w.read_row().effects.size() == before + 1, "Add effect adds a row")
 	# ---------- editing ----------
-	w.open(g, "Sword Slash")
-	expect(w._editing == "Sword Slash" and not w.name_e.editable and w.title_l.text == "Edit a domino: Sword Slash", "open(game, name) starts an edit with the name locked")
-	var orig: Dictionary = w.catalogue_row("Sword Slash")
+	w.open(g, "Slash")
+	expect(w._editing == "Slash" and not w.name_e.editable and w.title_l.text == "Edit a domino: Slash", "open(game, name) starts an edit with the name locked")
+	var orig: Dictionary = w.catalogue_row("Slash")
 	expect(w.read_row() == orig, "an unchanged Slash reads back as the row in dominoes.gd, animation included")
 	w.long_e.text = "Deal {0} damage. (edited)"
 	expect(w.read_row().long_text.ends_with("(edited)") and w.read_row().animation == orig.animation, "a change shows in the row and the hand-written animation stays")

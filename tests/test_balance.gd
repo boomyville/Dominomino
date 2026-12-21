@@ -18,11 +18,11 @@ const EXEMPT := ["Garbage", "Soul Tithe", "Beginner's Luck",
 		# the December balance pass (rarity, pips and numbers set by hand: levels 0 / 1 / 2 / 3 / 4 are the designer's)
 		"Enfeeble", "Indignation", "Quick Draw", "Berserk", "Patience", "Ravage", "Multi Strike", "Risky Manoeuvre", "Unstable Shields",
 		"Product Smash", "Annihilate", "Rekindle", "Frenzy", "Revelation", "Outrage", "Strategem", "Obliterate", "Resolution", "Overwhelm",
-		"Seek", "Shining Blade", "Overpower", "Sudden Raid", "Quick Strike", "Heavy Blade", "Rapier Wit", "Sword Slash", "Piercing Strike",
+		"Seek", "Shining Blade", "Overpower", "Sudden Raid", "Quick Strike", "Heavy Blade", "Slash", "Piercing Strike",
 		"Chop Chop", "Swift Strike",
 		# the patch after it (rarity, pips and every level by hand)
 		"Reroll", "Scramble", "Rummage", "Reset", "Mulligan", "Shining Light", "Landslide", "Fireball", "Snowball", "Ball Lightning",
-		"Eclipse", "Retreating Slash", "Cutting Edge", "Uptick", "Throwing Knife", "Hidden Blades", "Dual Wield", "Tactical Strike",
+		"Eclipse", "Cutting Edge", "Uptick", "Throwing Knife", "Hidden Blades", "Dual Wield", "Tactical Strike",
 		# the Killing Edge's domino: an instant kill has no damage number, so the balance table cannot score it
 		"Death Blow"]
 

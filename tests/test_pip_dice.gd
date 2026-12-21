@@ -100,7 +100,7 @@ func test_card() -> void:
 	var g := fresh()
 	var rt := RichTextLabel.new()
 	rt.bbcode_enabled = true
-	var slash = made(g, "Sword Slash", 3, 4)
+	var slash = made(g, "Slash", 3, 4)
 	DominoText.fill(rt, g, slash, -1, false, true)
 	expect(rt.get_parsed_text().contains("+ 2 (9) damage."), "the card of a long text: dice, then (9) (%s)" % rt.get_parsed_text().replace("\n", " | "))
 	var product = made(g, "Product Smash", 3, 6)

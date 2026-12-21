@@ -40,7 +40,7 @@ func test_window() -> void:
 	var win = load("res://scenes/choice_window.tscn").instantiate()
 	root.add_child(win)
 	await process_frame
-	var items := [g.make_named("Sword Slash"), g.make_named("Guard"), g.make_named("War Cry")]
+	var items := [g.make_named("Slash"), g.make_named("Guard"), g.make_named("War Cry")]
 	var got := [null]
 	win.chosen.connect(func(r): got[0] = r)
 	win.ask_spec(g, Options.spec("Pick", "x", items, 1, 1))

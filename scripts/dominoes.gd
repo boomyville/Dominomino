@@ -114,7 +114,7 @@ extends RefCounted
 ##
 ## NOTES
 ##   * To take a domino out of the game, give it "retired": true (do not delete the row: it would move the others)
-##   * Add new dominoes at the END (above the marker line). Garbage must stay at index 96 (the const GARBAGE at the end of this file): saved games
+##   * Add new dominoes at the END (above the marker line). Garbage must stay at index 93 (the const GARBAGE at the end of this file): saved games
 ##     remember dominoes by their position in this list.
 ##   * Tables of every key and value are in scripts/domino_schema.gd, which turns this file into the short
 ##     rows the engine uses (Dominoes.TY). A typo is reported in the Godot output with the domino's name.
@@ -899,43 +899,6 @@ const CATALOGUE := [
 					{"type": "discard", "pick": "any"},
 					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
 					{"type": "gain_energy", "scaling": "fixed", "amount": 2, "from": 0},
-				],
-			},
-		},
-	},
-	{
-		"name": "Rapier Wit",
-		"rarity": "weapon",
-		"retired": true,
-		"weapon_tier": "common",
-		"pips": [1, 2],
-		"condition": "always",
-		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 3},
-			{"type": "gain_enhance", "scaling": "fixed", "amount": 1},
-		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 6},
-					{"type": "gain_enhance", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 9},
-					{"type": "gain_enhance", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 12},
-					{"type": "gain_enhance", "scaling": "fixed", "amount": 2},
 				],
 			},
 		},
@@ -2379,19 +2342,6 @@ const CATALOGUE := [
 		},
 	},
 	{
-		"name": "Retreating Slash",
-		"rarity": "weapon",
-		"retired": true,
-		"weapon_tier": "uncommon",
-		"pips": [2, 2],
-		"condition": "always",
-		"ephemeral": true,
-		"effects": [
-			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 4},
-			{"type": "damage", "scaling": "rounded", "per_pip": 1.2, "plus": 3},
-		],
-	},
-	{
 		"name": "Rip and Shred",
 		"rarity": "weapon",
 		"weapon_tier": "uncommon",
@@ -2575,43 +2525,6 @@ const CATALOGUE := [
 	},
 
 	# ---- equipment, skills and attacks: the weapon domino that replaces Slash, and dominoes that care about types
-	{
-		"name": "Sword Slash",
-		"rarity": "weapon",
-		"retired": true,
-		"weapon_tier": "common",
-		"pips": [1, 3],
-		"condition": "always",
-		"short_text": "{0}{damage}",
-		"long_text": "Deal {0} damage.",
-		"animation": [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
-		"animation_fast": ["slash"],
-		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 10},
-		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 7},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 13},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 17},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 23},
-				],
-			},
-		},
-	},
 	{
 		"name": "Throwing Knife",
 		"rarity": "token",
@@ -3018,7 +2931,7 @@ const CATALOGUE := [
 ]
 
 ## Index of Garbage: always at this position (saved games remember dominoes by position, so new dominoes go after it).
-const GARBAGE := 96
+const GARBAGE := 93
 
 const DominoData = preload("res://scripts/domino_data.gd")
 const PipSpec = preload("res://scripts/pip_spec.gd")

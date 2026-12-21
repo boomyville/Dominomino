@@ -53,7 +53,7 @@ func line(g, order: Array) -> Dictionary:
 
 
 func test_fury_first() -> void:
-	var g := fresh([["Sword Slash", 1, 4]])
+	var g := fresh([["Slash", 1, 4]])
 	var plain := line(g, [0])
 	g.pl.add("fury", 3)
 	expect(line(g, [0]).dealt == plain.dealt + 3, "Fury raises the damage of the attack")
@@ -62,7 +62,7 @@ func test_fury_first() -> void:
 
 
 func test_thorns_and_impair() -> void:
-	var g := fresh([["Sword Slash", 1, 4]])
+	var g := fresh([["Slash", 1, 4]])
 	g.foe.add("thorns", 3)
 	expect(line(g, [0]).taken == 3, "the enemy's Thorns hurt you")
 	g.foe.intent = [{"k": "atk", "v": 7}]

@@ -51,7 +51,7 @@ func _tests() -> void:
 	expect(r.ok and r.cost == 3, "Equalisation: the same domino costs 3 (%d)" % r.get("cost", -1))
 	expect(g.check(mk(9, 7, 0, 0, 0)).cost == 3, "even a 0|0 costs 3")
 	expect(g.check(mk(9, 7, 0, 6, 6)).cost == 3, "and a 6|6 costs 3")
-	g.hand = [dom("Sword Slash", 3, 6)]
+	g.hand = [dom("Slash", 3, 6)]
 	var m := mk(9, 7, 0, 3, 6)
 	m.i = 0
 	await g.play_domino(m)
@@ -85,7 +85,7 @@ func _tests() -> void:
 	# ---------- Induction ----------
 	g = Game.new()
 	g.pl.add("induction", 2)
-	g.hand = [dom("Sword Slash", 3, 6)]
+	g.hand = [dom("Slash", 3, 6)]
 	m = mk(9, 7, 0, 3, 6)
 	m.i = 0
 	await g.play_domino(m)

@@ -146,7 +146,7 @@ func _initialize() -> void:
 	expect(main.hud.info_window.get_parent() == main.hud, "the info card is outside the layout, so showing it cannot move the screen")
 	g.foe.intent = [{"k": "atk", "v": 8}]
 	g.pl.shield = 3
-	g.hand[0] = g.make_domino(Dominoes_index(g, "Sword Slash"), 3, 4)        # Sword Slash 3|4 = 9 damage
+	g.hand[0] = g.make_domino(Dominoes_index(g, "Slash"), 3, 4)        # Slash 3|4 = 9 damage
 	g.hand[1] = g.make_domino(3, 3, 3)        # Iron Guard
 	main.sel = -1
 	main._refresh_ui()

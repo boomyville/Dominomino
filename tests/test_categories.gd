@@ -265,10 +265,6 @@ func test_dominoes() -> void:
 	g.pl.shield = 7
 	r = await run(g, "Toughness", 4, 2)
 	expect(r.sh == 14, "Toughness doubles your shield")
-	# Rapier Wit: damage and Enhance
-	g = fresh()
-	r = await run(g, "Rapier Wit", 1, 2)
-	expect(r.dealt == 3 and g.pl.value("enhance") == 1, "Rapier Wit: 3 damage and 1 Enhance")
 	# Finishing Blow: all or nothing
 	g = fresh()
 	g.foe.hp = 30
@@ -298,7 +294,7 @@ func test_dominoes() -> void:
 	# Clean Hands: discard any number
 	g = fresh()
 	g.hand = [dom("Guard", 1, 1), dom("Guard", 1, 1), dom("Guard", 1, 1)]
-	g.stack = [dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1), dom("Sword Slash", 1, 1)]
+	g.stack = [dom("Slash", 1, 1), dom("Slash", 1, 1), dom("Slash", 1, 1)]
 	g.ui.picks = [[0, 1]]
 	r = await run(g, "Clean Hands", 1, 1)
 	expect(r.hand == 3 and r.disc == 2 and r.stack == 1, "Clean Hands: discard 2, draw 2")

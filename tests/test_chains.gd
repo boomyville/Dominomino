@@ -54,9 +54,9 @@ func test_per() -> void:
 	barge.data.effects[0].preview_linked(g, barge, sim)
 	expect(before - sim.foe.hp == 2, "the preview uses the shield of the copy (2)")
 
-	# damage per skill in your hand (Sword Slash is not it, use the catalogue row of that kind)
+	# damage per skill in your hand (Slash is not it, use the catalogue row of that kind)
 	var e = Factory.make({"k": "dmg", "m": "K", "a": 0, "b": 2, "per": "hand_skill"})
-	g = _game(["Defend", "Defend", "Sword Slash"])
+	g = _game(["Defend", "Defend", "Slash"])
 	var host = g.make_named("Guard")
 	g.hand.append(host)
 	var n := 0
@@ -100,7 +100,7 @@ func test_from_discard() -> void:
 	expect(brace.data.effects[1].shown_caption(g, brace) == "", "no number under the domino: what you discard is not known yet")
 
 	# Scrap Shield: discard every attack, shield for each; the hand number is known
-	g = _game(["Sword Slash", "Sword Slash", "Defend"])
+	g = _game(["Slash", "Slash", "Defend"])
 	var scrap = g.make_named("Scrap Shield")
 	scrap.upgrade()
 	var attacks := 0
