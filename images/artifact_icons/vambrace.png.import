@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dn3debx4vkyfa"
-path="res://.godot/imported/scribes_quill.png-69467fa9858cf1879d528c1a341dc4d8.ctex"
+uid="uid://co1bag5arjwx4"
+path="res://.godot/imported/vambrace.png-3bd1ca1e7a6c7c66d18bdcf16e768f70.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/scribes_quill.png"
-dest_files=["res://.godot/imported/scribes_quill.png-69467fa9858cf1879d528c1a341dc4d8.ctex"]
+source_file="res://images/artifact_icons/vambrace.png"
+dest_files=["res://.godot/imported/vambrace.png-3bd1ca1e7a6c7c66d18bdcf16e768f70.ctex"]
 
 [params]
 

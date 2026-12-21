@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dx7gbtplf01cy"
-path="res://.godot/imported/phial_of_renewal.png-484399e63b4a83086ad218e83a7eb5db.ctex"
+uid="uid://4lbqm7sv422o"
+path="res://.godot/imported/talisman.png-83d1a0d83db60e00eeceb5f3a8f11029.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/phial_of_renewal.png"
-dest_files=["res://.godot/imported/phial_of_renewal.png-484399e63b4a83086ad218e83a7eb5db.ctex"]
+source_file="res://images/artifact_icons/talisman.png"
+dest_files=["res://.godot/imported/talisman.png-83d1a0d83db60e00eeceb5f3a8f11029.ctex"]
 
 [params]
 

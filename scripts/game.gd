@@ -1582,7 +1582,7 @@ func cond_ok(i: int) -> bool:
 		return false          # Stun: no dominoes this turn
 	var c = hand[i].data.condition
 	if c != null and c.hand_size and relic_sum("ignore_hand") > 0:
-		return true           # Loose Grip: "you must hold N dominoes" does not matter
+		return true           # Eye Patch: "you must hold N dominoes" does not matter
 	return c == null or c.met(self, i)
 
 
@@ -1756,7 +1756,7 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 # ---- combat ---------------------------------------------------------------
 
 ## "" while you are alive. At 0 HP or 0 lives artifacts get one chance to save you (the on_death hook:
-## the Lizard Tail gives lives and heals you); if they do not, this says why the run is over.
+## the Jade Pendant gives lives and heals you); if they do not, this says why the run is over.
 func _death_reason() -> String:
 	if pl.hp > 0 and lives > 0:
 		return ""

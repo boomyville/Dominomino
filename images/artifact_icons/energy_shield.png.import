@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqchxn7ti7666"
-path="res://.godot/imported/dawn_lantern.png-fc71fb97e2cd8ea1bfbe7780bd461a7c.ctex"
+uid="uid://bm8ipo6vfxlhx"
+path="res://.godot/imported/energy_shield.png-7933f9c38356531fd8c2ef82ad2bedf8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/dawn_lantern.png"
-dest_files=["res://.godot/imported/dawn_lantern.png-fc71fb97e2cd8ea1bfbe7780bd461a7c.ctex"]
+source_file="res://images/artifact_icons/energy_shield.png"
+dest_files=["res://.godot/imported/energy_shield.png-7933f9c38356531fd8c2ef82ad2bedf8.ctex"]
 
 [params]
 

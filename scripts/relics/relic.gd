@@ -25,6 +25,7 @@ extends "res://scripts/model.gd"
 ##   n:hpPct:le:50  your HP is half or less
 ## Any condition id of conditions/condition_factory.gd also works here (n:sh:lt:1, no shield, and n:hpPct:le:50, HP half or less, are those); the others are checked below.
 ##
+## A row can add a second action that runs right after the first: "also": {"do": "draw", "v": 2}.
 ## Actions ("do" in the row, "v" is the amount):
 ##   energy  shield  max_shield  draw  heal  damage (to the enemy)
 ##   restack (shuffle v random discarded dominoes back into the stack)  max_hp  life
@@ -34,7 +35,7 @@ extends "res://scripts/model.gd"
 ##   death     on_death          you are about to lose (HP 0 or no lives): a chance to be saved
 ## COUNTERS: a row can have "count": {...} and the relic shows a number on its icon.
 ##   {"mode": "down", "start": 3}   the counter starts at 3 and goes down by 1 each time the relic works; at 0 it
-##                                  breaks. With "vc": true the amount is "v" times the counter (Fragile Gauntlet gives
+##                                  breaks. With "vc": true the amount is "v" times the counter (Incense Stick gives
 ##                                  3 Power, then 2, then 1, then it is gone).
 ##   {"mode": "up", "every": 3, "event": "attack", "reset": "turn"}   counts the attacks ("attack"), skills ("skill") or
 ##                                  all dominoes ("play") you play; every 3 it does its action and the counter drops by 3.
@@ -73,6 +74,8 @@ var starter := false      # you start the run with it: never offered as a reward
 var event_only := false   # only an event gives it (events.gd): never offered as a reward or sold
 var adds := []
 var breaks := false       # it crumbles after it has done its action once
+var also_act := ""        # an optional second action, done right after the first (row key "also": {do, v})
+var also_amount := 0
 var counter := 0                 # the number shown on the icon (see COUNTERS above)
 var counter_mode := ""           # "" (no counter), "down" or "up"
 var counter_every := 0           # up counters: the number it counts up to before it works
@@ -103,6 +106,9 @@ func setup(row: Dictionary, icons) -> void:
 	act = row.get("do", "")
 	priority = int(row.get("prio", 0))
 	breaks = bool(row.get("breaks", false))
+	var also: Dictionary = row.get("also", {})
+	also_act = also.get("do", "")
+	also_amount = int(also.get("v", 0))
 	var cnt: Dictionary = row.get("count", {})
 	counter_mode = cnt.get("mode", "")
 	counter = int(cnt.get("start", 0))
@@ -268,6 +274,8 @@ func trigger(game, which: String, ctx: Dictionary = {}) -> void:
 		game.history.add("relic_fired", {"relic": id})
 	game.say("p", "Artifact: %s triggers." % title)
 	_do(game)
+	if also_act != "":
+		_run(game, also_act, also_amount)
 	if counter_mode == "down":
 		counter -= 1
 		if counter <= 0:
@@ -312,7 +320,11 @@ func _holds(game, ctx: Dictionary) -> bool:
 
 
 func _do(game) -> void:
-	var n := _amount()
+	_run(game, act, _amount())
+
+
+## One action with an amount (the row's "do" and, if it has one, its "also").
+func _run(game, act: String, n: int) -> void:
 	if StatusEffect.knows(act):      # fury, power, boost, impE, stalwart ...: the same table the domino effects use
 		StatusEffect.give(game, act, n)
 		return

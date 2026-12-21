@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://btblkh467ud2u"
-path="res://.godot/imported/tally_stick.png-bd31f2f6ee81ae261a0672f531a0a74e.ctex"
+uid="uid://bdpxywpugdqf5"
+path="res://.godot/imported/spirit_level.png-4d7d8d1a8a2fd9abf6f4a1788e6219c6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/tally_stick.png"
-dest_files=["res://.godot/imported/tally_stick.png-bd31f2f6ee81ae261a0672f531a0a74e.ctex"]
+source_file="res://images/artifact_icons/spirit_level.png"
+dest_files=["res://.godot/imported/spirit_level.png-4d7d8d1a8a2fd9abf6f4a1788e6219c6.ctex"]
 
 [params]
 

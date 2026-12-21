@@ -306,9 +306,9 @@ func test_library_tools() -> void:
 	var rare_relics := Relics.build().filter(func(r): return r.rarity == "r").size()
 	expect(lib.shown() == rare_relics, "rare artifacts only (%d)" % rare_relics)
 	lib.rarity_b.select(0)
-	lib.search_e.text = "lizard"
-	lib.search_e.text_changed.emit("lizard")
-	expect(lib.shown_names() == ["Lizard Tail"], "searching an artifact by name")
+	lib.search_e.text = "jade"
+	lib.search_e.text_changed.emit("jade")
+	expect(lib.shown_names() == ["Jade Pendant"], "searching an artifact by name")
 	lib.search_e.text = ""
 	lib.search_e.text_changed.emit("")
 	lib.sort_b.select(1)

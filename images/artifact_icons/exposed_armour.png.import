@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://2gqncg6p4nij"
-path="res://.godot/imported/open_palm.png-0bba8bc2c9e4594d460405489ff59db5.ctex"
+uid="uid://bktab5utxs7vh"
+path="res://.godot/imported/exposed_armour.png-e90526a85716c8189bd89bc99bf7e21a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/open_palm.png"
-dest_files=["res://.godot/imported/open_palm.png-0bba8bc2c9e4594d460405489ff59db5.ctex"]
+source_file="res://images/artifact_icons/exposed_armour.png"
+dest_files=["res://.godot/imported/exposed_armour.png-e90526a85716c8189bd89bc99bf7e21a.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dw1fi38pvdk3b"
-path="res://.godot/imported/fragile_gauntlet.png-533ee4999f6d1196ba4ff1ecc783c4a6.ctex"
+uid="uid://dr8bk24yifxo3"
+path="res://.godot/imported/spiked_pauldron.png-b56b6822f905dfc8d777ce7bc032d1bc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/fragile_gauntlet.png"
-dest_files=["res://.godot/imported/fragile_gauntlet.png-533ee4999f6d1196ba4ff1ecc783c4a6.ctex"]
+source_file="res://images/artifact_icons/spiked_pauldron.png"
+dest_files=["res://.godot/imported/spiked_pauldron.png-b56b6822f905dfc8d777ce7bc032d1bc.ctex"]
 
 [params]
 

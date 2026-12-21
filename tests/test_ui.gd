@@ -164,8 +164,8 @@ func _initialize() -> void:
 	main._refresh_ui()
 	expect(hud.enemy_tag.modulate.a == 1.0, "tags come back when nothing is selected")
 	expect(hud.enemy_tag.intent.get_parsed_text().contains("Attack 8: -5 HP"), "enemy intent line shows the HP you lose")
-	g.add_relic(Relics.by_id("war_drum"))
-	g.add_relic(Relics.by_id("tile_armor"))
+	g.add_relic(Relics.by_id("obsidian"))
+	g.add_relic(Relics.by_id("ceramic_shield"))
 	main._refresh_ui()
 	hud.inventory_b.pressed.emit()
 	var buttons := 0
@@ -177,7 +177,7 @@ func _initialize() -> void:
 			if c is RichTextLabel:
 				inv_text += c.get_parsed_text()
 	expect(hud.inventory_window.visible and hud.inventory_window.read_only and buttons == 0, "the Inventory button shows your equipment, and in a battle you cannot change it")
-	expect(inv_text.contains("Short Sword") and inv_text.contains("War Drum") and inv_text.contains("Tile Armor"), "the weapon and the artifacts are listed")
+	expect(inv_text.contains("Short Sword") and inv_text.contains("Obsidian") and inv_text.contains("Ceramic Shield"), "the weapon and the artifacts are listed")
 	hud.inventory_window.close()
 	hud.open_inventory(g)
 	expect(not hud.inventory_window.read_only, "between battles the inventory can be changed")
@@ -309,7 +309,7 @@ func _initialize() -> void:
 	expect(all_full and sw.grid.get_child_count() == g.collection.size(), "between battles every domino is at full opacity")
 	sw.close()
 	# ---- inventory window
-	for id in ["war_drum", "iron_cloak"]:
+	for id in ["obsidian", "safety_glasses"]:
 		g.add_relic(Relics.by_id(id))
 	g.add_relic(Relics.by_id("kindling"))
 	hud.open_inventory(g)

@@ -166,9 +166,9 @@ func test_down_counters() -> void:
 		h.dispatch("on_battle_start")
 		heals.append(h.pl.hp - 10)
 	expect(heals == [9, 6, 3] and not h.has_relic("waning_phial"), "Waning Phial heals 9, 6, 3 and breaks %s" % str(heals))
-	var t = Relics.by_id("fragile_gauntlet")
+	var t = Relics.by_id("incense_stick")
 	expect(t.tooltip().contains("Counter: 3") and t.counter_mode == "down", "the tooltip shows the counter")
-	var plain = Relics.by_id("iron_cloak")
+	var plain = Relics.by_id("safety_glasses")
 	expect(plain.counter_text() == "" and plain.counter_line() == "", "artifacts without a counter show nothing")
 
 
@@ -202,19 +202,10 @@ func test_up_counters() -> void:
 	# skills draw, plays give energy
 	var s := fresh()
 	s.stack = [make(s, "Twin Strike"), make(s, "Twin Strike"), make(s, "Twin Strike")]
-	s.add_relic(Relics.by_id("scribes_quill"))
+	s.add_relic(Relics.by_id("enchanted_quill"))
 	for i in 3:
 		s.dispatch("on_domino_played", {"attack": false})
-	expect(s.hand.size() == 1, "Scribe's Quill: 3 skills draw a domino")
-	var e := fresh()
-	e.add_relic(Relics.by_id("tally_stick"))
-	e.energy = 0
-	for i in 3:
-		e.dispatch("on_domino_played", {"attack": i % 2 == 0})
-	expect(e.energy == 0, "Tally Stick: 3 dominoes give nothing yet")
-	e.dispatch("on_domino_played", {"attack": true})
-	expect(e.energy == 1, "the 4th gives 1 energy")
-	expect(e.relics[e.relics.size() - 1].counter_line().contains("this turn"), "its text says the counter resets every turn")
+	expect(s.hand.size() == 1, "Enchanted Quill: 3 skills draw a domino")
 
 
 func test_new_dominoes() -> void:
@@ -354,7 +345,7 @@ func test_ui() -> void:
 	var hud = main.hud
 	g.busy = 0
 	g.add_relic(Relics.by_id("spiked_buckler"))
-	g.add_relic(Relics.by_id("fragile_gauntlet"))
+	g.add_relic(Relics.by_id("incense_stick"))
 	main._refresh_ui()
 	# the battle screen no longer shows the artifact icons: the Inventory button does (read only during a battle)
 	hud.open_inventory(g, true)

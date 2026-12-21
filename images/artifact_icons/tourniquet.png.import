@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dshiyca65i5f7"
-path="res://.godot/imported/heartwood.png-28ec751a2d8ceb97e4a0b521a382e1b3.ctex"
+uid="uid://8fqsh0oud8y2"
+path="res://.godot/imported/tourniquet.png-9ba5f32c02e33b7a45a11ef8f7ab0014.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/heartwood.png"
-dest_files=["res://.godot/imported/heartwood.png-28ec751a2d8ceb97e4a0b521a382e1b3.ctex"]
+source_file="res://images/artifact_icons/tourniquet.png"
+dest_files=["res://.godot/imported/tourniquet.png-9ba5f32c02e33b7a45a11ef8f7ab0014.ctex"]
 
 [params]
 

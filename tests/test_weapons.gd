@@ -1,6 +1,6 @@
 extends "res://tests/harness.gd"
 ## Tests for weapon levels, the weapon upgrade in the shop, no repeated dominoes between the shop and the
-## rewards, the new artifacts (Loose Grip, Stalwart, Regenerative, the artifacts that break). Run:
+## rewards, the new artifacts (Eye Patch, Stalwart, Regenerative, the artifacts that break). Run:
 ##   godot --headless -s tests/test_weapons.gd
 
 const Game = preload("res://scripts/game.gd")
@@ -57,8 +57,8 @@ func test_weapon_levels() -> void:
 	d.downgrade()
 	expect(d.level == 0 and d.display_name() == "Duelist's Blade-" and not d.downgrade(), "a weapon can be downgraded to level 0")
 	expect(d.level_line() == "Level 0 of 3: the dominoes it adds are level 0.", "the level line: %s" % d.level_line())
-	var artifact = Relics.by_id("iron_cloak")
-	expect(not artifact.upgrade() and not artifact.can_upgrade() and artifact.display_name() == "Iron Cloak", "artifacts have no levels")
+	var artifact = Relics.by_id("safety_glasses")
+	expect(not artifact.upgrade() and not artifact.can_upgrade() and artifact.display_name() == "Safety Glasses", "artifacts have no levels")
 
 
 func test_weapon_dominoes() -> void:
@@ -216,8 +216,8 @@ func test_loose_grip() -> void:
 	d = g.make_domino(kind)
 	g.hand = [d]
 	expect(not g.cond_ok(0), "with one domino in hand it cannot be played")
-	g.add_relic(Relics.by_id("loose_grip"))
-	expect(g.cond_ok(0), "Loose Grip: the hand size no longer matters")
+	g.add_relic(Relics.by_id("eye_patch"))
+	expect(g.cond_ok(0), "Eye Patch: the hand size no longer matters")
 	var shielded = null
 	for i in Dominoes.TY.size():
 		if Dominoes.TY[i].c == "n:sh:lt:1":
@@ -241,9 +241,9 @@ func test_loose_grip() -> void:
 
 func test_status_artifacts() -> void:
 	var g := fresh()
-	g.add_relic(Relics.by_id("stalwart_charm"))
+	g.add_relic(Relics.by_id("vambrace"))
 	g.dispatch("on_battle_start")
-	expect(g.pl.value("stalwart") == 1, "Stalwart Charm starts the battle with 1 Stalwart")
+	expect(g.pl.value("stalwart") == 1, "Vambrace starts the battle with 1 Stalwart")
 	g.pl.shield = 0
 	g.gain_shield(4)
 	expect(g.pl.shield == 8, "Stalwart doubles the shield you gain (4 becomes 8)")
@@ -262,8 +262,8 @@ func test_status_artifacts() -> void:
 	CreatureCmd.gain_shield(g, g.foe, 5)
 	expect(g.foe.shield == 5, "it only doubles your own shield")
 	var h := fresh()
-	h.add_relic(Relics.by_id("phial_of_renewal"))
 	h.dispatch("on_battle_start")
+	h.pl.add("regenerative", 1)
 	h.pl.hp = 10
 	CreatureCmd.heal(h, h.pl, 4)
 	expect(h.pl.value("regenerative") == 1 and h.pl.hp == 18, "Regenerative doubles healing (4 heals 8)")
@@ -278,25 +278,25 @@ func test_status_artifacts() -> void:
 
 func test_breaking_artifacts() -> void:
 	var g := fresh()
-	var tail = Relics.by_id("lizard_tail")
+	var tail = Relics.by_id("jade_pendant")
 	g.add_relic(tail)
 	expect(g._death_reason() == "", "alive: nothing happens")
-	expect(g.has_relic("lizard_tail"), "the Lizard Tail does nothing by itself")
+	expect(g.has_relic("jade_pendant"), "the Jade Pendant does nothing by itself")
 	g.pl.hp = 0
 	var lives0: int = g.lives
-	expect(g._death_reason() == "", "the Lizard Tail saves you from dying")
+	expect(g._death_reason() == "", "the Jade Pendant saves you from dying")
 	expect(g.lives == lives0 + 3 and g.pl.hp == 25, "3 lives and half your HP (%d lives, %d HP)" % [g.lives, g.pl.hp])
-	expect(not g.has_relic("lizard_tail") and g.history.has("relic_broken", {"relic": "lizard_tail"}), "then it breaks and is gone")
+	expect(not g.has_relic("jade_pendant") and g.history.has("relic_broken", {"relic": "jade_pendant"}), "then it breaks and is gone")
 	g.pl.hp = 0
 	expect(g._death_reason() == "You were defeated", "the second time you die")
 	var g2 := fresh()
-	g2.add_relic(Relics.by_id("lizard_tail"))
+	g2.add_relic(Relics.by_id("jade_pendant"))
 	g2.lives = 0
 	expect(g2._death_reason() == "" and g2.lives == 3 and g2.pl.hp == 50, "it also saves you when you run out of lives")
 	var g3 := fresh()
 	g3.lives = 0
 	expect(g3._death_reason() == "You ran out of lives", "without it: out of lives")
-	g3.stored_relics.append(Relics.by_id("lizard_tail"))
+	g3.stored_relics.append(Relics.by_id("jade_pendant"))
 	g3.lives = 0
 	expect(g3._death_reason() == "You ran out of lives", "an artifact in your inventory (not equipped) does nothing")
 	# Last Meal
@@ -308,12 +308,12 @@ func test_breaking_artifacts() -> void:
 	m.pl.hp = 20
 	m.dispatch("on_turn_start")
 	expect(m.pl.hp == 28 and not m.has_relic("last_meal"), "then it heals 8 and is gone")
-	# Emergency Bulwark and Fragile Gauntlet work on the battle start, once
+	# Emergency Bulwark and Incense Stick work on the battle start, once
 	var b := fresh()
 	b.add_relic(Relics.by_id("emergency_bulwark"))
-	b.add_relic(Relics.by_id("fragile_gauntlet"))
+	b.add_relic(Relics.by_id("incense_stick"))
 	b.dispatch("on_battle_start")
-	expect(b.pl.shield == 15 and b.pl.value("power") == 3 and b.has_relic("emergency_bulwark") and b.has_relic("fragile_gauntlet"), "Emergency Bulwark (15 shield) and Fragile Gauntlet (3 power) work at the start of a battle")
+	expect(b.pl.shield == 15 and b.pl.value("power") == 3 and b.has_relic("emergency_bulwark") and b.has_relic("incense_stick"), "Emergency Bulwark (15 shield) and Incense Stick (3 power) work at the start of a battle")
 	b.pl.shield = 0
 	b.pl.add("power", -3)
 	b.dispatch("on_battle_start")
@@ -321,12 +321,12 @@ func test_breaking_artifacts() -> void:
 	b.pl.shield = 0
 	b.pl.add("power", -2)
 	b.dispatch("on_battle_start")
-	expect(b.pl.shield == 5 and b.pl.value("power") == 1 and not b.has_relic("emergency_bulwark") and not b.has_relic("fragile_gauntlet"), "the third time (5 shield, 1 power) the counters reach 0 and both break")
+	expect(b.pl.shield == 5 and b.pl.value("power") == 1 and not b.has_relic("emergency_bulwark") and not b.has_relic("incense_stick"), "the third time (5 shield, 1 power) the counters reach 0 and both break")
 	b.pl.shield = 0
 	b.dispatch("on_battle_start")
 	expect(b.pl.shield == 0, "and do not come back")
 	# a broken one can be offered again in later shops
-	expect(not b.relic_ids().has("lizard_tail"), "a broken artifact is no longer owned")
+	expect(not b.relic_ids().has("jade_pendant"), "a broken artifact is no longer owned")
 
 
 func test_ui() -> void:

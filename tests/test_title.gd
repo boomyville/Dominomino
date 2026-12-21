@@ -75,8 +75,8 @@ func test_library() -> void:
 	Library.offer("domino", "Slash", "reward")
 	Library.offer("domino", "Slash", "reward")
 	Library.skip("domino", "Slash", "reward")
-	Library.offer("artifact", "iron_cloak", "shop")
-	Library.skip("artifact", "iron_cloak", "shop")
+	Library.offer("artifact", "safety_glasses", "shop")
+	Library.skip("artifact", "safety_glasses", "shop")
 	Library.use("Slash", 2)
 	Library.use("Slash", 0)
 	var s := Library.get_stats("domino", "Slash")
@@ -87,7 +87,7 @@ func test_library() -> void:
 	expect(FileAccess.file_exists(TEST_LIB), "flush writes the numbers to disk")
 	Library.stats = {}
 	Library._loaded = false
-	expect(Library.get_stats("domino", "Slash").used == 2 and Library.get_stats("artifact", "iron_cloak").skipped_shop == 1, "and they come back after a restart")
+	expect(Library.get_stats("domino", "Slash").used == 2 and Library.get_stats("artifact", "safety_glasses").skipped_shop == 1, "and they come back after a restart")
 	# rewards in a game
 	Library.reset_memory()
 	var g := Game.new()
@@ -246,7 +246,7 @@ func test_save() -> void:
 	g.gems = 17
 	g.weapon.upgrade()
 	g.add_relic(Relics.by_id("spiked_buckler"))
-	g.add_relic(Relics.by_id("fragile_gauntlet"))
+	g.add_relic(Relics.by_id("incense_stick"))
 	g.relics[g.relics.size() - 1].counter = 2
 	g.stored_weapons.append(Relics.by_id("machete"))
 	g.max_hp_bonus = 20
@@ -266,7 +266,7 @@ func test_save() -> void:
 	var counters := []
 	for r in h.relics:
 		counters.append("%s:%d" % [r.id, r.counter])
-	expect(counters.has("fragile_gauntlet:2") and counters.has("spiked_buckler:0"), "artifacts keep their counters %s" % str(counters))
+	expect(counters.has("incense_stick:2") and counters.has("spiked_buckler:0"), "artifacts keep their counters %s" % str(counters))
 	expect(h.gems == 17 and h.battle_no == g.battle_no and h.seed_value == g.seed_value and h.max_hp_bonus == 20 and h.lives == g.lives, "gems, battle, seed, lives and max HP bonus")
 	expect(h.hand.size() == g.turn_snap.hand.size() and h.stack.size() == g.turn_snap.stack.size() and h.discard.size() == g.turn_snap.discard.size(),
 			"the piles are as they were at the start of the turn")
@@ -520,7 +520,7 @@ func test_title_ui() -> void:
 	Library.use("Slash", 3)
 	var text := LibraryWindow.stats_text("domino", "Slash")
 	expect(text.contains("Offered in rewards: 1") and text.contains("skipped: 1 (100%)") and text.contains("Played: 1 times") and text.contains("3.0 turns"), "an entry shows the numbers: %s" % text.replace("\n", " | "))
-	var aw := LibraryWindow.stats_text("artifact", "iron_cloak")
+	var aw := LibraryWindow.stats_text("artifact", "safety_glasses")
 	expect(aw.contains("Offered in shops: 0") and not aw.contains("Played"), "artifacts and weapons show no play numbers")
 	lib.close_b.pressed.emit()
 	# a new run: drive the pick windows by choosing the first card each time

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c3dhf2hnjp030"
-path="res://.godot/imported/overflow_valve.png-aa3b49a4fb95267ce9aa892723b2103f.ctex"
+uid="uid://dx8j1vf1km1oy"
+path="res://.godot/imported/harness.png-b144a1528ba1f5f3939abe649e481f77.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/overflow_valve.png"
-dest_files=["res://.godot/imported/overflow_valve.png-aa3b49a4fb95267ce9aa892723b2103f.ctex"]
+source_file="res://images/artifact_icons/harness.png"
+dest_files=["res://.godot/imported/harness.png-b144a1528ba1f5f3939abe649e481f77.ctex"]
 
 [params]
 

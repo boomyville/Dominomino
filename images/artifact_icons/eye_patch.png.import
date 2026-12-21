@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6sa5luv6476s"
-path="res://.godot/imported/deep_well.png-98a8becc6f3e78bebcbf466c9886e7ca.ctex"
+uid="uid://ba5tct2qq7o4t"
+path="res://.godot/imported/eye_patch.png-195412f06dc7d1eef280f476ee514382.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/deep_well.png"
-dest_files=["res://.godot/imported/deep_well.png-98a8becc6f3e78bebcbf466c9886e7ca.ctex"]
+source_file="res://images/artifact_icons/eye_patch.png"
+dest_files=["res://.godot/imported/eye_patch.png-195412f06dc7d1eef280f476ee514382.ctex"]
 
 [params]
 

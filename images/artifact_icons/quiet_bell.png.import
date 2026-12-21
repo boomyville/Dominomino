@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmfsctu7yni1m"
-path="res://.godot/imported/double_vision.png-b0edddc4f827776161f71c9d8936726a.ctex"
+uid="uid://budbrrub5nit6"
+path="res://.godot/imported/quiet_bell.png-73eca8c5448d685653060d195af8de4e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/double_vision.png"
-dest_files=["res://.godot/imported/double_vision.png-b0edddc4f827776161f71c9d8936726a.ctex"]
+source_file="res://images/artifact_icons/quiet_bell.png"
+dest_files=["res://.godot/imported/quiet_bell.png-73eca8c5448d685653060d195af8de4e.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bt1m3j20lp8hq"
-path="res://.godot/imported/frost_shard.png-17f99fef1c1d0ff8cb0d31b18f5a2e0c.ctex"
+uid="uid://dw54ud41fgre1"
+path="res://.godot/imported/loyalty_card.png-43a4ec88384757f90f41f2a44d7a94c7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/frost_shard.png"
-dest_files=["res://.godot/imported/frost_shard.png-17f99fef1c1d0ff8cb0d31b18f5a2e0c.ctex"]
+source_file="res://images/artifact_icons/loyalty_card.png"
+dest_files=["res://.godot/imported/loyalty_card.png-43a4ec88384757f90f41f2a44d7a94c7.ctex"]
 
 [params]
 

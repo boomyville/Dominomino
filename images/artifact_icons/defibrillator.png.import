@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dw54ud41fgre1"
-path="res://.godot/imported/hagglers_tongue.png-3c97e6103d7a54824d4d91cc2c5c2a7d.ctex"
+uid="uid://bv1pvlca0sbs8"
+path="res://.godot/imported/defibrillator.png-f179d2f87a821aedc600b8a072a8ede3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/hagglers_tongue.png"
-dest_files=["res://.godot/imported/hagglers_tongue.png-3c97e6103d7a54824d4d91cc2c5c2a7d.ctex"]
+source_file="res://images/artifact_icons/defibrillator.png"
+dest_files=["res://.godot/imported/defibrillator.png-f179d2f87a821aedc600b8a072a8ede3.ctex"]
 
 [params]
 

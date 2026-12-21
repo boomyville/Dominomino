@@ -135,9 +135,9 @@ func _tests() -> void:
 	for r in all:
 		rc[r.rarity] += 1
 		ids[r.id] = true
-	expect(all.size() == 53 and ids.size() == 53, "53 artifacts (43 + 5 new + 2 for boons + 1 only an event gives + the Equaliser and the Dynamo) with unique ids")
-	expect(rc == {"c": 18, "u": 23, "r": 12}, "artifact rarities 18 common / 23 uncommon / 12 rare (one of them only an event gives) %s" % rc)
-	expect(Relics.by_id("gamblers_purse") != null and Relics.by_id("gamblers_purse").title == "Gambler's Purse", "ids drop apostrophes and spaces")
+	expect(all.size() == 51 and ids.size() == 51, "51 artifacts (43 + 5 new + 2 for boons + 1 only an event gives + the Equaliser and the Dynamo - Phial of Renewal and Tally Stick) with unique ids")
+	expect(rc == {"c": 18, "u": 21, "r": 12}, "artifact rarities 18 common / 21 uncommon / 12 rare (one of them only an event gives) %s" % rc)
+	expect(Relics.by_id("talisman") != null and Relics.by_id("talisman").title == "Talisman", "ids drop apostrophes and spaces")
 	var owned := ids.keys().slice(2)
 	var left := Relics.roll(owned, 3)
 	expect(left.size() == 2 and not owned.has(left[0].id) and not owned.has(left[1].id), "an offer never includes relics you own (and shrinks when few are left)")
@@ -294,10 +294,10 @@ func _tests() -> void:
 	g = fresh("iced_coffee")
 	await next_turn(g)
 	expect(g.energy == 11, "Iced Coffee: 11 energy next turn")
-	g = fresh("deep_well")
-	expect(g.energy_cap() == 12, "Deep Well: energy cap 12")
+	g = fresh("empty_flask")
+	expect(g.energy_cap() == 12, "Empty Flask: energy cap 12")
 	await next_turn(g)
-	expect(g.energy == 12, "Deep Well: start the next turn with 12")
+	expect(g.energy == 12, "Empty Flask: start the next turn with 12")
 	g = fresh()
 	g.add_relic(Relics.by_id("atropine"))
 	g.start_battle()
@@ -317,87 +317,88 @@ func _tests() -> void:
 	g = fresh("reserve_tank")
 	await play(g, dom("Sword Slash", 1, 1))
 	expect(g.energy == 10 - 2, "Reserve Tank: nothing when energy is left over")
-	g = fresh("quiet_mind")
+	g = fresh("quiet_bell")
 	await next_turn(g)
-	expect(g.energy == 12, "Quiet Mind: no attacks last turn gives 2 energy")
-	g = fresh("quiet_mind")
+	expect(g.energy == 12, "Quiet Bell: no attacks last turn gives 2 energy")
+	g = fresh("quiet_bell")
 	await play(g, dom("Sword Slash", 1, 1))
 	await next_turn(g)
-	expect(g.energy == 10, "Quiet Mind: nothing after an attack")
-	g = fresh("quiet_mind")
-	expect(g.energy == 10, "Quiet Mind: nothing on the very first turn")
-	g = fresh("open_palm")
+	expect(g.energy == 10, "Quiet Bell: nothing after an attack")
+	g = fresh("quiet_bell")
+	expect(g.energy == 10, "Quiet Bell: nothing on the very first turn")
+	g = fresh("hidden_ace")
 	g.hand = []
 	await next_turn(g)
-	expect(g.energy == 13, "Open Palm: ended the turn with an empty hand gives 3 energy")
-	g = fresh("open_palm")
+	expect(g.energy == 13, "Hidden Ace: ended the turn with an empty hand gives 3 energy")
+	expect(g.hand.size() == 4 + 2, "Hidden Ace: and draws 2 extra dominoes")
+	g = fresh("hidden_ace")
 	g.hand = [dom("Sword Slash", 1, 1)]
 	await next_turn(g)
-	expect(g.energy == 10, "Open Palm: nothing with dominoes in hand")
+	expect(g.energy == 10 and g.hand.size() == 1 + 4, "Hidden Ace: nothing (no energy, no extra draw) with dominoes in hand")
 
 	# ---------- relics: shield ----------
-	g = fresh("banked_charge")
+	g = fresh("energy_shield")
 	g.foe.intent = [{"k": "atk", "v": 8}]
 	g.played_this_turn = true
 	g.energy = 4
 	await g.end_turn()
-	expect(g.pl.hp == 50 and g.pl.shield == 2, "Banked Charge: 4 energy left gives 10 shield (an 8 attack is blocked)")
-	g = fresh("banked_charge")
+	expect(g.pl.hp == 50 and g.pl.shield == 2, "Energy Shield: 4 energy left gives 10 shield (an 8 attack is blocked)")
+	g = fresh("energy_shield")
 	g.foe.intent = [{"k": "atk", "v": 8}]
 	g.played_this_turn = true
 	g.energy = 3
 	await g.end_turn()
-	expect(g.pl.hp == 42, "Banked Charge: nothing with 3 energy left")
+	expect(g.pl.hp == 42, "Energy Shield: nothing with 3 energy left")
 	g = fresh()
-	g.add_relic(Relics.by_id("iron_cloak"))
+	g.add_relic(Relics.by_id("safety_glasses"))
 	g.start_battle()
-	expect(g.pl.shield == 6, "Iron Cloak: 6 shield at the start of a battle")
-	g = fresh("safety_net")
+	expect(g.pl.shield == 6, "Safety Glasses: 6 shield at the start of a battle")
+	g = fresh("harness")
 	g.foe.intent = [{"k": "atk", "v": 4}]
 	g.played_this_turn = true
 	await g.end_turn()
-	expect(g.pl.hp == 50, "Safety Net: no shield at end of turn gives 4 shield")
-	g = fresh("safety_net")
+	expect(g.pl.hp == 50, "Harness: no shield at end of turn gives 4 shield")
+	g = fresh("harness")
 	g.foe.intent = [{"k": "atk", "v": 4}]
 	g.played_this_turn = true
 	g.pl.shield = 1
 	await g.end_turn()
-	expect(g.pl.hp == 47, "Safety Net: nothing when you still have shield")
-	g = fresh("brimming_cup")
+	expect(g.pl.hp == 47, "Harness: nothing when you still have shield")
+	g = fresh("spirit_level")
 	g.hand = [dom("Sword Slash", 1, 1)]
 	g.pl.shield = g.pl.max_shield
 	await next_turn(g)
-	expect(g.hand.size() == 1 + 4 + 1, "Brimming Cup: shield == max shield draws an extra domino")
-	g = fresh("brimming_cup")
+	expect(g.hand.size() == 1 + 4 + 1, "Spirit Level: shield == max shield draws an extra domino")
+	g = fresh("spirit_level")
 	g.hand = [dom("Sword Slash", 1, 1)]
 	g.pl.shield = 3
 	await next_turn(g)
-	expect(g.hand.size() == 5, "Brimming Cup: nothing otherwise")
+	expect(g.hand.size() == 5, "Spirit Level: nothing otherwise")
 	g = fresh()
 	g.add_relic(Relics.by_id("brigadine"))
 	g.start_battle()
 	expect(g.pl.max_shield == 17, "Brigadine: +8 max shield at the start of a battle")
-	g = fresh("seedling_plate")
+	g = fresh("exposed_armour")
 	await next_turn(g)
-	expect(g.pl.max_shield == 10, "Seedling Plate: +1 max shield when you have no shield")
-	g = fresh("seedling_plate")
+	expect(g.pl.max_shield == 10, "Exposed Armour: +1 max shield when you have no shield")
+	g = fresh("exposed_armour")
 	g.pl.shield = 2
 	await next_turn(g)
-	expect(g.pl.max_shield == 9, "Seedling Plate: nothing with shield")
-	g = fresh("overflow_valve")
+	expect(g.pl.max_shield == 9, "Exposed Armour: nothing with shield")
+	g = fresh("adamantine")
 	g.hand = [dom("Sword Slash", 1, 1)]
 	g.pl.shield = 12
 	await next_turn(g)
-	expect(g.hand.size() == 6 and g.pl.shield == 9, "Overflow Valve: excess shield draws an extra domino (and is still cut to max)")
-	g = fresh("overflow_valve")
+	expect(g.hand.size() == 6 and g.pl.shield == 9, "Adamantine: excess shield draws an extra domino (and is still cut to max)")
+	g = fresh("adamantine")
 	g.hand = [dom("Sword Slash", 1, 1)]
 	g.pl.shield = 9
 	await next_turn(g)
-	expect(g.hand.size() == 5, "Overflow Valve: shield equal to max is not excess")
+	expect(g.hand.size() == 5, "Adamantine: shield equal to max is not excess")
 
 	# ---------- relics: start of battle ----------
 	var battle_cases := [
-		["ember_heart", "fury", 3], ["war_drum", "power", 1], ["whetstone", "boost", 2],
+		["savage_bugle", "fury", 3], ["obsidian", "power", 1], ["whetstone", "boost", 5],
 	]
 	for c in battle_cases:
 		g = fresh()
@@ -405,13 +406,13 @@ func _tests() -> void:
 		g.start_battle()
 		expect(g.pl.value(c[1]) == c[2], "%s: %d %s at the start of a battle" % [c[0], c[2], c[1]])
 	g = fresh()
-	g.add_relic(Relics.by_id("venom_fang"))
+	g.add_relic(Relics.by_id("spiked_pauldron"))
 	g.start_battle()
-	expect(g.foe.value("fury") == -3 and g.foe.status_lines()[0] == "Impair 3", "Venom Fang: 3 Impair on the enemy")
-	g = fresh("heartwood")
+	expect(g.foe.value("fury") == -3 and g.foe.status_lines()[0] == "Impair 3", "Spiked Pauldron: 3 Impair on the enemy")
+	g = fresh("ruby")
 	g.pl.hp = 40
 	g.pl = g.fresh_player()
-	expect(g.pl.max_hp == 55 and g.pl.hp == 40, "Heartwood: +5 max HP, and it does not heal you")
+	expect(g.pl.max_hp == 55 and g.pl.hp == 40, "Ruby: +5 max HP, and it does not heal you")
 	g.pl.hp = 55
 	g.unequip_relic(g.relics[0])
 	g.pl = g.fresh_player()
@@ -423,23 +424,23 @@ func _tests() -> void:
 	expect(g.lives == 2 and g.pl.value("endurance") == 1, "Phoenix Feather: 1 Endurance at the start of a battle, no life given")
 	g.pl.hp = 0
 	expect(g._death_reason() == "" and g.pl.hp == 1 and g.pl.value("endurance") == 0, "Phoenix Feather: Endurance saves you from 0 HP once")
-	g = fresh("gamblers_purse")
-	expect(g._begin_reward().size() == 4, "Gambler's Purse: 4 dominoes on the reward screen")
+	g = fresh("talisman")
+	expect(g._begin_reward().size() == 4, "Talisman: 4 dominoes on the reward screen")
 	expect(fresh()._begin_reward().size() == 3, "3 dominoes without it")
 
 	# ---------- relics: when you play a domino ----------
-	g = fresh("tile_armor")
+	g = fresh("ceramic_shield")
 	await play(g, dom("Sword Slash", 1, 1))
-	expect(g.pl.shield == 1, "Tile Armor: 1 shield for every domino")
-	g = fresh("pebble_sling")
+	expect(g.pl.shield == 1, "Ceramic Shield: 1 shield for every domino")
+	g = fresh("abrasive_sand")
 	await play(g, dom("Guard", 2, 5))
-	expect(g.foe.hp == 199, "Pebble Sling: a 2 pip deals 1 damage")
-	g = fresh("pebble_sling")
+	expect(g.foe.hp == 199, "Abrasive Sand: a 2 pip deals 1 damage")
+	g = fresh("abrasive_sand")
 	await play(g, dom("Guard", 3, 5))
-	expect(g.foe.hp == 200, "Pebble Sling: nothing without a 2 pip")
-	g = fresh("frost_shard")
+	expect(g.foe.hp == 200, "Abrasive Sand: nothing without a 2 pip")
+	g = fresh("ice_shield")
 	await play(g, dom("Sword Slash", 3, 1))
-	expect(g.pl.shield == 1, "Frost Shard: a 3 pip gives 1 shield")
+	expect(g.pl.shield == 1, "Ice Shield: a 3 pip gives 1 shield")
 	g = fresh("kindling")
 	var cost := await play(g, dom("Guard", 4, 0))
 	expect(g.energy == 10 - cost + 1, "Kindling: a 4 pip gives 1 energy back")
@@ -457,42 +458,44 @@ func _tests() -> void:
 	g = fresh("hollow_bone")
 	await play(g, dom("Guard", 0, 3))
 	expect(g.pl.shield == 6 + 2, "Hollow Bone: a blank half gives 2 shield")
-	g = fresh("dawn_lantern")
+	g = fresh("claw_machine")
 	g.discard = [dom("Sword Slash", 2, 2), dom("Sword Slash", 2, 2)]
 	var stack0: int = g.stack.size()
 	await play(g, dom("Guard", 1, 3))
-	expect(g.discard.size() == 1 and g.stack.size() == stack0 + 1, "Dawn Lantern: a 1 pip shuffles a discarded domino into the stack")
-	g = fresh("dawn_lantern")
+	expect(g.discard.size() == 1 and g.stack.size() == stack0 + 1, "Claw Machine: a 1 pip shuffles a discarded domino into the stack")
+	g = fresh("claw_machine")
 	await play(g, dom("Guard", 1, 3))
-	expect(g.stack.size() == 12, "Dawn Lantern: nothing happens with an empty discard pile")
-	g = fresh("double_vision")
+	expect(g.stack.size() == 12, "Claw Machine: nothing happens with an empty discard pile")
+	g = fresh("prism_glasses")
 	await play(g, dom("Guard", 2, 2))
-	expect(g.hand.size() == 1, "Double Vision: a double draws a domino")
-	g = fresh("double_vision")
+	expect(g.hand.size() == 1, "Prism Glasses: a double draws a domino")
+	g = fresh("prism_glasses")
 	await play(g, dom("Guard", 2, 3))
-	expect(g.hand.size() == 0, "Double Vision: not for other dominoes")
-	g = fresh("tile_armor")
+	expect(g.hand.size() == 0, "Prism Glasses: not for other dominoes")
+	g = fresh("ceramic_shield")
 	g.foe.hp = 1
 	g.ui.picks = [-1, -1]
 	g.relics.clear()
-	g.add_relic(Relics.by_id("pebble_sling"))
+	g.add_relic(Relics.by_id("abrasive_sand"))
 	g.foe.hp = 1
 	await play(g, dom("Guard", 2, 5))
 	expect(g.battle_no == 2, "a relic that finishes the enemy wins the battle")
 
 	# ---------- relics: end of turn ----------
-	g = fresh("bandage_roll")
+	g = fresh("tourniquet")
 	g.pl.hp = 20
 	await next_turn(g)
-	expect(g.pl.hp == 24, "Bandage Roll: half HP or less heals 4")
-	g = fresh("bandage_roll")
+	expect(g.pl.hp == 20, "Tourniquet: nothing at the end of a turn any more")
+	g.dispatch("on_victory")
+	expect(g.pl.hp == 24, "Tourniquet: winning a battle with half HP or less heals 4")
+	g = fresh("tourniquet")
 	g.pl.hp = 40
-	await next_turn(g)
-	expect(g.pl.hp == 40, "Bandage Roll: nothing above half HP")
+	g.dispatch("on_victory")
+	expect(g.pl.hp == 40, "Tourniquet: nothing above half HP")
 
 	# ---------- relics: slots and the inventory ----------
 	g = fresh()
-	var filler := ["war_drum", "iron_cloak", "tile_armor", "kindling", "frost_shard", "storm_charm", "pebble_sling", "hollow_bone"]
+	var filler := ["obsidian", "safety_glasses", "ceramic_shield", "kindling", "ice_shield", "storm_charm", "abrasive_sand", "hollow_bone"]
 	for id in filler:
 		expect(g.add_relic(Relics.by_id(id)), "%s goes into a free slot" % id)
 	expect(g.relics.size() == 8 and g.EQUIP_SLOTS == 8, "8 equip slots")
@@ -968,12 +971,12 @@ func _tests() -> void:
 	g.shop[0].sold = false
 	expect(not g.buy(0), "cannot buy without enough gems")
 	g.gems = 100
-	g.add_relic(Relics.by_id("hagglers_tongue"))
+	g.add_relic(Relics.by_id("loyalty_card"))
 	var cheap := 99
 	for i in g.shop.size():
 		if not g.shop[i].sold:
 			cheap = mini(cheap, g.shop_price(i) - g.shop[i].price)
-	expect(cheap == -1, "Haggler's Tongue: everything costs 1 gem less")
+	expect(cheap == -1, "Loyalty Card: everything costs 1 gem less")
 	g.shop[0].price = 1
 	expect(g.shop_price(0) == 1, "never below 1 gem")
 	# a victory never rolls a shop any more: shops are nodes of the map
@@ -1004,15 +1007,15 @@ func _tests() -> void:
 	g.battle_no = 2
 	g._begin_reward()
 	expect(g.lives == 3, "Second Heart: nothing after the 2nd battle")
-	g = fresh("warm_hearth")
+	g = fresh("defibrillator")
 	g.lives = 1
 	g.battle_no = 2
 	g._begin_reward()
-	expect(g.lives == 2, "Warm Hearth: a life if you win with only 1 life")
-	g = fresh("warm_hearth")
+	expect(g.lives == 2, "Defibrillator: a life if you win with only 1 life")
+	g = fresh("defibrillator")
 	g.battle_no = 2
 	g._begin_reward()
-	expect(g.lives == 3, "Warm Hearth: nothing with more lives")
+	expect(g.lives == 3, "Defibrillator: nothing with more lives")
 	g = fresh("backpack")
 	g.hand = [dom("Sword Slash", 1, 1)]
 	await next_turn(g)
@@ -1051,11 +1054,11 @@ func _tests() -> void:
 	DirAccess.make_dir_recursive_absolute(weapon_dir)
 	DirAccess.make_dir_recursive_absolute(relic_dir)
 	var fake_icon := "zz_test_icon"
-	var in_relics = Relics.by_id("bandage_roll")
+	var in_relics = Relics.by_id("tourniquet")
 	in_relics.title = "Zz Test In Relics"
-	var in_weapons = Relics.by_id("war_drum")
+	var in_weapons = Relics.by_id("obsidian")
 	in_weapons.title = "Zz Test In Weapons"
-	var bare = Relics.by_id("tile_armor")
+	var bare = Relics.by_id("ceramic_shield")
 	bare.title = "Zz Test Bare"
 	expect(Icons.texture(fake_icon).get_width() == Icons.SIZE and Icons.texture("dmg").get_width() >= 8, "an icon with no PNG is drawn SIZE pixels wide")
 	var img := Image.create(20, 20, false, Image.FORMAT_RGBA8)
@@ -1065,8 +1068,20 @@ func _tests() -> void:
 	img.save_png(weapon_dir + "zz_test_in_weapons.png")
 	Icons.clear_cache()
 	expect(Icons.texture(fake_icon).get_width() == 20 and Icons.texture(fake_icon, Color.BLUE).get_width() == 20, "images/effect_icons/<name>.png replaces the built-in icon")
-	expect(Icons.relic_texture(in_relics).get_width() == 20, "an artifact's PNG is found in images/artifact_icons by its name")
-	expect(Icons.relic_texture(in_weapons).get_width() == 20, "a weapon's PNG is found in images/weapon_icons by its name")
+	var rtex := Icons.relic_texture(in_relics)
+	expect(rtex.get_width() == Icons.RELIC_SIZE and rtex.get_image().get_pixel(16, 16) == Color.RED and rtex.get_image().get_pixel(2, 2).a == 0, "an artifact's PNG is found in images/artifact_icons by its name (20 px: shown 1:1, centred on the 32 square)")
+	expect(Icons.relic_texture(in_weapons).get_image().get_pixel(16, 16) == Color.RED, "a weapon's PNG is found in images/weapon_icons by its name")
+	var img24 := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	img24.fill(Color.GREEN)
+	img24.save_png(weapon_dir + "zz_test_in_weapons.png")
+	Icons.clear_cache()
+	var t24 := Icons.relic_texture(in_weapons).get_image()
+	expect(t24.get_width() == 32 and t24.get_pixel(4, 4) == Color.GREEN and t24.get_pixel(27, 27) == Color.GREEN and t24.get_pixel(3, 3).a == 0 and t24.get_pixel(28, 28).a == 0, "a 24 px weapon picture is not stretched: 1:1 with a 4 px margin")
+	var img8 := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	img8.fill(Color.BLUE)
+	img8.save_png(relic_dir + "zz_test_in_relics.png")
+	Icons.clear_cache()
+	expect(Icons.relic_texture(in_relics).get_width() == 8, "an 8 px picture is left alone (the slot scales it 4x exactly)")
 	expect(Icons.folder_for("die_3_hi") == Icons.PIP_DIR and Icons.folder_for("fire") == Icons.ELEMENT_DIR and Icons.folder_for("first") == Icons.INDICATOR_DIR and Icons.folder_for("damage") == Icons.EFFECT_DIR, "each helper icon has its own folder")
 	expect(Icons.relic_texture(bare).get_width() == Icons.RELIC_SIZE, "without a file a RELIC_SIZE gem is drawn")
 	expect(Icons.SIZE == 16 and Icons.RELIC_SIZE == 32 and Icons.exists("first"), "helper icons are 16 wide, artifact icons 32, and there is a first icon")

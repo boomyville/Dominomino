@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b103stpj54wwx"
-path="res://.godot/imported/pebble_sling.png-6c47f852204eb98fb3aee9114198811f.ctex"
+uid="uid://dw1fi38pvdk3b"
+path="res://.godot/imported/incense_stick.png-eb45db6e87164fc258dcdd1e59278df5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/pebble_sling.png"
-dest_files=["res://.godot/imported/pebble_sling.png-6c47f852204eb98fb3aee9114198811f.ctex"]
+source_file="res://images/artifact_icons/incense_stick.png"
+dest_files=["res://.godot/imported/incense_stick.png-eb45db6e87164fc258dcdd1e59278df5.ctex"]
 
 [params]
 

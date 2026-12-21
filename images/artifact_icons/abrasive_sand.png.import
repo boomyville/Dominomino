@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chfo702p1s3f4"
-path="res://.godot/imported/iron_cloak.png-e748ab0b5ec75a3b17e54e9826d50836.ctex"
+uid="uid://b103stpj54wwx"
+path="res://.godot/imported/abrasive_sand.png-76207aa272739664c23568d1f36c29e7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/iron_cloak.png"
-dest_files=["res://.godot/imported/iron_cloak.png-e748ab0b5ec75a3b17e54e9826d50836.ctex"]
+source_file="res://images/artifact_icons/abrasive_sand.png"
+dest_files=["res://.godot/imported/abrasive_sand.png-76207aa272739664c23568d1f36c29e7.ctex"]
 
 [params]
 

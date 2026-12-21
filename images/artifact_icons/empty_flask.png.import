@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4lbqm7sv422o"
-path="res://.godot/imported/gamblers_purse.png-14d1dbf31c88a9a5ed0ebb234a2ce1ab.ctex"
+uid="uid://b6sa5luv6476s"
+path="res://.godot/imported/empty_flask.png-eb86d35e646c4012a255ea397d4cbf7c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/gamblers_purse.png"
-dest_files=["res://.godot/imported/gamblers_purse.png-14d1dbf31c88a9a5ed0ebb234a2ce1ab.ctex"]
+source_file="res://images/artifact_icons/empty_flask.png"
+dest_files=["res://.godot/imported/empty_flask.png-eb86d35e646c4012a255ea397d4cbf7c.ctex"]
 
 [params]
 

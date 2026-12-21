@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bttwrjq6chiej"
-path="res://.godot/imported/ember_heart.png-4d7263935429536ecf0ab56368d129f1.ctex"
+uid="uid://dshiyca65i5f7"
+path="res://.godot/imported/ruby.png-e3416afa7fb5f3bea0fa341d1ef94b85.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/ember_heart.png"
-dest_files=["res://.godot/imported/ember_heart.png-4d7263935429536ecf0ab56368d129f1.ctex"]
+source_file="res://images/artifact_icons/ruby.png"
+dest_files=["res://.godot/imported/ruby.png-e3416afa7fb5f3bea0fa341d1ef94b85.ctex"]
 
 [params]
 

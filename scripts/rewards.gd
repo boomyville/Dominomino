@@ -9,7 +9,7 @@ extends RefCounted
 ##   ("lethal": true on a hurt slot: it may take your last HP. The caller then checks for death, see Events.claim)
 ##       "pct": true makes the amount a percent of your max HP, rounded up (heal 25% of 50 = 13)
 ##       "tiers": [10, 20, 30], "lv": 2   the amount of each level: [weaker, normal, stronger]. lv is the normal one
-##       (default 1). The artifacts Fortune Idol and Pendulum move it up a level for heal / maxhp (and Pendulum
+##       (default 1). The artifacts Panacea and Pendulum move it up a level for heal / maxhp (and Pendulum
 ##       for hurt / maxhp_loss too, which are then worse). The card shows the HP you really get (25% of 50 = 13).
 ##       "min_level": 2 on a downgrade: only dominoes that have been upgraded at least once
 ##   {"k": "gems", "v": 8} / {"k": "gems_loss", "v": 5}   gain gems / pay gems (a slot you cannot pay for is left out)

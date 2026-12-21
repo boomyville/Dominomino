@@ -217,10 +217,10 @@ corner (`+`, `++`, `+++`, or a red `-`), see `DominoArt.sides`.
 - **New hooks and statuses:** `on_death` (called by `Game._death_reason` when HP or lives run out: an artifact can save you),
   `modify_shield_multiplicative` and `modify_heal_multiplicative` (used by `CreatureCmd.gain_shield` / `heal`). The statuses
   **Stalwart** (doubles shield you gain) and **Regenerative** (doubles healing) use them and go down by 1 each time you end a turn.
-- **Artifacts:** Loose Grip (`ignore_hand`: ignores every "hold N dominoes" condition, `Condition.hand_size`), Stalwart Charm and
-  Phial of Renewal (start a battle with 1 Stalwart / Regenerative), and artifacts that **break**: a row with `"breaks": true`
-  does its action once and then `Game.break_relic` removes it (Lizard Tail on death: +3 lives and half your HP; Last Meal;
-  Emergency Bulwark; Fragile Gauntlet).
+- **Artifacts:** Eye Patch (`ignore_hand`: ignores every "hold N dominoes" condition, `Condition.hand_size`), Vambrace
+  (start a battle with 1 Stalwart), and artifacts that **break**: a row with `"breaks": true`
+  does its action once and then `Game.break_relic` removes it (Jade Pendant on death: +3 lives and half your HP; Last Meal;
+  Emergency Bulwark; Incense Stick).
 
 ## Balance
 `scripts/balance.gd` scores every domino in "damage points" (damage 1, shield 0.9, draw 2, Power 4, Fury 1.8 ...) and divides by
@@ -241,7 +241,7 @@ report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_va
   Only the first stays: `Game._strip_temporary_dominoes()` removes the others from the collection when a battle ends or starts.
   `Domino.is_equipment()` is what Dual Wield looks for.
 - **Counters on artifacts** (`"count"` in a relic row, see relic.gd): a **down** counter (`{"mode": "down", "start": 3}`) goes down by 1 each time the
-  artifact works and breaks it at 0; with `"vc": true` the amount is `v` times the counter (Fragile Gauntlet gives 3, 2, then 1 Power). An **up** counter
+  artifact works and breaks it at 0; with `"vc": true` the amount is `v` times the counter (Incense Stick gives 3, 2, then 1 Power). An **up** counter
   (`{"mode": "up", "every": 3, "event": "attack", "reset": "turn"}`) counts the attacks, skills or dominoes you play, works every 3 and resets to 0 at the start
   of every turn (Spiked Buckler: every 3 attacks, 3 shield). The number shows on the artifact's icon (`Relic.counter_text()`).
 - **Berserk** is a status (`only attack dominoes can be played`, checked in `Game.cond_ok`) that goes down 1 at the start of each turn.

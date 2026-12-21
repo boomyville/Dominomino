@@ -122,12 +122,12 @@ func _tests() -> void:
 	g.pl.add("endurance", 1)
 	expect(g._death_reason() == "" and g.pl.hp == 1 and g.lives == 1 and g.pl.value("endurance") == 0, "with 2 charges both are fixed")
 	g = fresh()
-	g.add_relic(Relics.by_id("lizard_tail"))
+	g.add_relic(Relics.by_id("jade_pendant"))
 	g.pl.add("endurance", 1)
 	g.pl.hp = 0
-	expect(g._death_reason() == "" and g.pl.hp == 1 and g.has_relic("lizard_tail"), "Endurance goes first: the Lizard Tail is kept")
+	expect(g._death_reason() == "" and g.pl.hp == 1 and g.has_relic("jade_pendant"), "Endurance goes first: the Jade Pendant is kept")
 	g.pl.hp = 0
-	expect(g._death_reason() == "" and not g.has_relic("lizard_tail") and g.lives == 6, "then the Lizard Tail saves you")
+	expect(g._death_reason() == "" and not g.has_relic("jade_pendant") and g.lives == 6, "then the Jade Pendant saves you")
 	g = fresh()
 	g.add_relic(Relics.by_id("phoenix_feather"))
 	g.start_battle()

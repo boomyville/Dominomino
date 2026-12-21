@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8fqsh0oud8y2"
-path="res://.godot/imported/bandage_roll.png-d57ceea3d24805cd225edef4231e9ef6.ctex"
+uid="uid://b405p5gqvidx5"
+path="res://.godot/imported/jade_pendant.png-3f2f84da05ddb5379322015ce22b8764.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/bandage_roll.png"
-dest_files=["res://.godot/imported/bandage_roll.png-d57ceea3d24805cd225edef4231e9ef6.ctex"]
+source_file="res://images/artifact_icons/jade_pendant.png"
+dest_files=["res://.godot/imported/jade_pendant.png-3f2f84da05ddb5379322015ce22b8764.ctex"]
 
 [params]
 

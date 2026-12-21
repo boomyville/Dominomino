@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bktab5utxs7vh"
-path="res://.godot/imported/seedling_plate.png-7543171c0901a730949c621c8d34a600.ctex"
+uid="uid://2gqncg6p4nij"
+path="res://.godot/imported/hidden_ace.png-348443c1de6fb61dad1b782f8a53c2a2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/seedling_plate.png"
-dest_files=["res://.godot/imported/seedling_plate.png-7543171c0901a730949c621c8d34a600.ctex"]
+source_file="res://images/artifact_icons/hidden_ace.png"
+dest_files=["res://.godot/imported/hidden_ace.png-348443c1de6fb61dad1b782f8a53c2a2.ctex"]
 
 [params]
 

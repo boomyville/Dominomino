@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bm8ipo6vfxlhx"
-path="res://.godot/imported/banked_charge.png-4442dda1b79b722107e8b92e61dbaabf.ctex"
+uid="uid://dmfsctu7yni1m"
+path="res://.godot/imported/prism_glasses.png-e86f48333af2cfcbcda4ba79d3d79158.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/banked_charge.png"
-dest_files=["res://.godot/imported/banked_charge.png-4442dda1b79b722107e8b92e61dbaabf.ctex"]
+source_file="res://images/artifact_icons/prism_glasses.png"
+dest_files=["res://.godot/imported/prism_glasses.png-e86f48333af2cfcbcda4ba79d3d79158.ctex"]
 
 [params]
 

@@ -326,7 +326,7 @@ static func _available(g, option: Dictionary) -> bool:
 
 ## Carry out an option (a slot after the other: the cost comes first). Returns {text: what happened (what the rewards noted),
 ## next: the options to choose from now, or [] when the event is over}. If it leaves you at 0 HP the artifacts get their one chance
-## to save you (Lizard Tail), and if they do not the run is over (Game.finish: the game over screen).
+## to save you (Jade Pendant), and if they do not the run is over (Game.finish: the game over screen).
 static func claim(g, option: Dictionary) -> Dictionary:
 	var lines := PackedStringArray()
 	for s in option.slots:

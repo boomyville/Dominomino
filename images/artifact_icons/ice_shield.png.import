@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ba5tct2qq7o4t"
-path="res://.godot/imported/loose_grip.png-4c177315ddf2d27526a8e0031ae95627.ctex"
+uid="uid://bt1m3j20lp8hq"
+path="res://.godot/imported/ice_shield.png-56e35956242216365e2161e90bd1da6c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/loose_grip.png"
-dest_files=["res://.godot/imported/loose_grip.png-4c177315ddf2d27526a8e0031ae95627.ctex"]
+source_file="res://images/artifact_icons/ice_shield.png"
+dest_files=["res://.godot/imported/ice_shield.png-56e35956242216365e2161e90bd1da6c.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://budbrrub5nit6"
-path="res://.godot/imported/quiet_mind.png-c9d68eb80be3d77c9ac2c3e03a9440c6.ctex"
+uid="uid://c8tmhafb4o4f1"
+path="res://.godot/imported/obsidian.png-4fd4f6dac3e07f79c73b31205e5039e7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/quiet_mind.png"
-dest_files=["res://.godot/imported/quiet_mind.png-c9d68eb80be3d77c9ac2c3e03a9440c6.ctex"]
+source_file="res://images/artifact_icons/obsidian.png"
+dest_files=["res://.godot/imported/obsidian.png-4fd4f6dac3e07f79c73b31205e5039e7.ctex"]
 
 [params]
 

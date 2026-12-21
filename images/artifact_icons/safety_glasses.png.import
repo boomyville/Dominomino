@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dx8j1vf1km1oy"
-path="res://.godot/imported/safety_net.png-2266e6bc42f85894c3c8a2e96c589f6f.ctex"
+uid="uid://chfo702p1s3f4"
+path="res://.godot/imported/safety_glasses.png-9602ea679eeca21203840feb0c22e230.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/safety_net.png"
-dest_files=["res://.godot/imported/safety_net.png-2266e6bc42f85894c3c8a2e96c589f6f.ctex"]
+source_file="res://images/artifact_icons/safety_glasses.png"
+dest_files=["res://.godot/imported/safety_glasses.png-9602ea679eeca21203840feb0c22e230.ctex"]
 
 [params]
 

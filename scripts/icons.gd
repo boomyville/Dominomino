@@ -214,7 +214,7 @@ static func _pixel_texture(key_name: String, rows: Array, color: Color, px: int 
 static func relic_texture(relic) -> Texture2D:
 	var tex := relic_png(slug(relic.title))
 	if tex != null:
-		return tex
+		return _fit_relic(tex, slug(relic.title))
 	var rows: Array = GEM_OUTLINE
 	if relic.weapon:
 		return _pixel_texture("weapon", SWORD, Color.BLACK, RELIC_SIZE)
@@ -223,6 +223,32 @@ static func relic_texture(relic) -> Texture2D:
 	elif relic.rarity == "r":
 		rows = GEM_RARE
 	return _pixel_texture("gem_" + relic.rarity, rows, Color.BLACK, RELIC_SIZE)
+
+
+## A picture that does not divide RELIC_SIZE evenly (24 into 32 is 1.33x) is stretched unevenly by the game: every
+## third pixel comes out double wide. So it is enlarged by a whole number (1x for 24) and centred on a RELIC_SIZE
+## square instead. 8, 16 and 32 pixel pictures already fit (4x, 2x, 1x) and are returned as they are.
+static func _fit_relic(tex: Texture2D, key: String) -> Texture2D:
+	var w := tex.get_width()
+	var h := tex.get_height()
+	if w == h and RELIC_SIZE % w == 0:
+		return tex
+	if w > RELIC_SIZE or h > RELIC_SIZE:
+		return tex
+	var ck := "fit:" + key
+	if _custom.has(ck):
+		return _custom[ck]
+	var k := maxi(1, RELIC_SIZE / maxi(w, h))
+	var src := tex.get_image()
+	src.convert(Image.FORMAT_RGBA8)
+	if k > 1:
+		src.resize(w * k, h * k, Image.INTERPOLATE_NEAREST)
+	var canvas := Image.create(RELIC_SIZE, RELIC_SIZE, false, Image.FORMAT_RGBA8)
+	canvas.blit_rect(src, Rect2i(0, 0, src.get_width(), src.get_height()),
+			Vector2i((RELIC_SIZE - src.get_width()) / 2, (RELIC_SIZE - src.get_height()) / 2))
+	var out := ImageTexture.create_from_image(canvas)
+	_custom[ck] = out
+	return out
 
 
 ## Draw the icon for a kind at pos (top-left), SIZE x SIZE.

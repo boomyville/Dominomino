@@ -91,7 +91,7 @@ func _name_tests() -> void:
 	expect(ConditionFactory.make("n:tPlay:le:2").text == "you have played 2 or fewer dominoes this turn", "the text has the number")
 	expect(ConditionFactory.make("n:pips:ge:3:4").text == "your other dominoes have 3 or more 4 pips", "the pip text: %s" % ConditionFactory.make("n:pips:ge:3:4").text)
 	expect(ConditionFactory.make("n:turn:ge:3").text == "it is turn 3 or later of the battle", "the turn text")
-	expect(ConditionFactory.make("n:hand:le:2").hand_size and not ConditionFactory.make("n:hp:lt:2").hand_size, "hand conditions are hand-size ones (Loose Grip ignores them)")
+	expect(ConditionFactory.make("n:hand:le:2").hand_size and not ConditionFactory.make("n:hp:lt:2").hand_size, "hand conditions are hand-size ones (Eye Patch ignores them)")
 
 
 func _count_tests() -> void:

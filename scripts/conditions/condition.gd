@@ -4,7 +4,7 @@ extends RefCounted
 
 var id := ""
 var text := ""     # finishes the sentence "Only if ...", for example "you have no shield"
-var hand_size := false   # a "you must hold N dominoes" condition: the Loose Grip artifact ignores these
+var hand_size := false   # a "you must hold N dominoes" condition: the Eye Patch artifact ignores these
 
 
 ## Called by the factory with the id when one class serves several ids (cond_count.gd, cond_flag.gd).

@@ -3,7 +3,7 @@ extends "res://scripts/status/status.gd"
 ## when your lives run out it uses up 1 charge to give you 1 life. If both have run out it takes 2 charges and fixes both
 ## (with only 1 it does nothing, so a charge is never wasted on a run that is lost anyway). It does not wear off.
 ## Game._death_reason runs the on_death hook of every model; Endurance goes before the artifacts that also save you
-## (the Lizard Tail), so the cheaper one is used first. Given by the Phoenix Feather.
+## (the Jade Pendant), so the cheaper one is used first. Given by the Phoenix Feather.
 
 
 func _init() -> void:

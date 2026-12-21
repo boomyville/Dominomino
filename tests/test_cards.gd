@@ -78,7 +78,7 @@ func test_borders(g: Game) -> void:
 	if junk != null:
 		info.show_domino(g, junk)
 		expect(info.card.get_theme_stylebox("panel").border_color == info.TYPE_BORDER.none, "a domino that does nothing has a grey border")
-	info.show_item(g, Relics.by_id("iron_cloak"))
+	info.show_item(g, Relics.by_id("safety_glasses"))
 	expect(not info.card.has_theme_stylebox_override("panel"), "an artifact card has the theme's own border")
 	info.queue_free()
 
@@ -228,7 +228,7 @@ func test_card(g: Game) -> void:
 	info.show_domino(g, d)
 	expect(info.title.visible and info.title.text == d.display_name() and info.pic_box.visible, "the card has the name and a picture")
 	expect(info.flat.zoom > 1.0 and info.flat.custom_minimum_size.x > 60, "the picture is big")
-	var relic = Relics.by_id("iron_cloak")
+	var relic = Relics.by_id("safety_glasses")
 	info.show_item(g, relic)
 	expect(not info.title.visible and not info.pic_box.visible and info.text.get_parsed_text().contains("artifact"), "an artifact has no picture, its text says what it is")
 	info.show_item(g, {"text": "[b]Heal 5 HP[/b]\nRestore 5 HP."})
@@ -272,7 +272,7 @@ func test_links(g: Game) -> void:
 	var w = Relics.by_id("short_sword")
 	var linked: String = DominoText.linked_text(w)
 	expect(linked.contains("[url=domino:Slash:1]") and linked.contains("[url=domino:Quick Strike:1]"), "the weapon text links the dominoes it adds")
-	expect(not DominoText.linked_text(Relics.by_id("iron_cloak")).contains("[url"), "an artifact has no links")
+	expect(not DominoText.linked_text(Relics.by_id("safety_glasses")).contains("[url"), "an artifact has no links")
 	expect(DominoText.link_names(w, "Quick Strike")[0] == "Quick Strike" and DominoText.link_names(w, "Quick Strike").size() == 2
 			and DominoText.link_names(null, "Slash") == ["Slash"], "the clicked domino comes first, then the others the weapon adds")
 	var info = load("res://scenes/domino_info.tscn").instantiate()
@@ -369,8 +369,8 @@ func test_vitals(g: Game) -> void:
 	var heal := {"k": "heal", "tiers": [10, 20, 30], "lv": 2}
 	var hurt := {"k": "hurt", "tiers": [5, 10, 15], "lv": 2}
 	expect(Rewards.prepare(h, heal).v == 20 and Rewards.prepare(h, hurt).v == 10, "normal: the middle tier")
-	h.add_relic(Relics.by_id("fortune_idol"))
-	expect(Rewards.prepare(h, heal).v == 30 and Rewards.prepare(h, hurt).v == 10, "Fortune Idol: boons one level stronger, bad events unchanged")
+	h.add_relic(Relics.by_id("panacea"))
+	expect(Rewards.prepare(h, heal).v == 30 and Rewards.prepare(h, hurt).v == 10, "Panacea: boons one level stronger, bad events unchanged")
 	h.add_relic(Relics.by_id("pendulum"))
 	expect(Rewards.prepare(h, heal).v == 30 and Rewards.prepare(h, hurt).v == 15, "Pendulum: bad events one level worse (tiers stop at the last one)")
 	expect(Rewards.card(Rewards.prepare(h, hurt)).text.contains("Lose 15 HP"), "and the card says it")
