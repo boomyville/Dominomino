@@ -2986,6 +2986,31 @@ const CATALOGUE := [
 			},
 		},
 	},
+	{
+		"name": "Death Blow",
+		"rarity": "weapon",
+		"weapon_tier": "uncommon",
+		"pips": [2, 5],
+		"condition": "enemy_hp_below_yours",
+		"starts_on_bottom": true,
+		"effects": [
+			{"type": "kill_enemy", "scaling": "fixed", "amount": 99},
+		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "kill_enemy", "scaling": "fixed", "amount": 1},
+				],
+			},
+			"2": {
+				"condition": "enemy_hp_below_your_max_hp",
+			},
+			"3": {
+				"condition": "enemy_hp_below_your_max_hp",
+				"starts_on_bottom": false,
+			},
+		},
+	},
 	# ==== NEW DOMINOES GO ABOVE THIS LINE (the "Create a domino" window inserts them here) ====
 ]
 

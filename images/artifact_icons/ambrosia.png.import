@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djraih7kn86nf"
-path="res://.godot/imported/hollow_bone.png-522d91b4cf8502981894eb469d029faf.ctex"
+uid="uid://mhr7yegfj5ud"
+path="res://.godot/imported/ambrosia.png-2b75feceb8dcaefc8ffdf56254f05463.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/hollow_bone.png"
-dest_files=["res://.godot/imported/hollow_bone.png-522d91b4cf8502981894eb469d029faf.ctex"]
+source_file="res://images/artifact_icons/ambrosia.png"
+dest_files=["res://.godot/imported/ambrosia.png-2b75feceb8dcaefc8ffdf56254f05463.ctex"]
 
 [params]
 

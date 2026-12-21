@@ -29,7 +29,8 @@ const RARITY := {
 }
 
 ## The two conditions without a number. Everything else has one in its name: PATTERNS and STATUS_PATTERNS below.
-const CONDITION := {"always": "", "cannot_be_played": "never"}
+const CONDITION := {"always": "", "cannot_be_played": "never",
+		"enemy_hp_below_yours": "n:hpGap:lt:0", "enemy_hp_below_your_max_hp": "n:maxGap:lt:0"}
 
 ## Conditions with a number in their name (cond_count.gd): X is any whole number, Y a pip (0 to 6). The readable name
 ## on the left, the engine id on the right. X = 0 or 1 gives the yes / no ones: played_0_or_fewer_this_turn is the
@@ -203,6 +204,7 @@ const EFFECT := {
 	"damage_less_per_played": "playedDmg",
 	"draw_until": "drawUntil", "look_pick": "lookPick", "shuffle_hand_into_draw_pile": "shuffleHand",
 	"shuffle_into_draw_pile": "stackIn", "draw_matching_pip": "drawPip", "draw_gamble": "drawGamble",
+	"kill_enemy": "execute",
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).

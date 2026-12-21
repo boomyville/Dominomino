@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0aqr3c62at80"
-path="res://.godot/imported/storm_charm.png-68ec7048fd9c88a83031143dd9a87a7f.ctex"
+uid="uid://dy3spqdypglff"
+path="res://.godot/imported/charcoal.png-7b5255d69eb70e60fd9795728387e9df.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/storm_charm.png"
-dest_files=["res://.godot/imported/storm_charm.png-68ec7048fd9c88a83031143dd9a87a7f.ctex"]
+source_file="res://images/artifact_icons/charcoal.png"
+dest_files=["res://.godot/imported/charcoal.png-7b5255d69eb70e60fd9795728387e9df.ctex"]
 
 [params]
 

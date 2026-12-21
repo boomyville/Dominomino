@@ -11,6 +11,6 @@ Without a file a small sword is drawn. Artifact pictures are in `images/artifact
 - `rapier.png` (Rapier)
 - `machete.png` (Machete)
 - `swift_sword.png` (Swift Sword)
-- `duelists_blade.png` (Duelist's Blade)
+- `killing_edge.png` (Killing Edge)
 - `sawtooth_blade.png` (Sawtooth Blade)
 - `shining_blade.png` (Shining Blade)

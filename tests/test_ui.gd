@@ -311,7 +311,7 @@ func _initialize() -> void:
 	# ---- inventory window
 	for id in ["obsidian", "safety_glasses"]:
 		g.add_relic(Relics.by_id(id))
-	g.add_relic(Relics.by_id("kindling"))
+	g.add_relic(Relics.by_id("pyrite"))
 	hud.open_inventory(g)
 	var iw = hud.inventory_window
 	expect(iw.visible and iw.slots_l.text.contains("/ 8"), "inventory shows the slots")
@@ -578,7 +578,7 @@ func _initialize() -> void:
 	g.pl.hp = g.pl.max_hp
 
 	# ---- inventory shows the weapon
-	g.stored_weapons.append(Relics.by_id("duelists_blade"))
+	g.stored_weapons.append(Relics.by_id("killing_edge"))
 	hud.open_inventory(g)
 	var w_btns := []
 	for c in hud.inventory_window.rows.get_children():
@@ -586,6 +586,6 @@ func _initialize() -> void:
 			w_btns.append(c.get_child(2))
 	expect(w_btns[0].text == "Equipped" and w_btns[0].disabled and w_btns[1].text == "Equip", "inventory: the weapon in use cannot be unequipped, another one can be equipped")
 	w_btns[1].pressed.emit()
-	expect(g.weapon.title == "Duelist's Blade" and g.stored_weapons[0].title == "Short Sword", "equipping a weapon replaces the old one")
+	expect(g.weapon.title == "Killing Edge" and g.stored_weapons[0].title == "Short Sword", "equipping a weapon replaces the old one")
 	hud.inventory_window.close()
 	finish()

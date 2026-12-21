@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvyhnkg0v547q"
-path="res://.godot/imported/kindling.png-bdae33d36165188f2117b0e129f919c4.ctex"
+uid="uid://djraih7kn86nf"
+path="res://.godot/imported/blank_slate.png-21603a1fc1d2e3ae38a96580ab59390e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/kindling.png"
-dest_files=["res://.godot/imported/kindling.png-bdae33d36165188f2117b0e129f919c4.ctex"]
+source_file="res://images/artifact_icons/blank_slate.png"
+dest_files=["res://.godot/imported/blank_slate.png-21603a1fc1d2e3ae38a96580ab59390e.ctex"]
 
 [params]
 

@@ -441,23 +441,23 @@ func _tests() -> void:
 	g = fresh("ice_shield")
 	await play(g, dom("Sword Slash", 3, 1))
 	expect(g.pl.shield == 1, "Ice Shield: a 3 pip gives 1 shield")
-	g = fresh("kindling")
+	g = fresh("pyrite")
 	var cost := await play(g, dom("Guard", 4, 0))
-	expect(g.energy == 10 - cost + 1, "Kindling: a 4 pip gives 1 energy back")
-	g = fresh("storm_charm")
+	expect(g.energy == 10 - cost + 1, "Pyrite: a 4 pip gives 1 energy back")
+	g = fresh("black_opal")
 	await play(g, dom("Guard", 5, 0))
-	expect(g.pl.value("fury") == 1, "Storm Charm: a 5 pip gives 1 Fury")
-	g = fresh("midnight_vial")
+	expect(g.pl.value("fury") == 1, "Black Opal: a 5 pip gives 1 Fury")
+	g = fresh("ambrosia")
 	g.pl.hp = 30
 	await play(g, dom("Guard", 6, 0))
-	expect(g.pl.hp == 31, "Midnight Vial: a 6 pip heals 1")
-	g = fresh("midnight_vial")
+	expect(g.pl.hp == 31, "Ambrosia: a 6 pip heals 1")
+	g = fresh("ambrosia")
 	g.pl.hp = 30
 	await play(g, dom("Guard", 6, 6), 0)
-	expect(g.pl.hp == 31, "Midnight Vial: 6|6 still heals only 1")
-	g = fresh("hollow_bone")
+	expect(g.pl.hp == 31, "Ambrosia: 6|6 still heals only 1")
+	g = fresh("blank_slate")
 	await play(g, dom("Guard", 0, 3))
-	expect(g.pl.shield == 6 + 2, "Hollow Bone: a blank half gives 2 shield")
+	expect(g.pl.shield == 6 + 2, "Blank Slate: a blank half gives 2 shield")
 	g = fresh("claw_machine")
 	g.discard = [dom("Sword Slash", 2, 2), dom("Sword Slash", 2, 2)]
 	var stack0: int = g.stack.size()
@@ -495,7 +495,7 @@ func _tests() -> void:
 
 	# ---------- relics: slots and the inventory ----------
 	g = fresh()
-	var filler := ["obsidian", "safety_glasses", "ceramic_shield", "kindling", "ice_shield", "storm_charm", "abrasive_sand", "hollow_bone"]
+	var filler := ["obsidian", "safety_glasses", "ceramic_shield", "pyrite", "ice_shield", "black_opal", "abrasive_sand", "blank_slate"]
 	for id in filler:
 		expect(g.add_relic(Relics.by_id(id)), "%s goes into a free slot" % id)
 	expect(g.relics.size() == 8 and g.EQUIP_SLOTS == 8, "8 equip slots")
@@ -656,7 +656,7 @@ func _tests() -> void:
 	g.rng.randi()
 	g.new_intent()
 	expect(g.foe.intent == turn5, "the enemy plan of a turn does not depend on what random numbers were used before")
-	var counter_relic = Relics.by_id("spiked_buckler")
+	var counter_relic = Relics.by_id("war_gloves")
 	g.relics.append(counter_relic)
 	g.weapon = Relics.by_id("short_sword")
 	g.weapon.level = 1
@@ -707,7 +707,7 @@ func _tests() -> void:
 			"Restart battle restores player and foe combatant state")
 	expect(g.placed.is_empty() and g.occ.is_empty() and g.uid == g.battle_snap.uid,
 			"Restart battle restores board and uid state")
-	var relic_matches := g.relics.filter(func(r): return r.id == "spiked_buckler")
+	var relic_matches := g.relics.filter(func(r): return r.id == "war_gloves")
 	expect(relic_matches.size() == 1 and relic_matches[0].counter == 2,
 			"Restart battle relic counters are restored")
 	expect(g.weapon != null and g.weapon.id == "short_sword" and g.weapon.level == 1,
@@ -811,7 +811,7 @@ func _tests() -> void:
 	expect(200 - g.foe.hp > 0, "Cutting Edge draws a domino and hits")
 	# rapier: En Garde at the start of EVERY turn, and it is ephemeral
 	g = Game.new()
-	g.weapon = Relics.by_id("duelists_blade")
+	g.weapon = Relics.make({"n": "Test Rapier", "r": "u", "weapon": true, "adds": [{"t": "Retreating Slash", "n": 1, "when": "turn", "pos": "hand"}], "text": "a weapon that adds to the hand every turn"})
 	g.start_battle()
 	var eg := 0
 	for d in g.hand:
@@ -833,7 +833,7 @@ func _tests() -> void:
 	var lw = Relics.by_id("long_sword")
 	g.stored_weapons.append(lw)
 	expect(g.equip_weapon(lw) and g.weapon == lw and g.stored_weapons.size() == 1 and g.stored_weapons[0].title == "Short Sword", "equipping a weapon swaps it with the old one")
-	expect(not g.equip_weapon(Relics.by_id("duelists_blade")), "you can only equip a weapon you own")
+	expect(not g.equip_weapon(Relics.by_id("killing_edge")), "you can only equip a weapon you own")
 	expect(g.relic_ids().has("long_sword") and g.relic_ids().has("short_sword"), "owned weapons count as owned")
 
 	# ---------- the Piece of Time ----------

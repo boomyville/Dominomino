@@ -146,6 +146,8 @@ static func effect_score(e, d, a: int, b: int) -> float:
 			return e.value(s) + e.per_turn * 1.5                          # it waits about 1.5 turns
 		"copySelf":
 			return 1.5 * e.copies
+		"execute":
+			return 40.0 if e.value(s) >= 99 else 12.0 * e.value(s)           # the enemy has less HP than you: a sure finish
 		"unlessFatal":
 			return -20.0 if e.value(s) >= 99 else -2.5 * e.value(s)
 		_:

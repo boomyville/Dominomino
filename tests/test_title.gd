@@ -245,7 +245,7 @@ func test_save() -> void:
 	g.collection[2].upgrade()
 	g.gems = 17
 	g.weapon.upgrade()
-	g.add_relic(Relics.by_id("spiked_buckler"))
+	g.add_relic(Relics.by_id("war_gloves"))
 	g.add_relic(Relics.by_id("incense_stick"))
 	g.relics[g.relics.size() - 1].counter = 2
 	g.stored_weapons.append(Relics.by_id("machete"))
@@ -266,7 +266,7 @@ func test_save() -> void:
 	var counters := []
 	for r in h.relics:
 		counters.append("%s:%d" % [r.id, r.counter])
-	expect(counters.has("incense_stick:2") and counters.has("spiked_buckler:0"), "artifacts keep their counters %s" % str(counters))
+	expect(counters.has("incense_stick:2") and counters.has("war_gloves:0"), "artifacts keep their counters %s" % str(counters))
 	expect(h.gems == 17 and h.battle_no == g.battle_no and h.seed_value == g.seed_value and h.max_hp_bonus == 20 and h.lives == g.lives, "gems, battle, seed, lives and max HP bonus")
 	expect(h.hand.size() == g.turn_snap.hand.size() and h.stack.size() == g.turn_snap.stack.size() and h.discard.size() == g.turn_snap.discard.size(),
 			"the piles are as they were at the start of the turn")
@@ -411,7 +411,7 @@ func test_new_dominoes() -> void:
 	for w in all:
 		by[w.rarity] = by.get(w.rarity, []) + [w.id]
 	expect(by.c.size() == 4 and by.u.size() == 3 and by.r.size() == 1, "weapons: 4 common (Short Sword, Rapier, Machete, Swift Sword), 3 uncommon, 1 rare")
-	expect(by.c.has("rapier") and by.c.has("machete") and by.c.has("swift_sword") and by.u.has("duelists_blade"), "the old uncommon Rapier is now the Duelist's Blade")
+	expect(by.c.has("rapier") and by.c.has("machete") and by.c.has("swift_sword") and by.u.has("killing_edge"), "the old uncommon Rapier is now the Killing Edge")
 	# Rapier Thrust
 	var g := fresh()
 	var thrust = make(g, "Rapier Thrust")

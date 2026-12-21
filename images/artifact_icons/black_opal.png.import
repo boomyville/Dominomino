@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mhr7yegfj5ud"
-path="res://.godot/imported/midnight_vial.png-4714b1f4a4c1a52b67a2a52ccf602dd6.ctex"
+uid="uid://c0aqr3c62at80"
+path="res://.godot/imported/black_opal.png-71ed2594ee2c953e82fb92ca110684a8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/midnight_vial.png"
-dest_files=["res://.godot/imported/midnight_vial.png-4714b1f4a4c1a52b67a2a52ccf602dd6.ctex"]
+source_file="res://images/artifact_icons/black_opal.png"
+dest_files=["res://.godot/imported/black_opal.png-71ed2594ee2c953e82fb92ca110684a8.ctex"]
 
 [params]
 

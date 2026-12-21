@@ -32,6 +32,8 @@ const MEASURES := {
 	"lastAtk": {"text": "the last %s dominoes you played this turn were attacks", "ge": "%d"},
 	"lastSkl": {"text": "the last %s dominoes you played this turn were skills", "ge": "%d"},
 	"enAtk": {"text": "the enemy intends %s damage", "mass": true},
+	"hpGap": {"text": "the enemy has %s HP than you", "mass": true},
+	"maxGap": {"text": "the enemy has %s HP than your max HP", "mass": true},
 }
 ## Percent measures: compared as value * 100 against X * max, so 25 of 51 HP is not "50 percent or less".
 const PERCENT := ["hpPct", "enHpPct"]
@@ -84,6 +86,8 @@ const SPECIAL := {
 	"n:sklPlay:ge:1": "you have played a skill this turn",
 	"n:lastAtk:ge:1": "the last domino you played this turn was an attack",
 	"n:lastSkl:ge:1": "the last domino you played this turn was a skill",
+	"n:hpGap:lt:0": "the enemy has less HP than you",
+	"n:maxGap:lt:0": "the enemy has less HP than your max HP",
 	"n:enAtk:ge:1": "the enemy intends to attack",
 	"n:enAtk:le:0": "the enemy does not intend to attack",
 }
@@ -169,6 +173,10 @@ func measure(game, i: int) -> int:
 					break
 				n += 1
 			return n
+		"hpGap":
+			return (game.foe.hp - game.pl.hp) if game.foe != null else 0
+		"maxGap":
+			return (game.foe.hp - game.pl.max_hp) if game.foe != null else 0
 		"enAtk":
 			var dmg := 0
 			if game.foe != null:

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dy3spqdypglff"
-path="res://.godot/imported/dwindling_flame.png-9064d1ff33b5c6fb5589da1040d1262e.ctex"
+uid="uid://dvyhnkg0v547q"
+path="res://.godot/imported/pyrite.png-6cd736660905a9852923934fc933e888.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/dwindling_flame.png"
-dest_files=["res://.godot/imported/dwindling_flame.png-9064d1ff33b5c6fb5589da1040d1262e.ctex"]
+source_file="res://images/artifact_icons/pyrite.png"
+dest_files=["res://.godot/imported/pyrite.png-6cd736660905a9852923934fc933e888.ctex"]
 
 [params]
 

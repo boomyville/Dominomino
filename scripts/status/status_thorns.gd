@@ -13,7 +13,7 @@ func text() -> String:
 
 
 func icon_id() -> String:
-	return "spiked_buckler"
+	return "war_gloves"
 
 
 func label() -> String:

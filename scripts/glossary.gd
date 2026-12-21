@@ -21,7 +21,7 @@ const ENTRIES := {
 		"text": "Shield gained is halved (rounded up). Decays per turn"},
 	"vulnerable": {"name": "Vulnerable", "icon": "damage",
 		"text": "Takes 50% more damage from attacks (rounded up). Decays per turn"},
-	"thorns": {"name": "Thorns", "icon": "spiked_buckler",
+	"thorns": {"name": "Thorns", "icon": "war_gloves",
 		"text": "Attackers take this much damage for each contact attack. Lasts the whole battle"},
 	"regen": {"name": "Regen", "icon": "heal",
 		"text": "Heal at the start of the turn. Decays by 1 after healing"},

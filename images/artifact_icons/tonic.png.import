@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cfdk88g25qyt7"
-path="res://.godot/imported/duelists_blade.png-d03fed70136986204664999f26a77331.ctex"
+uid="uid://css2g850c0iv2"
+path="res://.godot/imported/tonic.png-2b177b4f3e58b068fdb43344e085bf6f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/weapon_icons/duelists_blade.png"
-dest_files=["res://.godot/imported/duelists_blade.png-d03fed70136986204664999f26a77331.ctex"]
+source_file="res://images/artifact_icons/tonic.png"
+dest_files=["res://.godot/imported/tonic.png-2b177b4f3e58b068fdb43344e085bf6f.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c0w2eqoc6ykus"
-path="res://.godot/imported/emergency_bulwark.png-01cf320e6e5a64b7073f87ab7297003b.ctex"
+uid="uid://cfdk88g25qyt7"
+path="res://.godot/imported/killing_edge.png-c4b4c840d48e83bc2f08cf977a327031.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/emergency_bulwark.png"
-dest_files=["res://.godot/imported/emergency_bulwark.png-01cf320e6e5a64b7073f87ab7297003b.ctex"]
+source_file="res://images/weapon_icons/killing_edge.png"
+dest_files=["res://.godot/imported/killing_edge.png-c4b4c840d48e83bc2f08cf977a327031.ctex"]
 
 [params]
 

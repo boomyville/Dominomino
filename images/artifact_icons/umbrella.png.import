@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckvedoei63s4x"
-path="res://.godot/imported/spiked_buckler.png-c7fbe3ceb7b924bc09fd4246b5e4e275.ctex"
+uid="uid://c0w2eqoc6ykus"
+path="res://.godot/imported/umbrella.png-0a1f0b6087e648d986bbe4c7da970260.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://images/artifact_icons/spiked_buckler.png"
-dest_files=["res://.godot/imported/spiked_buckler.png-c7fbe3ceb7b924bc09fd4246b5e4e275.ctex"]
+source_file="res://images/artifact_icons/umbrella.png"
+dest_files=["res://.godot/imported/umbrella.png-0a1f0b6087e648d986bbe4c7da970260.ctex"]
 
 [params]
 

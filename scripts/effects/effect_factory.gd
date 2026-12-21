@@ -51,6 +51,7 @@ const KINDS := {
 	"stackIn": preload("res://scripts/effects/effect_stack_in.gd"),
 	"drawPip": preload("res://scripts/effects/effect_draw_pip.gd"),
 	"drawGamble": preload("res://scripts/effects/effect_draw_gamble.gd"),
+	"execute": preload("res://scripts/effects/effect_execute.gd"),
 }
 
 

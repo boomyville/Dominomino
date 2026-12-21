@@ -149,23 +149,23 @@ func test_types() -> void:
 
 func test_down_counters() -> void:
 	var g := fresh()
-	g.add_relic(Relics.by_id("dwindling_flame"))
+	g.add_relic(Relics.by_id("charcoal"))
 	var r = g.relics[g.relics.size() - 1]
-	expect(r.counter == 4 and r.counter_text() == "4" and r.counter_line().begins_with("Counter: 4"), "Dwindling Flame starts at 4")
+	expect(r.counter == 4 and r.counter_text() == "4" and r.counter_line().begins_with("Counter: 4"), "Charcoal starts at 4")
 	var furies := []
 	for i in 4:
 		g.pl.statuses.clear()
 		g.dispatch("on_battle_start")
 		furies.append(g.pl.value("fury"))
-	expect(furies == [4, 3, 2, 1] and not g.has_relic("dwindling_flame"), "Fury 4, 3, 2, 1 at the start of four battles, then it breaks %s" % str(furies))
+	expect(furies == [4, 3, 2, 1] and not g.has_relic("charcoal"), "Fury 4, 3, 2, 1 at the start of four battles, then it breaks %s" % str(furies))
 	var h := fresh()
-	h.add_relic(Relics.by_id("waning_phial"))
+	h.add_relic(Relics.by_id("tonic"))
 	var heals := []
-	for i in 3:
+	for i in 5:
 		h.pl.hp = 10
 		h.dispatch("on_battle_start")
 		heals.append(h.pl.hp - 10)
-	expect(heals == [9, 6, 3] and not h.has_relic("waning_phial"), "Waning Phial heals 9, 6, 3 and breaks %s" % str(heals))
+	expect(heals == [5, 4, 3, 2, 1] and not h.has_relic("tonic"), "Tonic heals 5, 4, 3, 2, 1 and breaks %s" % str(heals))
 	var t = Relics.by_id("incense_stick")
 	expect(t.tooltip().contains("Counter: 3") and t.counter_mode == "down", "the tooltip shows the counter")
 	var plain = Relics.by_id("safety_glasses")
@@ -174,9 +174,9 @@ func test_down_counters() -> void:
 
 func test_up_counters() -> void:
 	var g := fresh()
-	g.add_relic(Relics.by_id("spiked_buckler"))
+	g.add_relic(Relics.by_id("war_gloves"))
 	var r = g.relics[g.relics.size() - 1]
-	expect(r.counter_text() == "0/3", "Spiked Buckler counts attacks: 0/3")
+	expect(r.counter_text() == "0/3", "War Gloves counts attacks: 0/3")
 	g.dispatch("on_domino_played", {"attack": true})
 	g.dispatch("on_domino_played", {"attack": false})
 	expect(r.counter == 1 and g.pl.shield == 0, "a skill does not count")
@@ -195,7 +195,7 @@ func test_up_counters() -> void:
 	g.pl.shield = 0
 	g.dispatch("on_domino_played", {"attack": true})
 	g.dispatch("on_domino_played", {"attack": true})
-	expect(g.pl.shield == 0 and g.has_relic("spiked_buckler"), "and it never breaks")
+	expect(g.pl.shield == 0 and g.has_relic("war_gloves"), "and it never breaks")
 	r.counter = 2
 	g._reset_counters()
 	expect(r.counter == 0, "restarting a turn resets it too")
@@ -344,7 +344,7 @@ func test_ui() -> void:
 	var g = main.game
 	var hud = main.hud
 	g.busy = 0
-	g.add_relic(Relics.by_id("spiked_buckler"))
+	g.add_relic(Relics.by_id("war_gloves"))
 	g.add_relic(Relics.by_id("incense_stick"))
 	main._refresh_ui()
 	# the battle screen no longer shows the artifact icons: the Inventory button does (read only during a battle)

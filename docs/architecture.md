@@ -22,7 +22,7 @@ run_map.gd       RunMap       the map of an act (Slay the Spire style, drawn lan
                               To add a node kind (event, mini boss, rest): a row in RunMap.TYPES, an icon in images/map_icons/, a branch in Game._visit
 new effect types (domino_schema.gd EFFECT): discard_for_shield, damage_equal_shield, lose_all_shield, fury_per_hp_lost, shield_if_first_play,
                               damage_less_per_hand, gain_shield_percent, damage_unless_fatal_lose_lives, copy_self,
-                              fury_to_shield, damage_grows_while_held (discard, reroll, uptick, upgrade, mark: see effects/effect_targets.gd). New statuses: Double Damage, Fortitude, Equalisation (every domino costs 3 energy: `Game.check`), Induction (energy per attack domino played) and Endurance (saves you once from 0 HP or 0 lives, through the `on_death` hook; given by the Equaliser, the Dynamo and the Phoenix Feather).
+                              fury_to_shield, damage_grows_while_held, kill_enemy (Death Blow: `effect_execute.gd`, the number is how many lives it takes, 99 = all; its play conditions are `enemy_hp_below_yours` / `enemy_hp_below_your_max_hp`) (discard, reroll, uptick, upgrade, mark: see effects/effect_targets.gd). New statuses: Double Damage, Fortitude, Equalisation (every domino costs 3 energy: `Game.check`), Induction (energy per attack domino played) and Endurance (saves you once from 0 HP or 0 lives, through the `on_death` hook; given by the Equaliser, the Dynamo and the Phoenix Feather).
 domino categories: a row's "categories" (domino_schema.gd CATEGORIES: contact, melee). Only a "contact" attack triggers Thorns; the info cards
                               under a domino show its categories, and what events did to it (Uptick +N, top/bottom of the stack). A domino
                               with "retired": true is out of the game (never rolled, never in the starting deck) but keeps its place in the list
@@ -219,8 +219,8 @@ corner (`+`, `++`, `+++`, or a red `-`), see `DominoArt.sides`.
   **Stalwart** (doubles shield you gain) and **Regenerative** (doubles healing) use them and go down by 1 each time you end a turn.
 - **Artifacts:** Eye Patch (`ignore_hand`: ignores every "hold N dominoes" condition, `Condition.hand_size`), Vambrace
   (start a battle with 1 Stalwart), and artifacts that **break**: a row with `"breaks": true`
-  does its action once and then `Game.break_relic` removes it (Jade Pendant on death: +3 lives and half your HP; Last Meal;
-  Emergency Bulwark; Incense Stick).
+  does its action once and then `Game.break_relic` removes it (Jade Pendant on death: +3 lives and half your HP; Peanut Butter;
+  Umbrella; Incense Stick).
 
 ## Balance
 `scripts/balance.gd` scores every domino in "damage points" (damage 1, shield 0.9, draw 2, Power 4, Fury 1.8 ...) and divides by
@@ -243,7 +243,7 @@ report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_va
 - **Counters on artifacts** (`"count"` in a relic row, see relic.gd): a **down** counter (`{"mode": "down", "start": 3}`) goes down by 1 each time the
   artifact works and breaks it at 0; with `"vc": true` the amount is `v` times the counter (Incense Stick gives 3, 2, then 1 Power). An **up** counter
   (`{"mode": "up", "every": 3, "event": "attack", "reset": "turn"}`) counts the attacks, skills or dominoes you play, works every 3 and resets to 0 at the start
-  of every turn (Spiked Buckler: every 3 attacks, 3 shield). The number shows on the artifact's icon (`Relic.counter_text()`).
+  of every turn (War Gloves: every 3 attacks, 3 shield). The number shows on the artifact's icon (`Relic.counter_text()`).
 - **Berserk** is a status (`only attack dominoes can be played`, checked in `Game.cond_ok`) that goes down 1 at the start of each turn.
   The Berserk domino spells its levels out with `"levels"` in its row. **Dual Wield** and **Barrage** use the `replay` effect (`Game.replay_domino`: play a
   domino from your hand for free, it does not go on the board, then discard it). Others: `addhand` (Phantom Blades), `typedmg`, `playeddmg`, `scrap`, `drawattack`.
@@ -263,7 +263,7 @@ report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_va
   `SaveGame.path` at other files.
 - **Legendary** dominoes (rarity `l`, Beginner's Luck) are only given by boons, cannot be upgraded, but have a downgrade (`DominoData.lowest_level`).
 - **Weapons:** the common weapons are Short Sword, Rapier (Rapier Thrust removes the enemy's shield first), Machete (Machete Chop does double damage to an enemy with
-  no shield) and Swift Sword (Swift Strike goes on top of the stack, only on turn 1, hits hard, draws 3 and discards 3). The old uncommon Rapier is now the Duelist's Blade.
+  no shield) and Swift Sword (Swift Strike goes on top of the stack, only on turn 1, hits hard, draws 3 and discards 3). The old uncommon Rapier is now the Killing Edge, which adds a Death Blow (kills an enemy with less HP than you) to the bottom of the stack; level 0 takes only 1 life, level 2 compares with your max HP, level 3 is no longer on the bottom.
 - **A second before the victory screen:** `Game.battle_won` pauses for 1 second (scaled by the animation speed) so the last animations can play.
 
 ## Showing upgrades, Self Improvement, the library tools
