@@ -237,6 +237,9 @@ func shop(g) -> Dictionary:
 		var it: Dictionary = g.shop[i]
 		if it.kind == "domino":
 			rec.offered.append({"title": SimKey.of(it.item), "price": g.shop_price(i), "afforded": g.gems >= g.shop_price(i)})
+	if g.runlog.replaying:
+		_shop_replay(g, rec)
+		return rec
 	var guard := 0
 	while guard < 14:
 		guard += 1
@@ -260,14 +263,50 @@ func shop(g) -> Dictionary:
 		if it.kind == "upgrade" and str(it.get("mode", "")) in ["pick", "weapon"] and target == null:
 			it.sold = true                  # nothing to upgrade: forget it
 			continue
+		var target_at := _target_index(g, it, target)
 		if g.buy(i, target):
 			if title != "":
 				rec.bought.append(title)
+			var equipped := false
 			if it.kind == "weapon":
-				_maybe_equip(g, it.item)
+				equipped = _maybe_equip(g, it.item)
+			g.runlog.add({"t": "buy", "i": i, "target": target_at, "equip": equipped})
 		else:
 			it.sold = true
+	g.runlog.add({"t": "shop_end"})
 	return rec
+
+
+## Where in the list of what can be upgraded the target of an upgrade is (the list the game makes again when it is played again).
+func _target_index(g, it: Dictionary, target) -> int:
+	if target == null:
+		return -1
+	if str(it.get("mode", "")) == "weapon":
+		return g.upgradable_weapons().find(target)
+	return g.upgradable_dominoes().find(target)
+
+
+## The same visit to the shop, from the record.
+func _shop_replay(g, rec: Dictionary) -> void:
+	while g.runlog.peek().get("t", "") == "buy":
+		var e = g.runlog.take("buy")
+		var i := int(e.i)
+		var it: Dictionary = g.shop[i]
+		var title := ""
+		if it.kind == "domino":
+			title = SimKey.of(it.item)
+		var target = null
+		if int(e.target) >= 0:
+			var pool: Array = g.upgradable_weapons() if str(it.get("mode", "")) == "weapon" else g.upgradable_dominoes()
+			target = pool[int(e.target)] if int(e.target) < pool.size() else null
+		if g.buy(i, target):
+			if title != "":
+				rec.bought.append(title)
+			if bool(e.equip) and it.kind == "weapon":
+				g.equip_weapon(it.item)
+		else:
+			g.runlog.broken = true
+	g.runlog.take("shop_end")
 
 
 func _shop_weight(g, it: Dictionary) -> float:
@@ -300,7 +339,9 @@ func _upgrade_target(g, it: Dictionary):
 
 
 ## A weapon you bought is only worth using when it is not a weaker one than the one in your hand.
-func _maybe_equip(g, w) -> void:
+func _maybe_equip(g, w) -> bool:
 	var now := int(RARITY_RANK.get(str(g.weapon.rarity), 1)) if g.weapon != null else 0
 	if int(RARITY_RANK.get(str(w.rarity), 1)) >= now:
 		g.equip_weapon(w)
+		return true
+	return false

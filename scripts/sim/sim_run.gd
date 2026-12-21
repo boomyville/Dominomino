@@ -10,6 +10,7 @@ extends "res://scripts/game.gd"
 
 const SimUI = preload("res://scripts/sim/sim_ui.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
+const SimLog = preload("res://scripts/sim/sim_log.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimPolicy = preload("res://scripts/sim/sim_policy.gd")
 
@@ -26,6 +27,7 @@ var battles: Array = []         # one record per battle, see _open_record
 var cur: Dictionary = {}        # the record of the battle in progress ({} between battles)
 var bot = null
 var policy = null
+var runlog = SimLog.new()          # every decision of the run (sim_log.gd): the run can be played again from it
 
 
 func _init() -> void:
@@ -53,7 +55,19 @@ func release() -> void:
 ## Play one gauntlet from a new run with this seed and return what happened:
 ##   {seed, cleared, nodes_cleared, died_in, battles: [records], offers, shops, strategy, policy, deck: [titles at the end]}
 ## sequence: Array of NODE_KINDS. intro: also play the start of a run (the boon and the three starting rewards).
-func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true) -> Dictionary:
+## bot_seed: the random numbers of the player's own choices (default: the seed of the run). The SAME run_seed with different bot_seeds is
+## the same world (enemies, shops, rewards on offer) played with different decisions.
+## replay: a SimLog to play again instead of deciding (the seed and the settings must be the ones it was recorded with).
+func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed: int = -1, replay = null) -> Dictionary:
+	runlog = replay if replay != null else SimLog.new()
+	if replay != null:
+		runlog.replaying = true
+		runlog.cursor = 0
+		runlog.broken = false
+	bot.plans = 0
+	bot.replans = 0
+	bot.mode_log = {}
+	in_battle = false      # a run that ended in a battle leaves this set: the intro of the next one would be answered as if in a battle
 	seq = sequence.duplicate()
 	pos = 0
 	sequence_done = false
@@ -63,9 +77,9 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true) -> Dictio
 	battles = []
 	cur = {}
 	ui.reset_run()
-	policy.seed_with(run_seed)
-	uid = 0                # the counter of domino ids is not reset by new_game, and ids feed the random numbers: without this the
-	new_game(run_seed, false)         # same seed would play differently the second time on the same object
+	policy.seed_with(run_seed if bot_seed < 0 else bot_seed)
+	uid = 0                # the counter of domino ids is not reset by new_game, and ids feed the random numbers
+	new_game(run_seed, false)
 	if intro:
 		await run_intro()
 	else:
@@ -80,7 +94,21 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true) -> Dictio
 	return {"seed": run_seed, "cleared": cleared, "aborted": abort, "nodes": seq.size(),
 			"nodes_cleared": seq.size() if cleared else maxi(0, pos - 1), "died_in": "" if cleared else str(reason),
 			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
-			"policy": policy.mode, "deck": _deck_titles(), "gems": gems}
+			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
+			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "random_start": random_start,
+			"effort": bot.effort, "seq_list": seq.duplicate()}
+
+
+## Play a saved run (SimFiles.load_run) again from its record. The result is the one the run had when it was recorded, as long as the game is
+## the same; result.broken says the record did not fit (the game changed since).
+func replay(saved: Dictionary) -> Dictionary:
+	random_start = bool(saved.get("random_start", false))
+	bot.effort = str(saved.get("effort", "normal"))
+	bot.strategy = str(saved.get("strategy", "adaptive"))
+	policy.mode = str(saved.get("policy", "explore"))
+	var l := SimLog.new()
+	l.entries = saved.entries
+	return await play_gauntlet(saved.seq, int(saved.seed), bool(saved.get("intro", true)), int(saved.get("bot_seed", saved.seed)), l)
 
 
 func _deck_titles() -> Array:

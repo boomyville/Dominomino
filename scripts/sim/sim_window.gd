@@ -32,12 +32,12 @@ const EFFORT_NAMES := ["fast", "normal", "deep"]
 ## [title, width, key of the row]. The compare columns are added when there is something to compare with.
 const COLUMNS := [
 	["Domino", 120, "title"], ["Taken", 54, "taken"], ["Lift", 36, "pick_lift"], ["Shop", 50, "shop"], ["Battles", 50, "n1"],
-	["Win%", 42, "win_with"], ["Play%", 42, "play_rate"], ["Dmg", 42, "dmg_play"], ["Score", 44, "d_score"], ["+-", 36, "d_score_se"],
+	["Win%", 42, "win_with"], ["GIH%", 42, "gih_win"], ["IWD", 40, "iwd"], ["Play%", 42, "play_rate"], ["Dmg", 42, "dmg_play"], ["Score", 44, "d_score"], ["+-", 36, "d_score_se"],
 	["Win", 42, "d_win"], ["Adj.", 44, "beta"], ["+-", 36, "beta_se"], ["q", 38, "q"]]
 const COMPARE_LAST := [["Win/last", 54, "c_last_win"], ["Adj/last", 54, "c_last_beta"]]
 const COMPARE_TOTAL := [["Win/all", 54, "c_total_win"], ["Adj/all", 54, "c_total_beta"]]
 const VERDICT_COLUMN := ["Verdict", 60, "verdict"]
-const METHOD := "[font_size=11]Click a column title to sort; point at a name for its card. [b]Win%[/b]: win rate of the battles with the domino in the deck. [b]Score[/b] / [b]Win[/b]: change of the battle score / win rate in points of 100, battles with it against without, compared within the same battle number (stratified). [b]Adj.[/b]: effect of one more copy with every other domino held equal (ridge regression, the ranking). [b]+-[/b]: standard error, widened because battles of one run share a deck. [b]q[/b]: Benjamini-Hochberg false discovery rate. [b]Lift[/b]: taken / taken if all offered were equal. [b]Win/last, Adj/last[/b]: this table minus the newest other saved one; [b]/all[/b]: minus all the other saved ones added up. A + or - after a name is an upgrade level (- is downgraded). GOOD / BAD: q below 0.10 and both estimators agree.[/font_size]"
+const METHOD := "[font_size=11]Click a column title to sort; point at a name for its card. [b]Win%[/b]: win rate of the battles with the domino in the deck. [b]GIH%[/b]: win rate of those in which it was drawn. [b]IWD[/b]: GIH% minus the win rate of the battles that had it in the deck but never drew it (improvement when drawn; it leans a little on long battles drawing more). [b]Score[/b] / [b]Win[/b]: change of the battle score / win rate in points of 100, battles with it against without, compared within the same battle number (stratified). [b]Adj.[/b]: effect of one more copy with every other domino held equal (ridge regression, the ranking). [b]+-[/b]: standard error, widened because battles of one run share a deck. [b]q[/b]: Benjamini-Hochberg false discovery rate. [b]Lift[/b]: taken / taken if all offered were equal. [b]Win/last, Adj/last[/b]: this table minus the newest other saved one; [b]/all[/b]: minus all the other saved ones added up. A + or - after a name is an upgrade level (- is downgraded). GOOD / BAD: q below 0.10 and both estimators agree.[/font_size]"
 
 var runner: Node = null
 var tabs: TabContainer
@@ -49,6 +49,8 @@ var start_deck_b: OptionButton
 var intro_c: CheckBox
 var autosave_c: CheckBox
 var cycles_s: SpinBox
+var seed_mode_b: OptionButton
+var seed_edit: LineEdit
 var workers_s: SpinBox
 var status_l: Label
 var start_b: Button
@@ -65,6 +67,7 @@ var meta: Dictionary = {}         # {title, runs, battles, cleared, files, has_l
 var report: Dictionary = {}       # the report of the last run (when that is what is shown, else {})
 var shown_path := ""              # the saved file that is shown ("" when it is not one)
 var saved_path := ""              # where the last run was saved
+var best_path := ""               # where the best run of the last simulation was saved
 var sort_key := "beta"
 var sort_down := true
 var _files: Array = []
@@ -194,8 +197,26 @@ func _build_gauntlet() -> void:
 	cyc.add_child(cl)
 	cycles_s = SpinBox.new()
 	cycles_s.max_value = 1000000
-	cycles_s.step = 10
+	cycles_s.step = 1
 	cyc.add_child(cycles_s)
+	var seed_row := HBoxContainer.new()
+	seed_row.add_theme_constant_override("separation", 8)
+	page.add_child(seed_row)
+	var sl := Label.new()
+	sl.text = "Seed:"
+	seed_row.add_child(sl)
+	seed_mode_b = _option(["A new seed every cycle", "One fixed seed (the same world every cycle)"],
+			"A fixed seed: the same enemies, shops and rewards on offer in every cycle, played with different decisions each time. The best run is kept and saved, so it can be played again exactly.")
+	seed_mode_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	seed_row.add_child(seed_mode_b)
+	seed_edit = LineEdit.new()
+	seed_edit.placeholder_text = "number or any text"
+	seed_edit.custom_minimum_size = Vector2(170, 0)
+	seed_row.add_child(seed_edit)
+	var roll := Button.new()
+	roll.text = "Random"
+	roll.pressed.connect(func(): seed_edit.text = str(100000000 + randi() % 900000000))
+	seed_row.add_child(roll)
 
 
 func _build_player() -> void:
@@ -289,6 +310,11 @@ func _build_report() -> void:
 	export_b.text = "Save as CSV now"
 	export_b.pressed.connect(_export)
 	row.add_child(export_b)
+	var best_b := Button.new()
+	best_b.text = "Save best run"
+	best_b.tooltip_text = "Saves every decision of the best run of the last simulation (nodes cleared first, then battle score) with its seed, to play again exactly."
+	best_b.pressed.connect(_save_best)
+	row.add_child(best_b)
 	export_l = Label.new()
 	export_l.clip_text = true
 	export_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -318,6 +344,8 @@ func _load_settings() -> void:
 	intro_c.button_pressed = bool(cfg.get_value("sim", "intro", true))
 	autosave_c.button_pressed = bool(cfg.get_value("sim", "autosave", true))
 	cycles_s.value = int(cfg.get_value("sim", "cycles", 0))
+	seed_mode_b.select(clampi(int(cfg.get_value("sim", "seed_mode", 0)), 0, 1))
+	seed_edit.text = str(cfg.get_value("sim", "seed_text", ""))
 	workers_s.value = clampi(int(cfg.get_value("sim", "workers", SimRunner.default_threads())), 0, 8)
 
 
@@ -331,6 +359,8 @@ func _save_settings() -> void:
 	cfg.set_value("sim", "intro", intro_c.button_pressed)
 	cfg.set_value("sim", "autosave", autosave_c.button_pressed)
 	cfg.set_value("sim", "cycles", int(cycles_s.value))
+	cfg.set_value("sim", "seed_mode", seed_mode_b.selected)
+	cfg.set_value("sim", "seed_text", seed_edit.text)
 	cfg.set_value("sim", "workers", int(workers_s.value))
 	cfg.save(SETTINGS)
 
@@ -370,6 +400,9 @@ func _start() -> void:
 	var seq := _sequence()
 	if not seq.has("battle"):
 		seq[0] = "battle"
+	var fixed := seed_mode_b.selected == 1
+	if fixed and seed_edit.text.strip_edges().is_empty():
+		seed_edit.text = str(100000000 + randi() % 900000000)
 	_save_settings()
 	if runner != null:
 		runner.queue_free()
@@ -377,13 +410,22 @@ func _start() -> void:
 	add_child(runner)
 	runner.finished.connect(_finished)
 	saved_path = ""
-	runner.start({"seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": POLICY_NAMES[policy_b.selected],
+	best_path = ""
+	runner.start({"fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": POLICY_NAMES[policy_b.selected],
 			"effort": EFFORT_NAMES[effort_b.selected], "random_start": start_deck_b.selected == 0, "intro": intro_c.button_pressed,
-			"max_cycles": int(cycles_s.value), "workers": int(workers_s.value), "seed": 100000 + randi() % 900000000})
+			"max_cycles": int(cycles_s.value), "workers": int(workers_s.value), "seed": _seed_value() if fixed else 100000 + randi() % 900000000})
 	start_b.disabled = true
 	stop_b.disabled = false
 	_timer.start()
 	_tick()
+
+
+## The seed typed in the box, read the way the title screen reads it: a number as it is, any other text turned into a number.
+func _seed_value() -> int:
+	var s := seed_edit.text.strip_edges()
+	if s.is_valid_int():
+		return absi(int(s))
+	return absi(hash(s)) % 1000000000
 
 
 func _stop() -> void:
@@ -404,6 +446,9 @@ func _finished() -> void:
 	if autosave_c.button_pressed:
 		saved_path = SimFiles.save(runner.stats, runner.stats.report())
 		text += " Saved " + (saved_path.get_file() if saved_path != "" else "- could not save the report")
+		if seed_mode_b.selected == 1 and not runner.best.is_empty():
+			best_path = SimFiles.save_run(runner.best.result)
+			text += "; best run saved as " + best_path.get_file()
 	status_l.text = text
 	_show_last()
 
@@ -559,7 +604,7 @@ func _fill(rep: Dictionary) -> void:
 		text += "[color=#7fd67f]Best: %s[/color]   [color=#e08080]Worst: %s[/color]" % [", ".join(best), ", ".join(worst)]
 	else:
 		text += "Not enough battles yet for a ranking (it needs a few hundred)."
-	summary_l.text = text
+	summary_l.text = text + _best_line()
 	var cols := _columns()
 	tree.clear()
 	tree.columns = cols.size()
@@ -620,6 +665,26 @@ func card_for(key: String):
 	info.links_open_popup = false
 	info.ready.connect(func(): info.show_item(game, d), CONNECT_ONE_SHOT)
 	return info
+
+
+func _save_best() -> void:
+	if runner == null or runner.best.is_empty():
+		export_l.text = "No run to save yet."
+		return
+	best_path = SimFiles.save_run(runner.best.result)
+	export_l.text = ("Saved " + ProjectSettings.globalize_path(best_path)) if best_path != "" else "Could not write the file."
+
+
+func _best_line() -> String:
+	if runner == null or runner.best.is_empty() or report.is_empty():
+		return ""
+	var r: Dictionary = runner.best.result
+	var score := 0.0
+	for b in r.battles:
+		score += float(b.score)
+	return "\n[b]Best run[/b] (seed %d): %s, %d of %d nodes cleared, battle score %.1f, %d plays.%s" % [int(r.seed),
+			"cleared" if r.cleared else "not cleared", int(r.nodes_cleared), int(r.nodes), score, r.log.plays(),
+			(" Saved: " + best_path.get_file()) if best_path != "" else ""]
 
 
 func _export() -> void:

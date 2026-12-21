@@ -2,8 +2,10 @@ extends Node
 ## Plays gauntlets again and again in the background and feeds the results to sim_stats.gd.
 ##   config: {seq: [10 x "battle"/"shop"/"event"], strategy: one of SimBot.STRATEGIES or "rotate" (every cycle the next one),
 ##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool, random_start: bool,
-##            max_cycles: 0 = until stopped, seed: first seed, workers: number of threads (0 = no threads, the main loop plays
-##            in small slices between frames)}
+##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
+##            the player deciding differently each time), workers: number of threads (0 = no threads, the main loop plays in small
+##            slices between frames)}
+## The best run so far (`best`: {rank, result}) is kept: result.log is the record of all its decisions (sim_log.gd).
 ## workers = 0: one SimRun plays between frames, in slices of SLICE_MS, so the screen stays smooth (the web build, slow).
 ## workers > 0 plays on that many threads at once (about 20 gauntlets a minute on 8 threads of a 12 thread desktop CPU). Each worker owns a
 ## SimRun and never yields. Godot 4.1 does not promise that GDScript is safe in several threads at once (in a test a search once
@@ -29,6 +31,7 @@ var running := false
 var started_msec := 0
 var elapsed_msec := 0
 var scores: Dictionary = {}        # for the greedy policy (copied by the workers at the start of every gauntlet)
+var best: Dictionary = {}          # the best run so far: {rank, result}
 
 var _mutex := Mutex.new()
 var _threads: Array = []
@@ -60,6 +63,7 @@ func start(cfg: Dictionary) -> void:
 	_next_cycle = 0
 	_stopping = false
 	scores = {}
+	best = {}
 	_last_scores_at = 0
 	running = true
 	started_msec = Time.get_ticks_msec()
@@ -98,7 +102,16 @@ func _make_run():
 	return run
 
 
-## The settings of cycle n: {seed, strategy, policy}.
+## How good a run was, to find the best one: the nodes cleared count most (a cleared gauntlet most of all), then how well the battles went.
+static func run_rank(res: Dictionary) -> float:
+	var score := 0.0
+	for b in res.battles:
+		score += float(b.score)
+	return (1000.0 if res.cleared else 0.0) + 100.0 * int(res.nodes_cleared) + 10.0 * score
+
+
+## The settings of cycle n: {seed, bot_seed, strategy, policy}. With a fixed seed every cycle is the same world; what differs is the
+## player's own random numbers (bot_seed).
 func plan_for(n: int) -> Dictionary:
 	var strategy := str(config.get("strategy", "adaptive"))
 	if strategy == "rotate":
@@ -106,7 +119,11 @@ func plan_for(n: int) -> Dictionary:
 	var policy := str(config.get("policy", "explore"))
 	if policy == "mixed":
 		policy = "greedy" if n % 2 == 1 else "explore"
-	return {"seed": int(config.get("seed", 100000)) + n, "strategy": strategy, "policy": policy}
+	var run_seed := int(config.get("seed", 100000))
+	if not bool(config.get("fixed_seed", false)):
+		run_seed += n
+		return {"seed": run_seed, "bot_seed": run_seed, "strategy": strategy, "policy": policy}
+	return {"seed": run_seed, "bot_seed": hash("bot:%d:%d" % [run_seed, n]) & 0x7fffffff, "strategy": strategy, "policy": policy}
 
 
 ## Play cycle n on this SimRun and return its result (also used by the tests).
@@ -117,7 +134,7 @@ func play_cycle(run, n: int) -> Dictionary:
 	_mutex.lock()
 	run.policy.scores = scores
 	_mutex.unlock()
-	var res: Dictionary = await run.play_gauntlet(config.get("seq", []), int(p.seed), bool(config.get("intro", true)))
+	var res: Dictionary = await run.play_gauntlet(config.get("seq", []), int(p.seed), bool(config.get("intro", true)), int(p.bot_seed))
 	return res
 
 
@@ -195,6 +212,9 @@ func _process(_delta: float) -> void:
 	for res in batch:
 		stats.add_run(res)
 		cycles += 1
+		var rank := run_rank(res)
+		if best.is_empty() or rank > float(best.rank):
+			best = {"rank": rank, "result": res}
 	if not batch.is_empty():
 		emit_signal("progress", cycles)
 		if str(config.get("policy", "explore")) != "explore" and cycles - _last_scores_at >= SCORE_EVERY:

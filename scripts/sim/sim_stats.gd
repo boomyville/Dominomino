@@ -58,6 +58,9 @@ var tot: Array = []             # [stratum] -> bucket
 var with_: Array = []           # [k][stratum] -> bucket (battles in which the deck had domino k)
 # bucket: [n, wins, loss, loss^2, score, score^2]
 var exposure: PackedFloat64Array  # battles with the domino
+var dr_n: PackedFloat64Array     # battles with the domino in which it was drawn at least once
+var dr_win: PackedFloat64Array   # ... and how many of those were won
+var dr_score: PackedFloat64Array
 var offered: PackedFloat64Array
 var picked: PackedFloat64Array
 var expected: PackedFloat64Array
@@ -91,7 +94,7 @@ func _init() -> void:
 	P = MAX_STRATA + MAX_KINDS
 	for s in MAX_STRATA + 1:
 		tot.append(_bucket())
-	for name in ["exposure", "offered", "picked", "expected", "shop_offered", "shop_afforded", "shop_bought", "drawn", "played", "dealt_by", "shield_by", "cost_by"]:
+	for name in ["exposure", "dr_n", "dr_win", "dr_score", "offered", "picked", "expected", "shop_offered", "shop_afforded", "shop_bought", "drawn", "played", "dealt_by", "shield_by", "cost_by"]:
 		var a := PackedFloat64Array()
 		a.resize(MAX_KINDS)
 		set(name, a)
@@ -202,6 +205,10 @@ func _add_battle(b: Dictionary, res: Dictionary) -> void:
 		if k < 0:
 			continue
 		exposure[k] += 1.0
+		if int(b.drawn.get(title, 0)) > 0:
+			dr_n[k] += 1.0
+			dr_win[k] += win
+			dr_score[k] += score
 		_put(with_[k][s], win, loss, score)
 		active.append(MAX_STRATA + k)         # ... and the dominoes it holds
 		vals.append(float(mini(int(b.deck[title]), MAX_COPIES)))
@@ -572,11 +579,13 @@ func _domino_row(k: int, deff: float, reg: Dictionary) -> Dictionary:
 			"offered": offered[k], "picked": picked[k], "pick_lift": (picked[k] / expected[k]) if expected[k] > 0.0 else 0.0,
 			"shop_offered": shop_offered[k], "shop_afforded": shop_afforded[k], "shop_bought": shop_bought[k],
 			"n1": n1, "win_with": 100.0 * wins / maxf(1.0, n1), "score_with": 100.0 * scores / maxf(1.0, n1),
+			"n_drawn": dr_n[k],
 			"drawn": drawn[k], "played": played[k],
 			"play_rate": played[k] / drawn[k] if drawn[k] > 0.0 else 0.0,
 			"dmg_play": dealt_by[k] / played[k] if played[k] > 0.0 else 0.0,
 			"shield_play": shield_by[k] / played[k] if played[k] > 0.0 else 0.0,
 			"cost_play": cost_by[k] / played[k] if played[k] > 0.0 else 0.0}
+	draw_columns(r, dr_n[k], dr_win[k], n1, wins)
 	if is_finite(float(sc.se)):
 		r["d_score"] = 100.0 * float(sc.delta)
 		r["d_score_se"] = 100.0 * float(sc.se) * sd
@@ -588,6 +597,23 @@ func _domino_row(k: int, deff: float, reg: Dictionary) -> Dictionary:
 		r["beta_se"] = 100.0 * float(reg.se[k])
 		r["beta_win"] = 100.0 * float(reg.beta_win[k])
 	return r
+
+
+## The draw columns of a row, from the battles in which the domino was drawn (n_d, wins_d) and all battles with it (n1, wins):
+## gih_win: win rate (%) when it was drawn ("games in hand"); gnd_win: when it was in the deck and never drawn; iwd: gih_win - gnd_win, "improvement
+## when drawn", and its standard error. Missing when either group is empty. (A long battle draws more dominoes, so a domino that is drawn is
+## a little more often in a battle that went on: the number is a hint, not a proof.)
+static func draw_columns(r: Dictionary, n_d: float, wins_d: float, n1: float, wins: float) -> void:
+	var n_n := n1 - n_d
+	if n_d >= 1.0:
+		r["gih_win"] = 100.0 * wins_d / n_d
+	if n_n >= 1.0:
+		r["gnd_win"] = 100.0 * (wins - wins_d) / n_n
+	if n_d >= 1.0 and n_n >= 1.0:
+		var p1 := wins_d / n_d
+		var p0 := (wins - wins_d) / n_n
+		r["iwd"] = 100.0 * (p1 - p0)
+		r["iwd_se"] = 100.0 * sqrt(p1 * (1.0 - p1) / n_d + p0 * (1.0 - p0) / n_n)
 
 
 static func verdict_of(r: Dictionary) -> String:
@@ -630,7 +656,7 @@ static func _csv(v) -> String:
 
 ## The columns of the domino CSV (sim_files.gd reads the same ones back).
 const CSV_COLUMNS := ["title", "base", "level", "rarity", "offered", "picked", "pick_lift", "shop_offered", "shop_afforded", "shop_bought", "n1",
-		"win_with", "score_with", "drawn", "played", "play_rate", "dmg_play", "shield_play", "cost_play", "d_score", "d_score_se", "d_win",
+		"win_with", "score_with", "n_drawn", "gih_win", "gnd_win", "iwd", "iwd_se", "drawn", "played", "play_rate", "dmg_play", "shield_play", "cost_play", "d_score", "d_score_se", "d_win",
 		"d_win_se", "d_loss", "beta", "beta_se", "beta_win", "z", "p", "q", "verdict", "sim_runs", "sim_battles", "sim_cleared"]
 
 

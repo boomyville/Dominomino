@@ -19,6 +19,7 @@ func _initialize() -> void:
 	test_known_effect()
 	await test_window()
 	await test_gauntlet()
+	await test_record_and_replay()
 	await test_runner()
 	finish()
 
@@ -66,7 +67,7 @@ func test_known_effect() -> void:
 				s -= 0.15
 			s = clampf(s, 0.0, 1.0)
 			battles.append({"n": n, "foe": "Test", "deck": deck, "won": s > 0.2, "loss": 1.0 - s, "score": s, "hp_lost": 5, "turns": 3,
-					"drawn": {good: 2}, "played": {good: 1}, "dealt_by": {good: 6}, "shield_by": {}, "cost_by": {good: 3}})
+					"drawn": ({good: 2, bad: 1} if rng.randf() < 0.5 else {good: 2}), "played": {good: 1}, "dealt_by": {good: 6}, "shield_by": {}, "cost_by": {good: 3}})
 		st.add_run({"cleared": true, "nodes_cleared": 4, "battles": battles, "offers": [{"shown": [good, bad, st.names[0]], "taken": [good], "can_skip": false}],
 				"shops": [], "strategy": "adaptive", "policy": "explore"})
 	var rep := st.report()
@@ -89,16 +90,18 @@ func test_known_effect() -> void:
 		if r.verdict == "GOOD" or r.verdict == "BAD":
 			quiet += 1
 	expect(quiet <= 4, "dominoes that do nothing are (nearly) never called good or bad (%d)" % quiet)
+	expect(row_good.n_drawn == row_good.n1 and not row_good.has("iwd"), "drawn in every battle: no 'never drawn' group, so no IWD")
+	expect(row_bad.has("iwd") and row_bad.n_drawn > 0.0 and row_bad.n_drawn < row_bad.n1, "a domino drawn in some battles has GIH and IWD (%.1f)" % row_bad.get("iwd", 0.0))
 	expect(row_good.play_rate == 0.5 and row_good.dmg_play == 6.0, "plays per draw and damage per play")
 	expect(row_good.picked == 400.0 and absf(row_good.pick_lift - 3.0) < 0.01, "taken every time out of 3 offered is a lift of 3")
 	var csv: String = st.domino_csv(rep)
 	expect(csv.split("\n").size() == rep.dominoes.size() + 2, "the domino CSV has a line for each domino")
 	expect(rep.deff >= 1.0, "the design effect is at least 1")
-	test_files(st, rep, csv, good)
+	test_files(st, rep, csv, good, bad)
 	_csv = csv
 
 
-func test_files(st, rep: Dictionary, csv: String, good: String) -> void:
+func test_files(st, rep: Dictionary, csv: String, good: String, bad_key: String) -> void:
 	var back := SimFiles.parse(csv)
 	expect(back.rows.size() == rep.dominoes.size(), "a saved table reads back with all its rows")
 	expect(back.runs == 400 and back.battles == 1600 and back.cleared == 400, "and the totals of the run")
@@ -107,6 +110,9 @@ func test_files(st, rep: Dictionary, csv: String, good: String) -> void:
 	var two := SimFiles.aggregate([back, SimFiles.parse(csv)])
 	var ra := row_of({"dominoes": two.rows}, good)
 	expect(two.runs == 800 and ra.n1 == rb.n1 * 2.0, "adding two files adds the counts")
+	var rbad := row_of({"dominoes": two.rows}, bad_key)
+	var rbad1 := row_of({"dominoes": back.rows}, bad_key)
+	expect(rbad.n_drawn == rbad1.n_drawn * 2.0 and absf(rbad.iwd - rbad1.iwd) < 0.01, "the draw columns survive adding two files")
 	expect(absf(ra.beta - rb.beta) < 0.01 and absf(ra.beta_se - rb.beta_se / sqrt(2.0)) < 0.01, "the same effect twice: same size, error / sqrt 2")
 	var other := SimFiles.parse(csv)
 	for r in other.rows:
@@ -233,3 +239,41 @@ func test_runner() -> void:
 	root.remove_child(stopper)
 	runner.free()
 	stopper.free()
+
+
+## A run is recorded, saved, read back and played again: the same run comes out. The same seed on the same object plays the same run
+## (a run that ended in a battle used to leave the game "in battle", and the intro of the next one was answered wrongly).
+func test_record_and_replay() -> void:
+	var runner := SimRunner.new()
+	runner.config = {"seq": SEQ, "strategy": "adaptive", "policy": "explore", "intro": true, "effort": "fast", "random_start": true}
+	var run := SimRun.new()
+	run.random_start = true
+	run.bot.effort = "fast"
+	Library.recording = false
+	var first: Dictionary = await run.play_gauntlet(SEQ, 31, true, 77)
+	var again: Dictionary = await run.play_gauntlet(SEQ, 31, true, 77)
+	expect(battle_key(first) == battle_key(again), "the same seed and decisions on the SAME object play the same run")
+	var other: Dictionary = await run.play_gauntlet(SEQ, 31, true, 78)
+	expect(other.seed == 31 and first.seed == 31, "a fixed seed with another bot seed is the same world")
+	expect(battle_key(first) != battle_key(other) or first.log.entries != other.log.entries, "played with other decisions")
+	expect(first.log.entries.size() > 10 and first.log.plays() >= 1, "the run has its decisions recorded (%d entries)" % first.log.entries.size())
+	var path := SimFiles.save_run(first, "2026-01-02_03-04-05", "user://sim_test_runs")
+	expect(FileAccess.file_exists(path) and path.contains("seed31"), "a run is saved with its seed and a date in the name")
+	var saved := SimFiles.load_run(path)
+	expect(saved.seed == 31 and saved.entries.size() == first.log.entries.size(), "and read back")
+	expect(SimFiles.list_runs("user://sim_test_runs").size() == 1, "saved runs are listed")
+	var fresh := SimRun.new()
+	var replayed: Dictionary = await fresh.replay(saved)
+	expect(not replayed.broken and not replayed.aborted, "the replay follows the record")
+	expect(battle_key(replayed) == battle_key(first), "and is the same run: same enemies, same damage, same turns")
+	expect(replayed.nodes_cleared == first.nodes_cleared and replayed.deck == first.deck, "ends with the same deck and the same progress")
+	expect(replayed.offers.size() == first.offers.size() and replayed.shops.size() == first.shops.size(), "and the same offers and shops")
+	saved.entries[3] = {"t": "event", "option": 0}
+	saved.entries[4] = {"t": "event", "option": 0}
+	var broken: Dictionary = await SimRun.new().replay(saved)
+	expect(broken.broken or broken.aborted or battle_key(broken) != battle_key(first), "a record that does not fit the game is noticed")
+	for f in DirAccess.open("user://sim_test_runs").get_files():
+		DirAccess.remove_absolute("user://sim_test_runs/" + f)
+	DirAccess.remove_absolute("user://sim_test_runs")
+	Library.recording = true
+	runner.free()

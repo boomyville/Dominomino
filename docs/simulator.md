@@ -14,6 +14,20 @@ The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) a
    all the OTHER saved files added up (`Win/all`, `Adj/all`): this table minus that one, so you see if a batch is off the norm.
 6. Click a column title to sort. Point at a domino name for its card (the same card as the library).
 
+## One seed, many cycles, and saved runs
+- **Gauntlet tab > Seed**: "One fixed seed" plays the SAME world (enemies, shops, rewards on offer, starting stack) in every cycle; only the
+  player's own decisions differ (`bot_seed`). A number is used as it is, any other text is turned into a number (same as the title screen).
+- The **best run** of a simulation (a cleared gauntlet first, then nodes cleared, then battle score) is kept. With a fixed seed it is saved
+  when the simulation ends; **Save best run** (Report tab) does it any time: `user://sim/runs/run_seed<seed>_<date>_<time>.json`.
+- A saved run is the seed, the settings and EVERY decision in order (`sim_log.gd`: choices, events, shop buys, each domino played with its
+  place, end turn). `SimRun.replay(SimFiles.load_run(path))` plays it again exactly (tested). If the game changed so much that the record no
+  longer fits, `result.broken` is true. The replay viewer (next domino, pause, auto-play, play the seed yourself) builds on this file.
+- Why a record and not just the seed: the seed gives the world, the decisions give the run.
+
+## Draw columns
+`GIH%` = win rate of battles in which the domino was drawn; `IWD` = GIH% minus the win rate of battles that had it in the deck but never drew it
+(the "improvement when drawn" of 17Lands / untapped.gg). Long battles draw more dominoes, so IWD leans a little on them.
+
 ## Levels
 Every upgrade level of a domino is its own row (`Slash`, `Slash+`, `Slash++`, `Slash-` is downgraded). Key in code: `Slash|2` (`sim_key.gd`).
 

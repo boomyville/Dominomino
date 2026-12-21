@@ -32,10 +32,17 @@ func release() -> void:
 func _choose(spec: Dictionary) -> Array:
 	if game == null or policy == null:
 		return super._choose(spec)
-	if game.in_battle:
-		return _choose_in_battle(spec)
-	var answer: Array = policy.choose(game, spec)
-	_note_offer(spec, answer)
+	var answer: Array = []
+	if game.runlog.replaying:
+		var e = game.runlog.take("choose")
+		answer = game.runlog.ints(e.pick) if e != null else [0]
+	elif game.in_battle:
+		answer = _choose_in_battle(spec)
+	else:
+		answer = policy.choose(game, spec)
+	game.runlog.add({"t": "choose", "pick": answer.duplicate()})
+	if not game.in_battle:
+		_note_offer(spec, answer)
 	return answer
 
 
@@ -82,7 +89,14 @@ func shop(_game) -> void:
 func event(_game, _first: bool = true) -> int:
 	if game == null or policy == null:
 		return -1
-	return policy.event_option(game)
+	var o := -1
+	if game.runlog.replaying:
+		var e = game.runlog.take("event")
+		o = int(e.option) if e != null else -1
+	else:
+		o = policy.event_option(game)
+	game.runlog.add({"t": "event", "option": o})
+	return o
 
 
 func card_entered(card, source: String) -> void:

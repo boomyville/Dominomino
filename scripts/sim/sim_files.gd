@@ -9,8 +9,10 @@ extends RefCounted
 ##   add_compare(): a column "this table minus another" for the win rate of the battles with the domino and for its adjusted effect.
 
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
+const SimLog = preload("res://scripts/sim/sim_log.gd")
 
 const DIR := "user://sim"
+const RUN_DIR := "user://sim/runs"
 const TEXT_COLUMNS := ["title", "base", "rarity", "verdict"]
 
 
@@ -159,6 +161,15 @@ static func _merge(list: Array) -> Dictionary:
 			expected += float(r.get("picked", 0.0)) / float(r.pick_lift)
 	m["pick_lift"] = float(m.picked) / expected if expected > 0.0 else 0.0
 	m["play_rate"] = float(m.played) / float(m.drawn) if float(m.drawn) > 0.0 else 0.0
+	var n_d := 0.0
+	var wins_d := 0.0
+	var wins_all := 0.0
+	for r in list:
+		n_d += float(r.get("n_drawn", 0.0))
+		wins_d += float(r.get("n_drawn", 0.0)) * float(r.get("gih_win", 0.0)) / 100.0
+		wins_all += float(r.get("n1", 0.0)) * float(r.get("win_with", 0.0)) / 100.0
+	m["n_drawn"] = n_d
+	SimStats.draw_columns(m, n_d, wins_d, float(m.n1), wins_all)
 	for pair in [["win_with", "n1"], ["score_with", "n1"], ["dmg_play", "played"], ["shield_play", "played"], ["cost_play", "played"]]:
 		var num := 0.0
 		var den := 0.0
@@ -208,3 +219,57 @@ static func add_compare(rows: Array, other: Array, tag: String) -> void:
 			r["c_%s_win" % tag] = float(r.get("win_with", 0.0)) - float(o.get("win_with", 0.0))
 		if r.has("beta") and o.has("beta"):
 			r["c_%s_beta" % tag] = float(r.beta) - float(o.beta)
+
+
+# ---- saved runs ------------------------------------------------------------------------------------------------------------
+## A saved run is a JSON file: the seed and the settings it was played with, a short result, and every decision (sim_log.gd).
+## SimRun.replay() plays it again exactly.
+
+## The dictionary that is written for a result of SimRun.play_gauntlet.
+static func run_to_dict(res: Dictionary) -> Dictionary:
+	var total := 0.0
+	for b in res.battles:
+		total += float(b.score)
+	return {"version": SimLog.VERSION, "seed": res.seed, "bot_seed": res.bot_seed, "seq": res.seq_list, "intro": res.intro,
+			"random_start": res.random_start, "effort": res.effort, "strategy": res.strategy, "policy": res.policy,
+			"saved": Time.get_datetime_string_from_system(false, true),
+			"result": {"cleared": res.cleared, "nodes": res.nodes, "nodes_cleared": res.nodes_cleared, "battles": res.battles.size(),
+					"battle_score": snappedf(total, 0.001), "died_in": res.died_in, "plays": res.log.plays()},
+			"entries": res.log.entries}
+
+
+## Write a run. Returns the path, "" if it could not be written.
+static func save_run(res: Dictionary, when: String = "", dir: String = RUN_DIR) -> String:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	var tag := when if when != "" else stamp()
+	var path := "%s/run_seed%d_%s.json" % [dir, int(res.seed), tag]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return ""
+	f.store_string(JSON.stringify(run_to_dict(res)))
+	return path
+
+
+## A saved run as a dictionary (see run_to_dict), {} when it cannot be read.
+static func load_run(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var d = JSON.parse_string(f.get_as_text())
+	if not (d is Dictionary) or not d.has("entries") or not d.has("seed"):
+		return {}
+	return d
+
+
+## [{path, name, time}] newest first.
+static func list_runs(dir: String = RUN_DIR) -> Array:
+	var out := []
+	var d := DirAccess.open(dir)
+	if d == null:
+		return out
+	for f in d.get_files():
+		if f.ends_with(".json"):
+			var path := dir + "/" + f
+			out.append({"path": path, "name": f, "time": FileAccess.get_modified_time(path)})
+	out.sort_custom(func(p, q): return int(p.time) > int(q.time))
+	return out

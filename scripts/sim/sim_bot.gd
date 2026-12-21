@@ -53,8 +53,12 @@ func _live(g, serial: int) -> bool:
 ## One whole turn: plan, play, plan again while it can do more, then end the turn.
 func play_turn(g) -> void:
 	var serial: int = g.battle_serial
+	if g.runlog.replaying:
+		await replay_turn(g)
+		return
 	if g.history.turn > MAX_TURNS:
 		g.cur["timeout"] = true
+		g.runlog.add({"t": "giveup"})
 		g.finish("The simulation gave up: the battle took more than %d turns." % MAX_TURNS)
 		return
 	var rec: Dictionary = g.cur
@@ -73,7 +77,48 @@ func play_turn(g) -> void:
 		if rounds > 1:
 			replans += 1
 	if _live(g, serial):
+		g.runlog.add({"t": "end"})
 		await g.end_turn()
+
+
+## A turn from the record: play what was played, in the order it was played, until the turn ends.
+func replay_turn(g) -> void:
+	var serial: int = g.battle_serial
+	var rec: Dictionary = g.cur
+	while _live(g, serial):
+		var e: Dictionary = g.runlog.peek()
+		match str(e.get("t", "")):
+			"play":
+				g.runlog.take("play")
+				var m: Dictionary = g.runlog.move(e.m)
+				if m.i >= g.hand.size() or not g.can_queue():
+					g.runlog.broken = true
+					g.abort = true
+					return
+				var title: String = SimKey.of(g.hand[m.i])
+				var ck: Dictionary = g.check_p(m)
+				if not ck.ok:
+					g.runlog.broken = true
+					g.abort = true
+					return
+				var dealt0: int = g.stats.dealt
+				var shield0: int = g.stats.shield
+				await g.play_domino(m)
+				g.note_play(rec, title, int(g.stats.dealt) - dealt0, int(g.stats.shield) - shield0, int(ck.cost))
+				await _breathe()
+			"end":
+				g.runlog.take("end")
+				await g.end_turn()
+				return
+			"giveup":
+				g.runlog.take("giveup")
+				g.cur["timeout"] = true
+				g.finish("The simulation gave up: the battle took more than %d turns." % MAX_TURNS)
+				return
+			_:
+				g.runlog.broken = true
+				g.abort = true
+				return
 
 
 ## The best turn the bot can find from the real state, as {line: {steps, m}, by_sid}.
@@ -161,6 +206,7 @@ func _run_steps(g, p: Dictionary, serial: int, rec: Dictionary) -> int:
 			var c = p.by_sid.get(int(sid))
 			wanted.append(c.get_meta("real") if c != null and c.has_meta("real") else null)
 		ui.want_reals = wanted
+		g.runlog.add({"t": "play", "m": m.duplicate(), "key": SimKey.of(d)})
 		var title: String = SimKey.of(d)
 		var dealt0: int = g.stats.dealt
 		var shield0: int = g.stats.shield
