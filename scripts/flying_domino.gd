@@ -10,6 +10,7 @@ extends Control
 signal finished(landed)
 
 const DominoArt = preload("res://scripts/domino_art.gd")
+const Settings = preload("res://scripts/settings.gd")
 const SIZE := Vector2(72, 72)
 
 var a := 0
@@ -113,4 +114,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	DominoArt.draw_flat(self, size / 2.0, ang, a, b, false, dot_tex, look, zoom)
+	if Settings.slant_hand:
+		DominoArt.draw_slant(self, size / 2.0, ang, a, b, false, look, zoom)
+	else:
+		DominoArt.draw_flat(self, size / 2.0, ang, a, b, false, dot_tex, look, zoom, true)

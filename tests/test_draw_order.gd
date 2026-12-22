@@ -37,6 +37,13 @@ func _initialize() -> void:
 	order = main.draw_order()
 	expect(order[n].ch == "p" and order[n + 1].ch == "c", "a lunging player that is further back than the enemy is drawn before it")
 	main.chor.actors["p"].offset = Vector2.ZERO
+	# a hint domino is sorted with the placed ones, so a domino in front of it covers it
+	g.placed.clear()
+	g.placed.append({"x": 4, "y": 6, "rot": 0, "a": 1, "b": 2, "owner": "p"})
+	main.hint = {"steps": [{"m": {"x": 4, "y": 5, "rot": 0, "a": 3, "b": 4}}]}
+	order = main.draw_order()
+	expect(order.size() == 4 and order[0].has("hint") and order[1].y == 6, "a hint behind a domino is drawn before it")
+	main.hint = null
 	g.placed.clear()
 	order = main.draw_order()
 	expect(order.size() == 2, "an empty board is just the battlers")

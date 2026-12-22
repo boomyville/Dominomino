@@ -615,18 +615,28 @@ func _sync_hint() -> void:
 
 
 ## The steps still to play, lying flat on the board as pale dominoes, numbered in order.
-func _draw_hint() -> void:
+## The hint's dominoes that are still to be shown, numbered in play order.
+func _hint_items() -> Array:
+	var out: Array = []
 	if hint == null or game.busy != 0:
-		return
+		return out
 	for k in hint.steps.size():
 		var m: Dictionary = hint.steps[k].m
 		if pending != null and pending.x == m.x and pending.y == m.y and pending.rot == m.rot:
 			continue          # this one is set down, waiting for OK
-		_draw_iso(m, 0.0, 2.0, "hint")
-		var d := Game.dims(m.rot)
-		var at := _P(m.x + d.x / 2.0, m.y + d.y / 2.0, 2.0) + Vector2(-3, 4)      # the step number, on the divider
-		draw_string_outline(font, at, str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
-		draw_string(font, at, str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
+		var it := m.duplicate()
+		it["hint"] = k + 1
+		out.append(it)
+	return out
+
+
+## One hint domino, drawn in its turn in draw_order() so dominoes in front of it cover it.
+func _draw_hint(m: Dictionary) -> void:
+	_draw_iso(m, 0.0, 2.0, "hint")
+	var d := Game.dims(m.rot)
+	var at := _P(m.x + d.x / 2.0, m.y + d.y / 2.0, 2.0) + Vector2(-3, 4)      # the step number, on the divider
+	draw_string_outline(font, at, str(m.hint), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
+	draw_string(font, at, str(m.hint), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
 
 
 # ---- buttons and the hand -------------------------------------------------
@@ -1004,10 +1014,11 @@ func _draw() -> void:
 	for it in draw_order():
 		if it.has("ch"):
 			_draw_char(it.ch)
+		elif it.has("hint"):
+			_draw_hint(it)
 		else:
 			_draw_iso(it, 0.0, PLACED_THICK, "player" if it.owner == "p" else "cpu")
 	chor.draw_fx(self)          # effect animations (scenes/fx/) on top of the characters
-	_draw_hint()
 
 	if act != null:
 		var lift := LIFT if act == drag else PEND_LIFT
@@ -1128,7 +1139,7 @@ func _label_box(center: Vector2, txt: String, ok: bool) -> void:
 
 ## Everything on the board in the order it is drawn: placed dominoes, then the battlers ({"ch": "c"} and {"ch": "p"}).
 func draw_order() -> Array:
-	var out: Array = depth_sorted(game.placed.duplicate())
+	var out: Array = depth_sorted(game.placed + _hint_items())
 	var who: Array = ["c", "p"]
 	who.sort_custom(func(a, b): return _char_depth(a) < _char_depth(b))
 	for w in who:

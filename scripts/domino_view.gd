@@ -142,10 +142,15 @@ func _draw() -> void:
 	if domino == null or hidden_in_drag or locked:
 		return
 	var c := Vector2(size.x / 2.0, 24.0 * zoom + 4.0)
-	DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom)
+	if Settings.slant_hand:
+		DominoArt.draw_slant(self, c, domino.ang, domino.a, domino.b, selected, DominoArt.sides(domino), zoom)
+	else:
+		DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom, true)
 	if playable:
 		var blink := int(Time.get_ticks_msec() / 250.0) % 2 == 0
 		var half := Vector2(24.0 * zoom + 4.0, 12.0 * zoom + 4.0) if posmod(int(domino.ang / 90.0), 2) == 0 else Vector2(12.0 * zoom + 4.0, 24.0 * zoom + 4.0)
+		if Settings.slant_hand:
+			half = Vector2(24.0 * zoom + 4.0, 13.5 * zoom + 4.0)      # the slanted picture is the same box every way round
 		draw_rect(Rect2(c - half, half * 2), Color.BLACK if blink else Color(0.5, 0.5, 0.5), false, 2.0)
 	if Settings.show_domino_names:
 		_draw_name(c.y + 24.0 * zoom + 5.0)

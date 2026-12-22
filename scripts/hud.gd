@@ -884,6 +884,7 @@ func set_ghost(show_it: bool, d, pos: Vector2) -> void:
 	ghost.visible = show_it
 	if show_it:
 		ghost.dot_tex = dot_tex
+		ghost.in_hand = true
 		ghost.zoom = _tray_zoom                # as big as it is in the hand
 		ghost.size = ghost.custom_minimum_size
 		ghost.set_domino(d.a, d.b, d.ang, true, DominoArt.sides(d))
