@@ -8,6 +8,7 @@ const SimKey = preload("res://scripts/sim/sim_key.gd")
 const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
+const Game = preload("res://scripts/game.gd")
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
 const SimRemoval = preload("res://scripts/sim/sim_removal.gd")
 const Library = preload("res://scripts/library.gd")
@@ -16,6 +17,7 @@ const SEQ := ["battle", "shop", "battle", "event", "battle"]
 
 
 func _initialize() -> void:
+	Game.starter_names = []      # the simulator builds on the real starters, not the 20 test dominoes
 	test_math()
 	test_known_effect()
 	await test_window()
@@ -187,12 +189,12 @@ func test_gauntlet() -> void:
 	var runner := SimRunner.new()
 	runner.config = {"seq": SEQ, "strategy": "adaptive", "policy": "explore", "intro": true}
 	var run := SimRun.new()
-	run.random_start = true
+	run.extra = 8
 	run.bot.effort = "fast"
 	Library.recording = false
 	var a: Dictionary = await runner.play_cycle(run, 0)
 	var run2 := SimRun.new()                 # (a new object for every gauntlet, see SimRunner._worker)
-	run2.random_start = true
+	run2.extra = 8
 	run2.bot.effort = "fast"
 	var b: Dictionary = await runner.play_cycle(run2, 0)
 	Library.recording = true
@@ -219,7 +221,7 @@ func test_runner() -> void:
 	var runner := SimRunner.new()
 	root.add_child(runner)
 	Library.recording = true
-	runner.start({"seq": SEQ, "strategy": "rotate", "policy": "mixed", "effort": "fast", "intro": true, "random_start": true,
+	runner.start({"seq": SEQ, "strategy": "rotate", "policy": "mixed", "effort": "fast", "intro": true, "extra": 8,
 			"max_cycles": 4, "workers": 0, "seed": 900})
 	expect(Library.recording == false, "the library is not recording while it runs")
 	var frames := 0
@@ -231,7 +233,7 @@ func test_runner() -> void:
 	expect(Library.recording == true, "the library records again afterwards")
 	expect(runner.stats.by_strategy.size() == 4, "the strategies rotate")
 	var direct := SimRun.new()
-	direct.random_start = true
+	direct.extra = 8
 	direct.bot.effort = "fast"
 	Library.recording = false
 	var d: Dictionary = await runner.play_cycle(direct, 1)
@@ -261,9 +263,9 @@ func test_runner() -> void:
 ## (a run that ended in a battle used to leave the game "in battle", and the intro of the next one was answered wrongly).
 func test_record_and_replay() -> void:
 	var runner := SimRunner.new()
-	runner.config = {"seq": SEQ, "strategy": "adaptive", "policy": "explore", "intro": true, "effort": "fast", "random_start": true}
+	runner.config = {"seq": SEQ, "strategy": "adaptive", "policy": "explore", "intro": true, "effort": "fast", "extra": 8}
 	var run := SimRun.new()
-	run.random_start = true
+	run.extra = 8
 	run.bot.effort = "fast"
 	Library.recording = false
 	var first: Dictionary = await run.play_gauntlet(SEQ, 31, true, 77)
@@ -278,16 +280,27 @@ func test_record_and_replay() -> void:
 	var saved := SimFiles.load_run(path)
 	expect(saved.seed == 31 and saved.entries.size() == first.log.entries.size(), "and read back")
 	expect(SimFiles.list_runs("user://sim_test_runs").size() == 1, "saved runs are listed")
-	run.start_size = 9
-	var small: Dictionary = await run.play_gauntlet(["battle"], 31, false, 77)
-	expect(small.battles[0].deck.values().reduce(func(x, y): return x + y, 0) == 9, "the starting stack has the chosen size")
-	expect(SimFiles.run_to_dict(small).start_size == 9, "and a saved run remembers it")
-	var small_again: Dictionary = await SimRun.new().replay(SimFiles.run_to_dict(small))
-	expect(not small_again.broken and battle_key(small_again) == battle_key(small), "so it replays the same")
-	run.random_start = false
-	run.start_size = 60
-	run.new_game(31, false)
-	expect(run.collection.size() == 60, "the usual stack can be bigger than its list of kinds")
+	for n in [0, 10]:
+		var sized := SimRun.new()
+		sized.extra = n
+		sized.new_game(31, false)
+		var kinds := {}
+		for d in sized.collection.slice(0, 12):
+			kinds[d.data.title] = int(kinds.get(d.data.title, 0)) + 1
+		expect(sized.collection.size() == 12 + n and kinds.size() == 6 and kinds.values().all(func(c): return c == 2),
+				"two of each starter and %d random ones (%d)" % [n, sized.collection.size()])
+		sized.release()
+	var opening := SimRun.new()
+	opening.extra = 10
+	opening.bot.effort = "fast"
+	opening.policy.skip_chance = 1.0          # even a player that skips everything takes the starting rewards
+	var began: Dictionary = await opening.play_gauntlet(["battle"], 31, true, 77)
+	var count: int = began.battles[0].deck.values().reduce(func(x, y): return x + y, 0)
+	expect(count == 25, "12 starters, 10 random, 3 starting rewards (%d)" % count)
+	expect(SimFiles.run_to_dict(began).extra == 10, "and a saved run remembers the number")
+	var began_again: Dictionary = await SimRun.new().replay(SimFiles.run_to_dict(began))
+	expect(not began_again.broken and battle_key(began_again) == battle_key(began), "so it replays the same")
+	opening.release()
 	var fresh := SimRun.new()
 	var replayed: Dictionary = await fresh.replay(saved)
 	expect(not replayed.broken and not replayed.aborted, "the replay follows the record")
@@ -311,8 +324,7 @@ func test_look_ahead_and_removal() -> void:
 	var played := []
 	for i in 2:
 		var run := SimRun.new()
-		run.random_start = true
-		run.start_size = 6            # a small deck: the battles are short
+		run.extra = 0
 		run.bot.effort = "fast"
 		run.bot.horizon = 3
 		played.append(await run.play_gauntlet(["battle"], 31, false, 77))
@@ -320,8 +332,7 @@ func test_look_ahead_and_removal() -> void:
 	expect(not played[0].aborted and played[0].log.plays() >= 1, "looking ahead plays dominoes")
 	expect(battle_key(played[0]) == battle_key(played[1]) and played[0].log.entries == played[1].log.entries, "and repeats itself")
 	var without := SimRun.new()
-	without.random_start = true
-	without.start_size = 6
+	without.extra = 0
 	without.bot.effort = "fast"
 	var title: String = played[0].battles[0].deck.keys()[0].get_slice("|", 0)
 	without.banned = title
@@ -330,7 +341,7 @@ func test_look_ahead_and_removal() -> void:
 	without.release()
 	var runner := SimRunner.new()
 	root.add_child(runner)
-	runner.start({"seq": ["battle"], "intro": false, "effort": "fast", "random_start": true, "start_size": 6, "fixed_seed": false,
+	runner.start({"seq": ["battle"], "intro": false, "effort": "fast", "extra": 0, "fixed_seed": false,
 			"seed": 31, "max_cycles": 2, "workers": 0})
 	while runner.running:
 		await process_frame

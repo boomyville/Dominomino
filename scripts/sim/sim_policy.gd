@@ -84,6 +84,8 @@ func choose(g, spec: Dictionary) -> Array:
 	var kind := str(spec.get("kind", ""))
 	if int(spec.max) > 1:
 		return _choose_many(spec, items, kind)
+	if str(spec.get("title", "")).begins_with("Starting reward"):
+		can_skip = false          # the three starting dominoes are always taken
 	var c := -1
 	match kind:
 		"domino", "give_domino":

@@ -32,7 +32,7 @@ const SimKey = preload("res://scripts/sim/sim_key.gd")
 
 ## Every level of a kind is its own domino ("Slash|1", "Slash|2" ...: sim_key.gd), found as they turn up in decks, offers and shops.
 const MAX_KINDS := 640
-const RULES := 2                # raise it when the way a battle is scored or played changes, so old files are not added to new ones
+const RULES := 3                # raise it when the way a battle is scored or played changes, so old files are not added to new ones
 const REG_MIN := 15             # battles with a domino before the regression takes it in (a column with almost no data is noise)
 const MAX_STRATA := 15          # battle numbers 1 .. 15 (a later battle counts as 15)
 const MAX_COPIES := 3           # copies of one domino that the regression counts

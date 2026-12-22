@@ -1,8 +1,8 @@
 extends Node
 ## Plays gauntlets again and again in the background and feeds the results to sim_stats.gd.
 ##   config: {seq: [10 x "battle"/"shop"/"event"], strategy: one of SimBot.STRATEGIES or "rotate" (every cycle the next one),
-##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool, random_start: bool,
-##            start_size: dominoes in the starting stack (20),
+##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool,
+##            extra: random dominoes added to the starting stack,
 ##            horizon: turns the bot looks at (1, 3, 5), banned: a domino name the player never has (sim_removal.gd),
 ##            only: [cycle numbers] to play instead of 0, 1, 2 ... (max_cycles is their count),
 ##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
@@ -67,8 +67,8 @@ func start(cfg: Dictionary) -> void:
 	if config.has("only"):
 		config["max_cycles"] = config.only.size()
 	stats = SimStats.new()
-	stats.settings = "%d dominoes, %s stack, look %d, %s" % [int(config.get("start_size", 20)),
-			"random" if bool(config.get("random_start", true)) else "usual", int(config.get("horizon", 1)), str(config.get("effort", "normal"))]
+	stats.settings = "starters+%d, look %d, %s" % [int(config.get("extra", 0)), int(config.get("horizon", 1)),
+			str(config.get("effort", "normal"))]
 	records = {}
 	cycles = 0
 	_results = []
@@ -110,8 +110,7 @@ func stop() -> void:
 
 func _make_run():
 	var run = SimRun.new()
-	run.random_start = bool(config.get("random_start", true))
-	run.start_size = int(config.get("start_size", 20))
+	run.extra = int(config.get("extra", 0))
 	run.bot.effort = str(config.get("effort", "normal"))
 	run.bot.horizon = int(config.get("horizon", 1))
 	run.banned = str(config.get("banned", ""))

@@ -3,7 +3,7 @@
 The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) again and again, then ranks the dominoes.
 
 ## How to use it
-1. Tabs **Gauntlet** (the 10 nodes, when to stop) and **Player** (strategy, deck choices, thinking, starting stack and its size, threads, autosave).
+1. Tabs **Gauntlet** (the 10 nodes, when to stop) and **Player** (strategy, deck choices, thinking, extra random dominoes, threads, autosave).
    The settings are remembered in `user://sim_settings.cfg`.
 2. **Start simulation** (bottom bar). The bar counts cycles and cycles per minute. **Stop and save** ends it.
 3. A finished run is saved with a time stamp: `user://sim/sim_dominoes_<date>_<time>.csv` (the table) and
@@ -65,11 +65,10 @@ Every upgrade level of a domino is its own row (`Slash`, `Slash+`, `Slash++`, `S
 | `sim_key.gd`, `sim_tree.gd` | domino key = kind + level; the table with card tooltips |
 | `sim_window.gd` | the screen |
 
-## Why a random stack is the default
-**Starting dominoes** sets the size (6 to 60, default 20). Compare reports of one size only: "Aggregate all CSVs" adds every file.
-
-The usual starting stack is the same dominoes every run, so no run has them and another does not: nothing to compare. A random
-stack gives every domino a fair turn. With `explore`, the deck is made by chance, so a difference in results is the domino.
+## Starting stack
+Two of each starter domino, plus **Extra random dominoes** (0 to 48, default 10) picked from the common, uncommon and rare ones the
+character can be offered. The three starting rewards are always taken on top (when the intro is on), and a boon can change the
+count. With 0 extra, only rewards and shops add other dominoes, so they get few battles each.
 
 ## Methods
 Per battle: win, loss (HP lost / max HP, 1 if lost), score = win ? 1 - loss : 0. Effects are in points of 100.

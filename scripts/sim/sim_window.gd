@@ -66,8 +66,7 @@ var kind_buttons: Array = []
 var strategy_b: OptionButton
 var policy_b: OptionButton
 var effort_b: OptionButton
-var start_deck_b: OptionButton
-var start_size_s: SpinBox
+var extra_s: SpinBox
 var intro_c: CheckBox
 var horizon_b: OptionButton
 var removal_c: CheckBox
@@ -265,20 +264,18 @@ func _build_player() -> void:
 			"How it chooses dominoes, artifacts and events. explore: every offered domino is equally likely, which is what lets the statistics tell what a domino does. greedy: takes the best scored domino so far (checks the ranking). mixed: alternates.")
 	effort_b = _option(EFFORT_NAMES, "How hard it thinks about a turn. Deeper plays better and slower.")
 	effort_b.select(1)
-	start_deck_b = _option(["Random dominoes (best for measuring)", "The usual starting stack"],
-			"With the usual stack every run holds the same dominoes, so nothing can be compared between them. A random stack gives every domino a fair turn.")
-	start_size_s = SpinBox.new()
-	start_size_s.min_value = Game.START_HAND
-	start_size_s.max_value = 60
-	start_size_s.value = 20
-	start_size_s.tooltip_text = "How many dominoes a run starts with, before the starting rewards. The usual stack takes this many from the top of its list."
+	extra_s = SpinBox.new()
+	extra_s.min_value = 0
+	extra_s.max_value = 48
+	extra_s.value = 10
+	extra_s.tooltip_text = "Random dominoes added to the starting stack (two of each starter). The starting rewards come on top. With 0, only rewards and shops add other dominoes."
 	horizon_b = _option(["1 turn (fast)", "3 turns", "5 turns (very slow)"],
 			"How far the player looks before it plays, like the tabs of the hint window. It does not see the real draw pile.")
 	workers_s = SpinBox.new()
 	workers_s.max_value = 8
 	workers_s.value = SimRunner.default_threads()
 	workers_s.tooltip_text = "How many threads play at once (0: in small slices between frames, slow). More than 8 is not offered."
-	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Look ahead", horizon_b], ["Starting stack", start_deck_b], ["Starting dominoes", start_size_s], ["Threads", workers_s]]:
+	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Look ahead", horizon_b], ["Extra random dominoes", extra_s], ["Threads", workers_s]]:
 		var l := Label.new()
 		l.text = pair[0]
 		grid.add_child(l)
@@ -397,8 +394,7 @@ func _load_settings() -> void:
 	strategy_b.select(clampi(int(cfg.get_value("sim", "strategy", 0)), 0, STRATEGY_NAMES.size() - 1))
 	policy_b.select(clampi(int(cfg.get_value("sim", "policy", 0)), 0, POLICY_NAMES.size() - 1))
 	effort_b.select(clampi(int(cfg.get_value("sim", "effort", 1)), 0, EFFORT_NAMES.size() - 1))
-	start_deck_b.select(clampi(int(cfg.get_value("sim", "start_deck", 0)), 0, 1))
-	start_size_s.value = int(cfg.get_value("sim", "start_size", 20))
+	extra_s.value = int(cfg.get_value("sim", "extra", 10))
 	intro_c.button_pressed = bool(cfg.get_value("sim", "intro", true))
 	horizon_b.select(clampi(int(cfg.get_value("sim", "horizon", 0)), 0, HORIZONS.size() - 1))
 	removal_c.button_pressed = bool(cfg.get_value("sim", "removal", false))
@@ -423,8 +419,7 @@ func _save_settings() -> void:
 	cfg.set_value("sim", "strategy", strategy_b.selected)
 	cfg.set_value("sim", "policy", policy_b.selected)
 	cfg.set_value("sim", "effort", effort_b.selected)
-	cfg.set_value("sim", "start_deck", start_deck_b.selected)
-	cfg.set_value("sim", "start_size", int(start_size_s.value))
+	cfg.set_value("sim", "extra", int(extra_s.value))
 	cfg.set_value("sim", "intro", intro_c.button_pressed)
 	cfg.set_value("sim", "horizon", horizon_b.selected)
 	cfg.set_value("sim", "removal", removal_c.button_pressed)
@@ -489,7 +484,7 @@ func _start() -> void:
 	best_path = ""
 	var removing := removal_c.button_pressed
 	runner.start({"horizon": HORIZONS[horizon_b.selected], "fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": "explore" if removing else POLICY_NAMES[policy_b.selected],
-			"effort": EFFORT_NAMES[effort_b.selected], "random_start": start_deck_b.selected == 0, "start_size": int(start_size_s.value), "intro": intro_c.button_pressed,
+			"effort": EFFORT_NAMES[effort_b.selected], "extra": int(extra_s.value), "intro": intro_c.button_pressed,
 			"max_cycles": REMOVAL_CYCLES if removing and cycles_s.value == 0 else int(cycles_s.value), "workers": int(workers_s.value), "seed": _seed_value() if fixed else 100000 + randi() % 900000000})
 	start_b.disabled = true
 	stop_b.disabled = false
