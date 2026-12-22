@@ -3,7 +3,7 @@
 The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) again and again, then ranks the dominoes.
 
 ## How to use it
-1. Tabs **Gauntlet** (the 10 nodes, when to stop) and **Player** (strategy, deck choices, thinking, starting stack, threads, autosave).
+1. Tabs **Gauntlet** (the 10 nodes, when to stop) and **Player** (strategy, deck choices, thinking, starting stack and its size, threads, autosave).
    The settings are remembered in `user://sim_settings.cfg`.
 2. **Start simulation** (bottom bar). The bar counts cycles and cycles per minute. **Stop and save** ends it.
 3. A finished run is saved with a time stamp: `user://sim/sim_dominoes_<date>_<time>.csv` (the table) and
@@ -46,8 +46,10 @@ Every upgrade level of a domino is its own row (`Slash`, `Slash+`, `Slash++`, `S
 | `sim_key.gd`, `sim_tree.gd` | domino key = kind + level; the table with card tooltips |
 | `sim_window.gd` | the screen |
 
-## Why "random 20 dominoes" is the default starting stack
-The usual starting stack is the same 20 dominoes every run, so no run has them and another does not: nothing to compare. A random
+## Why a random stack is the default
+**Starting dominoes** sets the size (6 to 60, default 20). Compare reports of one size only: "Aggregate all CSVs" adds every file.
+
+The usual starting stack is the same dominoes every run, so no run has them and another does not: nothing to compare. A random
 stack gives every domino a fair turn. With `explore`, the deck is made by chance, so a difference in results is the domino.
 
 ## Methods

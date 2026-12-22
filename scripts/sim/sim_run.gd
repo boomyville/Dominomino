@@ -22,7 +22,7 @@ var sequence_done := false      # the last node is over
 var abort := false              # stop as soon as possible (the person pressed Stop)
 var battle_serial := 0          # counts the battles of this run, so a plan knows when its battle is over
 var where := ""                 # "intro" / "victory" / "shop" / "event": where the player is (for the notes about offers)
-var random_start := false       # the starting stack is 20 kinds picked by chance (see starter_collection)
+var random_start := false       # the starting stack is start_size kinds picked by chance (see starter_collection)
 var battles: Array = []         # one record per battle, see _open_record
 var cur: Dictionary = {}        # the record of the battle in progress ({} between battles)
 var bot = null
@@ -31,6 +31,7 @@ var runlog = SimLog.new()          # every decision of the run (sim_log.gd): the
 
 
 func _init() -> void:
+	start_size = 20      # the random stack needs a number
 	ui = SimUI.new()
 	ui.game = self
 	bot = SimBot.new()
@@ -95,7 +96,7 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 			"nodes_cleared": seq.size() if cleared else maxi(0, pos - 1), "died_in": "" if cleared else str(reason),
 			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
 			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
-			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "random_start": random_start,
+			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "random_start": random_start, "start_size": start_size,
 			"effort": bot.effort, "seq_list": seq.duplicate()}
 
 
@@ -103,6 +104,7 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 ## the same; result.broken says the record did not fit (the game changed since).
 func replay(saved: Dictionary) -> Dictionary:
 	random_start = bool(saved.get("random_start", false))
+	start_size = int(saved.get("start_size", 20))
 	bot.effort = str(saved.get("effort", "normal"))
 	bot.strategy = str(saved.get("strategy", "adaptive"))
 	policy.mode = str(saved.get("policy", "explore"))
@@ -153,9 +155,9 @@ func _reward_step(opts: Array) -> void:
 	await super._reward_step(opts)
 
 
-## A different starting stack: 20 different kinds, picked by chance from every common, uncommon, rare or legendary domino. A run
+## A different starting stack: start_size different kinds, picked by chance from every common, uncommon or rare domino. A run
 ## then has some dominoes and not others for no reason, which is what lets the statistics tell what a domino does (the usual
-## starting stack is the same 20 in every run, so nothing could be compared).
+## starting stack is the same in every run, so nothing could be compared).
 func starter_collection() -> Array:
 	if not random_start:
 		return super.starter_collection()
@@ -165,8 +167,11 @@ func starter_collection() -> Array:
 		if row.r in ["c", "u", "r"] and not row.get("ret", false):
 			pool.append(i)
 	var out := []
-	while out.size() < 20 and not pool.is_empty():
-		out.append(make_domino(pool.pop_at(rng.randi() % pool.size())))
+	var left := []
+	while out.size() < start_size and not pool.is_empty():
+		if left.is_empty():
+			left = pool.duplicate()
+		out.append(make_domino(left.pop_at(rng.randi() % left.size())))
 	return out
 
 

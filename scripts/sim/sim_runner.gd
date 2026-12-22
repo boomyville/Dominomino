@@ -2,6 +2,7 @@ extends Node
 ## Plays gauntlets again and again in the background and feeds the results to sim_stats.gd.
 ##   config: {seq: [10 x "battle"/"shop"/"event"], strategy: one of SimBot.STRATEGIES or "rotate" (every cycle the next one),
 ##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool, random_start: bool,
+##            start_size: dominoes in the starting stack (20),
 ##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
 ##            the player deciding differently each time), workers: number of threads (0 = no threads, the main loop plays in small
 ##            slices between frames)}
@@ -98,6 +99,7 @@ func stop() -> void:
 func _make_run():
 	var run = SimRun.new()
 	run.random_start = bool(config.get("random_start", true))
+	run.start_size = int(config.get("start_size", 20))
 	run.bot.effort = str(config.get("effort", "normal"))
 	return run
 

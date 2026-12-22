@@ -47,6 +47,7 @@ const PLAYER_HP := 50
 const EQUIP_SLOTS := 8      # artifacts you can have equipped at once; the rest wait in the inventory
 const RELIC_CHANCE := 0.2   # chance that a victory offers "a domino or a random artifact"
 const START_HAND := 6
+var start_size := 0           # dominoes in the starting deck, 0 = one of each starter (the simulator changes it)
 const DRAW_PER_TURN := 4
 const DIRS := [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 ## Each character stands on CHAR_SIZE x CHAR_SIZE cells. CH is the top-left cell of each footprint: they mirror each
@@ -265,13 +266,17 @@ func times_attacked() -> int:
 	return int(bat.get("attacked", 0))
 
 
-## The starting deck is one of each kind with the "starter" category (not a retired one).
+## The starting deck is one of each kind with the "starter" category (not a retired one). start_size changes how many: the first ones
+## of that list, starting again from the top when it is longer than the list.
 func starter_collection() -> Array:
-	var out := []
+	var kinds := []
 	for i in Dominoes.TY.size():
 		var row: Dictionary = Dominoes.TY[i]
 		if row.get("cat", []).has("starter") and not row.get("ret", false):
-			out.append(make_domino(i))
+			kinds.append(i)
+	var out := []
+	for n in (start_size if start_size > 0 else kinds.size()):
+		out.append(make_domino(kinds[n % kinds.size()]))
 	return out
 
 

@@ -275,6 +275,16 @@ func test_record_and_replay() -> void:
 	var saved := SimFiles.load_run(path)
 	expect(saved.seed == 31 and saved.entries.size() == first.log.entries.size(), "and read back")
 	expect(SimFiles.list_runs("user://sim_test_runs").size() == 1, "saved runs are listed")
+	run.start_size = 9
+	var small: Dictionary = await run.play_gauntlet(["battle"], 31, false, 77)
+	expect(small.battles[0].deck.values().reduce(func(x, y): return x + y, 0) == 9, "the starting stack has the chosen size")
+	expect(SimFiles.run_to_dict(small).start_size == 9, "and a saved run remembers it")
+	var small_again: Dictionary = await SimRun.new().replay(SimFiles.run_to_dict(small))
+	expect(not small_again.broken and battle_key(small_again) == battle_key(small), "so it replays the same")
+	run.random_start = false
+	run.start_size = 60
+	run.new_game(31, false)
+	expect(run.collection.size() == 60, "the usual stack can be bigger than its list of kinds")
 	var fresh := SimRun.new()
 	var replayed: Dictionary = await fresh.replay(saved)
 	expect(not replayed.broken and not replayed.aborted, "the replay follows the record")

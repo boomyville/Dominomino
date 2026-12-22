@@ -64,6 +64,7 @@ var strategy_b: OptionButton
 var policy_b: OptionButton
 var effort_b: OptionButton
 var start_deck_b: OptionButton
+var start_size_s: SpinBox
 var intro_c: CheckBox
 var autosave_c: CheckBox
 var cycles_s: SpinBox
@@ -253,13 +254,18 @@ func _build_player() -> void:
 			"How it chooses dominoes, artifacts and events. explore: every offered domino is equally likely, which is what lets the statistics tell what a domino does. greedy: takes the best scored domino so far (checks the ranking). mixed: alternates.")
 	effort_b = _option(EFFORT_NAMES, "How hard it thinks about a turn. Deeper plays better and slower.")
 	effort_b.select(1)
-	start_deck_b = _option(["Random 20 dominoes (best for measuring)", "The usual starting stack"],
-			"With the usual stack every run holds the same 20 dominoes, so nothing can be compared between them. A random stack gives every domino a fair turn.")
+	start_deck_b = _option(["Random dominoes (best for measuring)", "The usual starting stack"],
+			"With the usual stack every run holds the same dominoes, so nothing can be compared between them. A random stack gives every domino a fair turn.")
+	start_size_s = SpinBox.new()
+	start_size_s.min_value = Game.START_HAND
+	start_size_s.max_value = 60
+	start_size_s.value = 20
+	start_size_s.tooltip_text = "How many dominoes a run starts with, before the starting rewards. The usual stack takes this many from the top of its list."
 	workers_s = SpinBox.new()
 	workers_s.max_value = 8
 	workers_s.value = SimRunner.default_threads()
 	workers_s.tooltip_text = "How many threads play at once (0: in small slices between frames, slow). More than 8 is not offered."
-	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Starting stack", start_deck_b], ["Threads", workers_s]]:
+	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Starting stack", start_deck_b], ["Starting dominoes", start_size_s], ["Threads", workers_s]]:
 		var l := Label.new()
 		l.text = pair[0]
 		grid.add_child(l)
@@ -379,6 +385,7 @@ func _load_settings() -> void:
 	policy_b.select(clampi(int(cfg.get_value("sim", "policy", 0)), 0, POLICY_NAMES.size() - 1))
 	effort_b.select(clampi(int(cfg.get_value("sim", "effort", 1)), 0, EFFORT_NAMES.size() - 1))
 	start_deck_b.select(clampi(int(cfg.get_value("sim", "start_deck", 0)), 0, 1))
+	start_size_s.value = int(cfg.get_value("sim", "start_size", 20))
 	intro_c.button_pressed = bool(cfg.get_value("sim", "intro", true))
 	autosave_c.button_pressed = bool(cfg.get_value("sim", "autosave", true))
 	cycles_s.value = int(cfg.get_value("sim", "cycles", 0))
@@ -402,6 +409,7 @@ func _save_settings() -> void:
 	cfg.set_value("sim", "policy", policy_b.selected)
 	cfg.set_value("sim", "effort", effort_b.selected)
 	cfg.set_value("sim", "start_deck", start_deck_b.selected)
+	cfg.set_value("sim", "start_size", int(start_size_s.value))
 	cfg.set_value("sim", "intro", intro_c.button_pressed)
 	cfg.set_value("sim", "autosave", autosave_c.button_pressed)
 	cfg.set_value("sim", "cycles", int(cycles_s.value))
@@ -459,7 +467,7 @@ func _start() -> void:
 	saved_path = ""
 	best_path = ""
 	runner.start({"fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": POLICY_NAMES[policy_b.selected],
-			"effort": EFFORT_NAMES[effort_b.selected], "random_start": start_deck_b.selected == 0, "intro": intro_c.button_pressed,
+			"effort": EFFORT_NAMES[effort_b.selected], "random_start": start_deck_b.selected == 0, "start_size": int(start_size_s.value), "intro": intro_c.button_pressed,
 			"max_cycles": int(cycles_s.value), "workers": int(workers_s.value), "seed": _seed_value() if fixed else 100000 + randi() % 900000000})
 	start_b.disabled = true
 	stop_b.disabled = false
