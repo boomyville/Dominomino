@@ -3,7 +3,7 @@ extends RefCounted
 ## can be offered. Add a row for each new character.
 
 const DEFAULT := "fighter"
-const DEFAULT_CATEGORIES := ["melee", "blade"]
+const DEFAULT_CATEGORIES := ["melee", "blade", "sword"]
 const LIST := {
 	"fighter": {"name": "Fighter", "categories": DEFAULT_CATEGORIES},
 }

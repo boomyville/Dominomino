@@ -11,6 +11,7 @@ extends RefCounted
 const READS := {
 	"shield": {"phrase": "for each shield you have", "enhance": false, "expect": 8.0},
 	"fury": {"phrase": "for each Fury you have", "enhance": true, "expect": 7.0},
+	"hand": {"phrase": "for every domino in your hand", "enhance": true, "expect": 4.0},
 	"hand_skill": {"phrase": "for every skill in your hand", "enhance": true, "expect": 2.5},
 	"hand_attack": {"phrase": "for every attack in your hand", "enhance": true, "expect": 1.5},
 	"played_attack": {"phrase": "for every attack you played this turn, this one included", "enhance": true, "expect": 1.6},
@@ -58,6 +59,8 @@ static func count(id: String, game, domino, sim, e, placed: bool = false) -> int
 			return pl.shield
 		"fury":
 			return maxi(0, pl.value("fury"))
+		"hand":                    # (the domino being played does not count itself)
+			return game.hand.filter(func(d): return d != domino).size()
 		"hand_skill", "hand_attack":
 			var ty := "skill" if id == "hand_skill" else "attack"
 			var n := 0

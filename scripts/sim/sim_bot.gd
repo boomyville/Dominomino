@@ -185,6 +185,11 @@ func _plan_ahead(g) -> Dictionary:
 	return {"line": solver.results()[mode], "by_sid": by_sid, "mode": mode}
 
 
+## The domino of the real game behind a sid of a plan (null: it was made in the simulation).
+static func _real_of(p: Dictionary, sid: int):
+	var c = p.by_sid.get(sid)
+	return c.get_meta("real") if c != null and c.has_meta("real") else null
+
 ## Which way of judging a turn the strategy uses now.
 func _mode_for(g, s) -> String:
 	if MODE_OF.has(strategy):
@@ -231,8 +236,13 @@ func _run_steps(g, p: Dictionary, serial: int, rec: Dictionary) -> int:
 			break
 		var wanted := []
 		for sid in step.want:
-			var c = p.by_sid.get(int(sid))
-			wanted.append(c.get_meta("real") if c != null and c.has_meta("real") else null)
+			if sid is Array:          # a choice of several
+				var group := []
+				for one in sid:
+					group.append(_real_of(p, one))
+				wanted.append(group)
+			else:
+				wanted.append(_real_of(p, sid))
 		ui.want_reals = wanted
 		g.runlog.add({"t": "play", "m": m.duplicate(), "key": SimKey.of(d)})
 		var title: String = SimKey.of(d)

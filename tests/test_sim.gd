@@ -22,6 +22,7 @@ func _initialize() -> void:
 	await test_gauntlet()
 	await test_record_and_replay()
 	await test_look_ahead_and_removal()
+	await test_balance_fixes()
 	await test_runner()
 	finish()
 
@@ -311,6 +312,7 @@ func test_look_ahead_and_removal() -> void:
 	for i in 2:
 		var run := SimRun.new()
 		run.random_start = true
+		run.start_size = 6            # a small deck: the battles are short
 		run.bot.effort = "fast"
 		run.bot.horizon = 3
 		played.append(await run.play_gauntlet(["battle"], 31, false, 77))
@@ -319,6 +321,7 @@ func test_look_ahead_and_removal() -> void:
 	expect(battle_key(played[0]) == battle_key(played[1]) and played[0].log.entries == played[1].log.entries, "and repeats itself")
 	var without := SimRun.new()
 	without.random_start = true
+	without.start_size = 6
 	without.bot.effort = "fast"
 	var title: String = played[0].battles[0].deck.keys()[0].get_slice("|", 0)
 	without.banned = title
@@ -327,7 +330,7 @@ func test_look_ahead_and_removal() -> void:
 	without.release()
 	var runner := SimRunner.new()
 	root.add_child(runner)
-	runner.start({"seq": ["battle"], "intro": false, "effort": "fast", "random_start": true, "start_size": 8, "fixed_seed": true,
+	runner.start({"seq": ["battle"], "intro": false, "effort": "fast", "random_start": true, "start_size": 6, "fixed_seed": false,
 			"seed": 31, "max_cycles": 2, "workers": 0})
 	while runner.running:
 		await process_frame
@@ -337,7 +340,7 @@ func test_look_ahead_and_removal() -> void:
 	while removal.running:
 		await process_frame
 	expect(not removal.titles.is_empty() and removal.rows.size() == removal.titles.size(), "every domino of the best run is tried")
-	expect(removal.rows.all(func(row): return row.attempts == 2), "with the same number of attempts")
+	expect(removal.rows.all(func(row): return row.seeds >= 1 and row.seeds <= 2), "over the runs that had it")
 	expect(removal.text().contains(removal.rows[0].title), "and listed")
 	var path := SimRemoval.save(removal, "user://sim_test_removal")
 	expect(FileAccess.file_exists(path), "and saved")
@@ -348,3 +351,40 @@ func test_look_ahead_and_removal() -> void:
 	removal.free()
 	runner.free()
 	Library.recording = true
+
+
+## Healing counts, several dominoes can be chosen, and only files of this version and these settings are added up.
+func test_balance_fixes() -> void:
+	var run := SimRun.new()
+	run.new_game(31, false)
+	run.cur = {"t_taken": 0, "t_self": 0, "t_lost": 0, "t_healed": 0, "max_hp": 100}
+	run.battles = []
+	run.stats.taken = 10
+	run.stats.healed = 25
+	run.stats.selfdmg = 0
+	run.stats.lost = 0
+	run._close_record(true)
+	expect(is_equal_approx(run.battles[0].score, 1.15), "healing more than the damage is worth more than a full score")
+	run.release()
+	var ui = load("res://scripts/solver/silent_ui.gd").new()
+	var list := []
+	var maker := SimRun.new()
+	maker.new_game(31, false)
+	for i in 4:
+		var d = maker.collection[i]
+		d.set_meta("sid", i)
+		list.append(d)
+	var spec := {"items": list, "min": 0, "max": 4}
+	ui._choose(spec)
+	var others: Array = load("res://scripts/solver/search.gd")._other_choices(ui.asked[0])
+	expect(others.has([]) and others.any(func(g): return g.size() == 2), "none and two are tried too")
+	ui.asked = []
+	ui.want = [[2, 0]]
+	expect(ui._choose(spec) == [2, 0], "and the chosen group is taken")
+	var real_ui = load("res://scripts/sim/sim_ui.gd").new()
+	real_ui.want_reals = [[list[3], list[1]]]
+	expect(real_ui._choose_in_battle(spec) == [3, 1], "the simulated game takes the planned dominoes, not the fewest")
+	maker.release()
+	var mine := {"rows": [{}], "version": "a", "settings": "s"}
+	var sets := [mine, {"rows": [{}], "version": "old", "settings": "s"}, {"rows": [{}], "version": "a", "settings": "t"}]
+	expect(SimFiles.matching(sets, "a") == [mine], "other versions and settings are left out")

@@ -17,6 +17,13 @@ const _Removed = preload("res://tests/fixtures/removed_dominoes.gd")
 ## Test dominoes that are not in the game: "Test Shiv", a plain attack that deals pips + 2 damage (3|4 = 9, 6|6 = 14), and the dominoes
 ## that were deleted from the game (tests/fixtures/removed_dominoes.gd: Scout, Mend, Whirlwind...), so the tests keep covering their effects
 ## (heal, find, conditions) without depending on the real balance. They are tokens added after Garbage: never rolled, never rewarded.
+
+## The deck most tests are written for (20 dominoes), whatever the game's starter dominoes are now.
+const TEST_DECK := ["Twin Strike", "Triple Attack", "Guard", "Fortify", "Brace", "Surveillance", "Reckless Strike", "Gambit",
+		"War Cry", "Sharpen", "Chaotic Force", "Reroll", "Battle Trance", "Barge", "Enrage", "Cripple", "Ward", "Vengeance",
+		"Opening Guard", "Desperate Attack"]
+
+
 func install_test_dominoes() -> void:
 	if _Dominoes.has_name("Test Shiv"):
 		return
@@ -36,6 +43,7 @@ func install_test_dominoes() -> void:
 
 ## The board tiles (conditional and effect tiles) are random: off by default so they cannot get in the way of a test.
 func _init() -> void:
+	_TileGame.starter_names = TEST_DECK
 	_TileGame.board_tiles = false
 	_TileGame.custom_foes = false
 

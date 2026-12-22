@@ -68,6 +68,7 @@ var seed_value := 0
 var rng := RandomNumberGenerator.new()
 ## A new game starts with the Short Sword and the Piece of Time. (Tests turn this off.)
 static var starter_gear := true
+static var starter_names: Array = []      # tests: a fixed starting deck instead of the starter dominoes
 
 var character := Characters.DEFAULT      # who you play (characters.gd): set it before new_game
 ## false: no conditional or effect tiles are scattered (the tests turn them off so a random tile never gets in the way of a
@@ -272,8 +273,12 @@ func starter_collection() -> Array:
 	var kinds := []
 	for i in Dominoes.TY.size():
 		var row: Dictionary = Dominoes.TY[i]
+		if not starter_names.is_empty():
+			continue
 		if row.get("cat", []).has("starter") and not row.get("ret", false):
 			kinds.append(i)
+	for n in starter_names:
+		kinds.append(Dominoes.TY.find(Dominoes.TY.filter(func(r): return r.n == n)[0]))
 	var out := []
 	for n in (start_size if start_size > 0 else kinds.size()):
 		out.append(make_domino(kinds[n % kinds.size()]))

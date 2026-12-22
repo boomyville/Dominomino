@@ -30,11 +30,19 @@ The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) a
 **Player tab > Look ahead**: 1 turn (the default), 3 or 5. 3 and 5 use the hint's solver, so dominoes that pay off later (buffs,
 Poison) count. Much slower. It does not see the real draw pile.
 
-## Removal test (one fixed seed)
+## Removal test
 Tick **then take out one domino at a time** on the Gauntlet tab. The run is played (explore deck choices, the cycle limit or 20
-attempts), then the SAME attempts again without each domino of the best run. Saved as `user://sim/sim_removal_<date>_<time>.csv`.
+runs), then for each domino the runs that had it are played again without it, with the same seed and bot seed.
+- **New seeds** (the one to use for balance): every domino seen. The table is the average change and its 95% range. When the range
+  includes 0, you cannot tell. With many dominoes a few will look real by chance.
+- **Fixed seed**: the dominoes of the best run, for that one world only.
 - "Removed" = the player never has it in a battle. Nothing replaces it, so the deck is thinner; offers and shops are unchanged.
-- It speaks for this seed only. A small difference can be chance.
+- Saved after every domino as `user://sim/sim_removal_<date>_<time>.csv`.
+
+## Score, versions
+- A battle's score is 0 if lost, else 1 - (HP lost - HP healed) / max HP, so up to 2.
+- "Aggregate all CSVs" adds only files of this version of the domino data with the same settings. A change to the CODE of an
+  effect is not noticed (raise `RULES` in sim_stats.gd).
 
 ## Draw columns
 `GIH%` = win rate of battles in which the domino was drawn; `IWD` = GIH% minus the win rate of battles that had it in the deck but never drew it

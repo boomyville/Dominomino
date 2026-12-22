@@ -248,8 +248,8 @@ func _build_gauntlet() -> void:
 	roll.pressed.connect(func(): seed_edit.text = str(100000000 + randi() % 900000000))
 	seed_row.add_child(roll)
 	removal_c = CheckBox.new()
-	removal_c.text = "Fixed seed: then take out one domino at a time (slow)"
-	removal_c.tooltip_text = "After the run, the same attempts are played again without each domino of the best run, one at a time. Uses explore deck choices, and %d attempts when the cycle limit is 0." % REMOVAL_CYCLES
+	removal_c.text = "Then take out one domino at a time (very slow)"
+	removal_c.tooltip_text = "After the run, the runs that had a domino are played again without it, one domino at a time. New seeds: every domino seen. Fixed seed: the dominoes of the best run. Uses explore deck choices, and %d runs when the cycle limit is 0." % REMOVAL_CYCLES
 	page.add_child(removal_c)
 
 
@@ -487,7 +487,7 @@ func _start() -> void:
 	runner.finished.connect(_finished)
 	saved_path = ""
 	best_path = ""
-	var removing := fixed and removal_c.button_pressed
+	var removing := removal_c.button_pressed
 	runner.start({"horizon": HORIZONS[horizon_b.selected], "fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": "explore" if removing else POLICY_NAMES[policy_b.selected],
 			"effort": EFFORT_NAMES[effort_b.selected], "random_start": start_deck_b.selected == 0, "start_size": int(start_size_s.value), "intro": intro_c.button_pressed,
 			"max_cycles": REMOVAL_CYCLES if removing and cycles_s.value == 0 else int(cycles_s.value), "workers": int(workers_s.value), "seed": _seed_value() if fixed else 100000 + randi() % 900000000})
@@ -533,7 +533,7 @@ func _finished() -> void:
 			text += "; best run saved as " + best_path.get_file()
 	status_l.text = text
 	_show_last()
-	if not _stopped and bool(runner.config.fixed_seed) and removal_c.button_pressed:
+	if not _stopped and removal_c.button_pressed:
 		_start_removal()
 
 
@@ -546,6 +546,7 @@ func _start_removal() -> void:
 	start_b.disabled = true
 	stop_b.disabled = false
 	_timer.start()
+	removal.save_dir = SimRemoval.DIR
 	removal.start(runner)
 
 
@@ -553,7 +554,7 @@ func _removal_finished() -> void:
 	_timer.stop()
 	start_b.disabled = false
 	stop_b.disabled = true
-	var path: String = SimRemoval.save(removal)
+	var path: String = SimRemoval.save(removal, SimRemoval.DIR)
 	status_l.text = "Removal test: %d of %d dominoes. %s" % [removal.rows.size(), removal.titles.size(),
 			("Saved " + path.get_file()) if path != "" else "Could not save it."]
 	var dialog := AcceptDialog.new()
@@ -568,7 +569,7 @@ func _removal_finished() -> void:
 
 func _tick() -> void:
 	if removal != null and removal.running:
-		status_l.text = "Removal test: domino %d of %d (%s), attempt %d" % [removal.rows.size() + 1, removal.titles.size(), removal.current, removal.runner.cycles]
+		status_l.text = "Removal test: domino %d of %d (%s), run %d" % [removal.rows.size() + 1, removal.titles.size(), removal.current, removal.runner.cycles]
 		return
 	if runner == null or not runner.running:
 		return
@@ -649,16 +650,15 @@ func _open_path(path: String) -> void:
 
 
 func _show_aggregate() -> void:
-	var sets := []
+	var all := []
 	for f in SimFiles.list():
-		var d := SimFiles.load_file(f.path)
-		if not d.rows.is_empty():
-			sets.append(d)
+		all.append(SimFiles.load_file(f.path))
+	var sets := SimFiles.matching(all, SimStats.data_version())
 	if sets.is_empty():
-		source_l.text = "No saved reports to add up."
+		source_l.text = "No saved reports of this version of the game to add up."
 		return
 	var data := SimFiles.aggregate(sets)
-	data["title"] = "All %d saved files added up" % sets.size()
+	data["title"] = "%d saved files added up (%d left out: other version or settings)" % [sets.size(), all.size() - sets.size()]
 	report = {}
 	shown_path = ""
 	_present(data.rows, data, "", {}, false)
@@ -684,8 +684,11 @@ func _present(table: Array, info: Dictionary, own_path: String, rep: Dictionary,
 		var sets := []
 		for f in others:
 			sets.append(SimFiles.load_file(f.path))
-		SimFiles.add_compare(rows, SimFiles.aggregate(sets).rows, "total")
-	source_l.text = "%s%s" % [info.title, (" - compared with %s and with the %d other file(s) added up" % [others[0].name, others.size()]) if not others.is_empty() else " - nothing saved to compare with"]
+		sets = SimFiles.matching(sets, SimStats.data_version())
+		meta["has_total"] = not sets.is_empty()
+		if not sets.is_empty():
+			SimFiles.add_compare(rows, SimFiles.aggregate(sets).rows, "total")
+	source_l.text = "%s%s" % [info.title, (" - compared with %s (totals: files of this version and settings only)" % others[0].name) if not others.is_empty() else " - nothing saved to compare with"]
 	_fill(rep)
 
 

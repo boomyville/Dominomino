@@ -62,19 +62,28 @@ func _note_offer(spec: Dictionary, answer: Array) -> void:
 
 
 ## A domino asked for a choice while it is being played (discard one, take one from the discard pile ...): the one the bot
-## planned (it found the item by its place in the real list), else the first. Several: as few as are needed.
+## planned (it found the item by its place in the real list), else the first. Several: the ones planned, else as few as are needed.
 func _choose_in_battle(spec: Dictionary) -> Array:
 	var items: Array = spec.items
 	if items.is_empty():
 		return []
 	if int(spec.max) > 1:
 		var out := []
-		for i in mini(maxi(int(spec.min), 0), items.size()):
-			out.append(i)
+		var group = want_reals.pop_front() if not want_reals.is_empty() else null
+		var count := mini(maxi(int(spec.min), 0), items.size())
+		if group is Array:
+			count = clampi(group.size(), count, mini(int(spec.max), items.size()))
+			for d in group:
+				var at := items.find(d)
+				if at >= 0 and not out.has(at) and out.size() < count:
+					out.append(at)
+		for i in items.size():
+			if out.size() < count and not out.has(i):
+				out.append(i)
 		return out
 	if not want_reals.is_empty():
 		var wanted = want_reals.pop_front()
-		if wanted != null:
+		if wanted != null and not (wanted is Array):
 			var at := items.find(wanted)
 			if at >= 0:
 				return [at]

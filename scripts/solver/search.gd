@@ -158,15 +158,68 @@ func _expand(job: Array) -> void:
 				continue
 			nodes += 1
 			if want.is_empty() and sim.ui.asked.size() > 0:      # only the first choice of a domino is varied
-				var alike := {}
-				for d in sim.ui.asked[0].list:
-					var key := "%d,%d,%d,%d" % [d.data.id, d.level(), d.a, d.b]
-					var other := int(d.get_meta("sid", -1))
-					if not alike.has(key):
-						alike[key] = true
-						if other != sim.ui.asked[0].sid:
-							tried.append([other])
+				for other in _other_choices(sim.ui.asked[0]):
+					tried.append([other])
 			_record(node, played)
+
+
+## What else could be answered to a choice (one of sim.ui.asked) than what was answered the first time: other dominoes (a sid),
+## or for a choice of several other groups of them (an Array of sids). Dominoes that look the same count once.
+static func _other_choices(asked: Dictionary) -> Array:
+	var list: Array = asked.list
+	var looks := list.map(func(d): return "%d,%d,%d,%d" % [d.data.id, d.level(), d.a, d.b])
+	var sids := list.map(func(d): return int(d.get_meta("sid", -1)))
+	var seen := {}
+	var out := []
+	if not (asked.sid is Array):
+		seen[looks[maxi(0, sids.find(asked.sid))]] = true
+		for i in list.size():
+			if not seen.has(looks[i]):
+				seen[looks[i]] = true
+				out.append(sids[i])
+		return out
+	var first := []
+	for sid in asked.sid:
+		first.append(looks[maxi(0, sids.find(sid))])
+	first.sort()
+	seen[str(first)] = true
+	# the most first, then the fewest, then what is between: only so many are tried
+	var sizes := [asked.max, asked.min]
+	for k in range(asked.max - 1, asked.min, -1):
+		sizes.append(k)
+	var done := {}
+	for size in sizes:
+		if done.has(size) or out.size() >= 13:
+			continue
+		done[size] = true
+		if size == 0:
+			if not seen.has("[]"):
+				seen["[]"] = true
+				out.append([])
+			continue
+		var at := range(size)
+		var steps := 0
+		while out.size() < 13 and steps < 200:
+			steps += 1
+			var look := []
+			for i in at:
+				look.append(looks[i])
+			look.sort()
+			if not seen.has(str(look)):
+				seen[str(look)] = true
+				var group := []
+				for i in at:
+					group.append(sids[i])
+				out.append(group)
+			var p: int = size - 1          # the next group of this size
+			while p >= 0 and at[p] == list.size() - size + p:
+				p -= 1
+			if p < 0:
+				break
+			at[p] += 1
+			for q in range(p + 1, size):
+				at[q] = at[q - 1] + 1
+	return out
 
 
 func _record(node: Dictionary, played: Dictionary) -> void:
@@ -256,10 +309,11 @@ static func play(g, sid: int, m: Dictionary, want: Array, known: Dictionary) -> 
 	var picked := {}
 	for asked in g.ui.asked:
 		step.want.append(asked.sid)
+		var chosen: Array = asked.sid if asked.sid is Array else [asked.sid]
 		for c in asked.list:
-			if int(c.get_meta("sid", -1)) == asked.sid:
+			if chosen.has(int(c.get_meta("sid", -1))):
 				step.choices.append("%s %d|%d" % [c.display_name(), c.a, c.b])
-				picked[asked.sid] = true
+				picked[int(c.get_meta("sid", -1))] = true
 	var rolled: bool = g.rng.state != rng_before
 	var random: bool = rolled or (g.stack.size() != stack_before and picked.is_empty())
 	var now := known.duplicate()

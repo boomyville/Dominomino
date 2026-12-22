@@ -187,7 +187,8 @@ func start_battle() -> void:
 
 ## A record per battle:
 ##   n (battle number), node (place in the gauntlet), foe, foe_hp, hp0, max_hp, lives0, deck {title: copies},
-##   won, loss (HP lost as a part of max HP, 1 when it was lost), score (won ? 1 - loss : 0), hp_lost, lives_lost, turns,
+##   won, loss (HP lost minus HP healed as a part of max HP, below 0 when you healed more; 1 when it was lost),
+##   score (won ? 1 - loss : 0, so 0 to 2), hp_lost, healed, lives_lost, turns,
 ##   drawn {title: n}, played {title: n}, dealt_by, shield_by, cost_by {title: sum over its plays}, timeout
 func _open_record() -> void:
 	battle_serial += 1
@@ -198,7 +199,7 @@ func _open_record() -> void:
 	cur = {"n": battle_no, "node": pos, "foe": foe.title, "foe_hp": foe.max_hp, "hp0": pl.hp, "max_hp": pl.max_hp, "lives0": lives,
 			"deck": deck, "won": false, "loss": 1.0, "score": 0.0, "hp_lost": 0, "lives_lost": 0, "turns": 0,
 			"drawn": {}, "played": {}, "dealt_by": {}, "shield_by": {}, "cost_by": {}, "timeout": false,
-			"t_taken": stats.taken, "t_self": stats.selfdmg, "t_lost": stats.lost}
+			"t_taken": stats.taken, "t_self": stats.selfdmg, "t_lost": stats.lost, "t_healed": stats.healed}
 	if battles == null:
 		battles = []
 
@@ -208,13 +209,15 @@ func _close_record(won: bool) -> void:
 	if cur == null or cur.is_empty():
 		return
 	var lost: int = (int(stats.taken) - int(cur.t_taken)) + (int(stats.selfdmg) - int(cur.t_self))
+	var healed: int = int(stats.healed) - int(cur.t_healed)
+	cur["healed"] = healed
 	cur["won"] = won
 	cur["hp_lost"] = lost
 	cur["lives_lost"] = int(stats.lost) - int(cur.t_lost)
 	cur["turns"] = history.turn
-	cur["loss"] = clampf(float(lost) / maxf(1.0, float(cur.max_hp)), 0.0, 1.0) if won else 1.0
+	cur["loss"] = clampf(float(lost - healed) / maxf(1.0, float(cur.max_hp)), -1.0, 1.0) if won else 1.0      # net: healing counts
 	cur["score"] = (1.0 - float(cur.loss)) if won else 0.0
-	for k in ["t_taken", "t_self", "t_lost"]:
+	for k in ["t_taken", "t_self", "t_lost", "t_healed"]:
 		cur.erase(k)
 	battles.append(cur)
 	cur = {}

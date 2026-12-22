@@ -100,9 +100,9 @@ func test_categories() -> void:
 	var g := Game.new()
 	var by := func(n): return g.make_named(n).data
 	expect(by.call("Slash").categories == ["contact", "melee", "blade", "aggressive"] and by.call("Slash").contact, "Slash: contact")
-	expect(by.call("Twin Strike").categories == ["contact", "melee", "aggressive", "starter"], "Twin Strike: contact, melee, aggressive, starter")
+	expect(by.call("Twin Strike").categories == ["contact", "melee", "aggressive"], "Twin Strike: contact, melee, aggressive")
 	expect(by.call("Brace").categories.has("melee") and not by.call("Brace").contact, "Brace: a skill, so not contact")
-	expect(by.call("Guard").categories == ["defensive", "starter"], "Guard: a skill is neither contact nor non-contact")
+	expect(by.call("Guard").categories == ["defensive"], "Guard: a skill is neither contact nor non-contact")
 	expect(by.call("Reckless Strike").has_category("melee") and by.call("Reckless Strike").contact, "Reckless Strike: melee and contact")
 	# a row written the old way: an attack is contact unless it says contact: false
 	expect(by.call("Annihilate").has_category("contact") and by.call("Annihilate").contact, "Annihilate: contact")
@@ -111,7 +111,7 @@ func test_categories() -> void:
 	for d in every.data:
 		expect(int(d.has_category("contact")) + int(d.has_category("non-contact")) == int(d.has_attack()), "%s: attacks are contact or non-contact, skills neither" % d.title)
 	var owned: Array = every.player_categories()
-	expect(not Dominoes.can_offer(by.call("Guard").categories, owned, "shop"), "a starter domino is never sold")
+	expect(not Dominoes.can_offer(by.call("Block").categories, owned, "shop"), "a starter domino is never sold")
 	expect(not Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "reward") and Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "event"), "event only")
 	expect(not Dominoes.can_offer(by.call("Lunge").categories, owned) and Dominoes.can_offer(by.call("Lunge").categories, ["melee", "lance"]), "lance needs the lance category")
 	for i in 300:
@@ -159,19 +159,17 @@ func test_thorns() -> void:
 	expect(level_values("Thorn Armour", 1).map(func(p): return p[1]) == [1, 3, 5, 8], "Thorn Armour thorns 1 / 3 / 5 / 8")
 
 func test_deck_and_retired() -> void:
+	Game.starter_names = []      # the real starting deck
 	var g := Game.new()
-	var deck: Array = g.starter_collection()
-	var ok := deck.size() == 20
-	var names := []
-	for d in deck:
-		names.append(d.data.title)
-		if d.data.rarity != "c" and d.data.rarity != "u" or d.data.retired:
-			ok = false
-	expect(ok, "the starting deck is 20 common or uncommon dominoes, no weapon, rare or retired one")
-	for n in ["Slash", "Mend", "Cheap Shot", "Regenerate"]:
-		expect(not names.has(n), "%s is not in the starting deck" % n)
+	var names: Array = g.starter_collection().map(func(d): return d.data.title)
+	Game.starter_names = TEST_DECK
+	expect(names == ["Defend", "Block", "Accumulate", "Razor Edge", "Strike", "Advancing Strike"], "the starting deck is one of each starter (%s)" % str(names))
 	for n in ["Mend", "Cheap Shot", "Steady Guard", "Spite", "Quick Patch"]:
 		expect(not Dominoes.has_name(n), "%s was deleted from the game" % n)
+	var h := fresh()
+	h.hand = [dom("Accumulate", 0, 5), dom("Guard", 1, 1), dom("Guard", 1, 1)]
+	await play0(h)
+	expect(h.pl.shield == 2, "Accumulate: 1 shield for each other domino in hand (%d)" % h.pl.shield)
 	var rng := RandomNumberGenerator.new()
 	var bad := 0
 	for i in 400:

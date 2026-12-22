@@ -3,27 +3,27 @@
 | Domino | Rarity | Categories |
 |---|---|---|
 | Slash | weapon | contact, melee, blade, aggressive |
-| Twin Strike | common | contact, melee, aggressive, starter |
-| Triple Attack | uncommon | contact, melee, aggressive, starter |
-| Guard | common | defensive, starter |
-| Fortify | uncommon | defensive, starter |
-| Brace | common | melee, defensive, discard, chain, starter |
-| Surveillance | common | draw, starter |
-| Reckless Strike | common | contact, melee, aggressive, discard, starter |
-| Gambit | uncommon | gambler, draw, self-harm, fury, starter |
-| War Cry | uncommon | aggressive, starter |
-| Sharpen | common | melee, blade, aggressive, starter |
-| Chaotic Force | uncommon | gambler, starter |
-| Reroll | common | gambler, starter |
+| Twin Strike | common | contact, melee, aggressive |
+| Triple Attack | uncommon | contact, melee, aggressive |
+| Guard | common | defensive |
+| Fortify | uncommon | defensive |
+| Brace | common | melee, defensive, discard, chain |
+| Surveillance | common | draw |
+| Reckless Strike | common | contact, melee, aggressive, discard |
+| Gambit | uncommon | gambler, draw, self-harm, fury |
+| War Cry | uncommon | aggressive |
+| Sharpen | common | melee, blade, aggressive |
+| Chaotic Force | uncommon | gambler |
+| Reroll | common | gambler |
 | Regenerate | rare | defensive |
-| Battle Trance | uncommon | draw, starter |
-| Barge | common | contact, melee, aggressive, chain, starter |
-| Enrage | common | aggressive, fury, starter |
-| Cripple | uncommon | debuff, starter |
-| Ward | common | melee, defensive, starter |
-| Vengeance | common | melee, aggressive, fury, chain, starter |
-| Opening Guard | common | melee, defensive, starter |
-| Desperate Attack | common | contact, melee, aggressive, starter |
+| Battle Trance | uncommon | draw |
+| Barge | common | contact, melee, aggressive, chain |
+| Enrage | common | aggressive, fury |
+| Cripple | uncommon | debuff |
+| Ward | common | melee, defensive |
+| Vengeance | common | melee, aggressive, fury, chain |
+| Opening Guard | common | melee, defensive |
+| Desperate Attack | common | contact, melee, aggressive |
 | Toughness | uncommon | melee, defensive |
 | Scramble | common | draw |
 | Clean Hands | uncommon | draw, discard, chain |
@@ -101,3 +101,9 @@
 | Sudden Raid | rare | draw |
 | Death Blow | weapon | aggressive |
 | Thorn Armour | uncommon | defensive, thorn |
+| Defend | common | sword, defensive, starter |
+| Block | common | sword, defensive, starter |
+| Accumulate | common | sword, defensive, draw, chain, starter |
+| Razor Edge | common | contact, melee, sword, aggressive, fury, starter |
+| Strike | common | contact, melee, sword, aggressive, starter |
+| Advancing Strike | common | contact, melee, sword, aggressive, draw, starter |

@@ -7,21 +7,34 @@ var want: Array = []       # sids to choose, one for each pick of the play being
 var asked: Array = []      # every pick of this play: {list: the dominoes offered, sid: the one chosen}
 
 
-## The simulation answers a choice of one with the choice the solver is trying, and takes the first dominoes of a choice of several
-## (it does not try different ones).
+## The simulation answers a choice with the one the solver is trying. With nothing to try it takes the first domino, or for a
+## choice of several as many of the first ones as are allowed.
 func _choose(spec: Dictionary) -> Array:
 	var list: Array = spec.items
-	if int(spec.max) > 1:
-		var out := []
-		for i in mini(int(spec.max), list.size()):
-			out.append(i)
-		return out
 	if list.is_empty():
 		return []
+	var wanted = want[asked.size()] if asked.size() < want.size() else null
+	if int(spec.max) > 1:
+		var most := mini(int(spec.max), list.size())
+		var out := []
+		if wanted is Array:
+			for sid in wanted:
+				for i in list.size():
+					if int(list[i].get_meta("sid", -1)) == sid and not out.has(i) and out.size() < most:
+						out.append(i)
+			for i in list.size():          # one of them is not there: the same number of others
+				if out.size() < mini(wanted.size(), most) and not out.has(i):
+					out.append(i)
+		else:
+			for i in most:
+				out.append(i)
+		asked.append({"list": list.duplicate(), "sid": out.map(func(i): return int(list[i].get_meta("sid", -1))),
+				"min": mini(int(spec.min), most), "max": most})
+		return out
 	var c := 0
-	if asked.size() < want.size():
+	if wanted != null and not (wanted is Array):
 		for i in list.size():
-			if int(list[i].get_meta("sid", -1)) == want[asked.size()]:
+			if int(list[i].get_meta("sid", -1)) == wanted:
 				c = i
 				break
 	asked.append({"list": list.duplicate(), "sid": int(list[c].get_meta("sid", -1))})

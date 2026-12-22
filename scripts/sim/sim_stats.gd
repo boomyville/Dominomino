@@ -32,6 +32,7 @@ const SimKey = preload("res://scripts/sim/sim_key.gd")
 
 ## Every level of a kind is its own domino ("Slash|1", "Slash|2" ...: sim_key.gd), found as they turn up in decks, offers and shops.
 const MAX_KINDS := 640
+const RULES := 2                # raise it when the way a battle is scored or played changes, so old files are not added to new ones
 const REG_MIN := 15             # battles with a domino before the regression takes it in (a column with almost no data is noise)
 const MAX_STRATA := 15          # battle numbers 1 .. 15 (a later battle counts as 15)
 const MAX_COPIES := 3           # copies of one domino that the regression counts
@@ -39,6 +40,9 @@ const PRIOR_SD := 0.04          # the ridge prior: a domino typically moves the 
 const MIN_EXPOSURE := 30        # battles with a domino before a verdict is given
 const FDR := 0.10
 const MAX_ROWS := 100000        # raw battles kept for the CSV export
+
+var version := data_version()   # which game these numbers are about
+var settings := ""              # how it was played (sim_runner.gd)
 
 # ---- the dominoes that are measured ----
 var names: Array = []           # k -> key (kind and level, sim_key.gd)
@@ -131,6 +135,12 @@ static func _bucket() -> PackedFloat64Array:
 	var b := PackedFloat64Array()
 	b.resize(6)
 	return b
+
+
+## A short code of the domino data and the simulator's rules. A balance change to a domino changes it; a change of the code of an
+## effect does not.
+static func data_version() -> String:
+	return "%08x" % hash("%d|%s" % [RULES, str(Dominoes.TY)])
 
 
 # ---- adding what a run found -------------------------------------------------------------------------------------------
@@ -515,6 +525,9 @@ func report() -> Dictionary:
 			list[-1]["sim_battles"] = battles
 			list[-1]["sim_cleared"] = cleared
 	finish_rows(list)
+	for row in list:
+		row["version"] = version
+		row["settings"] = settings
 	out["dominoes"] = list
 	var ranked: Array = list.filter(func(r): return r.n1 >= MIN_EXPOSURE and r.has("beta"))
 	ranked.sort_custom(func(a, b): return a.beta > b.beta)
@@ -657,7 +670,8 @@ static func _csv(v) -> String:
 ## The columns of the domino CSV (sim_files.gd reads the same ones back).
 const CSV_COLUMNS := ["title", "base", "level", "rarity", "offered", "picked", "pick_lift", "shop_offered", "shop_afforded", "shop_bought", "n1",
 		"win_with", "score_with", "n_drawn", "gih_win", "gnd_win", "iwd", "iwd_se", "drawn", "played", "play_rate", "dmg_play", "shield_play", "cost_play", "d_score", "d_score_se", "d_win",
-		"d_win_se", "d_loss", "beta", "beta_se", "beta_win", "z", "p", "q", "verdict", "sim_runs", "sim_battles", "sim_cleared"]
+		"d_win_se", "d_loss", "beta", "beta_se", "beta_win", "z", "p", "q", "verdict", "sim_runs", "sim_battles", "sim_cleared",
+		"version", "settings"]
 
 
 ## The domino table as CSV text.

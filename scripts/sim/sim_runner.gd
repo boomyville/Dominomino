@@ -4,6 +4,7 @@ extends Node
 ##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool, random_start: bool,
 ##            start_size: dominoes in the starting stack (20),
 ##            horizon: turns the bot looks at (1, 3, 5), banned: a domino name the player never has (sim_removal.gd),
+##            only: [cycle numbers] to play instead of 0, 1, 2 ... (max_cycles is their count),
 ##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
 ##            the player deciding differently each time), workers: number of threads (0 = no threads, the main loop plays in small
 ##            slices between frames)}
@@ -18,6 +19,7 @@ extends Node
 const SimRun = preload("res://scripts/sim/sim_run.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
+const SimKey = preload("res://scripts/sim/sim_key.gd")
 const Library = preload("res://scripts/library.gd")
 
 const SLICE_MS := 10
@@ -35,6 +37,8 @@ var elapsed_msec := 0
 var scores: Dictionary = {}        # for the greedy policy (copied by the workers at the start of every gauntlet)
 var best: Dictionary = {}          # the best run so far: {rank, result}
 var totals := {"cleared": 0, "nodes": 0, "score": 0.0}     # sums over the counted gauntlets
+
+var records: Dictionary = {}       # cycle number -> {score, nodes, cleared, titles}
 
 var _mutex := Mutex.new()
 var _threads: Array = []
@@ -60,7 +64,12 @@ func start(cfg: Dictionary) -> void:
 	if running:
 		return
 	config = cfg.duplicate(true)
+	if config.has("only"):
+		config["max_cycles"] = config.only.size()
 	stats = SimStats.new()
+	stats.settings = "%d dominoes, %s stack, look %d, %s" % [int(config.get("start_size", 20)),
+			"random" if bool(config.get("random_start", true)) else "usual", int(config.get("horizon", 1)), str(config.get("effort", "normal"))]
+	records = {}
 	cycles = 0
 	_results = []
 	_next_cycle = 0
@@ -147,6 +156,7 @@ func play_cycle(run, n: int) -> Dictionary:
 	run.policy.scores = scores
 	_mutex.unlock()
 	var res: Dictionary = await run.play_gauntlet(config.get("seq", []), int(p.seed), bool(config.get("intro", true)), int(p.bot_seed))
+	res["cycle"] = n
 	return res
 
 
@@ -158,6 +168,8 @@ func _claim_cycle() -> int:
 		n = -1
 	else:
 		_next_cycle += 1
+		if config.has("only"):
+			n = int(config.only[n])
 	_mutex.unlock()
 	return n
 
@@ -224,6 +236,12 @@ func _process(_delta: float) -> void:
 	for res in batch:
 		stats.add_run(res)
 		cycles += 1
+		var titles := {}
+		for b in res.battles:
+			for key in b.deck:
+				titles[SimKey.title(key)] = true
+		records[int(res.cycle)] = {"score": run_score(res), "nodes": int(res.nodes_cleared), "cleared": 1 if res.cleared else 0,
+				"titles": titles}
 		totals.cleared += 1 if res.cleared else 0
 		totals.nodes += int(res.nodes_cleared)
 		totals.score += run_score(res)

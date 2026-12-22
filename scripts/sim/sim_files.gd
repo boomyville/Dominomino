@@ -13,7 +13,7 @@ const SimLog = preload("res://scripts/sim/sim_log.gd")
 
 const DIR := "user://sim"
 const RUN_DIR := "user://sim/runs"
-const TEXT_COLUMNS := ["title", "base", "rarity", "verdict"]
+const TEXT_COLUMNS := ["title", "base", "rarity", "verdict", "version", "settings"]
 
 
 static func stamp() -> String:
@@ -124,6 +124,8 @@ static func parse(text: String) -> Dictionary:
 		out["runs"] = int(out.rows[0].get("sim_runs", 0))
 		out["battles"] = int(out.rows[0].get("sim_battles", 0))
 		out["cleared"] = int(out.rows[0].get("sim_cleared", 0))
+		out["version"] = str(out.rows[0].get("version", ""))
+		out["settings"] = str(out.rows[0].get("settings", ""))
 	return out
 
 
@@ -132,6 +134,21 @@ static func load_file(path: String) -> Dictionary:
 	if f == null:
 		return {"rows": [], "runs": 0, "battles": 0, "cleared": 0, "files": 0}
 	return parse(f.get_as_text())
+
+
+## The tables (newest first) that can be added up: of this version of the game, and played with the same settings as the newest
+## one of them.
+static func matching(sets: Array, version: String) -> Array:
+	var out := []
+	var settings = null
+	for st in sets:
+		if st.rows.is_empty() or str(st.get("version", "")) != version:
+			continue
+		if settings == null:
+			settings = str(st.get("settings", ""))
+		if str(st.get("settings", "")) == settings:
+			out.append(st)
+	return out
 
 
 # ---- adding tables up ----------------------------------------------------------------------------------------------------

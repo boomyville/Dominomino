@@ -310,5 +310,7 @@ func test_removed() -> void:
 			if Dominoes.TY[Dominoes.rand_type_of(r, rng)].get("ret", false):
 				bad += 1
 	expect(bad == 0, "no retired domino is rolled")
+	Game.starter_names = []      # the real starting deck
 	var deck: Array = Game.new().starter_collection()
-	expect(deck.size() == 20 and deck.all(func(d): return not d.data.retired), "the starting deck is still 20 dominoes, none retired")
+	Game.starter_names = TEST_DECK
+	expect(deck.size() == 6 and deck.all(func(d): return d.data.categories.has("starter") and not d.data.retired), "the starting deck is the 6 starter dominoes")
