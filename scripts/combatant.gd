@@ -46,6 +46,10 @@ var statuses := {}     # id -> Status (each one is a model, see model.gd)
 var lives := 1
 
 
+## While a domino attack resolves: the Fury (or Impair) its last hit used. Only that ticks down when the attack is over, so
+## Fury gained after the hit is kept. null = no domino attack is resolving (enemy attacks: tick as usual).
+var fury_spent = null
+
 func _init(hit_points: int = 50) -> void:
 	hp = hit_points
 	max_hp = hit_points

@@ -3019,7 +3019,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 1],
 		"condition": "always",
-		"categories": ["sword", "defensive", "starter"],
+		"categories": ["blade", "defensive", "starter"],
 		"effects": [
 			{"type": "shield", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
 		],
@@ -3051,7 +3051,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 3],
 		"condition": "always",
-		"categories": ["sword", "defensive", "starter"],
+		"categories": ["blade", "defensive", "starter"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": 5},
 		],
@@ -3083,7 +3083,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 5],
 		"condition": "always",
-		"categories": ["sword", "defensive", "draw", "chain", "starter"],
+		"categories": ["blade", "defensive", "draw", "chain", "starter"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
 			{"type": "draw", "scaling": "fixed", "amount": 1},
@@ -3119,7 +3119,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "sword", "aggressive", "fury", "starter"],
+		"categories": ["contact", "melee", "blade", "aggressive", "fury", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 3},
 			{"type": "fury", "scaling": "fixed", "amount": 1},
@@ -3145,8 +3145,8 @@ const CATALOGUE := [
 			},
 			"4": {
 				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 10},
 					{"type": "fury", "scaling": "fixed", "amount": 5},
+					{"type": "damage", "scaling": "fixed", "amount": 10},
 				],
 			},
 		},
@@ -3156,7 +3156,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 4],
 		"condition": "always",
-		"categories": ["contact", "melee", "sword", "aggressive", "starter"],
+		"categories": ["contact", "melee", "blade", "aggressive", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 6},
 		],
@@ -3188,7 +3188,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 6],
 		"condition": "always",
-		"categories": ["contact", "melee", "sword", "aggressive", "draw", "starter"],
+		"categories": ["contact", "melee", "blade", "aggressive", "draw", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 8},
 			{"type": "draw_attacks", "scaling": "fixed", "amount": 1},

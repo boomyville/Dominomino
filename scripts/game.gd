@@ -67,6 +67,7 @@ var battle_log: Array = []
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
 ## A new game starts with the Short Sword and the Piece of Time. (Tests turn this off.)
+const STARTER_COPIES := 2
 static var starter_gear := true
 static var starter_names: Array = []      # tests: a fixed starting deck instead of the starter dominoes
 
@@ -267,7 +268,8 @@ func times_attacked() -> int:
 	return int(bat.get("attacked", 0))
 
 
-## The starting deck is one of each kind with the "starter" category (not a retired one). start_size changes how many: the first ones
+## The starting deck is STARTER_COPIES of each kind with the "starter" category that the character can use (its class
+## categories, see characters.gd; not a retired one). start_size changes how many: the first ones
 ## of that list, starting again from the top when it is longer than the list.
 func starter_collection() -> Array:
 	var kinds := []
@@ -275,12 +277,14 @@ func starter_collection() -> Array:
 		var row: Dictionary = Dominoes.TY[i]
 		if not starter_names.is_empty():
 			continue
-		if row.get("cat", []).has("starter") and not row.get("ret", false):
+		if row.get("cat", []).has("starter") and not row.get("ret", false) \
+				and Dominoes.can_offer(row.cat, player_categories(), "battle"):
 			kinds.append(i)
+	var copies := STARTER_COPIES if starter_names.is_empty() else 1
 	for n in starter_names:
 		kinds.append(Dominoes.TY.find(Dominoes.TY.filter(func(r): return r.n == n)[0]))
 	var out := []
-	for n in (start_size if start_size > 0 else kinds.size()):
+	for n in (start_size if start_size > 0 else kinds.size() * copies):
 		out.append(make_domino(kinds[n % kinds.size()]))
 	return out
 
@@ -2018,9 +2022,12 @@ func _after_plays(dead: String) -> void:
 ## scripts/effects/.
 func run_fx(d) -> void:
 	play_vars = {"last": 0}
+	if d.data.has_attack():
+		pl.fury_spent = pl.value("fury")
 	await ui.choreograph(d, FxCursor.new(self, d))
 	if d.data.has_attack():
 		DamageCmd.finish_attack(self, pl)     # Fury / Impair tick down, Boost is used up (Power stays until the battle ends)
+		pl.fury_spent = null
 	_cache.clear()
 
 

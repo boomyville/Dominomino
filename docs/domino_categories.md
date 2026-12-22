@@ -101,9 +101,9 @@
 | Sudden Raid | rare | draw |
 | Death Blow | weapon | aggressive |
 | Thorn Armour | uncommon | defensive, thorn |
-| Defend | common | sword, defensive, starter |
-| Block | common | sword, defensive, starter |
-| Accumulate | common | sword, defensive, draw, chain, starter |
-| Razor Edge | common | contact, melee, sword, aggressive, fury, starter |
-| Strike | common | contact, melee, sword, aggressive, starter |
-| Advancing Strike | common | contact, melee, sword, aggressive, draw, starter |
+| Defend | common | blade, defensive, starter |
+| Block | common | blade, defensive, starter |
+| Accumulate | common | blade, defensive, draw, chain, starter |
+| Razor Edge | common | contact, melee, blade, aggressive, fury, starter |
+| Strike | common | contact, melee, blade, aggressive, starter |
+| Advancing Strike | common | contact, melee, blade, aggressive, draw, starter |

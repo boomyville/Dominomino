@@ -15,6 +15,9 @@ func modify_damage_additive(_base: int, ctx: Dictionary) -> int:
 func after_attack(_game, ctx: Dictionary) -> void:
 	if not is_source(ctx):
 		return
+	var spent = ctx.source.fury_spent
+	if spent != null and signi(spent) != signi(value):
+		return        # nothing of what is left now was used by this attack (it was gained after the hit)
 	if value > 0:
 		value -= 1
 	elif value < 0:

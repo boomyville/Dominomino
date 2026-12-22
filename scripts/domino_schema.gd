@@ -219,10 +219,10 @@ const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_fro
 ##   starter                 the starting stack: never a reward, in a shop or from an event
 ##   event                   only an event gives it
 ##   the rest                themes: no effect on where the domino turns up
-const CATEGORIES := ["contact", "non-contact", "melee", "blade", "sword", "lance", "axe", "aggressive", "defensive", "gambler", "draw",
+const CATEGORIES := ["contact", "non-contact", "melee", "blade", "lance", "axe", "aggressive", "defensive", "gambler", "draw",
 		"discard", "self-harm", "fury", "thorn", "debuff", "fire", "ice", "lightning", "terrain", "light", "dark", "chain",
 		"starter", "event"]
-const CLASS_CATEGORIES := ["melee", "blade", "sword", "lance", "axe"]
+const CLASS_CATEGORIES := ["melee", "blade", "lance", "axe"]
 
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).
 const SCALING := {

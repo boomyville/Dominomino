@@ -313,4 +313,4 @@ func test_removed() -> void:
 	Game.starter_names = []      # the real starting deck
 	var deck: Array = Game.new().starter_collection()
 	Game.starter_names = TEST_DECK
-	expect(deck.size() == 6 and deck.all(func(d): return d.data.categories.has("starter") and not d.data.retired), "the starting deck is the 6 starter dominoes")
+	expect(deck.size() == 12 and deck.all(func(d): return d.data.categories.has("starter") and not d.data.retired), "the starting deck is 2 of each of the 6 starter dominoes")

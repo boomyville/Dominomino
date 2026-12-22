@@ -430,7 +430,7 @@ func _tests() -> void:
 	expect(g.pl.hp == 12 and g.pl.max_hp == 50 and g.pl.value("fury") == 0 and g.pl.value("power") == 0 and g.pl.value("boost") == 0 and g.pl.max_shield == 9 and g.pl.shield == 0, "no healing between battles (HP stays 12), every status cleared")
 	expect(g.collection.size() == 21 and g.hand.size() + g.stack.size() == 21, "the chosen domino is added: 21 owned, all in the new stack and hand")
 	expect(g.placed.size() == 0 and g.discard.size() == 0 and g.hand.size() == 6, "board and discard pile cleared, a fresh hand of 6")
-	expect(g.foe.lv == 2 and g.foe.hp == 85, "the next enemy is stronger (HP %d)" % g.foe.hp)
+	expect(g.foe.lv == 2 and g.foe.hp == 43, "the next enemy is stronger (HP %d)" % g.foe.hp)
 	expect(g.lives == 3, "lives carry over")
 	expect(Foe.new(1).hp < Foe.new(2).hp and Foe.new(2).hp < Foe.new(3).hp, "each enemy has more HP")
 	g = Game.new(); g.foe.hp = 1; g.hand = [dom("Test Shiv", 6, 6)]; g.energy = 12

@@ -12,6 +12,8 @@ const DEATH := {"Gruff Hare": "fade", "Bone Rabbit": "dust", "Iron Hare": "burn"
 const DEFAULT_DEATH := "fade"
 
 const Enemies = preload("res://scripts/enemies.gd")
+## Every enemy's HP is multiplied by this (the starter dominoes are weak on purpose). 1.0 = the full numbers.
+const HP_SCALE := 0.5
 
 var lv := 1
 var title := ""
@@ -33,7 +35,7 @@ func _init(level: int = 1, enemy_id: String = "") -> void:
 	var hit_points := 70 + (level - 1) * 10 + (level - 1) * (level - 1) * 5
 	if not def.is_empty():
 		hit_points = int(def.hp) + (level - 1) * 6
-	super(hit_points)
+	super(roundi(hit_points * HP_SCALE))
 	lv = level
 	lives = int(LIVES_BY_LEVEL.get(level, 1))
 	title = NAMES[level - 1] if level <= NAMES.size() else "Hare Lord %d" % level

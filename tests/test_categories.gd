@@ -157,13 +157,36 @@ func test_thorns() -> void:
 	expect(g.pl.shield == 3 and g.pl.value("thorns") == 3, "Thorn Armour: 3 shield and 3 Thorns")
 	expect(level_values("Thorn Armour", 0).map(func(p): return p[1]) == [1, 3, 5, 8], "Thorn Armour shield 1 / 3 / 5 / 8")
 	expect(level_values("Thorn Armour", 1).map(func(p): return p[1]) == [1, 3, 5, 8], "Thorn Armour thorns 1 / 3 / 5 / 8")
+	# Fury gained by an attack is not ticked away by that same attack
+	g = fresh()
+	g.hand = [dom("Razor Edge", 0, 2)]
+	await play0(g)
+	expect(g.pl.value("fury") == 1, "Razor Edge from 0 Fury keeps the 1 it gains (%d)" % g.pl.value("fury"))
+	g = fresh()
+	g.pl.add("fury", 2)
+	g.hand = [dom("Razor Edge", 0, 2)]
+	await play0(g)
+	expect(200 - g.foe.hp == 5 and g.pl.value("fury") == 2, "with 2 Fury: 3 + 2 damage, 1 of the old Fury is used, the new 1 stays")
+	g = fresh()
+	g.pl.add("fury", 2)
+	g.hand = [dom("Slash", 1, 2)]
+	await play0(g)
+	expect(g.pl.value("fury") == 1, "a plain attack still uses 1 Fury")
+
+	# order matters: the top Razor Edge gains its Fury first, so its own hit uses it
+	g = fresh()
+	var top = dom("Razor Edge", 0, 2)
+	top.set_level(4)
+	g.hand = [top]
+	await play0(g)
+	expect(200 - g.foe.hp == 15 and g.pl.value("fury") == 4, "Razor Edge level 4: 5 Fury, then 10 + 5 damage, ticking to 4 (%d, %d)" % [200 - g.foe.hp, g.pl.value("fury")])
 
 func test_deck_and_retired() -> void:
 	Game.starter_names = []      # the real starting deck
 	var g := Game.new()
 	var names: Array = g.starter_collection().map(func(d): return d.data.title)
 	Game.starter_names = TEST_DECK
-	expect(names == ["Defend", "Block", "Accumulate", "Razor Edge", "Strike", "Advancing Strike"], "the starting deck is one of each starter (%s)" % str(names))
+	expect(names.size() == 12 and ["Defend", "Block", "Accumulate", "Razor Edge", "Strike", "Advancing Strike"].all(func(n): return names.count(n) == 2), "the starting deck is two of each starter (%s)" % str(names))
 	for n in ["Mend", "Cheap Shot", "Steady Guard", "Spite", "Quick Patch"]:
 		expect(not Dominoes.has_name(n), "%s was deleted from the game" % n)
 	var h := fresh()
@@ -300,7 +323,7 @@ func test_dominoes() -> void:
 	# All Out Attack
 	g = fresh()
 	r = await run(g, "All Out Attack", 2, 1)
-	expect(r.dealt == 11 and g.pl.value("fury") == -2, "All Out Attack: 11 damage and 3 Impair on yourself (ticking to 2 after the attack)")
+	expect(r.dealt == 11 and g.pl.value("fury") == -3, "All Out Attack: 11 damage and 3 Impair on yourself (the attack does not tick its own Impair)")
 	# Cover Drive: 10 shield and damage equal to the lowest pip
 	g = fresh()
 	r = await run(g, "Cover Drive", 4, 3)
