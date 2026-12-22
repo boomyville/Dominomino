@@ -212,9 +212,17 @@ const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_fro
 		"discard_enemy", "end_turn", "lose_all_shield", "lose_fury", "discard_draw_pile", "play_from_pile", "return_from_discard", "risky_draw",
 		"shuffle_hand_into_draw_pile", "shuffle_into_draw_pile", "draw_matching_pip"]
 
-## The categories a domino can have (the row key "categories"). Contact: an attack that touches its target, so Thorns hurt the
-## attacker (only a domino with this category triggers Thorns). Melee: a close combat domino (nothing uses it yet).
-const CATEGORIES := ["contact", "melee"]
+## The categories a domino can have (the row key "categories"). They say what a domino is (the Library filters by them) and
+## where it can turn up (Dominoes.can_offer):
+##   contact / non-contact   every attack is one of the two. Only a contact attack triggers Thorns
+##   CLASS_CATEGORIES        only offered to a character who has that category (characters.gd)
+##   starter                 the starting stack: never a reward, in a shop or from an event
+##   event                   only an event gives it
+##   the rest                themes: no effect on where the domino turns up
+const CATEGORIES := ["contact", "non-contact", "melee", "blade", "lance", "axe", "aggressive", "defensive", "gambler", "draw",
+		"discard", "self-harm", "fury", "thorn", "debuff", "fire", "ice", "lightning", "terrain", "light", "dark", "chain",
+		"starter", "event"]
+const CLASS_CATEGORIES := ["melee", "blade", "lance", "axe"]
 
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).
 const SCALING := {
@@ -353,6 +361,8 @@ static func validate(r: Dictionary, partial: bool = false) -> Array:
 			for c in r["categories"]:
 				if not CATEGORIES.has(c):
 					errs.append("category \"%s\" is not one of %s" % [c, ", ".join(CATEGORIES)])
+			if r["categories"].has("contact") and r["categories"].has("non-contact"):
+				errs.append("a domino cannot be both \"contact\" and \"non-contact\"")
 	for key in ["ephemeral", "contact", "retired", "starts_on_top", "starts_on_bottom"]:
 		if r.has(key) and typeof(r[key]) != TYPE_BOOL:
 			errs.append("\"%s\" must be true or false" % key)

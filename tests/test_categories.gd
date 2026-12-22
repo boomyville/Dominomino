@@ -99,15 +99,26 @@ func _nums(g: Game, i: int) -> Array:
 func test_categories() -> void:
 	var g := Game.new()
 	var by := func(n): return g.make_named(n).data
-	expect(by.call("Slash").categories == ["contact"] and by.call("Slash").contact, "Slash: contact")
-	expect(by.call("Twin Strike").categories == ["contact", "melee"], "Twin Strike: contact and melee")
-	expect(by.call("Brace").categories == ["melee"] and not by.call("Brace").contact, "Brace: melee only, so not contact")
-	expect(by.call("Guard").categories.is_empty(), "Guard: no category")
+	expect(by.call("Slash").categories == ["contact", "melee", "blade", "aggressive"] and by.call("Slash").contact, "Slash: contact")
+	expect(by.call("Twin Strike").categories == ["contact", "melee", "aggressive", "starter"], "Twin Strike: contact, melee, aggressive, starter")
+	expect(by.call("Brace").categories.has("melee") and not by.call("Brace").contact, "Brace: melee only, so not contact")
+	expect(by.call("Guard").categories == ["defensive", "starter"], "Guard: a skill is neither contact nor non-contact")
 	expect(by.call("Reckless Strike").has_category("melee") and not by.call("Reckless Strike").contact, "Reckless Strike: melee, not contact (Thorns do not apply)")
 	# a row written the old way: an attack is contact unless it says contact: false
-	expect(by.call("Annihilate").categories == ["contact"] and by.call("Annihilate").contact, "an attack with no categories row is contact (as before)")
-	expect(by.call("Fireball").categories.is_empty() and not by.call("Fireball").contact, "a ranged attack (contact false) has no category")
-	expect(by.call("Fortify").categories.is_empty(), "a skill with no categories row has none")
+	expect(by.call("Annihilate").has_category("non-contact") and not by.call("Annihilate").contact, "Annihilate: non-contact")
+	expect(by.call("Fireball").has_category("non-contact") and not by.call("Fireball").contact, "a ranged attack is non-contact")
+	var every := Game.new()
+	for d in every.data:
+		expect(int(d.has_category("contact")) + int(d.has_category("non-contact")) == int(d.has_attack()), "%s: attacks are contact or non-contact, skills neither" % d.title)
+	var owned: Array = every.player_categories()
+	expect(not Dominoes.can_offer(by.call("Guard").categories, owned, "shop"), "a starter domino is never sold")
+	expect(not Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "reward") and Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "event"), "event only")
+	expect(not Dominoes.can_offer(by.call("Lunge").categories, owned) and Dominoes.can_offer(by.call("Lunge").categories, ["melee", "lance"]), "lance needs the lance category")
+	for i in 300:
+		var k: int = Dominoes.rand_type(every.rng, [], owned, "shop")
+		if not Dominoes.can_offer(every.data[k].categories, owned, "shop"):
+			expect(false, "the shop rolled " + every.data[k].title)
+			break
 	# the schema
 	var row := {"name": "T", "rarity": "common", "pips": [1, 1], "condition": "always", "categories": ["contact", "melee"],
 			"effects": [{"type": "damage", "scaling": "fixed", "amount": 1}]}

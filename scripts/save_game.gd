@@ -56,7 +56,7 @@ static func write(g) -> bool:
 	for d in objs:
 		doms.append(_dom(d))
 	var data := {
-		"version": VERSION, "seed": g.seed_value, "battle_no": g.battle_no, "gems": g.gems, "uid": g.uid,
+		"version": VERSION, "character": g.character, "seed": g.seed_value, "battle_no": g.battle_no, "gems": g.gems, "uid": g.uid,
 		"max_hp_bonus": g.max_hp_bonus, "relic_chance": g.relic_chance, "foe_lv": g.foe.lv,
 		"doms": doms, "collection": coll,
 		"weapon": g.weapon.get_state() if g.weapon != null else null,
@@ -301,6 +301,7 @@ static func _map(data: Dictionary):
 static func _apply(g, run: Dictionary) -> void:
 	var data: Dictionary = run.data
 	var s: Dictionary = run.snap
+	g.character = str(data.get("character", "fighter"))     # (saves from before characters have none)
 	g.seed_value = data.seed
 	g.battle_no = data.battle_no
 	g.gems = data.gems

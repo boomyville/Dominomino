@@ -3,7 +3,8 @@ extends PanelContainer
 ## (scripts/library.gd): how often it was offered in rewards and in shops, how often you skipped it, and for dominoes how often you
 ## played it and how long it waited in your hand first.
 ## Above the list: a Sort (dominoes: name, type, energy cost, highest pip, lowest pip; the others: name, rarity) with an
-## ascending / descending button, filters for type and rarity, and a search box. The search looks at the name, the type
+## ascending / descending button, filters for type, rarity and category, and a search box. A word that is a category (such
+## as "fire" or "contact") shows the dominoes with that category. Other words look at the name, the type
 ## (attack / skill), the rarity and "ephemeral", every word must match: "attack" shows the attack dominoes, "root" every
 ## domino with root in its name, "rare attack" the rare attacks.
 ## Levels: a click on the picture of the domino card cycles that domino through its levels (1, 2, 3, 4, then 0, then 1 again;
@@ -20,6 +21,7 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
 const Library = preload("res://scripts/library.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
+const DominoSchema = preload("res://scripts/domino_schema.gd")
 const DominoCreator = preload("res://scripts/domino_creator.gd")
 
 const DOMINO_SORTS := ["Name", "Type", "Energy cost", "Highest pip", "Lowest pip"]
@@ -33,6 +35,7 @@ var sort_b: OptionButton
 var dir_b: Button
 var type_b: OptionButton
 var rarity_b: OptionButton
+var category_b: OptionButton
 var search_e: LineEdit
 var count_l: Label
 var panel = null              # the info panel (domino_info.gd) of the highlighted entry
@@ -130,8 +133,14 @@ func _ready() -> void:
 		rarity_b.add_item(r)
 	rarity_b.item_selected.connect(func(_i): _apply())
 	tools.add_child(rarity_b)
+	category_b = OptionButton.new()
+	category_b.add_item("All categories")
+	for c in DominoSchema.CATEGORIES:
+		category_b.add_item(c.capitalize() if not c.contains("-") else c.left(1).to_upper() + c.substr(1))
+	category_b.item_selected.connect(func(_i): _apply())
+	tools.add_child(category_b)
 	search_e = LineEdit.new()
-	search_e.placeholder_text = "Search: name, attack, skill, rare ..."
+	search_e.placeholder_text = "Search: name, type, rarity, category ..."
 	search_e.clear_button_enabled = true
 	search_e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search_e.text_changed.connect(func(_t): _apply())
@@ -219,6 +228,8 @@ func show_tab(which: String) -> void:
 		sort_b.add_item(s)
 	type_b.visible = which == "domino"
 	level_box.visible = which == "domino"
+	category_b.visible = which == "domino"
+	category_b.select(0)
 	_current = null
 	type_b.select(0)
 	rarity_b.select(0)
@@ -233,7 +244,7 @@ func show_tab(which: String) -> void:
 					var span: Vector2i = d.total_span()
 					_add_row(d, "domino", base.title, {
 						"name": base.title, "type": d.type(), "rarity": base.rarity_name(),
-						"text": "ephemeral" if base.ephemeral else "",
+						"text": "ephemeral" if base.ephemeral else "", "categories": base.categories,
 						"cost": (span.x + span.y) / 2.0,
 						"high": maxi(d.specs[0].hi, d.specs[1].hi), "low": mini(d.specs[0].lo, d.specs[1].lo)})
 		"artifact":
@@ -319,6 +330,8 @@ func _highlight(r: Dictionary) -> void:
 	panel.visible = true
 	panel.show_item(_game, r.item)
 	stats_l.text = stats_text(r.which, r.id)
+	if r.which == "domino":
+		stats_l.text = "Categories: %s\n%s" % [", ".join(PackedStringArray(r.categories)) if not r.categories.is_empty() else "none", stats_l.text]
 	_current = r
 	_selected = r.name if r.which == "domino" else ""
 	edit_b.visible = _selected != ""
@@ -396,6 +409,8 @@ func _apply() -> void:
 	var words := search_e.text.to_lower().strip_edges().split(" ", false)
 	var type_f: String = ["", "attack", "skill"][type_b.selected] if kind == "domino" else ""
 	var rarity_f: String = "" if rarity_b.selected == 0 else RARITIES[rarity_b.selected].to_lower()
+	# (the category list is in the order of CATEGORIES; a search word that names a category must be one of the domino's)
+	var category_f: String = DominoSchema.CATEGORIES[category_b.selected - 1] if kind == "domino" and category_b.selected > 0 else ""
 	var keep := []
 	for r in _rows:
 		var ok := true
@@ -404,8 +419,11 @@ func _apply() -> void:
 		if rarity_f != "" and not r.rarity.to_lower().begins_with(rarity_f):
 			ok = false
 		var hay: String = ("%s %s %s %s" % [r.name, r.type, r.rarity, r.text]).to_lower()
+		if category_f != "" and not r.categories.has(category_f):
+			ok = false
 		for w in words:
-			if not hay.contains(w):
+			var is_category: bool = kind == "domino" and DominoSchema.CATEGORIES.has(w)
+			if not (r.categories.has(w) if is_category else hay.contains(w)):
 				ok = false
 		r.node.visible = ok
 		if ok:

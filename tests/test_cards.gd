@@ -141,7 +141,7 @@ func test_glossary(g: Game) -> void:
 	var was: bool = Settings.show_status_cards
 	Settings.show_status_cards = false
 	info.show_domino(g, ranged)
-	expect(info.cards.get_child_count() == 2, "the cards show below like a status (Contact and Unstable), even with the status information setting off")
+	expect(info.cards.get_child_count() == 3, "the cards show below like a status (Contact, Melee and Unstable), even with the status information setting off")
 	Settings.show_status_cards = true
 	var fury = g.make_named("War Cry")
 	info.show_domino(g, fury)

@@ -85,6 +85,8 @@ const ENTRIES := {
 	# categories (domino_schema.gd CATEGORIES)
 	"contact": {"name": "Contact", "icon": "damage",
 		"text": "An attack that touches its target. Thorns hurt the attacker"},
+	"non-contact": {"name": "Non-contact", "icon": "damage",
+		"text": "An attack from a distance. Thorns do not hurt the attacker"},
 	"melee": {"name": "Melee", "icon": "damage",
 		"text": "A close combat domino"},
 	"tmp_pips": {"name": "Changed this battle", "icon": "uptick",
@@ -102,7 +104,7 @@ const ENTRIES := {
 ## player needs it. The statuses (Fury, Power ...) show only with the "status effect information" setting.
 const PROPERTIES := ["burned", "electrified", "frostbite", "petrified", "unstable", "volatile", "ephemeral", "temporary"]
 ## Categories and the enhancements of this one domino (uptick, top or bottom of the stack) show under it too, always.
-const CATEGORY_IDS := ["contact", "melee"]
+const CATEGORY_IDS := ["contact", "non-contact", "melee"]
 
 
 ## The entry for a glossary id ("uptick:2" is made here: its amount is the domino's own).

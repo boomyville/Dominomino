@@ -23,7 +23,7 @@ run_map.gd       RunMap       the map of an act (Slay the Spire style, drawn lan
 new effect types (domino_schema.gd EFFECT): discard_for_shield, damage_equal_shield, lose_all_shield, fury_per_hp_lost, shield_if_first_play,
                               damage_less_per_hand, gain_shield_percent, damage_unless_fatal_lose_lives, copy_self,
                               fury_to_shield, damage_grows_while_held, kill_enemy (Death Blow: `effect_execute.gd`, the number is how many lives it takes, 99 = all; its play conditions are `enemy_hp_below_yours` / `enemy_hp_below_your_max_hp`) (discard, reroll, uptick, upgrade, mark: see effects/effect_targets.gd). New statuses: Double Damage, Fortitude, Equalisation (every domino costs 3 energy: `Game.check`), Induction (energy per attack domino played) and Endurance (saves you once from 0 HP or 0 lives, through the `on_death` hook; given by the Equaliser, the Dynamo and the Phoenix Feather).
-domino categories: a row's "categories" (domino_schema.gd CATEGORIES: contact, melee). Only a "contact" attack triggers Thorns; the info cards
+domino categories: a row's "categories" (domino_schema.gd CATEGORIES). Only a "contact" attack triggers Thorns; categories also decide where a domino can turn up (dominoes.gd can_offer, characters.gd); the info cards
                               under a domino show its categories, and what events did to it (Uptick +N, top/bottom of the stack). A domino
                               with "retired": true is out of the game (never rolled, never in the starting deck) but keeps its place in the list
 events.gd        Events       the events of the map (a node kind): LIST of events, the options they offer (reward slots, see rewards.gd), claim().

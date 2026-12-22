@@ -331,6 +331,7 @@ static func claim(g, option: Dictionary) -> Dictionary:
 	var lines := PackedStringArray()
 	for s in option.slots:
 		g.reward_note = ""
+		s["source"] = "event"          # event-only dominoes can turn up here
 		await Rewards.claim(g, s)
 		if g.reward_note != "":
 			lines.append(g.reward_note)

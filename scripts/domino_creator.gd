@@ -13,6 +13,7 @@ extends CanvasLayer
 ## It is a CanvasLayer in the root of the scene tree, like the domino modal (DominoCreator.of(tree)). The form reads and writes
 ## the readable row format of dominoes.gd, see domino_schema.gd.
 
+const EffectFactory = preload("res://scripts/effects/effect_factory.gd")
 const DominoSchema = preload("res://scripts/domino_schema.gd")
 const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
@@ -79,7 +80,7 @@ var cond_x: SpinBox             # the X of a condition with a number in its name
 var cond_y: SpinBox             # the pip Y of X_or_more_Y_pips_in_hand / no_Y_pips_in_hand
 var ephemeral_c: CheckBox
 var contact_c: CheckBox
-var melee_c: CheckBox
+var category_c := {}            # category -> CheckBox (every category but contact / non-contact, see contact_c)
 var retired_c: CheckBox
 var _cats_mode := true          # the row has "categories" (a row written the old way has only "contact": false for a ranged attack)
 var top_c: CheckBox
@@ -373,16 +374,23 @@ func _build_form() -> void:
 	bottom_c = _check("Starts on the bottom of the stack")
 	contact_c = _check("Contact attack (category: Thorns hurt the attacker)")
 	contact_c.set_pressed_no_signal(true)
-	melee_c = _check("Melee (category: a close combat domino)")
 	retired_c = _check("Retired (out of the game: never offered, kept so saves still load)")
-	melee_c.toggled.connect(func(_on): _cats_mode = true)
 	flags.add_child(contact_c)
-	flags.add_child(melee_c)
+	var cat_grid := GridContainer.new()      # 3 across keeps the window narrow
+	cat_grid.columns = 3
+	for c in DominoSchema.CATEGORIES:
+		if c == "contact" or c == "non-contact":
+			continue
+		var box := _check(c)
+		box.toggled.connect(func(_on): _cats_mode = true)
+		category_c[c] = box
+		cat_grid.add_child(box)
 	flags.add_child(retired_c)
 	flags.add_child(ephemeral_c)
 	flags.add_child(top_c)
 	flags.add_child(bottom_c)
 	fields_box.add_child(_labelled("Options", flags))
+	fields_box.add_child(_labelled("Categories", cat_grid))
 	short_e = LineEdit.new()
 	short_e.placeholder_text = "optional, e.g. {0}{damage}"
 	short_e.text_changed.connect(_on_any)
@@ -515,7 +523,8 @@ func _reset_form() -> void:
 	_set_condition("always")
 	ephemeral_c.set_pressed_no_signal(false)
 	contact_c.set_pressed_no_signal(true)
-	melee_c.set_pressed_no_signal(false)
+	for c in category_c:
+		category_c[c].set_pressed_no_signal(false)
 	retired_c.set_pressed_no_signal(false)
 	_cats_mode = true
 	top_c.set_pressed_no_signal(false)
@@ -556,10 +565,10 @@ func _load_row(r: Dictionary) -> void:
 	_cats_mode = r.has("categories")
 	if _cats_mode:
 		contact_c.set_pressed_no_signal(r["categories"].has("contact"))
-		melee_c.set_pressed_no_signal(r["categories"].has("melee"))
 	else:
 		contact_c.set_pressed_no_signal(r.get("contact", true))
-		melee_c.set_pressed_no_signal(false)
+	for c in category_c:
+		category_c[c].set_pressed_no_signal(r.get("categories", []).has(c))
 	retired_c.set_pressed_no_signal(r.get("retired", false))
 	top_c.set_pressed_no_signal(r.get("starts_on_top", false))
 	bottom_c.set_pressed_no_signal(r.get("starts_on_bottom", false))
@@ -1073,15 +1082,6 @@ func read_form() -> Dictionary:
 		r["long_text"] = long_e.text
 	if ephemeral_c.button_pressed:
 		r["ephemeral"] = true
-	if _cats_mode:
-		var cats := []
-		if contact_c.button_pressed:
-			cats.append("contact")
-		if melee_c.button_pressed:
-			cats.append("melee")
-		r["categories"] = cats
-	elif not contact_c.button_pressed:
-		r["contact"] = false
 	if retired_c.button_pressed:
 		r["retired"] = true
 	if top_c.button_pressed:
@@ -1092,6 +1092,18 @@ func read_form() -> Dictionary:
 	for row in _effect_rows:
 		fx.append(_read_effect(row))
 	r["effects"] = fx
+	if _cats_mode:
+		var cats := []
+		if contact_c.button_pressed:
+			cats.append("contact")
+		elif _row_attacks(r):
+			cats.append("non-contact")
+		for c in category_c:
+			if category_c[c].button_pressed:
+				cats.append(c)
+		r["categories"] = cats
+	elif not contact_c.button_pressed:
+		r["contact"] = false
 	var steps = _animation_steps()
 	if steps != null:
 		r["animation"] = steps[0]
@@ -1304,3 +1316,11 @@ func _button(text: String, fn: Callable) -> Button:
 	if fn.is_valid():
 		b.pressed.connect(fn)
 	return b
+
+
+## Is there an attack effect in this readable row? (An attack with the contact box off is written as "non-contact".)
+static func _row_attacks(r: Dictionary) -> bool:
+	for fx in DominoSchema.to_row(r).get("fx", []):
+		if EffectFactory.make(fx).is_attack():
+			return true
+	return false

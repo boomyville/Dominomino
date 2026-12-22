@@ -127,7 +127,7 @@ func _initialize() -> void:
 	var slash: Dictionary = Dominoes.TY[Dominoes.index_of("Slash")]
 	var fire: Dictionary = Dominoes.TY[Dominoes.index_of("Fireball")]
 	expect(g.make_domino(Dominoes.index_of("Slash")).data.contact and not g.make_domino(Dominoes.index_of("Fireball")).data.contact, "Slash is contact, Fireball is ranged")
-	expect(DominoSchema.from_row(fire).get("contact", true) == false and not DominoSchema.from_row(slash).has("contact"), "only a ranged domino writes contact")
+	expect(DominoSchema.from_row(fire).categories.has("non-contact") and DominoSchema.from_row(slash).categories.has("contact"), "the row says contact or non-contact")
 	expect(DominoSchema.to_row({"name": "x", "contact": false}, true).get("ct") == false, "contact false becomes ct")
 	expect(DominoSchema.validate({"contact": 3}, true).size() > 0 and DominoSchema.validate({"contact": false}, true).is_empty(), "contact must be true or false")
 	# the effects and conditions

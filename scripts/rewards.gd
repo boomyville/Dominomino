@@ -523,26 +523,27 @@ static func _vital(g, slot: Dictionary) -> void:
 
 # ---- dominoes ----------------------------------------------------------------------------------------------------
 
-static func _domino_pool(g, rarity: String, ty: String, taken: Array) -> Array:
+static func _domino_pool(g, rarity: String, ty: String, taken: Array, source: String = "reward") -> Array:
 	var pool := []
 	for i in g.data.size():
 		var d = g.data[i]
-		if d != null and d.rarity == rarity and not taken.has(i) and (ty == "" or d.type() == ty):
+		if d != null and d.rarity == rarity and not taken.has(i) and (ty == "" or d.type() == ty) \
+				and Dominoes.can_offer(d.categories, g.player_categories(), source):
 			pool.append(i)
 	return pool
 
 
 ## n different new dominoes (a rarity "" is rolled 60% common, 30% uncommon, 10% rare for each one).
-static func _roll_dominoes(g, rarity: String, ty: String, n: int, taken: Array) -> Array:
+static func _roll_dominoes(g, rarity: String, ty: String, n: int, taken: Array, source: String = "reward") -> Array:
 	var out := []
 	for k in n:
 		var r := rarity
 		if r == "":
 			var x: float = g.rng.randf()
 			r = "c" if x < 0.6 else ("u" if x < 0.9 else "r")
-		var pool := _domino_pool(g, r, ty, taken)
+		var pool := _domino_pool(g, r, ty, taken, source)
 		if pool.is_empty():                         # all taken: allow a repeat rather than fail
-			pool = _domino_pool(g, r, ty, [])
+			pool = _domino_pool(g, r, ty, [], source)
 		if pool.is_empty():
 			continue
 		var id: int = pool[g.rng.randi() % pool.size()]
@@ -560,7 +561,7 @@ static func _gain_dominoes(g, slot: Dictionary) -> void:
 		if slot.has("opts") and i == 0:
 			opts = slot.opts                        # rolled (and counted by the library) before
 		else:
-			opts = _roll_dominoes(g, str(slot.get("rarity", "")), str(slot.get("type", "")), int(slot.get("of", 3)), taken)
+			opts = _roll_dominoes(g, str(slot.get("rarity", "")), str(slot.get("type", "")), int(slot.get("of", 3)), taken, str(slot.get("source", "reward")))
 			for d in opts:
 				Library.offer("domino", d.data.title, "reward")
 		if opts.is_empty():
@@ -577,7 +578,7 @@ static func _gain_dominoes_many(g, slot: Dictionary) -> void:
 	if slot.has("opts"):
 		opts = slot.opts                            # rolled (and counted by the library) before
 	else:
-		opts = _roll_dominoes(g, str(slot.get("rarity", "")), str(slot.get("type", "")), int(slot.get("of", 3)), taken)
+		opts = _roll_dominoes(g, str(slot.get("rarity", "")), str(slot.get("type", "")), int(slot.get("of", 3)), taken, str(slot.get("source", "reward")))
 		for d in opts:
 			Library.offer("domino", d.data.title, "reward")
 	if opts.is_empty():

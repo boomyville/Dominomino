@@ -12,6 +12,7 @@ extends RefCounted
 ## happened this battle is in `history` (combat_log.gd), not in counters.
 ## Ported from the web build (index.html).
 
+const Characters = preload("res://scripts/characters.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Domino = preload("res://scripts/domino.gd")
 const Combatant = preload("res://scripts/combatant.gd")
@@ -66,6 +67,8 @@ var seed_value := 0
 var rng := RandomNumberGenerator.new()
 ## A new game starts with the Short Sword and the Piece of Time. (Tests turn this off.)
 static var starter_gear := true
+
+var character := Characters.DEFAULT      # who you play (characters.gd): set it before new_game
 ## false: no conditional or effect tiles are scattered (the tests turn them off so a random tile never gets in the way of a
 ## domino they place; test_tiles.gd and test_effect_tiles.gd turn them on)
 static var board_tiles := true
@@ -240,8 +243,12 @@ func make_domino(type_id: int, pips_a: int = -1, pips_b: int = -1):
 
 
 ## A random domino of a random kind (never Garbage) with the kind's pips.
-func new_domino(exclude: Array = []):
-	return make_domino(Dominoes.rand_type(rng, exclude))
+func new_domino(exclude: Array = [], source: String = "reward"):
+	return make_domino(Dominoes.rand_type(rng, exclude, player_categories(), source))
+
+
+func player_categories() -> Array:
+	return Characters.categories(character)
 
 
 ## A domino of this kind by name, at level 1 (for effects that make dominoes).
@@ -258,14 +265,12 @@ func times_attacked() -> int:
 	return int(bat.get("attacked", 0))
 
 
-## The starting deck is the first 20 kinds of the catalogue that are common or uncommon (no weapon, rare, token, junk or retired one).
+## The starting deck is one of each kind with the "starter" category (not a retired one).
 func starter_collection() -> Array:
 	var out := []
 	for i in Dominoes.TY.size():
-		if out.size() >= 20:
-			break
 		var row: Dictionary = Dominoes.TY[i]
-		if (row.r == "c" or row.r == "u") and not row.get("ret", false):
+		if row.get("cat", []).has("starter") and not row.get("ret", false):
 			out.append(make_domino(i))
 	return out
 
@@ -620,7 +625,7 @@ func uptick_card(index: int) -> void:
 
 func generate_into_stack(n: int) -> void:
 	for i in n:
-		var d = new_domino()
+		var d = new_domino([], "battle")
 		d.roll_all(rng)
 		stack.insert(rng.randi() % (stack.size() + 1), d)
 

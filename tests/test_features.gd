@@ -630,7 +630,7 @@ func _tests() -> void:
 	g.pl.add("fury", -5)
 	expect(g.pl.status_entries()[0].name == "Impair" and g.pl.status_entries()[0].num == "3" and g.pl.status_entries()[0].k == "impair", "Impair is its own name and icon")
 	expect(DominoText.card_ids(g, dom("Overwhelm", 1, 1)) == ["impair", "vulnerable", "enhance", "boost"], "glossary ids for a domino, in order")
-	expect(DominoText.card_ids(g, dom("Slash", 1, 1)) == ["contact"] and DominoText.card_ids(g, dom("Enfeeble", 1, 1)) == ["impair", "vulnerable"], "a plain attack has only its Contact card; Impair and Vulnerable for Enfeeble")
+	expect(DominoText.card_ids(g, dom("Slash", 1, 1)) == ["contact", "melee"] and DominoText.card_ids(g, dom("Enfeeble", 1, 1)) == ["impair", "vulnerable"], "a plain attack has its Contact and Melee cards; Impair and Vulnerable for Enfeeble")
 	for id in Glossary.ENTRIES:
 		expect(Icons.exists(Glossary.ENTRIES[id].icon), "glossary icon exists: %s" % id)
 
