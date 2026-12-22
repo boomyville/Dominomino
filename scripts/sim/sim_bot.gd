@@ -6,6 +6,8 @@ extends RefCounted
 ##     shuffled again, so a plan that needs a lucky draw is not a plan it can count on.
 ##   - it searches the turns it could play (solver/search.gd, a beam search over which dominoes to play, in which order and where)
 ##     and then chooses one of them. WHICH one depends on the strategy.
+##   - with horizon 3 or 5 it uses the look ahead of the hint button (solver/solver.gd) instead: the best few turns are played on
+##     for the next turns, so a buff, Poison or a domino held back counts. No foresight, and no time limit (a seed must repeat).
 ##   - it plays the chosen turn on the real battle, domino by domino. If something it could not know changes the picture (a domino
 ##     it drew, a reroll, an enemy that reacts) it looks again before the next domino.
 ##
@@ -20,6 +22,7 @@ extends RefCounted
 const SimKey = preload("res://scripts/sim/sim_key.gd")
 const SimGame = preload("res://scripts/solver/sim_game.gd")
 const Search = preload("res://scripts/solver/search.gd")
+const Solver = preload("res://scripts/solver/solver.gd")
 
 const STRATEGIES := ["balanced", "aggressive", "conservative", "tempo", "adaptive"]
 const MODE_OF := {"balanced": "balanced", "aggressive": "attack", "conservative": "defend", "tempo": "tempo"}
@@ -33,6 +36,7 @@ const MAX_TURNS := 60          # a battle that is still going after this many tu
 
 var strategy := "adaptive"
 var effort := "normal"
+var horizon := 1               # turns it looks at, this one included (Solver.HORIZONS)
 var host = null                # whoever lets the screen breathe (the runner): `await host.breathe()`
 var ui = null                  # the SimUI of the game: the bot tells it which dominoes to choose when a domino asks
 var sim = null                 # the private copy of the battle (one object, loaded again for every plan)
@@ -123,6 +127,8 @@ func replay_turn(g) -> void:
 
 ## The best turn the bot can find from the real state, as {line: {steps, m}, by_sid}.
 func plan(g) -> Dictionary:
+	if horizon > 1:
+		return await _plan_ahead(g)
 	if sim == null:
 		sim = SimGame.new()
 	sim.load_from(g, false)               # false: no foresight, the copy does not know the real draw pile
@@ -155,6 +161,28 @@ func plan(g) -> Dictionary:
 			best = line
 			best_score = sc
 	return {"line": best, "by_sid": by_sid, "mode": mode}
+
+
+## plan() with the solver: it judges the best lines of this turn by where the next turns lead.
+func _plan_ahead(g) -> Dictionary:
+	var solver = Solver.new()
+	solver.begin(g, horizon, false)
+	solver.time_limit = 1 << 50       # the node limits decide how far it looks, not the clock
+	var cfg: Dictionary = EFFORT.get(effort, EFFORT.normal)
+	solver._search.width = int(cfg.width)
+	solver._search.spots = int(cfg.spots)
+	solver._search.node_limit = int(cfg.nodes)
+	plans += 1
+	while not solver.step(8):
+		await _breathe()
+	var mode := _mode_for(g, solver._search)
+	mode_log[mode] = int(mode_log.get(mode, 0)) + 1
+	var by_sid := {}
+	for pile in [solver.sim.hand, solver.sim.stack, solver.sim.discard, solver.sim.battle_deck]:
+		for d in pile:
+			if d.has_meta("sid"):
+				by_sid[int(d.get_meta("sid"))] = d
+	return {"line": solver.results()[mode], "by_sid": by_sid, "mode": mode}
 
 
 ## Which way of judging a turn the strategy uses now.

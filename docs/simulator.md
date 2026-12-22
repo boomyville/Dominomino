@@ -26,6 +26,16 @@ The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) a
   longer fits, `result.broken` is true. The replay viewer (next domino, pause, auto-play, play the seed yourself) builds on this file.
 - Why a record and not just the seed: the seed gives the world, the decisions give the run.
 
+## Look ahead
+**Player tab > Look ahead**: 1 turn (the default), 3 or 5. 3 and 5 use the hint's solver, so dominoes that pay off later (buffs,
+Poison) count. Much slower. It does not see the real draw pile.
+
+## Removal test (one fixed seed)
+Tick **then take out one domino at a time** on the Gauntlet tab. The run is played (explore deck choices, the cycle limit or 20
+attempts), then the SAME attempts again without each domino of the best run. Saved as `user://sim/sim_removal_<date>_<time>.csv`.
+- "Removed" = the player never has it in a battle. Nothing replaces it, so the deck is thinner; offers and shops are unchanged.
+- It speaks for this seed only. A small difference can be chance.
+
 ## Draw columns
 `GIH%` = win rate of battles in which the domino was drawn; `IWD` = GIH% minus the win rate of battles that had it in the deck but never drew it
 (the "improvement when drawn" of 17Lands / untapped.gg). Long battles draw more dominoes, so IWD leans a little on them.
@@ -42,6 +52,7 @@ Every upgrade level of a domino is its own row (`Slash`, `Slash+`, `Slash++`, `S
 | `sim_ui.gd` | headless UI that answers every question for the bot, keeps no logs |
 | `sim_stats.gd` | the statistics (see the header of the file) |
 | `sim_runner.gd` | runs cycles in the background, on threads (up to 8) or in time slices; every cycle uses a NEW `SimRun` |
+| `sim_removal.gd` | the removal test: one runner per domino left out |
 | `sim_files.gd` | save (dated), list, read, aggregate and compare the CSV tables |
 | `sim_key.gd`, `sim_tree.gd` | domino key = kind + level; the table with card tooltips |
 | `sim_window.gd` | the screen |

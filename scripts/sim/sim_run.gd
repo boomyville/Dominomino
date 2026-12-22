@@ -23,6 +23,7 @@ var abort := false              # stop as soon as possible (the person pressed S
 var battle_serial := 0          # counts the battles of this run, so a plan knows when its battle is over
 var where := ""                 # "intro" / "victory" / "shop" / "event": where the player is (for the notes about offers)
 var random_start := false       # the starting stack is start_size kinds picked by chance (see starter_collection)
+var banned := ""                # a domino (its name, every level) this run never has in a battle, for the removal test
 var battles: Array = []         # one record per battle, see _open_record
 var cur: Dictionary = {}        # the record of the battle in progress ({} between battles)
 var bot = null
@@ -178,6 +179,8 @@ func starter_collection() -> Array:
 # ---- the records -----------------------------------------------------------------------------------------------------
 
 func start_battle() -> void:
+	if banned != "":          # taken out before the battle, however it got in; offers and shops stay as they were
+		collection = collection.filter(func(d): return SimKey.title(SimKey.of(d)) != banned)
 	_open_record()
 	super.start_battle()
 

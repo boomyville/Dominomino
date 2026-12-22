@@ -9,6 +9,7 @@ const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
+const SimRemoval = preload("res://scripts/sim/sim_removal.gd")
 const Library = preload("res://scripts/library.gd")
 
 const SEQ := ["battle", "shop", "battle", "event", "battle"]
@@ -20,6 +21,7 @@ func _initialize() -> void:
 	await test_window()
 	await test_gauntlet()
 	await test_record_and_replay()
+	await test_look_ahead_and_removal()
 	await test_runner()
 	finish()
 
@@ -300,3 +302,49 @@ func test_record_and_replay() -> void:
 	DirAccess.remove_absolute("user://sim_test_runs")
 	Library.recording = true
 	runner.free()
+
+
+## Looking 3 turns ahead repeats itself, and the removal test plays the same attempts without each domino of the best run.
+func test_look_ahead_and_removal() -> void:
+	Library.recording = false
+	var played := []
+	for i in 2:
+		var run := SimRun.new()
+		run.random_start = true
+		run.bot.effort = "fast"
+		run.bot.horizon = 3
+		played.append(await run.play_gauntlet(["battle"], 31, false, 77))
+		run.release()
+	expect(not played[0].aborted and played[0].log.plays() >= 1, "looking ahead plays dominoes")
+	expect(battle_key(played[0]) == battle_key(played[1]) and played[0].log.entries == played[1].log.entries, "and repeats itself")
+	var without := SimRun.new()
+	without.random_start = true
+	without.bot.effort = "fast"
+	var title: String = played[0].battles[0].deck.keys()[0].get_slice("|", 0)
+	without.banned = title
+	var res: Dictionary = await without.play_gauntlet(["battle"], 31, false, 77)
+	expect(res.battles[0].deck.keys().all(func(k): return k.get_slice("|", 0) != title), "a banned domino is not in the deck")
+	without.release()
+	var runner := SimRunner.new()
+	root.add_child(runner)
+	runner.start({"seq": ["battle"], "intro": false, "effort": "fast", "random_start": true, "start_size": 8, "fixed_seed": true,
+			"seed": 31, "max_cycles": 2, "workers": 0})
+	while runner.running:
+		await process_frame
+	var removal := SimRemoval.new()
+	root.add_child(removal)
+	removal.start(runner)
+	while removal.running:
+		await process_frame
+	expect(not removal.titles.is_empty() and removal.rows.size() == removal.titles.size(), "every domino of the best run is tried")
+	expect(removal.rows.all(func(row): return row.attempts == 2), "with the same number of attempts")
+	expect(removal.text().contains(removal.rows[0].title), "and listed")
+	var path := SimRemoval.save(removal, "user://sim_test_removal")
+	expect(FileAccess.file_exists(path), "and saved")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute("user://sim_test_removal")
+	root.remove_child(removal)
+	root.remove_child(runner)
+	removal.free()
+	runner.free()
+	Library.recording = true

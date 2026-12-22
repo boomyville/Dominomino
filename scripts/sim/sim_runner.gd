@@ -3,6 +3,7 @@ extends Node
 ##   config: {seq: [10 x "battle"/"shop"/"event"], strategy: one of SimBot.STRATEGIES or "rotate" (every cycle the next one),
 ##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool, random_start: bool,
 ##            start_size: dominoes in the starting stack (20),
+##            horizon: turns the bot looks at (1, 3, 5), banned: a domino name the player never has (sim_removal.gd),
 ##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
 ##            the player deciding differently each time), workers: number of threads (0 = no threads, the main loop plays in small
 ##            slices between frames)}
@@ -33,6 +34,7 @@ var started_msec := 0
 var elapsed_msec := 0
 var scores: Dictionary = {}        # for the greedy policy (copied by the workers at the start of every gauntlet)
 var best: Dictionary = {}          # the best run so far: {rank, result}
+var totals := {"cleared": 0, "nodes": 0, "score": 0.0}     # sums over the counted gauntlets
 
 var _mutex := Mutex.new()
 var _threads: Array = []
@@ -65,6 +67,7 @@ func start(cfg: Dictionary) -> void:
 	_stopping = false
 	scores = {}
 	best = {}
+	totals = {"cleared": 0, "nodes": 0, "score": 0.0}
 	_last_scores_at = 0
 	running = true
 	started_msec = Time.get_ticks_msec()
@@ -101,15 +104,22 @@ func _make_run():
 	run.random_start = bool(config.get("random_start", true))
 	run.start_size = int(config.get("start_size", 20))
 	run.bot.effort = str(config.get("effort", "normal"))
+	run.bot.horizon = int(config.get("horizon", 1))
+	run.banned = str(config.get("banned", ""))
 	return run
 
 
 ## How good a run was, to find the best one: the nodes cleared count most (a cleared gauntlet most of all), then how well the battles went.
 static func run_rank(res: Dictionary) -> float:
+	return (1000.0 if res.cleared else 0.0) + 100.0 * int(res.nodes_cleared) + 10.0 * run_score(res)
+
+
+## The battle scores of one gauntlet added up.
+static func run_score(res: Dictionary) -> float:
 	var score := 0.0
 	for b in res.battles:
 		score += float(b.score)
-	return (1000.0 if res.cleared else 0.0) + 100.0 * int(res.nodes_cleared) + 10.0 * score
+	return score
 
 
 ## The settings of cycle n: {seed, bot_seed, strategy, policy}. With a fixed seed every cycle is the same world; what differs is the
@@ -214,6 +224,9 @@ func _process(_delta: float) -> void:
 	for res in batch:
 		stats.add_run(res)
 		cycles += 1
+		totals.cleared += 1 if res.cleared else 0
+		totals.nodes += int(res.nodes_cleared)
+		totals.score += run_score(res)
 		var rank := run_rank(res)
 		if best.is_empty() or rank > float(best.rank):
 			best = {"rank": rank, "result": res}

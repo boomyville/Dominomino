@@ -12,6 +12,7 @@ extends PanelContainer
 signal closed
 
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
+const SimRemoval = preload("res://scripts/sim/sim_removal.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
@@ -29,6 +30,8 @@ const KINDS := ["battle", "shop", "event"]
 const STRATEGY_NAMES := ["adaptive", "balanced", "aggressive", "conservative", "tempo", "rotate"]
 const POLICY_NAMES := ["explore", "greedy", "mixed"]
 const EFFORT_NAMES := ["fast", "normal", "deep"]
+const HORIZONS := [1, 3, 5]
+const REMOVAL_CYCLES := 20      # attempts of the removal test when no cycle limit is set
 ## Every column the table can show: [title, width, key of the row, text in the Columns menu]. The name is always shown; at most MAX_COLUMNS of
 ## these at a time (too many and the table is crammed). The compare columns exist only when there is something to compare with.
 const ALL_COLUMNS := [
@@ -66,6 +69,10 @@ var effort_b: OptionButton
 var start_deck_b: OptionButton
 var start_size_s: SpinBox
 var intro_c: CheckBox
+var horizon_b: OptionButton
+var removal_c: CheckBox
+var removal = null
+var _stopped := false
 var autosave_c: CheckBox
 var cycles_s: SpinBox
 var seed_mode_b: OptionButton
@@ -240,6 +247,10 @@ func _build_gauntlet() -> void:
 	roll.text = "Random"
 	roll.pressed.connect(func(): seed_edit.text = str(100000000 + randi() % 900000000))
 	seed_row.add_child(roll)
+	removal_c = CheckBox.new()
+	removal_c.text = "Fixed seed: then take out one domino at a time (slow)"
+	removal_c.tooltip_text = "After the run, the same attempts are played again without each domino of the best run, one at a time. Uses explore deck choices, and %d attempts when the cycle limit is 0." % REMOVAL_CYCLES
+	page.add_child(removal_c)
 
 
 func _build_player() -> void:
@@ -261,11 +272,13 @@ func _build_player() -> void:
 	start_size_s.max_value = 60
 	start_size_s.value = 20
 	start_size_s.tooltip_text = "How many dominoes a run starts with, before the starting rewards. The usual stack takes this many from the top of its list."
+	horizon_b = _option(["1 turn (fast)", "3 turns", "5 turns (very slow)"],
+			"How far the player looks before it plays, like the tabs of the hint window. It does not see the real draw pile.")
 	workers_s = SpinBox.new()
 	workers_s.max_value = 8
 	workers_s.value = SimRunner.default_threads()
 	workers_s.tooltip_text = "How many threads play at once (0: in small slices between frames, slow). More than 8 is not offered."
-	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Starting stack", start_deck_b], ["Starting dominoes", start_size_s], ["Threads", workers_s]]:
+	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Look ahead", horizon_b], ["Starting stack", start_deck_b], ["Starting dominoes", start_size_s], ["Threads", workers_s]]:
 		var l := Label.new()
 		l.text = pair[0]
 		grid.add_child(l)
@@ -387,6 +400,8 @@ func _load_settings() -> void:
 	start_deck_b.select(clampi(int(cfg.get_value("sim", "start_deck", 0)), 0, 1))
 	start_size_s.value = int(cfg.get_value("sim", "start_size", 20))
 	intro_c.button_pressed = bool(cfg.get_value("sim", "intro", true))
+	horizon_b.select(clampi(int(cfg.get_value("sim", "horizon", 0)), 0, HORIZONS.size() - 1))
+	removal_c.button_pressed = bool(cfg.get_value("sim", "removal", false))
 	autosave_c.button_pressed = bool(cfg.get_value("sim", "autosave", true))
 	cycles_s.value = int(cfg.get_value("sim", "cycles", 0))
 	seed_mode_b.select(clampi(int(cfg.get_value("sim", "seed_mode", 0)), 0, 1))
@@ -411,6 +426,8 @@ func _save_settings() -> void:
 	cfg.set_value("sim", "start_deck", start_deck_b.selected)
 	cfg.set_value("sim", "start_size", int(start_size_s.value))
 	cfg.set_value("sim", "intro", intro_c.button_pressed)
+	cfg.set_value("sim", "horizon", horizon_b.selected)
+	cfg.set_value("sim", "removal", removal_c.button_pressed)
 	cfg.set_value("sim", "autosave", autosave_c.button_pressed)
 	cfg.set_value("sim", "cycles", int(cycles_s.value))
 	cfg.set_value("sim", "seed_mode", seed_mode_b.selected)
@@ -429,8 +446,11 @@ func open(game = null) -> void:
 
 
 func close() -> void:
+	_stopped = true
 	if runner != null and runner.running:
 		runner.stop()
+	if removal != null and removal.running:
+		removal.stop()
 	_save_settings()
 	visible = false
 	closed.emit()
@@ -450,8 +470,9 @@ func _sequence() -> Array:
 
 
 func _start() -> void:
-	if runner != null and runner.running:
+	if (runner != null and runner.running) or (removal != null and removal.running):
 		return
+	_stopped = false
 	var seq := _sequence()
 	if not seq.has("battle"):
 		seq[0] = "battle"
@@ -466,9 +487,10 @@ func _start() -> void:
 	runner.finished.connect(_finished)
 	saved_path = ""
 	best_path = ""
-	runner.start({"fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": POLICY_NAMES[policy_b.selected],
+	var removing := fixed and removal_c.button_pressed
+	runner.start({"horizon": HORIZONS[horizon_b.selected], "fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": "explore" if removing else POLICY_NAMES[policy_b.selected],
 			"effort": EFFORT_NAMES[effort_b.selected], "random_start": start_deck_b.selected == 0, "start_size": int(start_size_s.value), "intro": intro_c.button_pressed,
-			"max_cycles": int(cycles_s.value), "workers": int(workers_s.value), "seed": _seed_value() if fixed else 100000 + randi() % 900000000})
+			"max_cycles": REMOVAL_CYCLES if removing and cycles_s.value == 0 else int(cycles_s.value), "workers": int(workers_s.value), "seed": _seed_value() if fixed else 100000 + randi() % 900000000})
 	start_b.disabled = true
 	stop_b.disabled = false
 	_timer.start()
@@ -484,6 +506,11 @@ func _seed_value() -> int:
 
 
 func _stop() -> void:
+	_stopped = true
+	if removal != null and removal.running:
+		removal.stop()
+		stop_b.disabled = true
+		status_l.text = "Stopping ..."
 	if runner != null and runner.running:
 		runner.stop()
 		stop_b.disabled = true
@@ -506,9 +533,43 @@ func _finished() -> void:
 			text += "; best run saved as " + best_path.get_file()
 	status_l.text = text
 	_show_last()
+	if not _stopped and bool(runner.config.fixed_seed) and removal_c.button_pressed:
+		_start_removal()
+
+
+func _start_removal() -> void:
+	if removal != null:
+		removal.queue_free()
+	removal = SimRemoval.new()
+	add_child(removal)
+	removal.finished.connect(_removal_finished)
+	start_b.disabled = true
+	stop_b.disabled = false
+	_timer.start()
+	removal.start(runner)
+
+
+func _removal_finished() -> void:
+	_timer.stop()
+	start_b.disabled = false
+	stop_b.disabled = true
+	var path: String = SimRemoval.save(removal)
+	status_l.text = "Removal test: %d of %d dominoes. %s" % [removal.rows.size(), removal.titles.size(),
+			("Saved " + path.get_file()) if path != "" else "Could not save it."]
+	var dialog := AcceptDialog.new()
+	dialog.title = "Without each domino (most missed first)"
+	var text := RichTextLabel.new()
+	text.custom_minimum_size = Vector2(620, 360)
+	text.text = removal.text()
+	dialog.add_child(text)
+	add_child(dialog)
+	dialog.popup_centered()
 
 
 func _tick() -> void:
+	if removal != null and removal.running:
+		status_l.text = "Removal test: domino %d of %d (%s), attempt %d" % [removal.rows.size() + 1, removal.titles.size(), removal.current, removal.runner.cycles]
+		return
 	if runner == null or not runner.running:
 		return
 	var secs: float = maxf(1.0, runner.elapsed_msec / 1000.0)
