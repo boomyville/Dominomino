@@ -10,6 +10,7 @@ extends Control
 ##   modal layer  settings, domino stack, inventory and the screen between battles (blocks the game below)
 ## main.gd tells it what to show with refresh(); it tells main.gd what the player did with signals.
 
+signal watch_requested(saved: Dictionary)
 signal end_turn_pressed
 signal ok_pressed
 signal cancel_pressed
@@ -181,6 +182,9 @@ func _ready() -> void:
 	title_screen.simulator_pressed.connect(open_simulator)
 	library_window.closed.connect(_sync_modal)
 	sim_window.closed.connect(_sync_modal)
+	sim_window.watch_requested.connect(func(saved):
+		sim_window.close()
+		watch_requested.emit(saved))
 	upgrade_window.closed.connect(_sync_modal)
 	settings_window.changed.connect(_on_settings_changed)
 	for w in [settings_window, stack_window, inventory_window, hint_window]:

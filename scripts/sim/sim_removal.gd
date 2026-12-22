@@ -71,6 +71,7 @@ func _next() -> void:
 	add_child(runner)
 	runner.finished.connect(_done, CONNECT_DEFERRED)
 	var cfg := _config.duplicate(true)
+	cfg.erase("journal")          # the journal is the main simulation's
 	cfg["banned"] = current
 	cfg["only"] = had
 	runner.start(cfg)

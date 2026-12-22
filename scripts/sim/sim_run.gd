@@ -20,10 +20,10 @@ var seq: Array = []             # the gauntlet: "battle" / "shop" / "event"
 var pos := 0                    # how many nodes of it have been entered
 var sequence_done := false      # the last node is over
 var abort := false              # stop as soon as possible (the person pressed Stop)
+var watched := false            # somebody is watching this run being played again (replay/): write the battle log
 var battle_serial := 0          # counts the battles of this run, so a plan knows when its battle is over
 var where := ""                 # "intro" / "victory" / "shop" / "event": where the player is (for the notes about offers)
 var extra := 0                  # random dominoes added to the starting stack (see starter_collection)
-const STARTER_COPIES := 2       # how many of each starter domino a run begins with
 
 var banned := ""                # a domino (its name, every level) this run never has in a battle, for the removal test
 var battles: Array = []         # one record per battle, see _open_record
@@ -99,7 +99,7 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
 			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
 			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "extra": extra,
-			"effort": bot.effort, "seq_list": seq.duplicate()}
+			"effort": bot.effort, "seq_list": seq.duplicate(), "banned": banned}
 
 
 ## Play a saved run (SimFiles.load_run) again from its record. The result is the one the run had when it was recorded, as long as the game is
@@ -108,6 +108,7 @@ func replay(saved: Dictionary) -> Dictionary:
 	extra = int(saved.get("extra", 0))
 	bot.effort = str(saved.get("effort", "normal"))
 	bot.strategy = str(saved.get("strategy", "adaptive"))
+	banned = str(saved.get("banned", ""))
 	policy.mode = str(saved.get("policy", "explore"))
 	var l := SimLog.new()
 	l.entries = saved.entries
@@ -156,17 +157,11 @@ func _reward_step(opts: Array) -> void:
 	await super._reward_step(opts)
 
 
-## The starting stack: STARTER_COPIES of each starter domino, plus `extra` random ones. The random ones are different kinds (until
+## The starting stack: the game's own (two of each starter), plus `extra` random ones. The random ones are different kinds (until
 ## they run out) from the common, uncommon and rare dominoes this character can be offered as a reward. They are what lets the
 ## statistics tell what a domino does: the starters are in every run.
 func starter_collection() -> Array:
-	var out := []
-	var seen := {}
-	for d in super.starter_collection():
-		if not seen.has(d.data.id):
-			seen[d.data.id] = true
-			for i in STARTER_COPIES:
-				out.append(make_domino(d.data.id))
+	var out: Array = super.starter_collection()
 	var pool := []
 	for i in Dominoes.TY.size():
 		var row: Dictionary = Dominoes.TY[i]
@@ -255,5 +250,6 @@ func note_play(rec: Dictionary, title: String, dealt: int, shield: int, cost: in
 
 # ---- nobody reads the battle log ---------------------------------------------------------------------------------------
 
-func say(_who: String, _text: String) -> void:
-	pass
+func say(who: String, text: String) -> void:
+	if watched:
+		super.say(who, text)

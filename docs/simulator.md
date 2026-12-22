@@ -23,8 +23,19 @@ The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) a
   when the simulation ends; **Save best run** (Report tab) does it any time: `user://sim/runs/run_seed<seed>_<date>_<time>.json`.
 - A saved run is the seed, the settings and EVERY decision in order (`sim_log.gd`: choices, events, shop buys, each domino played with its
   place, end turn). `SimRun.replay(SimFiles.load_run(path))` plays it again exactly (tested). If the game changed so much that the record no
-  longer fits, `result.broken` is true. The replay viewer (next domino, pause, auto-play, play the seed yourself) builds on this file.
+  longer fits, `result.broken` is true.
 - Why a record and not just the seed: the seed gives the world, the decisions give the run.
+
+## Watching a run
+**Report tab > Watch best run** (or **Watch saved...**) plays a run again on the real battle screen: **Pause**, **Next** (one step),
+speed, **Exit replay**. Rewards, shops and events are told in a line at the top. Your own saved game is not touched.
+Only simulator runs for now. Player runs need the game to record its decisions in the same form (map choices, rewinds and restarts
+too); the viewer (`scripts/replay/`) then plays them.
+
+## Crashes and resuming
+Every finished run is written at once to `user://sim/journal/<date>.simj` (the newest 3 are kept). After a crash, or **Stop and
+save**, **Resume** (bottom bar) counts those runs again and carries on with the same settings. Runs that were still being played are
+lost. A resumed simulation replaces the report it saved before, so nothing is counted twice. Not possible after the domino data changed.
 
 ## Look ahead
 **Player tab > Look ahead**: 1 turn (the default), 3 or 5. 3 and 5 use the hint's solver, so dominoes that pay off later (buffs,

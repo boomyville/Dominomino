@@ -24,6 +24,7 @@ var _next: Array = []
 var _seen := {}
 var _jobs: Array = []         # [node, sid] still to expand at this depth
 var _depth := 0
+var _ends := {}               # position -> the numbers of ending the turn there
 
 
 ## known: the sids of the dominoes the player can see and so plan with.
@@ -144,7 +145,9 @@ func _expand(job: Array) -> void:
 	var i := _index_of(sid)
 	if i < 0 or not sim.cond_ok(i):
 		return
-	var places := placements(sim, i, spots)
+	if not node.has("board"):
+		node["board"] = {}
+	var places := placements(sim, i, spots, node.board)
 	for m in places:
 		# try the play once, then once more for every other domino it could have chosen
 		var tried := [[]]
@@ -237,8 +240,17 @@ func _record(node: Dictionary, played: Dictionary) -> void:
 	for d in sim.hand:
 		held.append("%d:%d:%d" % [int(d.get_meta("sid", -1)), d.a, d.b])
 	child["key"] = str([ids, sim.energy, sim.pl.get_state(), sim.foe.hp, sim.foe.shield, sim.foe.get_state().statuses, held])
+	# The same position reached by playing in another order ends the turn the same way, so work that out only once. (With
+	# foresight the enemy also places dominoes, and where yours lie then matters.)
+	var again := "%s %d" % [child.key, sim.rng.state]
+	if not sim.foresight and _ends.has(again):
+		var same: Dictionary = _ends[again].duplicate()
+		same.random = child.random
+		lines.append({"steps": child.steps, "m": same})
+		return
 	var numbers := _finish(child)       # ends the turn: the simulation is changed after this
 	lines.append({"steps": child.steps, "m": numbers})
+	_ends[again] = numbers
 	if _seen.has(child.key):
 		return
 	_seen[child.key] = true
@@ -339,48 +351,27 @@ static func play(g, sid: int, m: Dictionary, want: Array, known: Dictionary) -> 
 
 
 ## Up to n places for the hand domino i: the cheapest one with the most room around it, another cheap one somewhere else,
-## and the dearest one you can pay (for spending energy).
-static func placements(g, i: int, n: int) -> Array:
+## and the dearest one you can pay (for spending energy). cache: keep one dictionary per board position, so what only depends
+## on the board is worked out once for all the dominoes in the hand.
+static func placements(g, i: int, n: int, cache: Dictionary = {}) -> Array:
 	var d = g.hand[i]
-	var edge := {}
-	for pile in [g.chars, g.occ]:
-		for c in pile:
-			var mine: bool = (pile[c] == "p") if pile == g.chars else (pile[c].owner == "p")
-			if not mine:
-				continue
-			for dir in Game.DIRS:
-				var nb: Vector2 = c + dir
-				if nb.x >= 0 and nb.y >= 0 and nb.x < Game.N and nb.y < Game.N and not g.occ.has(nb) and not g.chars.has(nb):
-					edge[nb] = true
-	var rots := [0, 1, 2, 3] if g.can_rotate() else [posmod(int(d.ang / 90.0), 4)]
+	var turned := -1 if g.can_rotate() else posmod(int(d.ang / 90.0), 4)
+	if not cache.has(turned):
+		cache[turned] = _open_spots(g, [0, 1, 2, 3] if turned < 0 else [turned])
 	var found := []
-	var tried := {}
-	for rot in rots:
-		var zero: Array = Game.cells_of({"x": 0, "y": 0, "rot": rot})
-		var size: Vector2 = Game.dims(rot)
-		for cell in edge:
-			for half in 2:
-				var x := int(cell.x - zero[half].x)
-				var y := int(cell.y - zero[half].y)
-				var key := Vector3i(x, y, rot)
-				if tried.has(key) or x < 0 or y < 0 or x + size.x > Game.N or y + size.y > Game.N:
-					continue
-				tried[key] = true
-				var m := {"x": x, "y": y, "rot": rot, "a": d.a, "b": d.b}
-				var ck: Dictionary = g.check(m)
-				if not ck.ok:
-					continue
-				var cells: Array = Game.cells_of(m)
-				var room := 0
-				for c in cells:
-					for dir in Game.DIRS:
-						var nb: Vector2 = c + dir
-						if nb.x >= 0 and nb.y >= 0 and nb.x < Game.N and nb.y < Game.N and nb != cells[0] and nb != cells[1] \
-								and not g.occ.has(nb) and not g.chars.has(nb):
-							room += 1
-				m["cost"] = ck.cost
-				m["room"] = room
-				found.append(m)
+	for spot in cache[turned]:
+		# most places fail on a wrong pip: see that first, the full check is much slower
+		if (spot[3] >= 0 and spot[3] != d.a) or (spot[4] >= 0 and spot[4] != d.b):
+			continue
+		var m := {"x": spot[0], "y": spot[1], "rot": spot[2], "a": d.a, "b": d.b}
+		var ck: Dictionary = g.check(m)
+		if not ck.ok:
+			continue
+		if spot[5] < 0:
+			spot[5] = _room(g, Game.cells_of(m))
+		m["cost"] = ck.cost
+		m["room"] = spot[5]
+		found.append(m)
 	if found.is_empty():
 		return []
 	found.sort_custom(func(p, q):
@@ -402,6 +393,74 @@ static func placements(g, i: int, n: int) -> Array:
 		if not near:
 			out.append(m)
 	return out
+
+
+## Every place next to your own things where a domino could lie: [x, y, rot, pip a must be, pip b must be, room] (-1: any pip,
+## room not counted yet). Places that are taken, or next to two different numbers, are left out.
+static func _open_spots(g, rots: Array) -> Array:
+	var edge := {}
+	for pile in [g.chars, g.occ]:
+		for c in pile:
+			var mine: bool = (pile[c] == "p") if pile == g.chars else (pile[c].owner == "p")
+			if not mine:
+				continue
+			for dir in Game.DIRS:
+				var nb: Vector2 = c + dir
+				if nb.x >= 0 and nb.y >= 0 and nb.x < Game.N and nb.y < Game.N and not g.occ.has(nb) and not g.chars.has(nb):
+					edge[nb] = true
+	var out := []
+	var needs := {}
+	var tried := {}
+	for rot in rots:
+		var zero: Array = Game.cells_of({"x": 0, "y": 0, "rot": rot})
+		var size: Vector2 = Game.dims(rot)
+		for cell in edge:
+			for half in 2:
+				var x := int(cell.x - zero[half].x)
+				var y := int(cell.y - zero[half].y)
+				var key := Vector3i(x, y, rot)
+				if tried.has(key) or x < 0 or y < 0 or x + size.x > Game.N or y + size.y > Game.N:
+					continue
+				tried[key] = true
+				var a := _need(g, Vector2(x, y) + zero[0], needs)
+				if a == -2:
+					continue
+				var b := _need(g, Vector2(x, y) + zero[1], needs)
+				if b == -2:
+					continue
+				out.append([x, y, rot, a, b, -1])
+	return out
+
+
+## The number a domino half on this cell has to show: -1 any, -2 none will do (taken, or two different numbers next to it).
+static func _need(g, cell: Vector2, needs: Dictionary) -> int:
+	if needs.has(cell):
+		return needs[cell]
+	var need := -1
+	if g.occ.has(cell) or g.chars.has(cell):
+		need = -2
+	else:
+		for dir in Game.DIRS:
+			var o = g.occ.get(cell + dir)
+			if o != null:
+				if need >= 0 and need != o.pip:
+					need = -2
+					break
+				need = o.pip
+	needs[cell] = need
+	return need
+
+
+## The free cells around a domino lying on these two cells.
+static func _room(g, cells: Array) -> int:
+	var room := 0
+	for c in cells:
+		for dir in Game.DIRS:
+			var nb: Vector2 = c + dir
+			if nb.x >= 0 and nb.y >= 0 and nb.x < Game.N and nb.y < Game.N and nb != cells[0] and nb != cells[1] \
+					and not g.occ.has(nb) and not g.chars.has(nb):
+				room += 1
+	return room
 
 
 # ---- what "best" means --------------------------------------------------------

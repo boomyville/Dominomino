@@ -115,6 +115,7 @@ func _ready() -> void:
 	hud.title_load_game_pressed.connect(_load_run)
 	hud.quit_pressed.connect(func(): get_tree().quit())
 	hud.menu_pressed.connect(_open_menu)
+	hud.watch_requested.connect(watch_run)
 	_refresh_ui()
 	hud.show_title(SaveGame.exists())      # the game starts at the title screen (the run begins with New game or Load game)
 
@@ -417,6 +418,18 @@ func _load_run() -> void:
 	_clear_input()
 	_refresh_ui()
 	game.stuck_check()
+
+
+## Watch a saved run (SimFiles.run_to_dict) on this screen; on exit, back to the simulator it was opened from.
+func watch_run(saved: Dictionary) -> void:
+	var under_title: bool = hud.title_screen.visible
+	var replay = load("res://scripts/replay/replay.gd").new()       # (load: it uses scripts that use main's)
+	add_child(replay)
+	replay.closed.connect(func():
+		if under_title:
+			hud.show_title(SaveGame.exists())
+		hud.open_simulator())
+	replay.start(self, saved)
 
 
 ## Menu button: save and go back to the title screen.
