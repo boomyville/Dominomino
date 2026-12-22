@@ -23,7 +23,6 @@ var abort := false              # stop as soon as possible (the person pressed S
 var battle_serial := 0          # counts the battles of this run, so a plan knows when its battle is over
 var where := ""                 # "intro" / "victory" / "shop" / "event": where the player is (for the notes about offers)
 var extra := 0                  # random dominoes added to the starting stack (see starter_collection)
-const STARTER_COPIES := 2       # how many of each starter domino a run begins with
 
 var banned := ""                # a domino (its name, every level) this run never has in a battle, for the removal test
 var battles: Array = []         # one record per battle, see _open_record

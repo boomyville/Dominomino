@@ -96,20 +96,20 @@ func is_equipment() -> bool:
 ## Jump to a level (0 up to the highest this kind has).
 func set_level(n: int) -> void:
 	if data != null:
-		data = data.at_level(clampi(n, 0, data.max_level()))
+		_change_data(data.at_level(clampi(n, 0, data.max_level())))
 
 
 func upgrade() -> bool:
 	if not can_upgrade():
 		return false
-	data = data.at_level(data.level + 1)
+	_change_data(data.at_level(data.level + 1))
 	return true
 
 
 func downgrade() -> bool:
 	if not can_downgrade():
 		return false
-	data = data.at_level(data.level - 1)
+	_change_data(data.at_level(data.level - 1))
 	return true
 
 
@@ -122,6 +122,30 @@ func level_tag() -> String:
 
 
 ## The name with its level: "Slash", "Slash-" (downgraded), "Slash+", "Slash++" ...
+## Move to another level's definition. A level can have pips of its own (Product Smash): a half that still has the old
+## level's pips takes the new ones. A half an event changed keeps the change (a range keeps what it was raised by).
+func _change_data(next) -> void:
+	var old = data
+	data = next
+	if old.pips.size() != 2 or next.pips.size() != 2:
+		return
+	for i in 2:
+		var was = old.pips[i]
+		var now = next.pips[i]
+		if was.lo == now.lo and was.hi == now.hi and was.stability == now.stability:
+			continue
+		var natural: bool = specs[i].lo == was.lo and specs[i].hi == was.hi and specs[i].stability == was.stability
+		if not natural and not (perm[i] and specs[i].ranged()):
+			continue
+		specs[i] = now.copy()
+		if not natural:
+			specs[i].shift(uptick_total)
+		if rolled and specs[i].ranged():         # in a battle: keep the rolled value, moved into the new range
+			set_current(i, clampi(current(i), specs[i].lo, specs[i].hi))
+		else:
+			set_current(i, specs[i].lo)
+
+
 func display_name() -> String:
 	return data.title + level_tag()
 

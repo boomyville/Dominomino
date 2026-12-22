@@ -180,6 +180,16 @@ func test_thorns() -> void:
 	g.hand = [top]
 	await play0(g)
 	expect(200 - g.foe.hp == 15 and g.pl.value("fury") == 4, "Razor Edge level 4: 5 Fury, then 10 + 5 damage, ticking to 4 (%d, %d)" % [200 - g.foe.hp, g.pl.value("fury")])
+	# a level with pips of its own changes the pips of the domino
+	var smash = Game.new().make_named("Product Smash")
+	var span := func(): return "%s %s" % [smash.specs[0].text(), smash.specs[1].text()]
+	smash.upgrade()
+	expect(span.call() == "4-6 5-6", "Product Smash+ pips %s" % span.call())
+	smash.upgrade()
+	expect(span.call() == "5-6 5-6", "Product Smash++ pips %s" % span.call())
+	smash.set_level(0)
+	expect(span.call() == "1-6 1-6", "Product Smash- pips %s" % span.call())
+
 
 func test_deck_and_retired() -> void:
 	Game.starter_names = []      # the real starting deck
