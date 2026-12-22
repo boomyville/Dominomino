@@ -142,9 +142,10 @@ func _creator_tests() -> void:
 	g.new_game(-1, false)
 	var w = load("res://scripts/domino_creator.gd").of(self)
 	await process_frame
-	w.open(g, "Slash")
+	w.open(g, "Momentum Strike")     # (a domino that does not spell its levels out)
+	var base_fx: Array = w.read_row().effects
 	w._show_text(true)
-	expect(w.text_e.text.begins_with("{") and w.text_e.text.contains("\"name\": \"Slash\""), "Edit as text shows the entry")
+	expect(w.text_e.text.begins_with("{") and w.text_e.text.contains("\"name\": \"Momentum Strike\""), "Edit as text shows the entry")
 	# write a level 2 by hand in the text
 	var t: String = w.text_e.text
 	t = t.trim_suffix("}") + "\t\"levels\": {\"2\": {\"effects\": [{\"type\": \"damage\", \"scaling\": \"linear\", \"per_pip\": 1, \"plus\": 9}]}},\n}"
@@ -152,7 +153,7 @@ func _creator_tests() -> void:
 	w._apply_text()
 	var row: Dictionary = w.read_row()
 	expect(row.has("levels") and row.levels.has("2") and row.levels["2"].effects[0].plus == 9, "Apply text puts a hand-written level into the form: %s" % [row.get("levels", {})])
-	expect(row.name == "Slash" and row.effects[0].plus == 2, "the base domino stays as the text has it")
+	expect(row.name == "Momentum Strike" and row.effects == base_fx, "the base domino stays as the text has it")
 	w._write_out_levels()
 	row = w.read_row()
 	expect(row.levels.keys().size() == 4 and row.levels.has("0") and row.levels.has("3") and row.levels.has("4"),

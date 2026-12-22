@@ -66,9 +66,9 @@ func test_formulas() -> void:
 	expect(line(g, skew).contains(":die_5: - :die_2:") and line(g, skew).contains("3 x (") and line(g, skew).contains("+ 3 ("), "a difference: the higher pip first, times 3, plus 3 (%s)" % line(g, skew))
 	var guard = made(g, "Guard", 1, 3)
 	expect(line(g, guard) == "Gain 2 x (:die_1: + :die_3:) (8) shield", "a total: 2 x ([1] + [3]) (%s)" % line(g, guard))
-	var fortify = made(g, "Fortify", 2, 4)
+	var fortify = made(g, "Test Bulwark", 2, 4)
 	expect(line(g, fortify, 0) == "Max shield +:die_2_lo: (2)" and line(g, fortify, 1) == "Gain :die_4_hi: (4) shield", "the lower pip (arrow down) and the higher pip (arrow up) are one die (%s | %s)" % [line(g, fortify, 0), line(g, fortify, 1)])
-	var fortify_rev = made(g, "Fortify", 5, 1)
+	var fortify_rev = made(g, "Test Bulwark", 5, 1)
 	expect(line(g, fortify_rev, 0) == "Max shield +:die_1_lo: (1)" and line(g, fortify_rev, 1) == "Gain :die_5_hi: (5) shield", "whichever half is higher")
 	# numbers that do not follow the pips stay as they were
 	var reckless = made(g, "Reckless Strike", 1, 6)
@@ -100,8 +100,8 @@ func test_card() -> void:
 	var g := fresh()
 	var rt := RichTextLabel.new()
 	rt.bbcode_enabled = true
-	var slash = made(g, "Slash", 3, 4)
-	DominoText.fill(rt, g, slash, -1, false, true)
+	var shiv = made(g, "Test Shiv", 3, 4)
+	DominoText.fill(rt, g, shiv, -1, false, true)
 	expect(rt.get_parsed_text().contains("+ 2 (9) damage."), "the card of a long text: dice, then (9) (%s)" % rt.get_parsed_text().replace("\n", " | "))
 	var product = made(g, "Product Smash", 3, 6)
 	DominoText.fill(rt, g, product, -1, false, true)

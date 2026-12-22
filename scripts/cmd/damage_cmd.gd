@@ -101,6 +101,12 @@ static func _revive_if_down(game, target, side: String) -> void:
 	game.ui.refresh()
 
 
+## Set up a killing blow that takes n of the target's lives (99 or more: all of them). The lose_hp that follows takes the
+## last of them.
+static func take_lives(target, n: int) -> void:
+	target.lives = 1 if n >= 99 else maxi(1, target.lives - (n - 1))
+
+
 ## Lose HP that ignores shield (it is not an attack, no modifiers).
 static func lose_hp(game, target, amount: int, silent: bool = false) -> void:
 	target.lose_hp(amount)

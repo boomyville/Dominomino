@@ -92,13 +92,13 @@ func test_levels() -> void:
 	expect(base.at_level(1) == base and base.at_level(2) == base.at_level(2) and base.at_level(2).base == base, "levels are built once and remember the kind")
 	expect(base.at_level(2).title == "Slash" and base.at_level(3).level == 3 and base.at_level(0).level == 0 and base.at_level(9).level == 4, "same title, own level (a level past the top stops at the top)")
 	expect(base.at_level(2).pips[0].lo == base.pips[0].lo and base.at_level(2).id == base.id, "a level keeps the pips and the id of its kind")
-	# Slash deals 7 with its 1|4 pips. An upgrade adds about a third per level.
+	# Slash spells its levels out in the catalogue.
 	var vals := []
 	for lv in 5:
 		vals.append(dmg_of(base.at_level(lv), slash))
-	expect(vals[1] == 7 and vals[2] == 9 and vals[3] == 12 and vals[4] == 14, "Slash deals 7 / 9 / 12 / 14 as it goes up (level 1-4): %s" % str(vals))
+	expect(vals[1] == 7 and vals[2] == 10 and vals[3] == 15 and vals[4] == 20, "Slash deals 7 / 10 / 15 / 20 as it goes up (level 1-4): %s" % str(vals))
 	expect(vals[0] <= vals[1], "a downgraded Slash deals no more than before (%d)" % vals[0])
-	expect(base.at_level(3).effects.size() == 2 and base.at_level(4).effects.size() == 3, "from level 3 an extra effect is added (draw, max shield or heal)")
+	expect(by["Momentum Strike"].at_level(3).effects.size() == 2 and by["Momentum Strike"].at_level(4).effects.size() == 3, "from level 3 an extra effect is added (draw, max shield or heal)")
 	var tag := ["Slash-", "Slash", "Slash+", "Slash++", "Slash+++"]
 	var ok := true
 	for lv in 5:
@@ -184,9 +184,9 @@ func test_domino_api() -> void:
 	expect(w.level() == 3 and w.display_name() == "Quick Strike++" and w.max_level() == 4, "a weapon domino can be set to a level (the weapon does that)")
 	w.set_level(9)
 	expect(w.level() == 4, "set_level stops at the top level")
-	var risky = make(g, "Risky Manoeuvre")
-	risky.upgrade()
-	expect(risky.level() == 2 and not risky.can_upgrade() and risky.specs[0].text() == "3-6" and risky.data.pips[0].is_volatile(), "a rare domino stops at 2 and keeps its pips")
+	var rare = make(g, "Revelation")
+	rare.upgrade()
+	expect(rare.level() == 2 and not rare.can_upgrade() and rare.specs[0].text() == "4", "a rare domino stops at 2 and keeps its pips")
 	var up = DominoArt.sides(d).tag
 	expect(up == "", "level 1 has no tag in the picture")
 	d.upgrade()
@@ -202,7 +202,7 @@ func test_domino_api() -> void:
 	var s = make(g2, "Slash")
 	s.upgrade()
 	g2.hand = [s]
-	expect(g2.fx_lines(s)[0] == "Deal 9 damage" and g2.caps(0)[0].num == "9", "an upgraded Slash says 9 damage")
+	expect(g2.fx_lines(s)[0] == "Deal 10 damage" and g2.caps(0)[0].num == "10", "an upgraded Slash says 10 damage")
 	g2.collection = [s]
 	g2.weapon = null
 	g2.start_battle()
@@ -299,7 +299,7 @@ func test_shop() -> void:
 	expect(not g.buy(0, target), "an upgrade can be bought once")
 	# a domino at its top level cannot be picked
 	g.shop = [upgrade_item("pick")]
-	var top = make(g, "Risky Manoeuvre")
+	var top = make(g, "Revelation")
 	top.upgrade()
 	g.collection.append(top)
 	expect(not g.buy(0, top) and g.gems == 15, "a domino at its top level cannot be chosen")

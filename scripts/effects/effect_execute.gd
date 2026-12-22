@@ -23,8 +23,5 @@ func caption(_game, s: int) -> String:
 func apply(game, _domino, s: int) -> void:
 	if game.foe.hp <= 0:
 		return
-	if value(s) >= 99:
-		game.foe.lives = 1
-	else:
-		game.foe.lives = maxi(1, game.foe.lives - (value(s) - 1))     # the last of them goes with the HP below
+	DamageCmd.take_lives(game.foe, value(s))
 	DamageCmd.lose_hp(game, game.foe, game.foe.hp)

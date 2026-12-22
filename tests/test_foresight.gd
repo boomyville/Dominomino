@@ -50,6 +50,7 @@ func pips_of(hand: Array) -> Array:
 
 
 func _initialize() -> void:
+	install_test_dominoes()
 	# --- the simulation follows the conditional tiles
 	var g := fresh([["Slash", 1, 4]])
 	var cells: Array = []
@@ -118,7 +119,7 @@ func _initialize() -> void:
 	expect(str(seer.foe.intent) == str(real_next.foe.intent), "with foresight the enemy's next plan is what it will really do")
 
 	# nothing is a surprise
-	g = fresh([["Loaded Dice", 2, 3]])
+	g = fresh([["Old Loaded Dice", 2, 3]])
 	var sim_blind := SimGame.new()
 	sim_blind.load_from(g)
 	sim_blind.deal_sample(0)

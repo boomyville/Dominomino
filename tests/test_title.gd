@@ -279,7 +279,7 @@ func test_save() -> void:
 	expect(not h.turn_snap.is_empty() and h.busy == 0 and not h.ended, "and the turn can be restarted again")
 	# board and rolled pips
 	var board := Game.new()
-	var r2 = make(board, "Risky Manoeuvre")
+	var r2 = make(board, "Product Smash")
 	r2.roll_all(board.rng)
 	board.hand = [r2]
 	board.energy = 99
@@ -293,9 +293,9 @@ func test_save() -> void:
 	expect(b2.placed.size() == board.placed.size() and b2.occ.size() == board.occ.size() and b2.occ.size() > 0, "dominoes on the board come back (%d cells)" % b2.occ.size())
 	var found = null
 	for d in b2.stack:
-		if d.data.title == "Risky Manoeuvre":
+		if d.data.title == "Product Smash":
 			found = d
-	expect(found != null and found.rolled and found.specs[0].text() == "3-6" and found.a == r2.a and found.specs[0].is_volatile(), "ranges, rolled values and volatile pips are kept")
+	expect(found != null and found.rolled and found.specs[0].text() == "4-6" and found.a == r2.a and found.specs[0].is_volatile(), "ranges, rolled values and volatile pips are kept")
 	# a save with no battle
 	SaveGame.delete()
 	var empty := Game.new(); empty.turn_snap = {}
@@ -412,45 +412,38 @@ func test_new_dominoes() -> void:
 		by[w.rarity] = by.get(w.rarity, []) + [w.id]
 	expect(by.c.size() == 4 and by.u.size() == 3 and by.r.size() == 1, "weapons: 4 common (Short Sword, Rapier, Machete, Swift Sword), 3 uncommon, 1 rare")
 	expect(by.c.has("rapier") and by.c.has("machete") and by.c.has("swift_sword") and by.u.has("killing_edge"), "the old uncommon Rapier is now the Killing Edge")
-	# Rapier Thrust
+	# Piercing Strike (the Rapier's domino)
 	var g := fresh()
-	var thrust = make(g, "Rapier Thrust")
-	thrust.roll_all(g.rng)
+	var thrust = make(g, "Piercing Strike")
 	g.foe.shield = 10
 	var hp0: int = g.foe.hp
 	await g.run_fx(thrust)
-	expect(g.foe.shield == 0 and hp0 - g.foe.hp == 7, "Rapier Thrust removes all the enemy's shield, then deals its 7 damage (all of it gets through)")
-	# Machete Chop
-	var chop = make(g, "Machete Chop")
-	chop.roll_all(g.rng)
+	expect(g.foe.shield == 0 and hp0 - g.foe.hp == 5, "Piercing Strike strips up to 10 shield, then deals its 5 damage")
+	# Chop Chop (the Machete's domino)
+	var chop = make(g, "Chop Chop")
 	g.foe.shield = 3
 	hp0 = g.foe.hp
 	await g.run_fx(chop)
-	expect(hp0 - g.foe.hp == 2 and g.foe.shield == 0, "Machete Chop: normal damage against a shield (5 - 3)")
+	expect(hp0 - g.foe.hp == 6 and g.foe.shield == 0, "Chop Chop: the first hit takes the shield, the second is doubled")
 	hp0 = g.foe.hp
 	await g.run_fx(chop)
-	expect(hp0 - g.foe.hp == 10, "and double damage when the enemy has no shield (10)")
-	expect(g.fx_lines(chop)[0].contains("double if the enemy has no shield") and g.fx_lines(chop)[0].contains("10 now"), "its text says so: %s" % g.fx_lines(chop)[0])
-	var sim_ok := true
+	expect(hp0 - g.foe.hp == 12, "and both hits are doubled when the enemy has no shield (12)")
+	expect(g.fx_lines(chop)[0].contains("double if the enemy has no shield"), "its text says so: %s" % g.fx_lines(chop)[0])
 	g.hand = [chop]
 	g.foe.shield = 0
-	sim_ok = g.preview_player_attack(0).hp == 10
-	expect(sim_ok, "and the preview agrees")
+	expect(g.preview_player_attack(0).hp == 12, "and the preview agrees")
 	# Swift Strike
 	var h := fresh()
 	var swift = make(h, "Swift Strike")
-	swift.roll_all(h.rng)
-	h.hand = [swift, make(h, "Slash"), make(h, "Slash"), make(h, "Slash"), make(h, "Parry")]
-	h.stack = [make(h, "Slash"), make(h, "Slash"), make(h, "Slash"), make(h, "Slash")]
-	h.history.turn = 1
-	expect(h.cond_ok(0), "Swift Strike can be played on turn 1")
-	h.history.turn = 2
-	expect(not h.cond_ok(0), "but not later")
-	h.hand.remove_at(0)
+	h.hand = [swift]
 	hp0 = h.foe.hp
-	var discards0: int = h.discard.size()
 	await h.run_fx(swift)
-	expect(hp0 - h.foe.hp == 10 and h.discard.size() == discards0 + 3, "it hits for 10, draws 3 and discards 3 random dominoes")
+	expect(hp0 - h.foe.hp == 14, "Swift Strike hits for 14 as the first domino of the turn")
+	h.history.add("domino_played", {})
+	h.history.add("domino_played", {})
+	hp0 = h.foe.hp
+	await h.run_fx(swift)
+	expect(hp0 - h.foe.hp == 8, "and for 3 less for each domino played before it")
 	# weapon placement
 	var w := Game.new()
 	w.weapon = Relics.by_id("swift_sword")
@@ -471,10 +464,10 @@ func test_new_dominoes() -> void:
 	var level_ok := true
 	var thr := 0
 	for d in r.hand + r.stack:
-		if d.data.title == "Rapier Thrust":
+		if d.data.title == "Piercing Strike":
 			thr += 1
 			level_ok = level_ok and d.level() == 2 and d.origin == "equipment"
-	expect(thr == 3 and level_ok, "a level 2 Rapier adds 3 level 2 Rapier Thrusts, tagged as equipment")
+	expect(thr == 3 and level_ok, "a level 2 Rapier adds 3 level 2 Piercing Strikes, tagged as equipment")
 
 
 func test_pause() -> void:

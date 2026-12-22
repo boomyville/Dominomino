@@ -17,6 +17,7 @@ func Dominoes_index(g, title: String) -> int:
 
 
 func _initialize() -> void:
+	install_test_dominoes()
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -146,7 +147,7 @@ func _initialize() -> void:
 	expect(main.hud.info_window.get_parent() == main.hud, "the info card is outside the layout, so showing it cannot move the screen")
 	g.foe.intent = [{"k": "atk", "v": 8}]
 	g.pl.shield = 3
-	g.hand[0] = g.make_domino(Dominoes_index(g, "Slash"), 3, 4)        # Slash 3|4 = 9 damage
+	g.hand[0] = g.make_domino(Dominoes_index(g, "Slash"), 3, 4)        # Slash: 7 damage
 	g.hand[1] = g.make_domino(3, 3, 3)        # Iron Guard
 	main.sel = -1
 	main._refresh_ui()
@@ -156,7 +157,7 @@ func _initialize() -> void:
 	main.sel = 0
 	main._refresh_ui()
 	expect(is_equal_approx(hud.enemy_tag.modulate.a, 0.3) and is_equal_approx(hud.player_tag.modulate.a, 0.3), "tags go to 30% when a domino is selected")
-	expect(hud.enemy_tag.preview.loss == 9 and hud.enemy_tag.hp_text.text.contains("-9"), "enemy bar marks 9 HP for the selected attack")
+	expect(hud.enemy_tag.preview.loss == 7 and hud.enemy_tag.hp_text.text.contains("-7"), "enemy bar marks 7 HP for the selected attack")
 	main.sel = 1
 	main._refresh_ui()
 	expect(hud.enemy_tag.preview.loss == 0 and is_equal_approx(hud.enemy_tag.modulate.a, 0.3), "a shield domino marks nothing but still fades the tags")
@@ -256,7 +257,7 @@ func _initialize() -> void:
 	hud.settings_window.close()
 	expect(not hud.modal_layer.visible, "closing the last window hides the modal layer")
 	# ---- domino info + status cards
-	g.hand[0] = g.make_domino(Dominoes_index(g, "Crimson Ritual"), 3, 3)
+	g.hand[0] = g.make_domino(Dominoes_index(g, "Test Ritual"), 3, 3)
 	main._refresh_ui()  # let main see the new hand first, or it drops the selection
 	main.sel = 0
 	Settings.show_status_cards = false

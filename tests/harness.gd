@@ -22,6 +22,14 @@ func install_test_dominoes() -> void:
 		return
 	_Dominoes.TY.append(_Schema.to_row({"name": "Test Shiv", "rarity": "token", "pips": [1, 1],
 			"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}]}))
+	# the lower pip raises the max shield, the higher one is the shield gained
+	_Dominoes.TY.append(_Schema.to_row({"name": "Test Bulwark", "rarity": "token", "pips": [1, 1], "effects": [
+			{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
+			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"}]}))
+	# a skill whose text names three keywords: Lives, Fury and Power
+	_Dominoes.TY.append(_Schema.to_row({"name": "Test Ritual", "rarity": "token", "pips": [3, 3], "effects": [
+			{"type": "pay_life", "scaling": "fixed", "amount": 1}, {"type": "fury", "scaling": "fixed", "amount": 2},
+			{"type": "power", "scaling": "fixed", "amount": 1}]}))
 	for row in _Removed.ROWS:
 		_Dominoes.TY.append(_Schema.to_row(row))
 

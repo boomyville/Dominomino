@@ -1893,7 +1893,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 3],
 		"condition": "always",
-		"categories": ["contact", "aggressive", "draw", "ice", "chain"],
+		"categories": ["non-contact", "aggressive", "draw", "ice", "chain"],
 		"effects": [
 			{"type": "draw_matching_pip", "count": 3, "pip_number": 3},
 			{"type": "damage", "scaling": "fixed", "amount": 3, "from": 0},
@@ -2986,7 +2986,7 @@ const CATALOGUE := [
 	{
 		"name": "Thorn Armour",
 		"rarity": "uncommon",
-		"pips": [1, 1],
+		"pips": [1, 2],
 		"condition": "always",
 		"categories": ["defensive", "thorn"],
 		"effects": [

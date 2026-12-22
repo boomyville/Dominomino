@@ -61,7 +61,7 @@
 | Overwhelm | rare | debuff |
 | Shining Light | common | non-contact, aggressive, light, chain |
 | Landslide | common | non-contact, aggressive, discard, terrain, chain |
-| Snowball | common | contact, aggressive, draw, ice, chain |
+| Snowball | common | non-contact, aggressive, draw, ice, chain |
 | Fireball | common | non-contact, aggressive, fire, chain |
 | Ball Lightning | common | non-contact, aggressive, lightning, chain |
 | Eclipse | common | non-contact, aggressive, discard, dark, chain |
