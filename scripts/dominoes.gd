@@ -354,7 +354,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 6],
 		"condition": "always",
-		"categories": ["non-contact", "melee", "aggressive", "discard", "starter"],
+		"categories": ["contact", "melee", "aggressive", "discard", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 15},
 			{"type": "discard", "pick": "random", "count": 1},
@@ -597,7 +597,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 4],
 		"condition": "always",
-		"categories": ["non-contact", "melee", "aggressive", "chain", "starter"],
+		"categories": ["contact", "melee", "aggressive", "chain", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
 		],
@@ -793,7 +793,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 3],
 		"condition": "always",
-		"categories": ["non-contact", "melee", "aggressive", "starter"],
+		"categories": ["contact", "melee", "aggressive", "starter"],
 		"effects": [
 			{"type": "damage_less_per_hand", "scaling": "fixed", "amount": 13},
 		],
@@ -911,7 +911,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [5, 6],
 		"condition": "always",
-		"categories": ["non-contact", "melee", "aggressive", "self-harm"],
+		"categories": ["contact", "melee", "aggressive", "self-harm"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 40},
 			{"type": "damage_unless_fatal_lose_lives", "scaling": "fixed", "amount": 99},
@@ -1010,7 +1010,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 1],
 		"condition": "always",
-		"categories": ["non-contact", "melee", "aggressive", "self-harm"],
+		"categories": ["contact", "melee", "aggressive", "self-harm"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 11},
 			{"type": "impair_self", "scaling": "fixed", "amount": 3},
@@ -1074,7 +1074,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [4, 4],
 		"condition": "always",
-		"categories": ["non-contact", "melee", "aggressive", "defensive"],
+		"categories": ["contact", "melee", "aggressive", "defensive"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": 10},
 			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
@@ -1508,7 +1508,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [4, 5],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "discard"],
+		"categories": ["contact", "aggressive", "discard"],
 		"effects": [
 			{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": 25},
 			{"type": "discard_draw_pile", "pick": "same"},
@@ -1684,7 +1684,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [3, 4],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "discard", "chain"],
+		"categories": ["contact", "aggressive", "discard", "chain"],
 		"effects": [
 			{"type": "discard_draw_pile", "pick": "all"},
 			{"type": "damage", "scaling": "fixed", "amount": 2, "from": 0},
@@ -1893,7 +1893,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 3],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "draw", "ice", "chain"],
+		"categories": ["contact", "aggressive", "draw", "ice", "chain"],
 		"effects": [
 			{"type": "draw_matching_pip", "count": 3, "pip_number": 3},
 			{"type": "damage", "scaling": "fixed", "amount": 3, "from": 0},
@@ -2143,7 +2143,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [5, 4],
 		"condition": "always",
-		"categories": ["non-contact", "melee", "lance", "aggressive", "self-harm"],
+		"categories": ["contact", "melee", "lance", "aggressive", "self-harm"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": 14},
 			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
@@ -2980,6 +2980,37 @@ const CATALOGUE := [
 			"3": {
 				"condition": "enemy_hp_below_your_max_hp",
 				"starts_on_bottom": false,
+			},
+		},
+	},
+	{
+		"name": "Thorn Armour",
+		"rarity": "uncommon",
+		"pips": [1, 1],
+		"condition": "always",
+		"categories": ["defensive", "thorn"],
+		"effects": [
+			{"type": "shield", "scaling": "fixed", "amount": 3},
+			{"type": "gain_thorns", "scaling": "fixed", "amount": 3},
+		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "shield", "scaling": "fixed", "amount": 1},
+					{"type": "gain_thorns", "scaling": "fixed", "amount": 1},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "shield", "scaling": "fixed", "amount": 5},
+					{"type": "gain_thorns", "scaling": "fixed", "amount": 5},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "shield", "scaling": "fixed", "amount": 8},
+					{"type": "gain_thorns", "scaling": "fixed", "amount": 8},
+				],
 			},
 		},
 	},

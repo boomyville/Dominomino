@@ -31,7 +31,7 @@ const KINDS := {
 	"frozen": {"status": "frozen", "sign": 1, "text": "Gain %d Frozen"},
 	"chaotic": {"status": "chaotic", "sign": 1, "text": "Become Chaotic"},
 	"regen": {"status": "regen", "sign": 1, "text": "Gain %d Regen"},
-	"thorns": {"status": "thorns", "sign": 1, "text": "Gain %d Thorns"},
+	"thorns": {"status": "thorns", "sign": 1, "icon": "war_gloves", "text": "Gain %d Thorns"},
 	"invincibility": {"status": "invincibility", "sign": 1, "text": "Gain %d Invincibility"},
 	"haste": {"status": "haste", "sign": 1, "text": "Gain %d Haste"},
 	"echo": {"status": "echo", "sign": 1, "text": "Gain %d Echo"},

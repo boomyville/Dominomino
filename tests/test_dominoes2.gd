@@ -121,10 +121,10 @@ func test_dominoes() -> void:
 	var barrage = dom("Barrage", 1, 3)
 	await g.run_fx(barrage)
 	expect(200 - g.foe.hp == 4 and g.hand.size() == 1 and g.hand[0].data.title == "Barrage" and g.hand[0].origin == "created", "Barrage: damage equal to the sum of the pips, and a temporary copy in your hand")
-	# Lunge: damage and Vulnerable on yourself, not contact
+	# Lunge: damage and Vulnerable on yourself, contact
 	g = fresh()
 	r = await run(g, "Lunge", 5, 4)
-	expect(r.dealt == 14 and g.pl.value("vulnerable") == 1 and not g.make_named("Lunge").data.contact, "Lunge: 14 damage, 1 Vulnerable on yourself, non-contact")
+	expect(r.dealt == 14 and g.pl.value("vulnerable") == 1 and g.make_named("Lunge").data.contact, "Lunge: 14 damage, 1 Vulnerable on yourself, contact")
 	# Quick Guard
 	g = fresh()
 	g.hand = [dom("Quick Guard", 3, 3), dom("Guard", 1, 1)]

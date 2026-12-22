@@ -101,11 +101,11 @@ func test_categories() -> void:
 	var by := func(n): return g.make_named(n).data
 	expect(by.call("Slash").categories == ["contact", "melee", "blade", "aggressive"] and by.call("Slash").contact, "Slash: contact")
 	expect(by.call("Twin Strike").categories == ["contact", "melee", "aggressive", "starter"], "Twin Strike: contact, melee, aggressive, starter")
-	expect(by.call("Brace").categories.has("melee") and not by.call("Brace").contact, "Brace: melee only, so not contact")
+	expect(by.call("Brace").categories.has("melee") and not by.call("Brace").contact, "Brace: a skill, so not contact")
 	expect(by.call("Guard").categories == ["defensive", "starter"], "Guard: a skill is neither contact nor non-contact")
-	expect(by.call("Reckless Strike").has_category("melee") and not by.call("Reckless Strike").contact, "Reckless Strike: melee, not contact (Thorns do not apply)")
+	expect(by.call("Reckless Strike").has_category("melee") and by.call("Reckless Strike").contact, "Reckless Strike: melee and contact")
 	# a row written the old way: an attack is contact unless it says contact: false
-	expect(by.call("Annihilate").has_category("non-contact") and not by.call("Annihilate").contact, "Annihilate: non-contact")
+	expect(by.call("Annihilate").has_category("contact") and by.call("Annihilate").contact, "Annihilate: contact")
 	expect(by.call("Fireball").has_category("non-contact") and not by.call("Fireball").contact, "a ranged attack is non-contact")
 	var every := Game.new()
 	for d in every.data:
@@ -145,13 +145,18 @@ func test_thorns() -> void:
 	g.hand = [dom("Reckless Strike", 1, 6)]
 	g.stack = [dom("Guard", 1, 1)]
 	await play0(g)
-	expect(g.pl.hp == 30 and 200 - g.foe.hp == 15, "Reckless Strike is melee but not contact: no Thorns (hp %d)" % g.pl.hp)
+	expect(g.pl.hp == 27 and 200 - g.foe.hp == 15, "Reckless Strike is contact: Thorns hurt (hp %d)" % g.pl.hp)
 	g = fresh()
 	g.foe.add("thorns", 2)
 	g.hand = [dom("Twin Strike", 2, 2)]
 	await play0(g)
 	expect(g.pl.hp < 30, "Twin Strike is contact: Thorns hurt (hp %d)" % g.pl.hp)
 
+	g = fresh()
+	await g.run_fx(dom("Thorn Armour", 1, 1))
+	expect(g.pl.shield == 3 and g.pl.value("thorns") == 3, "Thorn Armour: 3 shield and 3 Thorns")
+	expect(level_values("Thorn Armour", 0).map(func(p): return p[1]) == [1, 3, 5, 8], "Thorn Armour shield 1 / 3 / 5 / 8")
+	expect(level_values("Thorn Armour", 1).map(func(p): return p[1]) == [1, 3, 5, 8], "Thorn Armour thorns 1 / 3 / 5 / 8")
 
 func test_deck_and_retired() -> void:
 	var g := Game.new()
