@@ -54,6 +54,8 @@ var _theme_buttons := {}
 var _skin_buttons := {}
 var _volume_sliders := {}
 var _volume_labels := {}
+var scroll_slider: HSlider
+var scroll_label: Label
 var _last_window_size := Vector2i.ZERO
 var display_box: VBoxContainer      # Window and Size rows (not on phones)
 var res_row: HBoxContainer          # the Size row (not in a browser)
@@ -93,6 +95,7 @@ func _ready() -> void:
 		_buttons[key] = b
 	_build_volume_rows(_pages["general"])
 	_build_speed_row(_pages["general"])
+	_build_scroll_row(_pages["general"])
 	_build_camera_row(_pages["game"])
 	_build_display_rows(_pages["graphics"])
 	_build_theme_rows(_pages["graphics"])
@@ -207,6 +210,33 @@ func _build_volume_rows(page: Control) -> void:
 		page.add_child(row)
 		_volume_sliders[id] = sl
 		_volume_labels[id] = pct
+
+
+## "Scroll speed": how far the wheel or a touchpad scrolls.
+func _build_scroll_row(page: Control) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var l := Label.new()
+	l.text = "Scroll speed"
+	l.custom_minimum_size = Vector2(120, 0)
+	row.add_child(l)
+	scroll_slider = HSlider.new()
+	scroll_slider.min_value = 10
+	scroll_slider.max_value = 150
+	scroll_slider.step = 10
+	scroll_slider.scrollable = false     # (the wheel must not move it while you scroll the page)
+	scroll_slider.custom_minimum_size = Vector2(0, 26)
+	scroll_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(scroll_slider)
+	scroll_label = Label.new()
+	scroll_label.custom_minimum_size = Vector2(46, 0)
+	scroll_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(scroll_label)
+	scroll_slider.value_changed.connect(func(v: float):
+		scroll_label.text = "%d%%" % int(v)
+		Settings.set_scroll_speed(v / 100.0))
+	page.add_child(row)
 
 
 func _on_volume(value: float, id: String) -> void:
@@ -557,6 +587,8 @@ func open(game = null, in_run: bool = true) -> void:
 		var v := int(round(float(Settings.volume[id]) * 100.0))
 		_volume_sliders[id].set_value_no_signal(v)
 		_volume_labels[id].text = "%d%%" % v
+	scroll_slider.set_value_no_signal(roundi(Settings.scroll_speed * 100.0))
+	scroll_label.text = "%d%%" % roundi(Settings.scroll_speed * 100.0)
 	_refresh_display()
 	_select_tab(_tab)
 	visible = true

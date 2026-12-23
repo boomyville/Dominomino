@@ -18,6 +18,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 FontRoles="*res://scripts/font_roles.gd"
+ScrollSpeed="*res://scripts/scroll_speed.gd"
 
 [display]
 

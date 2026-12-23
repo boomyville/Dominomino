@@ -23,6 +23,7 @@ const DominoData = preload("res://scripts/domino_data.gd")
 const Upgrades = preload("res://scripts/upgrades.gd")
 const DominoRandom = preload("res://scripts/domino_random.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
+const CategoryEdit = preload("res://scripts/category_edit.gd")
 
 const NO_NUMBER := "(no number)"
 const DEFAULT_PIPS := "(both pips added)"
@@ -245,7 +246,10 @@ func start(edit_name: String = "") -> void:
 func catalogue_row(name_: String) -> Dictionary:
 	for r in Dominoes.CATALOGUE:
 		if r.get("name", "") == name_:
-			return r.duplicate(true)
+			var row: Dictionary = r.duplicate(true)
+			if CategoryEdit.saved.has(name_):
+				row["categories"] = CategoryEdit.saved[name_].duplicate()
+			return row
 	return {}
 
 

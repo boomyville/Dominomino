@@ -22,6 +22,9 @@ static var show_scroll_buttons := true
 ## The scroll bar next to a scrolling list. Off, the list still scrolls (wheel, drag, the buttons above), it just has no bar.
 static var show_scrollbars := true
 
+## How far a wheel notch or touchpad swipe scrolls, 1.0 = Godot's own step (scroll_speed.gd).
+static var scroll_speed := 0.5
+
 ## Pan the camera to the enemy when you attack it or put an effect on it (to you for an effect on yourself, and to you when the
 ## enemy attacks you), then back once the action has resolved.
 static var pan_on_action := false
@@ -142,6 +145,12 @@ static func apply_audio() -> void:
 		var v: float = volume[id]
 		AudioServer.set_bus_mute(i, v <= 0.001)
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.001)))
+
+
+## Change the scroll speed (0.1 to 1.5) and save it.
+static func set_scroll_speed(value: float) -> void:
+	scroll_speed = clampf(value, 0.1, 1.5)
+	save()
 
 
 ## Change when the camera recentres and save it. An unknown id is ignored.
@@ -308,6 +317,7 @@ static func load_settings() -> void:
 	UiThemes.active_skin = ui_skin
 	for vid in VOLUMES:
 		volume[vid] = clampf(float(cfg.get_value("options", "volume_" + vid, 1.0)), 0.0, 1.0)
+	scroll_speed = clampf(float(cfg.get_value("options", "scroll_speed", 0.5)), 0.1, 1.5)
 	apply_audio()
 
 
@@ -323,6 +333,7 @@ static func save() -> void:
 	cfg.set_value("options", "hint_foresight", hint_foresight)
 	cfg.set_value("options", "ui_theme", ui_theme)
 	cfg.set_value("options", "ui_skin", ui_skin)
+	cfg.set_value("options", "scroll_speed", scroll_speed)
 	for id in VOLUMES:
 		cfg.set_value("options", "volume_" + id, volume[id])
 	cfg.save(PATH)

@@ -11,7 +11,8 @@ extends PanelContainer
 ## level they are shown at.
 ## Columns mode (the Columns button, dominoes only): the category and effect filters are swapped for a menu of columns. No
 ## domino is hidden by them; each picked category or effect is a column of tick boxes, so you can see which dominoes have it
-## and which might be missing it. A click on a column heading puts the ticked ones first.
+## and which might be missing it. A click on a column heading puts the ticked ones first. A click on a tick box asks whether to
+## change the domino: a category is written into dominoes.gd (category_edit.gd); an effect opens the domino editor.
 ## Levels: a click on the picture of the domino card cycles that domino through its levels (1, 2, 3, 4, then 0, then 1 again;
 ## a kind with fewer levels skips the missing ones). The Reset level button above Edit puts it back, and the Level buttons at the
 ## top set every domino at once (a domino that stops at level 2 shows level 2 when 4 is picked). All of it starts again when the
@@ -30,6 +31,7 @@ const DominoSchema = preload("res://scripts/domino_schema.gd")
 const DominoCreator = preload("res://scripts/domino_creator.gd")
 const EffectTags = preload("res://scripts/effect_tags.gd")
 const Cells = preload("res://scripts/library_cells.gd")
+const CategoryEdit = preload("res://scripts/category_edit.gd")
 
 const DOMINO_SORTS := ["Name", "Type", "Energy cost", "Highest pip", "Lowest pip"]
 const OTHER_SORTS := ["Name", "Rarity"]
@@ -56,6 +58,9 @@ var header: Control           # columns mode: the column headings
 var header_row: HBoxContainer
 var hbar: HScrollBar          # columns mode: scrolls the columns sideways
 var columns: Array = DEFAULT_COLUMNS.duplicate()
+var dialog: ConfirmationDialog
+var _ask := {}                # the change the dialog is asking about
+var file := DominoSchema.CATALOGUE_FILE   # (tests write to a copy)
 var column_sort := ""         # the column whose ticked dominoes come first ("" = the Sort box)
 var search_e: LineEdit
 var count_l: Label
@@ -253,6 +258,12 @@ func _ready() -> void:
 	edit_b.visible = false
 	edit_b.pressed.connect(_edit_pressed)
 	side_box.add_child(edit_b)
+	dialog = ConfirmationDialog.new()
+	dialog.title = "Edit domino?"
+	dialog.dialog_autowrap = true
+	dialog.min_size = Vector2i(380, 150)
+	dialog.confirmed.connect(_confirmed)
+	add_child(dialog)
 
 
 func _label(text: String) -> Label:
@@ -440,6 +451,58 @@ func _layout_columns() -> void:
 	_size_columns()
 
 
+## A tick box was clicked: ask before anything changes.
+func ask_edit(r: Dictionary, key: String) -> void:
+	_highlight(r)
+	var title := column_title(key)
+	var has := has_column(r, key)
+	if key.begins_with("e:"):
+		_ask = {"row": r}
+		dialog.dialog_text = "%s %s the %s effect. Effects come from what the domino does.\n\nOpen %s in the domino editor?" \
+				% [r.name, "has" if has else "does not have", title, r.name]
+		dialog.ok_button_text = "Edit domino"
+	else:
+		_ask = {"row": r, "category": key.substr(2), "on": not has}
+		dialog.dialog_text = "%s the category \"%s\" %s %s?\n\nThis changes scripts/dominoes.gd." \
+				% ["Remove" if has else "Add", title, "from" if has else "to", r.name]
+		if key.substr(2) in ["contact", "non-contact"]:
+			dialog.dialog_text += " An attack is always one of contact or non-contact."
+		elif key.substr(2) in ["starter", "event"] or DominoSchema.CLASS_CATEGORIES.has(key.substr(2)):
+			dialog.dialog_text += " This category changes where the domino can turn up."
+		dialog.ok_button_text = "Yes"
+	dialog.popup_centered()
+
+
+func _confirmed() -> void:
+	var r: Dictionary = _ask.row
+	if not _ask.has("category"):
+		_selected = r.name
+		_edit_pressed()
+		return
+	var result := CategoryEdit.save(r.name, _ask.category, _ask.on, r.type == "attack", file)
+	if result.has("error"):
+		_ask = {}
+		stats_l.text = result.error
+		var note := AcceptDialog.new()
+		note.dialog_text = result.error
+		note.dialog_autowrap = true
+		note.min_size = Vector2i(380, 120)
+		note.visibility_changed.connect(func():
+			if not note.visible:
+				note.queue_free())
+		add_child(note)
+		note.popup_centered()
+		return
+	# show it at once; every level of the domino has the same categories
+	var data = r.item.data.base if r.item.data.base != null else r.item.data
+	data.categories.assign(result.categories)
+	data.contact = result.categories.has("contact")
+	data._levels.clear()
+	r.categories = data.categories
+	_show_level(r)
+	_after_level_change()
+
+
 ## The ticked dominoes of this column first; a second click goes back to the Sort box.
 func sort_by_column(key: String) -> void:
 	column_sort = "" if column_sort == key else key
@@ -527,6 +590,7 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> void:
 		cells.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		cells.offset_left = LEAD
 		cells.visible = false
+		cells.box_clicked.connect(func(i: int): ask_edit(info, columns[i]))
 		b.add_child(cells)
 		info["cells"] = cells
 	list.add_child(b)
