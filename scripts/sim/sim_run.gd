@@ -20,6 +20,8 @@ var seq: Array = []             # the gauntlet: "battle" / "shop" / "event"
 var pos := 0                    # how many nodes of it have been entered
 var sequence_done := false      # the last node is over
 var abort := false              # stop as soon as possible (the person pressed Stop)
+var watched := false            # somebody is watching this run being played again (replay/): write the battle log
+var map_run := false            # a normal game with its map is being played again (a person's run), not a gauntlet
 var battle_serial := 0          # counts the battles of this run, so a plan knows when its battle is over
 var where := ""                 # "intro" / "victory" / "shop" / "event": where the player is (for the notes about offers)
 var extra := 0                  # random dominoes added to the starting stack (see starter_collection)
@@ -61,6 +63,29 @@ func release() -> void:
 ## the same world (enemies, shops, rewards on offer) played with different decisions.
 ## replay: a SimLog to play again instead of deciding (the seed and the settings must be the ones it was recorded with).
 func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed: int = -1, replay = null) -> Dictionary:
+	prepare(sequence, run_seed, replay)
+	policy.seed_with(run_seed if bot_seed < 0 else bot_seed)
+	if intro:
+		await run_intro()
+	else:
+		await travel(true)
+	var guard := 0
+	while not ended and in_battle and not abort and guard < 5000:
+		guard += 1
+		await bot.play_turn(self)
+	if abort and not ended:
+		finish("The simulation was stopped.")
+	var cleared := sequence_done and not (ended and reason != "")
+	return {"seed": run_seed, "cleared": cleared, "aborted": abort, "nodes": seq.size(),
+			"nodes_cleared": seq.size() if cleared else maxi(0, pos - 1), "died_in": "" if cleared else str(reason),
+			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
+			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
+			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "extra": extra,
+			"effort": bot.effort, "seq_list": seq.duplicate(), "banned": banned}
+
+
+## A new run of this gauntlet with this seed, ready for its intro. replay: the record to take decisions from (null: a new one).
+func prepare(sequence: Array, run_seed: int, replay) -> void:
 	runlog = replay if replay != null else SimLog.new()
 	if replay != null:
 		runlog.replaying = true
@@ -78,27 +103,10 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 	where = "intro"
 	battles = []
 	cur = {}
-	ui.reset_run()
-	policy.seed_with(run_seed if bot_seed < 0 else bot_seed)
+	if ui.has_method("reset_run"):          # (not when a person plays: the ui is the screen)
+		ui.reset_run()
 	uid = 0                # the counter of domino ids is not reset by new_game, and ids feed the random numbers
 	new_game(run_seed, false)
-	if intro:
-		await run_intro()
-	else:
-		await travel(true)
-	var guard := 0
-	while not ended and in_battle and not abort and guard < 5000:
-		guard += 1
-		await bot.play_turn(self)
-	if abort and not ended:
-		finish("The simulation was stopped.")
-	var cleared := sequence_done and not (ended and reason != "")
-	return {"seed": run_seed, "cleared": cleared, "aborted": abort, "nodes": seq.size(),
-			"nodes_cleared": seq.size() if cleared else maxi(0, pos - 1), "died_in": "" if cleared else str(reason),
-			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
-			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
-			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "extra": extra,
-			"effort": bot.effort, "seq_list": seq.duplicate()}
 
 
 ## Play a saved run (SimFiles.load_run) again from its record. The result is the one the run had when it was recorded, as long as the game is
@@ -107,6 +115,7 @@ func replay(saved: Dictionary) -> Dictionary:
 	extra = int(saved.get("extra", 0))
 	bot.effort = str(saved.get("effort", "normal"))
 	bot.strategy = str(saved.get("strategy", "adaptive"))
+	banned = str(saved.get("banned", ""))
 	policy.mode = str(saved.get("policy", "explore"))
 	var l := SimLog.new()
 	l.entries = saved.entries
@@ -125,10 +134,15 @@ func _deck_titles() -> Array:
 ## The start of a run uses travel(); here it walks the gauntlet instead of the map. Shops and events are played at once (the
 ## policy decides), and the call ends when a battle has started or the gauntlet is over.
 func travel(_first: bool = false) -> void:
+	if map_run:
+		await super.travel(_first)
+		return
 	var fighting := false
 	while not fighting and not ended and not abort:
 		if pos >= seq.size():
 			sequence_done = true
+			if turn_hook != null:
+				turn_hook.run_over(self)
 			return
 		var kind := str(seq[pos])
 		pos += 1
@@ -155,17 +169,11 @@ func _reward_step(opts: Array) -> void:
 	await super._reward_step(opts)
 
 
-## The starting stack: STARTER_COPIES of each starter domino, plus `extra` random ones. The random ones are different kinds (until
+## The starting stack: the game's own (two of each starter), plus `extra` random ones. The random ones are different kinds (until
 ## they run out) from the common, uncommon and rare dominoes this character can be offered as a reward. They are what lets the
 ## statistics tell what a domino does: the starters are in every run.
 func starter_collection() -> Array:
-	var out := []
-	var seen := {}
-	for d in super.starter_collection():
-		if not seen.has(d.data.id):
-			seen[d.data.id] = true
-			for i in STARTER_COPIES:
-				out.append(make_domino(d.data.id))
+	var out: Array = super.starter_collection()
 	var pool := []
 	for i in Dominoes.TY.size():
 		var row: Dictionary = Dominoes.TY[i]
@@ -254,5 +262,6 @@ func note_play(rec: Dictionary, title: String, dealt: int, shield: int, cost: in
 
 # ---- nobody reads the battle log ---------------------------------------------------------------------------------------
 
-func say(_who: String, _text: String) -> void:
-	pass
+func say(who: String, text: String) -> void:
+	if watched:
+		super.say(who, text)

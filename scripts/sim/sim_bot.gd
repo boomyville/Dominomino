@@ -91,6 +91,10 @@ func replay_turn(g) -> void:
 	var rec: Dictionary = g.cur
 	while _live(g, serial):
 		var e: Dictionary = g.runlog.peek()
+		if g.watched:
+			await g.ui.before_step(g, e)          # waits while paused
+			if not _live(g, serial):
+				return
 		match str(e.get("t", "")):
 			"play":
 				g.runlog.take("play")

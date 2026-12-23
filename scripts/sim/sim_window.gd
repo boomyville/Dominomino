@@ -11,6 +11,7 @@ extends PanelContainer
 
 signal closed
 
+const SimJournal = preload("res://scripts/sim/sim_journal.gd")
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
 const SimRemoval = preload("res://scripts/sim/sim_removal.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
@@ -97,6 +98,9 @@ var report: Dictionary = {}       # the report of the last run (when that is wha
 var shown_path := ""              # the saved file that is shown ("" when it is not one)
 var saved_path := ""              # where the last run was saved
 var best_path := ""               # where the best run of the last simulation was saved
+var resume_b: Button              # carry on the newest unfinished simulation
+var runs_dialog: FileDialog       # choose a saved run to watch
+var journal_dir := SimJournal.DIR
 var sort_key := "beta"
 var sort_down := true
 var _files: Array = []
@@ -147,6 +151,11 @@ func _ready() -> void:
 	stop_b.disabled = true
 	stop_b.pressed.connect(_stop)
 	bar.add_child(stop_b)
+	resume_b = Button.new()
+	resume_b.text = "Resume"
+	resume_b.visible = false
+	resume_b.pressed.connect(_resume)
+	bar.add_child(resume_b)
 	start_b = Button.new()
 	start_b.text = "Start simulation"
 	start_b.custom_minimum_size = Vector2(160, 32)
@@ -250,6 +259,11 @@ func _build_gauntlet() -> void:
 	removal_c.text = "Then take out one domino at a time (very slow)"
 	removal_c.tooltip_text = "After the run, the runs that had a domino are played again without it, one domino at a time. New seeds: every domino seen. Fixed seed: the dominoes of the best run. Uses explore deck choices, and %d runs when the cycle limit is 0." % REMOVAL_CYCLES
 	page.add_child(removal_c)
+	var play_b := Button.new()
+	play_b.text = "Play it yourself against the AI"
+	play_b.tooltip_text = "You play this gauntlet. After each turn you see what the AI would have played, and both are scored."
+	play_b.pressed.connect(_play_yourself)
+	page.add_child(play_b)
 
 
 func _build_player() -> void:
@@ -364,6 +378,21 @@ func _build_report() -> void:
 	best_b.tooltip_text = "Saves every decision of the best run of the last simulation (nodes cleared first, then battle score) with its seed, to play again exactly."
 	best_b.pressed.connect(_save_best)
 	row.add_child(best_b)
+	var watch_b := Button.new()
+	watch_b.text = "Watch best run"
+	watch_b.tooltip_text = "Plays the best run of the last simulation again on the battle screen."
+	watch_b.pressed.connect(_watch_best)
+	row.add_child(watch_b)
+	var saved_b := Button.new()
+	saved_b.text = "Watch saved..."
+	saved_b.pressed.connect(_browse_runs)
+	row.add_child(saved_b)
+	runs_dialog = FileDialog.new()
+	runs_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	runs_dialog.access = FileDialog.ACCESS_USERDATA
+	runs_dialog.filters = PackedStringArray(["*.json ; Saved runs"])
+	runs_dialog.file_selected.connect(_watch_path)
+	add_child(runs_dialog)
 	export_l = Label.new()
 	export_l.clip_text = true
 	export_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -437,6 +466,7 @@ func _save_settings() -> void:
 func open(game = null) -> void:
 	_game = game
 	visible = true
+	_sync_resume()
 	_tick()
 
 
@@ -477,19 +507,145 @@ func _start() -> void:
 	_save_settings()
 	if runner != null:
 		runner.queue_free()
+	SimJournal.prune(journal_dir)
 	runner = SimRunner.new()
 	add_child(runner)
 	runner.finished.connect(_finished)
 	saved_path = ""
 	best_path = ""
 	var removing := removal_c.button_pressed
-	runner.start({"horizon": HORIZONS[horizon_b.selected], "fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": "explore" if removing else POLICY_NAMES[policy_b.selected],
+	runner.start({"journal": SimJournal.new_path(SimFiles.stamp(), journal_dir), "horizon": HORIZONS[horizon_b.selected], "fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": "explore" if removing else POLICY_NAMES[policy_b.selected],
 			"effort": EFFORT_NAMES[effort_b.selected], "extra": int(extra_s.value), "intro": intro_c.button_pressed,
 			"max_cycles": REMOVAL_CYCLES if removing and cycles_s.value == 0 else int(cycles_s.value), "workers": int(workers_s.value), "seed": _seed_value() if fixed else 100000 + randi() % 900000000})
+	_running_now()
+
+
+func _running_now() -> void:
 	start_b.disabled = true
+	resume_b.visible = false
 	stop_b.disabled = false
 	_timer.start()
 	_tick()
+
+
+## The newest journal of this version of the game that can be carried on: {path, done, config}, {} if there is none.
+func _unfinished() -> Dictionary:
+	var all := SimJournal.list(journal_dir)
+	if all.is_empty():
+		return {}
+	var j := SimJournal.read(all[0])
+	if j.is_empty() or j.results.is_empty() or j.version != SimStats.data_version():
+		return {}
+	var limit := int(j.config.get("max_cycles", 0))
+	if limit > 0 and j.results.size() >= limit and FileAccess.file_exists(all[0] + ".report"):
+		return {}
+	return {"path": all[0], "done": j.results.size(), "config": j.config}
+
+
+func _sync_resume() -> void:
+	if (runner != null and runner.running) or (removal != null and removal.running):
+		resume_b.visible = false
+		return
+	var u := _unfinished()
+	resume_b.visible = not u.is_empty()
+	if resume_b.visible:
+		resume_b.text = "Resume (%d done)" % u.done
+		resume_b.tooltip_text = "Carries on the last simulation that was stopped or interrupted, with its own settings. Its %d finished runs are kept." % u.done
+
+
+func _resume() -> void:
+	if (runner != null and runner.running) or (removal != null and removal.running):
+		return
+	var u := _unfinished()
+	if u.is_empty():
+		return
+	_stopped = false
+	if runner != null:
+		runner.queue_free()
+	runner = SimRunner.new()
+	add_child(runner)
+	runner.finished.connect(_finished)
+	saved_path = ""
+	best_path = ""
+	var cfg: Dictionary = u.config.duplicate(true)
+	cfg["journal"] = u.path
+	cfg["workers"] = int(workers_s.value)
+	status_l.text = "Reading %d finished runs ..." % u.done
+	runner.start(cfg)
+	_running_now()
+
+
+## A resumed simulation saves one report with everything: the report of the earlier part goes, so it is not counted twice by
+## "Aggregate all CSVs".
+func _replace_report(journal: String) -> void:
+	if journal == "" or saved_path == "":
+		return
+	var note := journal + ".report"
+	if FileAccess.file_exists(note):
+		var old := FileAccess.get_file_as_string(note)
+		if old != saved_path and old != "":
+			for p in [old, old.replace("sim_dominoes_", "sim_battles_")]:
+				if FileAccess.file_exists(p):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	var f := FileAccess.open(note, FileAccess.WRITE)
+	if f != null:
+		f.store_string(saved_path)
+
+
+# ---- watching a run -------------------------------------------------------------------------------------------------------
+
+signal watch_requested(saved: Dictionary)
+signal versus_requested(cfg: Dictionary)
+
+
+## Play this gauntlet yourself; the settings of the Player tab are the AI you are compared with.
+func _play_yourself() -> void:
+	if (runner != null and runner.running) or (removal != null and removal.running):
+		status_l.text = "Stop the simulation before playing."
+		return
+	var seq := _sequence()
+	if not seq.has("battle"):
+		seq[0] = "battle"
+	_save_settings()
+	var typed := seed_mode_b.selected == 1 and not seed_edit.text.strip_edges().is_empty()
+	versus_requested.emit({"seq": seq, "intro": intro_c.button_pressed, "extra": int(extra_s.value),
+			"seed": _seed_value() if typed else 100000 + randi() % 900000000, "effort": EFFORT_NAMES[effort_b.selected],
+			"horizon": HORIZONS[horizon_b.selected], "strategy": STRATEGY_NAMES[strategy_b.selected]})
+
+
+func _watch(saved: Dictionary) -> void:
+	if (runner != null and runner.running) or (removal != null and removal.running):
+		export_l.text = "Stop the simulation before watching a run."
+		return
+	if saved.is_empty():
+		export_l.text = "That run could not be read."
+		return
+	watch_requested.emit(saved)
+
+
+func _watch_best() -> void:
+	var best: Dictionary = runner.best if runner != null else {}
+	if best.is_empty():            # not simulated in this session: the newest journal knows it
+		var all := SimJournal.list(journal_dir)
+		if not all.is_empty():
+			for res in SimJournal.read(all[0]).get("results", []):
+				var rank := SimRunner.run_rank(res)
+				if best.is_empty() or rank > float(best.rank):
+					best = {"rank": rank, "result": res}
+	if best.is_empty():
+		export_l.text = "No run to watch yet."
+		return
+	_watch(JSON.parse_string(JSON.stringify(SimFiles.run_to_dict(best.result))))      # the same as a saved file gives
+
+
+func _browse_runs() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SimFiles.RUN_DIR))
+	runs_dialog.current_dir = SimFiles.RUN_DIR
+	runs_dialog.popup_centered(Vector2i(640, 420))
+
+
+func _watch_path(path: String) -> void:
+	_watch(SimFiles.load_run(path))
 
 
 ## The seed typed in the box, read the way the title screen reads it: a number as it is, any other text turned into a number.
@@ -522,12 +678,14 @@ func _finished() -> void:
 	var text: String = "Finished: %d cycles." % runner.cycles
 	if autosave_c.button_pressed:
 		saved_path = SimFiles.save(runner.stats, runner.stats.report())
+		_replace_report(str(runner.config.get("journal", "")))
 		text += " Saved " + (saved_path.get_file() if saved_path != "" else "- could not save the report")
 		if seed_mode_b.selected == 1 and not runner.best.is_empty():
 			best_path = SimFiles.save_run(runner.best.result)
 			text += "; best run saved as " + best_path.get_file()
 	status_l.text = text
 	_show_last()
+	_sync_resume()
 	if not _stopped and removal_c.button_pressed:
 		_start_removal()
 

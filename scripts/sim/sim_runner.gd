@@ -7,7 +7,9 @@ extends Node
 ##            only: [cycle numbers] to play instead of 0, 1, 2 ... (max_cycles is their count),
 ##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
 ##            the player deciding differently each time), workers: number of threads (0 = no threads, the main loop plays in small
-##            slices between frames)}
+##            slices between frames),
+##            journal: a file that every finished gauntlet is written to at once (sim_journal.gd). When the file already holds runs,
+##            they are counted first and not played again}
 ## The best run so far (`best`: {rank, result}) is kept: result.log is the record of all its decisions (sim_log.gd).
 ## workers = 0: one SimRun plays between frames, in slices of SLICE_MS, so the screen stays smooth (the web build, slow).
 ## workers > 0 plays on that many threads at once (about 20 gauntlets a minute on 8 threads of a 12 thread desktop CPU). Each worker owns a
@@ -21,6 +23,7 @@ const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
 const Library = preload("res://scripts/library.gd")
+const SimJournal = preload("res://scripts/sim/sim_journal.gd")
 
 const SLICE_MS := 10
 const SCORE_EVERY := 25           # cycles between new numbers for the greedy policy
@@ -39,6 +42,8 @@ var best: Dictionary = {}          # the best run so far: {rank, result}
 var totals := {"cleared": 0, "nodes": 0, "score": 0.0}     # sums over the counted gauntlets
 
 var records: Dictionary = {}       # cycle number -> {score, nodes, cleared, titles}
+var resumed := 0                   # gauntlets taken from the journal
+var _done: Dictionary = {}         # ... their cycle numbers (not changed while the workers run)
 
 var _mutex := Mutex.new()
 var _threads: Array = []
@@ -78,6 +83,9 @@ func start(cfg: Dictionary) -> void:
 	best = {}
 	totals = {"cleared": 0, "nodes": 0, "score": 0.0}
 	_last_scores_at = 0
+	_done = {}
+	resumed = 0
+	_open_journal()
 	running = true
 	started_msec = Time.get_ticks_msec()
 	elapsed_msec = 0
@@ -94,6 +102,27 @@ func start(cfg: Dictionary) -> void:
 		_threads.append(t)
 	if _threads.is_empty():
 		_slow_loop()
+
+
+## Count the runs that are already in the journal, or start a new journal.
+func _open_journal() -> void:
+	var path := str(config.get("journal", ""))
+	if path == "":
+		return
+	var old := SimJournal.read(path) if FileAccess.file_exists(path) else {}
+	if old.is_empty():
+		var header := config.duplicate(true)
+		header.erase("journal")
+		SimJournal.create(path, {"config": header, "version": SimStats.data_version()})
+		return
+	SimJournal.repair(path, int(old.good))
+	for res in old.results:
+		_count(res)
+		_done[int(res.cycle)] = true
+	resumed = cycles
+	_last_scores_at = cycles
+	if str(config.get("policy", "explore")) != "explore":
+		scores = stats.learned_scores()
 
 
 ## Stop now. The report can be read at once; finished is emitted when the workers are done.
@@ -161,6 +190,8 @@ func play_cycle(run, n: int) -> Dictionary:
 
 func _claim_cycle() -> int:
 	_mutex.lock()
+	while _done.has(_next_cycle):
+		_next_cycle += 1
 	var n := _next_cycle
 	var max_cycles := int(config.get("max_cycles", 0))
 	if _stopping or (max_cycles > 0 and n >= max_cycles):
@@ -232,21 +263,11 @@ func _process(_delta: float) -> void:
 	var batch := _results
 	_results = []
 	_mutex.unlock()
+	var journal := str(config.get("journal", ""))
 	for res in batch:
-		stats.add_run(res)
-		cycles += 1
-		var titles := {}
-		for b in res.battles:
-			for key in b.deck:
-				titles[SimKey.title(key)] = true
-		records[int(res.cycle)] = {"score": run_score(res), "nodes": int(res.nodes_cleared), "cleared": 1 if res.cleared else 0,
-				"titles": titles}
-		totals.cleared += 1 if res.cleared else 0
-		totals.nodes += int(res.nodes_cleared)
-		totals.score += run_score(res)
-		var rank := run_rank(res)
-		if best.is_empty() or rank > float(best.rank):
-			best = {"rank": rank, "result": res}
+		if journal != "":
+			SimJournal.append(journal, res)
+		_count(res)
 	if not batch.is_empty():
 		emit_signal("progress", cycles)
 		if str(config.get("policy", "explore")) != "explore" and cycles - _last_scores_at >= SCORE_EVERY:
@@ -265,9 +286,29 @@ func _process(_delta: float) -> void:
 		_finish()
 
 
+## Add one finished gauntlet to the numbers.
+func _count(res: Dictionary) -> void:
+	stats.add_run(res)
+	cycles += 1
+	var titles := {}
+	for b in res.battles:
+		for key in b.deck:
+			titles[SimKey.title(key)] = true
+	records[int(res.cycle)] = {"score": run_score(res), "nodes": int(res.nodes_cleared), "cleared": 1 if res.cleared else 0,
+			"titles": titles}
+	totals.cleared += 1 if res.cleared else 0
+	totals.nodes += int(res.nodes_cleared)
+	totals.score += run_score(res)
+	var rank := run_rank(res)
+	if best.is_empty() or rank > float(best.rank):
+		best = {"rank": rank, "result": res}
+
+
 func _no_more_cycles() -> bool:
 	var max_cycles := int(config.get("max_cycles", 0))
 	_mutex.lock()
+	while _done.has(_next_cycle):
+		_next_cycle += 1
 	var done := max_cycles > 0 and _next_cycle >= max_cycles and _results.is_empty()
 	_mutex.unlock()
 	return done
@@ -289,5 +330,10 @@ func _exit_tree() -> void:
 		for t in _threads:
 			t.wait_to_finish()
 		_threads = []
+		var journal := str(config.get("journal", ""))
+		for res in _results:            # finished but not counted yet: keep them
+			if journal != "":
+				SimJournal.append(journal, res)
+		_results = []
 		Library.recording = _library_was
 		running = false

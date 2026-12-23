@@ -531,9 +531,10 @@ func test_title_ui() -> void:
 		if hud.upgrade_window.visible:      # the Upgrade 3 dominoes boon shows what it upgraded
 			hud.upgrade_window.ok_b.pressed.emit()
 		if hud.map_window.visible:          # the map: the first node (a battle)
-			hud.map_window.buttons[g.map.available()[0]].pressed.emit()
+			hud.map_window.buttons[main.game.map.available()[0]].pressed.emit()
 	expect(main.run_active and not hud.title_screen.visible, "New game: the boon and the starting rewards, the map, then the battle (%d frames)" % guard)
 	await create_timer(0.3).timeout
+	g = main.game          # (New game makes a fresh one)
 	expect(g.history.turn == 1 and g.hand.size() > 0 and not g.turn_snap.is_empty(), "the first battle has started")
 	expect(SaveGame.exists(), "the run is saved at the start of the first turn")
 	var seen := 0

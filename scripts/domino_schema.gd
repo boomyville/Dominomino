@@ -196,7 +196,7 @@ const EFFECT := {
 	"lose_fury": "loseFury",
 	"shield_if_first_play": "shieldFirst", "damage_less_per_hand": "handDmg", "gain_shield_percent": "shieldPct",
 	"lose_all_shield": "loseShield", "damage_unless_fatal_lose_lives": "unlessFatal",
-	"copy_self": "copySelf",
+	"copy_self": "copySelf", "return_on": "returnOn",
 	"damage_grows_while_held": "waitDmg", "gain_doubled": "doubled", "gain_fortitude": "fortitude",
 	"apply_vulnerable_self": "vulnerableS",
 	"damage_percent_of_enemy_hp": "pctDmg", "discard_draw_pile": "stackOut", "play_from_pile": "playPile",
@@ -209,7 +209,7 @@ const EFFECT := {
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
 const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_from_hand", "break_shield",
-		"discard_enemy", "end_turn", "lose_all_shield", "lose_fury", "discard_draw_pile", "play_from_pile", "return_from_discard", "risky_draw",
+		"discard_enemy", "end_turn", "return_on", "lose_all_shield", "lose_fury", "discard_draw_pile", "play_from_pile", "return_from_discard", "risky_draw",
 		"shuffle_hand_into_draw_pile", "shuffle_into_draw_pile", "draw_matching_pip"]
 
 ## The categories a domino can have (the row key "categories"). They say what a domino is (the Library filters by them) and

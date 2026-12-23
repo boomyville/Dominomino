@@ -13,6 +13,11 @@ static func apply(game, target, status_id: String, n: int, silent: bool = false)
 		return
 	var side: String = game.side_of(target)
 	game.history.add("power_applied", {"to": side, "power": status_id, "amount": n})
+	if target == game.foe:
+		if n > 0:
+			game.status_applied(status_id)
+		elif n < 0 and status_id == "fury":
+			game.status_applied("impair")
 	var who: String = game.who_name(side)
 	if n < 0 and status_id == "fury":
 		game.say(side, "%s is afflicted with Impair %d (now %s)." % [who, -n, DamageCmd.status_text(status_id, target.value(status_id))])

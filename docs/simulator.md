@@ -23,8 +23,33 @@ The computer plays a **gauntlet** (10 nodes you choose: battle / shop / event) a
   when the simulation ends; **Save best run** (Report tab) does it any time: `user://sim/runs/run_seed<seed>_<date>_<time>.json`.
 - A saved run is the seed, the settings and EVERY decision in order (`sim_log.gd`: choices, events, shop buys, each domino played with its
   place, end turn). `SimRun.replay(SimFiles.load_run(path))` plays it again exactly (tested). If the game changed so much that the record no
-  longer fits, `result.broken` is true. The replay viewer (next domino, pause, auto-play, play the seed yourself) builds on this file.
+  longer fits, `result.broken` is true.
 - Why a record and not just the seed: the seed gives the world, the decisions give the run.
+
+## Watching a run
+**Report tab > Watch best run** (or **Watch saved...**) plays a run again on the real battle screen: **Pause**, **Next** (one step),
+speed, **Exit replay**. Rewards, shops and events are told in a line at the top. Your own saved game is not touched.
+Your own runs are watched the same way (**Watch saved...**, files `player_...json`).
+
+## Your runs are recorded
+Every run started with **New game** is written to `user://sim/runs/player_<date>_seed<seed>.json` at the start of each turn and at the
+end (the newest 30 are kept): every domino and place, choices, map, shop, events, rewind, restart, gear and debug buttons
+(`scripts/replay/recorder.gd`). **Load game** carries the record on; the load itself is recorded, because loading does not restore
+everything exactly. A game saved before this cannot be replayed.
+
+## You against the AI
+**Gauntlet tab > Play it yourself against the AI**: you play this gauntlet (seed, extra dominoes and intro as set; the Player tab's
+effort, look ahead and strategy are the AI). After each turn a window shows:
+- **this turn**: your moves, and what the AI would have played from exactly your start of turn, with the same luck;
+- **since the battle started**: you, against the AI playing the whole battle alone.
+Score: damage - 1.5 x HP lost - 30 x life lost + 1.5 x heal + 0.2 x shield left + set up (Fury, Power, Boost, Echo, Enhance,
+Vulnerable), +50 for winning, -100 for dying. It is a rule of thumb: card draw and energy kept for later are not counted.
+The **menu** button leaves. Your saved game is not touched; the run is saved as `versus_...json` and can be watched.
+
+## Crashes and resuming
+Every finished run is written at once to `user://sim/journal/<date>.simj` (the newest 3 are kept). After a crash, or **Stop and
+save**, **Resume** (bottom bar) counts those runs again and carries on with the same settings. Runs that were still being played are
+lost. A resumed simulation replaces the report it saved before, so nothing is counted twice. Not possible after the domino data changed.
 
 ## Look ahead
 **Player tab > Look ahead**: 1 turn (the default), 3 or 5. 3 and 5 use the hint's solver, so dominoes that pay off later (buffs,

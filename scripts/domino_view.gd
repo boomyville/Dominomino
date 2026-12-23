@@ -1,6 +1,6 @@
 extends Control
 ## One domino in the hand tray. It draws itself (flat domino, effect icons with numbers underneath,
-## the blinking ring when it can be played) and turns mouse / touch into signals:
+## an outline when it is selected or can be played) and turns mouse / touch into signals:
 ##   tapped          press and release without moving
 ##   drag_started    the pointer moved far enough to count as a drag
 ##   drag_moved      while dragging (global position)
@@ -21,6 +21,7 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const Marks = preload("res://scripts/marks.gd")
 const Icons = preload("res://scripts/icons.gd")
 const Settings = preload("res://scripts/settings.gd")
+const DominoOutline = preload("res://scripts/domino_outline.gd")
 const DRAG_DISTANCE := 8.0
 ## A finger is not a mouse: it wobbles a few pixels in any tap, so on a touch screen the pointer has to move further before
 ## it counts as a drag (otherwise most taps became tiny drags and never turned the domino).
@@ -32,7 +33,9 @@ const NAME_LINES := 2
 var domino = null              # the Domino shown
 var index := 0                 # its position in the hand
 var selected := false          # drawn black
-var playable := false          # blinking ring
+var playable := false          # glowing outline
+var free := false              # playable without paying energy: green instead of yellow
+var outline := DominoOutline.new()
 var chips: Array = []          # effect icons + numbers, from game.caps()
 var locked := false            # a flying copy is on its way (or away): draw nothing, take no input
 var hidden_in_drag := false    # draws nothing while it is being dragged, but still gets the mouse events
@@ -64,24 +67,22 @@ func _name_height() -> float:
 func _ready() -> void:
 	_fit()
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	set_process(false)
+	outline.visible = false
+	add_child(outline)
 
 
-func update_view(d, i: int, is_selected: bool, can_play: bool, new_chips: Array, hide_it: bool, is_locked: bool = false) -> void:
+func update_view(d, i: int, is_selected: bool, can_play: bool, new_chips: Array, hide_it: bool, is_locked: bool = false,
+		is_free: bool = false) -> void:
 	domino = d
 	locked = is_locked
 	index = i
 	selected = is_selected
 	playable = can_play
+	free = can_play and is_free
 	chips = new_chips
 	hidden_in_drag = hide_it
 	_fit()                    # the name setting may have changed
 	tooltip_text = Marks.tooltip_of(d) if d != null else ""
-	set_process(playable)     # only a playable domino needs to redraw for the blinking ring
-	queue_redraw()
-
-
-func _process(_delta: float) -> void:
 	queue_redraw()
 
 
@@ -140,13 +141,15 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	if domino == null or hidden_in_drag or locked:
+		outline.show_outline(PackedVector2Array(), {})
 		return
 	var c := Vector2(size.x / 2.0, 24.0 * zoom + 4.0)
-	DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom)
-	if playable:
-		var blink := int(Time.get_ticks_msec() / 250.0) % 2 == 0
-		var half := Vector2(24.0 * zoom + 4.0, 12.0 * zoom + 4.0) if posmod(int(domino.ang / 90.0), 2) == 0 else Vector2(12.0 * zoom + 4.0, 24.0 * zoom + 4.0)
-		draw_rect(Rect2(c - half, half * 2), Color.BLACK if blink else Color(0.5, 0.5, 0.5), false, 2.0)
+	var style: Dictionary = DominoOutline.SELECTED if selected else (DominoOutline.FREE if free else (DominoOutline.PLAYABLE if playable else {}))
+	outline.show_outline(DominoArt.outline_points(c, domino.ang, zoom, Settings.slant_hand), style)
+	if Settings.slant_hand:
+		DominoArt.draw_slant(self, c, domino.ang, domino.a, domino.b, selected, DominoArt.sides(domino), zoom)
+	else:
+		DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom, true)
 	if Settings.show_domino_names:
 		_draw_name(c.y + 24.0 * zoom + 5.0)
 	_draw_caps(Vector2(c.x, c.y + 24.0 * zoom + 6.0 + Icons.SIZE / 2.0 + _name_height()))

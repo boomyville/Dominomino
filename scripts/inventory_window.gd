@@ -103,14 +103,20 @@ func _row(r, mode: String) -> void:
 		b.disabled = true
 	elif mode == "weapon":
 		b.text = "Equip"
-		b.pressed.connect(func(): _game.equip_weapon(r); _rebuild())
+		b.pressed.connect(func(): _gear("weapon", _game.stored_weapons.find(r)); _game.equip_weapon(r); _rebuild())
 	elif mode == "equipped":
 		b.text = "Unequip"
-		b.pressed.connect(func(): _game.unequip_relic(r); _rebuild())
+		b.pressed.connect(func(): _gear("unequip", _game.relics.find(r)); _game.unequip_relic(r); _rebuild())
 	else:
 		b.text = "Equip"
 		b.disabled = _game.relics.size() >= _game.EQUIP_SLOTS
 		b.tooltip_text = "All slots are full: unequip something first" if b.disabled else ""
-		b.pressed.connect(func(): _game.equip_relic(r); _rebuild())
+		b.pressed.connect(func(): _gear("equip", _game.stored_relics.find(r)); _game.equip_relic(r); _rebuild())
 	h.add_child(b)
 	rows.add_child(h)
+
+
+## Note a change of gear in the record of the run.
+func _gear(op: String, index: int) -> void:
+	if _game.recorder != null:
+		_game.recorder.add({"t": "gear", "op": op, "i": index})

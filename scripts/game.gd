@@ -106,6 +106,8 @@ var reward_ids: Array = []  # the kinds of domino the last victory offered: the 
 var victory_summary := {} # {dealt, lost, gems, battle} for the victory screen
 var battle_snap := {}     # the start of this battle (for Restart battle)
 var turn_snap := {}       # the start of this turn (for the Piece of Time)
+var recorder = null       # replay/recorder.gd: a person's run is written down (null: not)
+var turn_hook = null      # replay/versus.gd: told when a turn of yours is over (null: nobody)
 var relics := []          # equipped artifacts (only these do anything), at most EQUIP_SLOTS
 var stored_relics := []   # owned but not equipped
 var max_hp_bonus := 0     # extra max HP for the whole run (a boon)
@@ -685,6 +687,20 @@ func discard_from_stack(gone: Array) -> void:
 	_cache.clear()
 
 
+## You put a status on the enemy: dominoes of the discard pile that wait for it (effect_return_on.gd) come back to your
+## hand, as many as fit.
+func status_applied(status_id: String) -> void:
+	for d in discard.duplicate():
+		if d.data.effects.any(func(e): return e.kind == "returnOn" and e.status == status_id):
+			if hand.size() >= MAXH:
+				ui.hand_full()
+				break
+			discard.erase(d)
+			add_to_hand(d, "top")
+			say("p", "%s returns from the discard pile." % d.display_name())
+	ui.refresh()
+
+
 ## A domino of the discard pile goes back into the draw pile: on top, or at a random place (Strategem).
 func discard_to_stack(d, on_top: bool = false) -> void:
 	var at := discard.find(d)
@@ -813,6 +829,8 @@ func snapshot_turn() -> void:
 		"energy": energy, "lives": lives, "played": played_this_turn,
 		"bat": bat.duplicate(true), "history": history.save(), "stats": stats.duplicate(true), "rng": rng.state,
 	}
+	if recorder != null:
+		recorder.mark_turn()
 	ui.autosave_point()
 
 
@@ -1031,7 +1049,16 @@ func can_buy(i: int) -> bool:
 ## Buy shop item i. An upgrade of mode "pick" needs target: the domino in your collection to upgrade.
 ## Nothing is paid when this returns false.
 func buy(i: int, target = null) -> bool:
-	return Shop.buy(self, i, target)
+	if recorder == null:
+		return Shop.buy(self, i, target)
+	var at := -1
+	if target != null:
+		var pool: Array = upgradable_weapons() if str(shop[i].get("mode", "")) == "weapon" else upgradable_dominoes()
+		at = pool.find(target)
+	var bought: bool = Shop.buy(self, i, target)
+	if bought:
+		recorder.add({"t": "buy", "i": i, "target": at, "equip": false})
+	return bought
 
 
 ## The dominoes in your collection that can still go up a level.
@@ -1631,6 +1658,26 @@ func can_play(i: int) -> bool:
 	return queue_block(hand[i]) == "" and cond_ok(i) and _board_can(hand[i].a, hand[i].b, hand[i].mark, hand[i].mark_n, hand[i].type())
 
 
+## Is there a legal spot where the hand domino at index i costs no energy? (Only meaningful when can_play(i).)
+func can_play_free(i: int) -> bool:
+	var d = hand[i]
+	var key := "free,%d,%d,%s,%d,%s" % [d.a, d.b, d.mark, d.mark_n, d.type()]
+	if not _cache.has(key):
+		_cache[key] = _free_spot(d)
+	return _cache[key]
+
+
+func _free_spot(d) -> bool:
+	for r in 4:
+		var dm := dims(r)
+		for x in range(0, N - int(dm.x) + 1):
+			for y in range(0, N - int(dm.y) + 1):
+				var ck := check({"x": x, "y": y, "rot": r, "a": d.a, "b": d.b, "mark": d.mark, "mark_n": d.mark_n, "type": d.type()})
+				if ck.ok and ck.cost == 0:
+					return true
+	return false
+
+
 ## Can the player play a domino or end the turn now? Yes while the game waits for you, and also while earlier plays are only
 ## resolving (the new play joins the queue). Not once End turn has been pressed, or on the computer's turn.
 func can_queue() -> bool:
@@ -2108,6 +2155,8 @@ func end_turn() -> void:
 ## The enemy is done: your next turn starts. (The hint solver stops here, see solver/sim_game.gd.)
 func _next_turn() -> void:
 	await ui.pause(0.45)
+	if turn_hook != null:
+		await turn_hook.turn_over(self)
 	_new_turn_state()
 	ui.refresh()
 	await _maybe_spawn_special()
@@ -2233,6 +2282,8 @@ func battle_won() -> void:
 	_drop_plays()
 	busy = 3
 	say("p", "Victory! %s is defeated." % foe.title)
+	if turn_hook != null:
+		await turn_hook.turn_over(self)
 	await _foe_death()       # its death plays first (a shader, see scripts/anim/death_fx.gd)
 	_strip_temporary_dominoes()
 	ui.refresh()
@@ -2411,3 +2462,5 @@ func finish(r: String) -> void:
 	stats.t1 = Time.get_ticks_msec()
 	ui.autosave_point()      # a run that ends is saved too (at the start of the turn you lost in)
 	ui.finished()
+	if turn_hook != null:
+		turn_hook.turn_over(self)

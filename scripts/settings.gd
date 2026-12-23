@@ -14,6 +14,8 @@ static var show_status_names := false
 static var show_status_cards := true
 ## Show each domino's name (up to two lines) under it in the hand.
 static var show_domino_names := false
+## Draw the dominoes of the hand slanted (isometric, as they lie on the board) instead of flat.
+static var slant_hand := false
 ## Page up / page down buttons ("^" and "v") under every list or text that scrolls and does not fit (scroll_pager.gd). For phones,
 ## where dragging a list is hard.
 static var show_scroll_buttons := true
@@ -24,7 +26,7 @@ static var show_scrollbars := true
 ## enemy attacks you), then back once the action has resolved.
 static var pan_on_action := false
 
-const KEYS := ["show_damage_taken", "show_status_names", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars"]
+const KEYS := ["show_damage_taken", "show_status_names", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars", "slant_hand"]
 
 ## The hint window's Foresight switch: the hint knows the real draws, random numbers and enemy plans (solver/sim_game.gd).
 ## It lives in the hint window, not in the Settings window, so it is not one of KEYS.
@@ -85,6 +87,8 @@ static func get_value(key: String) -> bool:
 			return show_scroll_buttons
 		"show_scrollbars":
 			return show_scrollbars
+		"slant_hand":
+			return slant_hand
 	push_error("unknown setting: " + key)
 	return false
 
@@ -105,6 +109,8 @@ static func set_value(key: String, value: bool) -> void:
 			show_scroll_buttons = value
 		"show_scrollbars":
 			show_scrollbars = value
+		"slant_hand":
+			slant_hand = value
 		_:
 			push_error("unknown setting: " + key)
 

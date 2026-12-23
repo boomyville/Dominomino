@@ -10,6 +10,8 @@ extends Control
 ##   modal layer  settings, domino stack, inventory and the screen between battles (blocks the game below)
 ## main.gd tells it what to show with refresh(); it tells main.gd what the player did with signals.
 
+signal watch_requested(saved: Dictionary)
+signal versus_requested(cfg: Dictionary)
 signal end_turn_pressed
 signal ok_pressed
 signal cancel_pressed
@@ -181,6 +183,12 @@ func _ready() -> void:
 	title_screen.simulator_pressed.connect(open_simulator)
 	library_window.closed.connect(_sync_modal)
 	sim_window.closed.connect(_sync_modal)
+	sim_window.watch_requested.connect(func(saved):
+		sim_window.close()
+		watch_requested.emit(saved))
+	sim_window.versus_requested.connect(func(cfg):
+		sim_window.close()
+		versus_requested.emit(cfg))
 	upgrade_window.closed.connect(_sync_modal)
 	settings_window.changed.connect(_on_settings_changed)
 	for w in [settings_window, stack_window, inventory_window, hint_window]:
@@ -335,9 +343,10 @@ func _sync_tray(game, st: Dictionary) -> void:
 		v.zoom = zoom
 	for i in game.hand.size():
 		var locked: bool = _anim_locked.has(game.hand[i])
-		var can: bool = game.can_queue() and not st.pending and not locked and game.can_play(i)
+		# worked out for flying dominoes too: they show nothing until they land, then the outline is already there
+		var can: bool = game.can_queue() and not st.pending and game.can_play(i)
 		var hide_it: bool = i == st.drag_index or i == st.pending_index
-		views[i].update_view(game.hand[i], i, i == st.sel and not locked, can, game.caps(i), hide_it, locked)
+		views[i].update_view(game.hand[i], i, i == st.sel and not locked, can, game.caps(i), hide_it, locked, can and game.can_play_free(i))
 
 
 # ---- dominoes flying in and out -------------------------------------------
@@ -880,6 +889,7 @@ func set_ghost(show_it: bool, d, pos: Vector2) -> void:
 	ghost.visible = show_it
 	if show_it:
 		ghost.dot_tex = dot_tex
+		ghost.in_hand = true
 		ghost.zoom = _tray_zoom                # as big as it is in the hand
 		ghost.size = ghost.custom_minimum_size
 		ghost.set_domino(d.a, d.b, d.ang, true, DominoArt.sides(d))

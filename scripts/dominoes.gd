@@ -3219,7 +3219,35 @@ const CATALOGUE := [
 			},
 		},
 	},
-	# ==== NEW DOMINOES GO ABOVE THIS LINE (the "Create a domino" window inserts them here) ====
+	# ==== NEW DOMINOES GO ABOVE THIS LINE (the "Create a domino" window inserts them here) ====,
+	{
+		"name": "Bloodthirsty",
+		"rarity": "rare",
+		"pips": [1, 2],
+		"condition": "always",
+		"categories": ["contact", "melee", "aggressive"],
+		"effects": [
+			{"type": "damage", "scaling": "fixed", "amount": 9},
+			{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "discard", "count": 1},
+			{"type": "return_on", "pick": "vulnerable"},
+		],
+		"levels": {
+			"0": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 5},
+					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "discard", "count": 1},
+					{"type": "return_on", "pick": "vulnerable"},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 15},
+					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "discard", "count": 1},
+					{"type": "return_on", "pick": "vulnerable"},
+				],
+			},
+		},
+	},
 ]
 
 ## Index of Garbage: always at this position (saved games remember dominoes by position, so new dominoes go after it).

@@ -14,6 +14,8 @@ const Marks = preload("res://scripts/marks.gd")
 const HudScene = preload("res://scenes/hud.tscn")
 const Settings = preload("res://scripts/settings.gd")
 const Special = preload("res://scripts/special_tiles.gd")
+const TileFx = preload("res://scripts/tile_fx.gd")
+const DominoOutline = preload("res://scripts/domino_outline.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Library = preload("res://scripts/library.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
@@ -40,8 +42,10 @@ const FONT_SIZE := 14
 ## is played and pans back afterwards.
 const FOCUS_SCREEN := Vector2(480.0, 235.0)
 const FOCUS_SEC := 0.25
+const Recorder = preload("res://scripts/replay/recorder.gd")
 
 var game
+var versus = null          # replay/versus.gd while you play against the AI
 var hud
 var tile_tex: Texture2D
 var player_tex: Texture2D
@@ -66,6 +70,9 @@ var _focus_who := "c"            # whom the camera is zoomed in on
 var _focus_t := 0.0              # 0 the board at rest, 1 panned to _focus_who
 var _focus_tween = null
 var _focus_cell := Vector2.ZERO  # the square the camera looks at while _focus_who is "cell" (a new effect tile appearing)
+var picked_cell = null           # the square that was clicked (tapped) while inspecting: it gets an outline
+var cell_outline := DominoOutline.new()
+var _tap = null                  # {pos, cell} of a press that may turn out to be a tap on a square
 var tile_info := ""              # what the tile or marked domino under the pointer (or clicked, or under the dragged domino) does: the hint line says it
 var shown_special := Vector2(-1, -1)   # an effect tile that is dropping in right now (drawn bigger for a moment)
 var _focus_depth := 0            # actions inside actions (Dual Wield): only the outer one moves the camera
@@ -76,6 +83,9 @@ func _ready() -> void:
 	scale = Vector2(ZOOM, ZOOM)
 	_place_board()
 	# the filter comes from the window (Settings.apply_display): nearest, or linear when the picture is stretched smoothly
+	cell_outline.show_behind_parent = false
+	cell_outline.visible = false
+	add_child(cell_outline)
 	tile_tex = _tex("res://images/board_tiles/isometric_tile.png")
 	player_tex = _tex("res://images/battler_sprites/player_still.png")
 	enemy_tex = _tex("res://images/battler_sprites/enemy_still.png")
@@ -103,8 +113,12 @@ func _ready() -> void:
 	hud.rewind_turn_pressed.connect(_on_rewind_turn)
 	hud.hint_chosen.connect(show_hint)
 	hud.recentre_pressed.connect(recentre)
-	hud.end_battle_pressed.connect(func(): game.debug_end_battle())
-	hud.debug_add_to_hand.connect(func(type_id: int, level: int): game.debug_add_to_hand(type_id, level))
+	hud.end_battle_pressed.connect(func():
+		_record({"t": "debug_win"})
+		game.debug_end_battle())
+	hud.debug_add_to_hand.connect(func(type_id: int, level: int):
+		_record({"t": "debug_add", "type": type_id, "level": level})
+		game.debug_add_to_hand(type_id, level))
 	hud.domino_tapped.connect(_on_domino_tapped)
 	hud.rotate_pressed.connect(_on_rotate_button)
 	hud.domino_drag_started.connect(_on_drag_started)
@@ -115,6 +129,8 @@ func _ready() -> void:
 	hud.title_load_game_pressed.connect(_load_run)
 	hud.quit_pressed.connect(func(): get_tree().quit())
 	hud.menu_pressed.connect(_open_menu)
+	hud.watch_requested.connect(watch_run)
+	hud.versus_requested.connect(play_versus)
 	_refresh_ui()
 	hud.show_title(SaveGame.exists())      # the game starts at the title screen (the run begins with New game or Load game)
 
@@ -228,7 +244,10 @@ const Options = preload("res://scripts/options.gd")
 
 ## Ask the player to choose (see options.gd). Returns the indexes chosen, [] for none.
 func choose(spec: Dictionary) -> Array:
+	var player = game
 	var r: Array = await hud.choose(game, spec)
+	if player.recorder != null:
+		player.recorder.add({"t": "choose", "pick": r.duplicate()})
 	return r
 
 
@@ -269,16 +288,22 @@ func intermission(game_ref) -> void:
 ## The map between nodes: returns the id of the node the player chose. (A shop node opens the shop and waits for Leave.)
 func choose_node(game_ref) -> int:
 	var id: int = await hud.choose_node(game_ref)
+	if game_ref.recorder != null:
+		game_ref.recorder.add({"t": "node", "id": id})
 	return id
 
 
 func shop(game_ref) -> void:
 	await hud.shop(game_ref)
+	if game_ref.recorder != null:
+		game_ref.recorder.add({"t": "shop_end"})
 
 
 ## An event: returns the index of the option the player took (the event screen stays open for its rewards: event_end closes it).
 func event(game_ref, first: bool = true) -> int:
 	var c: int = await hud.event(game_ref, first)
+	if game_ref.recorder != null:
+		game_ref.recorder.add({"t": "event", "option": c})
 	return c
 
 
@@ -388,14 +413,26 @@ func autosave_point() -> void:
 	if run_active and game.in_battle:      # (a save is the start of a turn: between battles there is none)
 		SaveGame.write(game)
 		Library.flush()
+		if game.recorder != null:
+			game.recorder.save()
+	if versus != null:
+		versus.turn_started(game)
 
 
 ## New game: set the run up, then the boon and the starting rewards, then the first battle.
 func _start_new_run(seed_value: int = -1) -> void:
+	if versus != null:
+		versus.close()
 	hud.hide_title()
 	hud.cancel_animations()
 	run_active = false
+	if game.recorder != null and not game.recorder.entries.is_empty():
+		game.recorder.save()          # the run you leave behind stays watchable
+	game = Game.new()                 # (a fresh one: a seed and the decisions must give the same run again)
+	game.ui = self
+	game.recorder = Recorder.new()
 	game.new_game(seed_value, false)
+	game.recorder.seed_value = game.seed_value
 	game.leave_battle()      # (the boon and the starting rewards come before the first battle)
 	_clear_input()
 	_refresh_ui()
@@ -409,9 +446,15 @@ func _start_new_run(seed_value: int = -1) -> void:
 ## Load game: back to the start of the saved turn.
 func _load_run() -> void:
 	hud.cancel_animations()
+	var left = game.recorder          # the run you are leaving: loading must not write into its record
+	game.recorder = null
+	var saved_text := FileAccess.get_file_as_string(SaveGame.path) if SaveGame.exists() else ""
 	if not SaveGame.read_into(game):
+		game.recorder = left
 		hud.toast("There is no saved game", "warn")
 		return
+	game.recorder = Recorder.load_for(game.seed_value)
+	_record({"t": "load", "save": saved_text})       # loading does not restore everything exactly: the replay loads here too
 	hud.hide_title()
 	run_active = true
 	_clear_input()
@@ -419,9 +462,42 @@ func _load_run() -> void:
 	game.stuck_check()
 
 
+## Watch a saved run (SimFiles.run_to_dict) on this screen; on exit, back to the simulator it was opened from.
+func watch_run(saved: Dictionary) -> void:
+	var under_title: bool = hud.title_screen.visible
+	var replay = load("res://scripts/replay/replay.gd").new()       # (load: it uses scripts that use main's)
+	add_child(replay)
+	replay.closed.connect(func():
+		if under_title:
+			hud.show_title(SaveGame.exists())
+		hud.open_simulator())
+	replay.start(self, saved)
+
+
+## Play a gauntlet yourself and compare each turn with the AI (replay/versus.gd); on leaving, back to the simulator.
+func play_versus(cfg: Dictionary) -> void:
+	var under_title: bool = hud.title_screen.visible
+	versus = load("res://scripts/replay/versus.gd").new()
+	add_child(versus)
+	versus.closed.connect(func():
+		versus = null
+		if under_title:
+			hud.show_title(SaveGame.exists())
+		hud.open_simulator())
+	versus.start(self, cfg)
+
+
+func _record(e: Dictionary) -> void:
+	if game.recorder != null:
+		game.recorder.add(e)
+
+
 ## Menu button: save and go back to the title screen.
 func _open_menu() -> void:
 	if game.busy != 0 and not game.ended:
+		return
+	if versus != null:
+		versus.close()
 		return
 	autosave_point()
 	hud.show_title(SaveGame.exists())
@@ -442,6 +518,8 @@ func note_play() -> void:
 
 
 func finished() -> void:
+	if game.recorder != null:
+		game.recorder.save()
 	_refresh_ui()
 
 
@@ -602,18 +680,28 @@ func _sync_hint() -> void:
 
 
 ## The steps still to play, lying flat on the board as pale dominoes, numbered in order.
-func _draw_hint() -> void:
+## The hint's dominoes that are still to be shown, numbered in play order.
+func _hint_items() -> Array:
+	var out: Array = []
 	if hint == null or game.busy != 0:
-		return
+		return out
 	for k in hint.steps.size():
 		var m: Dictionary = hint.steps[k].m
 		if pending != null and pending.x == m.x and pending.y == m.y and pending.rot == m.rot:
 			continue          # this one is set down, waiting for OK
-		_draw_iso(m, 0.0, 2.0, "hint")
-		var d := Game.dims(m.rot)
-		var at := _P(m.x + d.x / 2.0, m.y + d.y / 2.0, 2.0) + Vector2(-3, 4)      # the step number, on the divider
-		draw_string_outline(font, at, str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
-		draw_string(font, at, str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
+		var it := m.duplicate()
+		it["hint"] = k + 1
+		out.append(it)
+	return out
+
+
+## One hint domino, drawn in its turn in draw_order() so dominoes in front of it cover it.
+func _draw_hint(m: Dictionary) -> void:
+	_draw_iso(m, 0.0, 2.0, "hint")
+	var d := Game.dims(m.rot)
+	var at := _P(m.x + d.x / 2.0, m.y + d.y / 2.0, 2.0) + Vector2(-3, 4)      # the step number, on the divider
+	draw_string_outline(font, at, str(m.hint), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color.BLACK)
+	draw_string(font, at, str(m.hint), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
 
 
 # ---- buttons and the hand -------------------------------------------------
@@ -644,6 +732,9 @@ func _commit_pending() -> void:
 		return
 	pending = null
 	sel = -1
+	if game.recorder != null and game.can_queue():
+		# q: played while the one before was still resolving
+		game.recorder.add({"t": "play", "m": m.duplicate(), "key": "%s|%d" % [game.hand[m.i].data.title, game.hand[m.i].level()], "q": game.busy == 2})
 	game.play_domino(m)
 
 
@@ -652,6 +743,8 @@ func _on_end_pressed() -> void:
 		return
 	sel = -1
 	drag = null
+	if not game.ended and (game.busy == 0 or (game.busy == 2 and not game.end_turn_requested)):
+		_record({"t": "end", "q": game.busy == 2})
 	game.end_turn()
 
 
@@ -673,7 +766,11 @@ func _clear_input() -> void:
 
 
 func _on_restart_battle() -> void:
-	if game.restart_battle():
+	_record({"t": "restart"})          # (before: restarting saves the game)
+	if not game.restart_battle():
+		if game.recorder != null:
+			game.recorder.pop()
+	else:
 		_clear_input()
 		_refresh_ui()
 		game.stuck_check()
@@ -681,6 +778,7 @@ func _on_restart_battle() -> void:
 
 func _on_rewind_turn() -> void:
 	if pending == null and game.restart_turn():
+		_record({"t": "rewind"})
 		_clear_input()
 		_refresh_ui()
 
@@ -862,18 +960,12 @@ func _set_tile_info(text: String) -> void:
 	hud.set_tile_info(text)
 
 
-func _draw_special(cell: Vector2, kind: String) -> void:
-	var k: Dictionary = Special.KINDS[kind]
-	var col: Color = k.color
-	var m := 0.16
-	var pts := PackedVector2Array([_P(cell.x + 0.5, cell.y + m), _P(cell.x + 1 - m, cell.y + 0.5), _P(cell.x + 0.5, cell.y + 1 - m), _P(cell.x + m, cell.y + 0.5)])
-	draw_colored_polygon(pts, col)
-	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), col.darkened(0.55), 1.0)
-	var f: Font = ThemeDB.fallback_font
-	var fs := 8
-	var c := _P(cell.x + 0.5, cell.y + 0.5)
-	var w := f.get_string_size(k.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(f, c + Vector2(-w / 2.0, 3.0), k.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.BLACK)
+## An effect tile (special_tiles.gd): its animation, or rising dots. Drawn in turn in draw_order(), so that dominoes in
+## front cover it.
+func _draw_special(cell: Vector2) -> void:
+	var kind: String = game.specials[cell]
+	TileFx.draw(self, kind, _P(cell.x + 0.5, cell.y + 0.5), Special.KINDS[kind].color,
+			Time.get_ticks_msec() / 1000.0, int(cell.x) * 31 + int(cell.y))
 
 
 func _to_grid(p: Vector2) -> Vector2:
@@ -898,6 +990,8 @@ func _hit_pending(pos: Vector2) -> bool:         # pos: where the pointer is on 
 func _press(pos: Vector2) -> void:
 	if sel < 0 and drag == null and pending == null:
 		_set_tile_info(_info_at(pos))        # inspecting: a click (a tap) on a tile says what it does
+		var g := _to_grid(to_local(pos))
+		_tap = {"pos": pos, "cell": Vector2(floor(g.x), floor(g.y))}
 	if pending != null and _hit_pending(pos):
 		pdrag = {"start": pos, "g0": _to_grid(to_local(pos)), "x": pending.x, "y": pending.y, "moved": false}
 	elif sel >= 0 and not hud.tray.get_global_rect().has_point(pos):
@@ -906,6 +1000,8 @@ func _press(pos: Vector2) -> void:
 
 
 func _motion(pos: Vector2) -> void:
+	if _tap != null and pos.distance_to(_tap.pos) > 8:
+		_tap = null               # a drag of the board, not a tap
 	if pdrag != null:
 		if pos.distance_to(pdrag.start) > 6:
 			pdrag.moved = true
@@ -917,6 +1013,11 @@ func _motion(pos: Vector2) -> void:
 
 
 func _release() -> void:
+	if _tap != null:
+		var c: Vector2 = _tap.cell
+		var on_board: bool = c.x >= 0 and c.y >= 0 and c.x < Game.N and c.y < Game.N
+		picked_cell = c if on_board and c != picked_cell else null       # a second tap takes the outline off
+		_tap = null
 	if pdrag != null:
 		var tap: bool = not pdrag.moved
 		pdrag = null
@@ -926,7 +1027,23 @@ func _release() -> void:
 
 # ---- per frame ------------------------------------------------------------
 
+## The outline round the picked square: the same glow as a playable domino. It goes as soon as a domino is in play.
+func _show_picked() -> void:
+	if not game.in_battle or sel >= 0 or drag != null or pending != null:
+		picked_cell = null
+	if picked_cell == null:
+		cell_outline.show_outline(PackedVector2Array(), {})
+		return
+	var c: Vector2 = picked_cell
+	var style: Dictionary = DominoOutline.PLAYABLE.duplicate()
+	style.width /= scale.x          # the board is zoomed: keep the line as thick as the one round a domino
+	style.glow /= scale.x
+	style["hollow"] = true
+	cell_outline.show_outline(PackedVector2Array([_P(c.x, c.y), _P(c.x + 1, c.y), _P(c.x + 1, c.y + 1), _P(c.x, c.y + 1)]), style)
+
+
 func _process(_delta: float) -> void:
+	_show_picked()
 	# the tags follow the characters
 	var anchors := {}
 	for who in ["c", "p"]:
@@ -966,8 +1083,6 @@ func _draw() -> void:
 		var tp := PackedVector2Array([_P(cell.x, cell.y), _P(cell.x + 1, cell.y), _P(cell.x + 1, cell.y + 1), _P(cell.x, cell.y + 1)])
 		draw_colored_polygon(tp, tc)
 		draw_polyline(PackedVector2Array([tp[0], tp[1], tp[2], tp[3], tp[0]]), tc.darkened(0.4), 1.0)
-	for cell in game.specials:    # effect tiles: heal, Fury, Impair, damage, draw, discard (special_tiles.gd)
-		_draw_special(cell, game.specials[cell])
 	var edge := PackedVector2Array([_P(0, 0), _P(n, 0), _P(n, n), _P(0, n), _P(0, 0)])
 	draw_polyline(edge, Color.BLACK, 2.0)
 
@@ -991,10 +1106,13 @@ func _draw() -> void:
 	for it in draw_order():
 		if it.has("ch"):
 			_draw_char(it.ch)
+		elif it.has("tile"):
+			_draw_special(it.tile)
+		elif it.has("hint"):
+			_draw_hint(it)
 		else:
 			_draw_iso(it, 0.0, PLACED_THICK, "player" if it.owner == "p" else "cpu")
 	chor.draw_fx(self)          # effect animations (scenes/fx/) on top of the characters
-	_draw_hint()
 
 	if act != null:
 		var lift := LIFT if act == drag else PEND_LIFT
@@ -1115,7 +1233,10 @@ func _label_box(center: Vector2, txt: String, ok: bool) -> void:
 
 ## Everything on the board in the order it is drawn: placed dominoes, then the battlers ({"ch": "c"} and {"ch": "p"}).
 func draw_order() -> Array:
-	var out: Array = depth_sorted(game.placed.duplicate())
+	var tiles: Array = []
+	for cell in game.specials:
+		tiles.append({"tile": cell})
+	var out: Array = depth_sorted(game.placed + _hint_items() + tiles)
 	var who: Array = ["c", "p"]
 	who.sort_custom(func(a, b): return _char_depth(a) < _char_depth(b))
 	for w in who:
@@ -1136,6 +1257,8 @@ func _rect(it: Dictionary) -> Array:
 	if it.has("ch"):
 		var o: Vector2 = Game.CH[it.ch]
 		return [o.x, o.x + Game.CHAR_SIZE, o.y, o.y + Game.CHAR_SIZE]
+	if it.has("tile"):
+		return [it.tile.x, it.tile.x + 1, it.tile.y, it.tile.y + 1]
 	var d := Game.dims(it.rot)
 	return [it.x, it.x + d.x, it.y, it.y + d.y]
 
