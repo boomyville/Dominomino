@@ -7,6 +7,11 @@ extends PanelContainer
 ## as "fire" or "contact") shows the dominoes with that category. Other words look at the name, the type
 ## (attack / skill), the rarity and "ephemeral", every word must match: "attack" shows the attack dominoes, "root" every
 ## domino with root in its name, "rare attack" the rare attacks.
+## Effects: a second filter keeps the dominoes that do something ("Fury", "Enhance", "Draw", see effect_tags.gd), at the
+## level they are shown at.
+## Columns mode (the Columns button, dominoes only): the category and effect filters are swapped for a menu of columns. No
+## domino is hidden by them; each picked category or effect is a column of tick boxes, so you can see which dominoes have it
+## and which might be missing it. A click on a column heading puts the ticked ones first.
 ## Levels: a click on the picture of the domino card cycles that domino through its levels (1, 2, 3, 4, then 0, then 1 again;
 ## a kind with fewer levels skips the missing ones). The Reset level button above Edit puts it back, and the Level buttons at the
 ## top set every domino at once (a domino that stops at level 2 shows level 2 when 4 is picked). All of it starts again when the
@@ -23,9 +28,17 @@ const Library = preload("res://scripts/library.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const DominoSchema = preload("res://scripts/domino_schema.gd")
 const DominoCreator = preload("res://scripts/domino_creator.gd")
+const EffectTags = preload("res://scripts/effect_tags.gd")
+const Cells = preload("res://scripts/library_cells.gd")
 
 const DOMINO_SORTS := ["Name", "Type", "Energy cost", "Highest pip", "Lowest pip"]
 const OTHER_SORTS := ["Name", "Rarity"]
+const COLUMN := 84          # width of a tick box column
+const LEAD := 250           # columns mode: the room for the picture and the name, left of the columns
+const WIDTH := 900
+## The columns shown the first time ("c:" a category, "e:" an effect), a category next to the effect that goes with it.
+const DEFAULT_COLUMNS := ["c:aggressive", "e:damage", "c:defensive", "e:shield", "c:draw", "e:draw", "c:fury", "e:fury",
+		"e:enhance"]
 const RARITIES := ["All rarities", "Common", "Uncommon", "Rare", "Legendary"]
 
 var tab_buttons := {}
@@ -36,6 +49,14 @@ var dir_b: Button
 var type_b: OptionButton
 var rarity_b: OptionButton
 var category_b: OptionButton
+var effect_b: OptionButton
+var columns_b: Button         # dominoes: columns mode on / off
+var picker_b: MenuButton      # columns mode: which columns
+var header: Control           # columns mode: the column headings
+var header_row: HBoxContainer
+var hbar: HScrollBar          # columns mode: scrolls the columns sideways
+var columns: Array = DEFAULT_COLUMNS.duplicate()
+var column_sort := ""         # the column whose ticked dominoes come first ("" = the Sort box)
 var search_e: LineEdit
 var count_l: Label
 var panel = null              # the info panel (domino_info.gd) of the highlighted entry
@@ -139,6 +160,23 @@ func _ready() -> void:
 		category_b.add_item(c.capitalize() if not c.contains("-") else c.left(1).to_upper() + c.substr(1))
 	category_b.item_selected.connect(func(_i): _apply())
 	tools.add_child(category_b)
+	effect_b = OptionButton.new()
+	effect_b.add_item("All effects")
+	for t in EffectTags.TAGS:
+		effect_b.add_item(t[1])
+	effect_b.item_selected.connect(func(_i): _apply())
+	tools.add_child(effect_b)
+	picker_b = MenuButton.new()
+	picker_b.text = "Pick columns"
+	picker_b.flat = false
+	_build_picker()
+	tools.add_child(picker_b)
+	columns_b = Button.new()
+	columns_b.text = "Columns"
+	columns_b.toggle_mode = true
+	columns_b.tooltip_text = "Show categories and effects as tick box columns instead of filtering by them"
+	columns_b.toggled.connect(set_columns_mode)
+	tools.add_child(columns_b)
 	search_e = LineEdit.new()
 	search_e.placeholder_text = "Search: name, type, rarity, category ..."
 	search_e.clear_button_enabled = true
@@ -150,12 +188,35 @@ func _ready() -> void:
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
 	box.add_child(body)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 2)
+	body.add_child(left)
+	header = Control.new()
+	header.custom_minimum_size = Vector2(0, 44)
+	left.add_child(header)
+	var head_clip := Control.new()
+	head_clip.clip_contents = true
+	head_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	head_clip.offset_left = LEAD
+	header.add_child(head_clip)
+	header_row = HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 0)
+	head_clip.add_child(header_row)
+	head_clip.resized.connect(_size_columns)
 	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size = Vector2(420, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	body.add_child(scroll)
+	left.add_child(scroll)
 	ScrollPager.attach(scroll)
+	hbar = HScrollBar.new()
+	hbar.custom_minimum_size = Vector2(0, 14)
+	hbar.value_changed.connect(func(_v): _scroll_columns())
+	left.add_child(hbar)
+	header.visible = false
+	hbar.visible = false
 	list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
@@ -206,6 +267,7 @@ func open(game) -> void:
 	_levels.clear()
 	global_level = 1
 	level_buttons[1].set_pressed_no_signal(true)
+	columns_b.set_pressed_no_signal(false)
 	show_tab("domino")
 	visible = true
 
@@ -228,8 +290,10 @@ func show_tab(which: String) -> void:
 		sort_b.add_item(s)
 	type_b.visible = which == "domino"
 	level_box.visible = which == "domino"
-	category_b.visible = which == "domino"
+	columns_b.visible = which == "domino"
 	category_b.select(0)
+	effect_b.select(0)
+	column_sort = ""
 	_current = null
 	type_b.select(0)
 	rarity_b.select(0)
@@ -255,7 +319,155 @@ func show_tab(which: String) -> void:
 		"weapon":
 			for r in Relics.build_weapons():
 				_add_row(r, "weapon", r.id, {"name": r.title, "type": "weapon", "rarity": r.rarity_name(), "text": r.plain_text()})
+	_layout_columns()
 	_apply()
+
+
+func columns_mode() -> bool:
+	return kind == "domino" and columns_b.button_pressed
+
+
+## Columns mode on or off. The category and effect filters are cleared: in columns mode nothing is hidden by them.
+func set_columns_mode(on: bool) -> void:
+	columns_b.set_pressed_no_signal(on)
+	category_b.select(0)
+	effect_b.select(0)
+	column_sort = ""
+	_layout_columns()
+	_apply()
+
+
+## Which columns are shown ("c:aggressive", "e:draw"), in this order.
+func set_columns(keys: Array) -> void:
+	columns = keys.duplicate()
+	if not columns.has(column_sort):
+		column_sort = ""
+	_sync_picker()
+	_layout_columns()
+	_apply()
+
+
+static func column_title(key: String) -> String:
+	var id := key.substr(2)
+	if key.begins_with("e:"):
+		return EffectTags.label(id)
+	return id.left(1).to_upper() + id.substr(1)
+
+
+## Does the domino of a row, at the level shown, belong under this column?
+func has_column(r: Dictionary, key: String) -> bool:
+	if key.begins_with("e:"):
+		return r.tags.has(key.substr(2))
+	return r.categories.has(key.substr(2))
+
+
+func _build_picker() -> void:
+	var menu := picker_b.get_popup()
+	menu.hide_on_checkable_item_selection = false
+	menu.max_size = Vector2i(320, 420)
+	menu.add_item("Show every column")
+	menu.set_item_metadata(menu.item_count - 1, "all")
+	menu.add_item("Clear columns")
+	menu.set_item_metadata(menu.item_count - 1, "none")
+	for group in [["Categories", "c:", DominoSchema.CATEGORIES], ["Effects", "e:", EffectTags.ids()]]:
+		menu.add_separator(group[0])
+		for id in group[2]:
+			var key: String = group[1] + id
+			menu.add_check_item(column_title(key))
+			menu.set_item_metadata(menu.item_count - 1, key)
+	menu.index_pressed.connect(_picked)
+	_sync_picker()
+
+
+func _sync_picker() -> void:
+	var menu := picker_b.get_popup()
+	for i in menu.item_count:
+		if menu.is_item_checkable(i):
+			menu.set_item_checked(i, columns.has(menu.get_item_metadata(i)))
+
+
+func _picked(index: int) -> void:
+	var menu := picker_b.get_popup()
+	var key: String = menu.get_item_metadata(index)
+	var next := columns.duplicate()
+	if key == "all":
+		next = []
+		for i in menu.item_count:
+			if menu.is_item_checkable(i):
+				next.append(menu.get_item_metadata(i))
+	elif key == "none":
+		next = []
+	elif next.has(key):
+		next.erase(key)
+	else:
+		next.append(key)
+	set_columns(next)
+
+
+## Headings, tick boxes and window width for the mode and the columns picked.
+func _layout_columns() -> void:
+	var on := columns_mode()
+	category_b.visible = kind == "domino" and not on
+	effect_b.visible = kind == "domino" and not on
+	picker_b.visible = on
+	header.visible = on
+	hbar.visible = on
+	custom_minimum_size.x = maxf(WIDTH, minf(get_viewport_rect().size.x - 24, 1280)) if on else float(WIDTH)
+	for c in header_row.get_children():
+		header_row.remove_child(c)
+		c.queue_free()
+	if on:
+		for key in columns:
+			var h := Button.new()
+			h.text = column_title(key).replace(" ", "\n")
+			h.tooltip_text = "%s: %s. Click to put the ticked ones first" % ["Category" if key.begins_with("c:") else "Effect", column_title(key)]
+			h.clip_text = true
+			h.toggle_mode = true
+			h.set_pressed_no_signal(key == column_sort)
+			h.custom_minimum_size = Vector2(COLUMN, 44)
+			h.add_theme_font_size_override("font_size", 11)
+			# categories and effects in two colours: the same word can be both
+			h.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5) if key.begins_with("c:") else Color(0.6, 0.85, 1.0))
+			h.pressed.connect(sort_by_column.bind(key))
+			header_row.add_child(h)
+	for r in _rows:
+		if r.which != "domino":
+			continue
+		r.cells.visible = on
+		r.label.clip_text = on
+		r.label.custom_minimum_size.x = 130 if on else 0
+		_tick(r)
+	_size_columns()
+
+
+## The ticked dominoes of this column first; a second click goes back to the Sort box.
+func sort_by_column(key: String) -> void:
+	column_sort = "" if column_sort == key else key
+	for i in header_row.get_child_count():
+		header_row.get_child(i).set_pressed_no_signal(columns[i] == column_sort)
+	_apply()
+
+
+func _tick(r: Dictionary) -> void:
+	r.cells.ticks = columns.map(func(key): return has_column(r, key))
+	r.cells.queue_redraw()
+
+
+func _size_columns() -> void:
+	if hbar == null or header_row.get_parent() == null:
+		return
+	var view: float = header_row.get_parent().size.x
+	hbar.max_value = maxf(columns.size() * COLUMN, view)
+	hbar.page = view
+	hbar.value = minf(hbar.value, hbar.max_value - view)
+	_scroll_columns()
+
+
+func _scroll_columns() -> void:
+	header_row.position.x = -hbar.value
+	for r in _rows:
+		if r.which == "domino":
+			r.cells.offset = hbar.value
 
 
 func entries() -> int:
@@ -309,6 +521,14 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> void:
 		row.add_child(icon)
 		l.text = item.display_name()
 	row.add_child(l)
+	if which == "domino":
+		var cells := Cells.new()
+		cells.column = COLUMN
+		cells.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		cells.offset_left = LEAD
+		cells.visible = false
+		b.add_child(cells)
+		info["cells"] = cells
 	list.add_child(b)
 	b.pressed.connect(_highlight.bind(info))
 	if not DisplayServer.is_touchscreen_available():
@@ -354,6 +574,8 @@ func _show_level(r: Dictionary) -> void:
 	d.set_level(_level_of(r))
 	r.flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))
 	r.label.text = d.display_name()
+	r["tags"] = EffectTags.of(d.data)
+	_tick(r)
 
 
 ## The levels of a domino in the order a click goes: 1, 2 ... its highest, then 0 (when it can be downgraded).
@@ -377,7 +599,7 @@ func cycle_level() -> void:
 	var at := order.find(_current.item.level())
 	_levels[_current.name] = order[(at + 1) % order.size()]
 	_show_level(_current)
-	_highlight(_current)
+	_after_level_change()
 
 
 ## The Reset level button: the highlighted domino goes back to the level of the top buttons.
@@ -386,7 +608,7 @@ func _reset_pressed() -> void:
 		return
 	_levels.erase(_current.name)
 	_show_level(_current)
-	_highlight(_current)
+	_after_level_change()
 
 
 ## A Level button at the top: every domino goes to that level (the ones picked by a click too).
@@ -396,8 +618,15 @@ func _set_global_level(lv: int) -> void:
 	for r in _rows:
 		if r.which == "domino":
 			_show_level(r)
-	if _current != null:
-		_highlight(_current)
+	_after_level_change()
+
+
+## Another level can have other effects: filter and sort again, and stay on the highlighted domino if it is still shown.
+func _after_level_change() -> void:
+	var was = _current
+	_apply()
+	if was != null and was.node.visible:
+		_highlight(was)
 
 
 ## The Edit button: the domino editor opens on the highlighted domino (the library stays open under it).
@@ -413,6 +642,7 @@ func _apply() -> void:
 	var rarity_f: String = "" if rarity_b.selected == 0 else RARITIES[rarity_b.selected].to_lower()
 	# (the category list is in the order of CATEGORIES; a search word that names a category must be one of the domino's)
 	var category_f: String = DominoSchema.CATEGORIES[category_b.selected - 1] if kind == "domino" and category_b.selected > 0 else ""
+	var effect_f: String = EffectTags.TAGS[effect_b.selected - 1][0] if kind == "domino" and effect_b.selected > 0 else ""
 	var keep := []
 	for r in _rows:
 		var ok := true
@@ -422,6 +652,8 @@ func _apply() -> void:
 			ok = false
 		var hay: String = ("%s %s %s %s" % [r.name, r.type, r.rarity, r.text]).to_lower()
 		if category_f != "" and not r.categories.has(category_f):
+			ok = false
+		if effect_f != "" and not r.tags.has(effect_f):
 			ok = false
 		for w in words:
 			var is_category: bool = kind == "domino" and DominoSchema.CATEGORIES.has(w)
@@ -434,6 +666,9 @@ func _apply() -> void:
 	keep.sort_custom(func(x, y): return _before(x, y, by))
 	if descending:
 		keep.reverse()
+	if column_sort != "" and columns_mode():
+		# (split, not sorted, so each half keeps the order of the Sort box)
+		keep = keep.filter(func(r): return has_column(r, column_sort)) + keep.filter(func(r): return not has_column(r, column_sort))
 	for i in keep.size():
 		list.move_child(keep[i].node, i)
 	count_l.text = "%d shown" % keep.size()
