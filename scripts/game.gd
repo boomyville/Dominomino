@@ -106,6 +106,8 @@ var reward_ids: Array = []  # the kinds of domino the last victory offered: the 
 var victory_summary := {} # {dealt, lost, gems, battle} for the victory screen
 var battle_snap := {}     # the start of this battle (for Restart battle)
 var turn_snap := {}       # the start of this turn (for the Piece of Time)
+var recorder = null       # replay/recorder.gd: a person's run is written down (null: not)
+var turn_hook = null      # replay/versus.gd: told when a turn of yours is over (null: nobody)
 var relics := []          # equipped artifacts (only these do anything), at most EQUIP_SLOTS
 var stored_relics := []   # owned but not equipped
 var max_hp_bonus := 0     # extra max HP for the whole run (a boon)
@@ -827,6 +829,8 @@ func snapshot_turn() -> void:
 		"energy": energy, "lives": lives, "played": played_this_turn,
 		"bat": bat.duplicate(true), "history": history.save(), "stats": stats.duplicate(true), "rng": rng.state,
 	}
+	if recorder != null:
+		recorder.mark_turn()
 	ui.autosave_point()
 
 
@@ -1045,7 +1049,16 @@ func can_buy(i: int) -> bool:
 ## Buy shop item i. An upgrade of mode "pick" needs target: the domino in your collection to upgrade.
 ## Nothing is paid when this returns false.
 func buy(i: int, target = null) -> bool:
-	return Shop.buy(self, i, target)
+	if recorder == null:
+		return Shop.buy(self, i, target)
+	var at := -1
+	if target != null:
+		var pool: Array = upgradable_weapons() if str(shop[i].get("mode", "")) == "weapon" else upgradable_dominoes()
+		at = pool.find(target)
+	var bought: bool = Shop.buy(self, i, target)
+	if bought:
+		recorder.add({"t": "buy", "i": i, "target": at, "equip": false})
+	return bought
 
 
 ## The dominoes in your collection that can still go up a level.
@@ -2142,6 +2155,8 @@ func end_turn() -> void:
 ## The enemy is done: your next turn starts. (The hint solver stops here, see solver/sim_game.gd.)
 func _next_turn() -> void:
 	await ui.pause(0.45)
+	if turn_hook != null:
+		await turn_hook.turn_over(self)
 	_new_turn_state()
 	ui.refresh()
 	await _maybe_spawn_special()
@@ -2267,6 +2282,8 @@ func battle_won() -> void:
 	_drop_plays()
 	busy = 3
 	say("p", "Victory! %s is defeated." % foe.title)
+	if turn_hook != null:
+		await turn_hook.turn_over(self)
 	await _foe_death()       # its death plays first (a shader, see scripts/anim/death_fx.gd)
 	_strip_temporary_dominoes()
 	ui.refresh()
@@ -2445,3 +2462,5 @@ func finish(r: String) -> void:
 	stats.t1 = Time.get_ticks_msec()
 	ui.autosave_point()      # a run that ends is saved too (at the start of the turn you lost in)
 	ui.finished()
+	if turn_hook != null:
+		turn_hook.turn_over(self)

@@ -6,9 +6,11 @@ extends Node
 ## main.gd's game is swapped for one that plays the record, and swapped back on exit.
 
 const SimRun = preload("res://scripts/sim/sim_run.gd")
+const SimLog = preload("res://scripts/sim/sim_log.gd")
 const ReplayUI = preload("res://scripts/replay/replay_ui.gd")
 const ReplayBar = preload("res://scripts/replay/replay_bar.gd")
 const Library = preload("res://scripts/library.gd")
+const SaveGame = preload("res://scripts/save_game.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
 
 signal closed
@@ -51,7 +53,10 @@ func start(main_node, saved: Dictionary) -> void:
 	main.hud.hide_title()
 	main._clear_input()
 	main.game = run
-	_play(saved)
+	if bool(saved.get("human", false)):
+		_play_human(saved)
+	else:
+		_play(saved)
 
 
 func _play(saved: Dictionary) -> void:
@@ -65,6 +70,101 @@ func _play(saved: Dictionary) -> void:
 		text = "The game has changed since this run was saved, so the replay may stop early or differ. " + text
 	bar.say(text)
 	main.refresh()
+
+
+## A person's run: the game plays itself on from each decision, we give it the next one.
+func _play_human(saved: Dictionary) -> void:
+	var player = run
+	var log_ = SimLog.new()
+	log_.entries = saved.entries
+	log_.side = _gear
+	player.map_run = bool(saved.get("map", true))
+	player.extra = int(saved.get("extra", 0))
+	player.prepare(saved.get("seq", []), int(saved.seed), log_)
+	if bool(saved.get("intro", true)):
+		await player.run_intro()
+	else:
+		await player.travel(true)
+	if player != run:
+		return
+	await player.stuck_check()
+	while player == run and not ui.dead:
+		await _settle(player, log_)
+		if player != run or ui.dead or log_.broken:
+			break
+		var e: Dictionary = log_.peek()
+		if e.is_empty() or not str(e.t) in ["play", "end", "rewind", "restart", "load", "debug_win", "debug_add", "debug_mark"]:
+			break
+		if not bool(e.get("q", false)):
+			await ui.before_step(player, e)
+			if player != run or ui.dead:
+				return
+		log_.take(str(e.t))
+		match str(e.t):
+			"play":
+				var m: Dictionary = SimLog.move(e.m)
+				if m.i >= player.hand.size() or not player.can_queue() or not player.check_p(m).ok:
+					log_.broken = true
+					break
+				player.play_domino(m)
+			"end":
+				player.end_turn()
+			"rewind":
+				if not player.restart_turn():
+					log_.broken = true
+				main._refresh_ui()
+			"restart":
+				if player.restart_battle():
+					main._refresh_ui()
+					player.stuck_check()
+				else:
+					log_.broken = true
+			"load":
+				if SaveGame.read_text(player, str(e.save)):
+					main._clear_input()
+					main._refresh_ui()
+					player.stuck_check()
+				else:
+					log_.broken = true
+			"debug_win":
+				player.debug_end_battle()
+			"debug_add":
+				player.debug_add_to_hand(int(e.type), int(e.level))
+			"debug_mark":
+				player.debug_mark_hand(str(e.kind), int(e.n))
+	if player != run or ui.dead:
+		return
+	result = {"broken": log_.broken, "battle_no": player.battle_no, "ended": player.ended}
+	var text := "Replay over: the record ends in battle %d%s." % [player.battle_no, " (run lost)" if player.ended else ""]
+	if log_.broken or (saved.has("game") and str(saved.game) != SimStats.data_version()):
+		text = "The game has changed or the record does not fit, so the replay may stop early. " + text
+	bar.say(text)
+	main._refresh_ui()
+
+
+## Wait until the game wants the next decision (at once when the next one was made while the last was still resolving).
+func _settle(player, log_) -> void:
+	while player == run and not ui.dead:
+		var e: Dictionary = log_.peek()
+		if bool(e.get("q", false)) and player.busy == 2:
+			return
+		if player.busy == 0 or player.ended or player.sequence_done or player.abort or log_.broken:
+			return
+		await get_tree().process_frame
+
+
+func _gear(e: Dictionary) -> void:
+	var i := int(e.i)
+	var list: Array = run.stored_weapons if str(e.op) == "weapon" else (run.relics if str(e.op) == "unequip" else run.stored_relics)
+	if i < 0 or i >= list.size():
+		return
+	match str(e.op):
+		"weapon":
+			run.equip_weapon(list[i])
+		"unequip":
+			run.unequip_relic(list[i])
+		_:
+			run.equip_relic(list[i])
 
 
 func close() -> void:

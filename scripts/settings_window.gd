@@ -413,6 +413,7 @@ func _build_debug_row(page: Control) -> void:
 	mark_b.tooltip_text = "Put this mark and number on every unmarked domino in your hand"
 	mark_b.pressed.connect(func():
 		if _debug_game != null:
+			_record_mark(Marks.KINDS[mark_kind.selected], int(mark_n.value))
 			_debug_game.debug_mark_hand(Marks.KINDS[mark_kind.selected], int(mark_n.value)))
 	mark_row.add_child(mark_b)
 	page.add_child(mark_row)
@@ -577,3 +578,8 @@ func _on_toggled(on: bool, key: String) -> void:
 
 func _update_text(key: String) -> void:
 	_buttons[key].text = "%s: %s" % [LABELS[key], "ON" if Settings.get_value(key) else "OFF"]
+
+
+func _record_mark(kind: String, n: int) -> void:
+	if _debug_game.recorder != null:
+		_debug_game.recorder.add({"t": "debug_mark", "kind": kind, "n": n})

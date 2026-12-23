@@ -93,6 +93,15 @@ static func read_into(g) -> bool:
 	return true
 
 
+## The same from the text of a save file (a replay loads where the player loaded).
+static func read_text(g, text: String) -> bool:
+	var run := _parse(g, str_to_var(text))
+	if run.is_empty():
+		return false
+	_apply(g, run)
+	return true
+
+
 ## Can Game.restore_battle_state use this saved battle (Game.capture_battle_state) without crashing? An empty one is
 ## fine (Restart Battle is just not offered), and so is the old short form without "pl". Nothing of g is changed.
 static func battle_state_ok(g, st) -> bool:

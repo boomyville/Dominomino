@@ -21,6 +21,7 @@ var pos := 0                    # how many nodes of it have been entered
 var sequence_done := false      # the last node is over
 var abort := false              # stop as soon as possible (the person pressed Stop)
 var watched := false            # somebody is watching this run being played again (replay/): write the battle log
+var map_run := false            # a normal game with its map is being played again (a person's run), not a gauntlet
 var battle_serial := 0          # counts the battles of this run, so a plan knows when its battle is over
 var where := ""                 # "intro" / "victory" / "shop" / "event": where the player is (for the notes about offers)
 var extra := 0                  # random dominoes added to the starting stack (see starter_collection)
@@ -62,27 +63,8 @@ func release() -> void:
 ## the same world (enemies, shops, rewards on offer) played with different decisions.
 ## replay: a SimLog to play again instead of deciding (the seed and the settings must be the ones it was recorded with).
 func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed: int = -1, replay = null) -> Dictionary:
-	runlog = replay if replay != null else SimLog.new()
-	if replay != null:
-		runlog.replaying = true
-		runlog.cursor = 0
-		runlog.broken = false
-	bot.plans = 0
-	bot.replans = 0
-	bot.mode_log = {}
-	in_battle = false      # a run that ended in a battle leaves this set: the intro of the next one would be answered as if in a battle
-	seq = sequence.duplicate()
-	pos = 0
-	sequence_done = false
-	abort = false
-	battle_serial = 0
-	where = "intro"
-	battles = []
-	cur = {}
-	ui.reset_run()
+	prepare(sequence, run_seed, replay)
 	policy.seed_with(run_seed if bot_seed < 0 else bot_seed)
-	uid = 0                # the counter of domino ids is not reset by new_game, and ids feed the random numbers
-	new_game(run_seed, false)
 	if intro:
 		await run_intro()
 	else:
@@ -100,6 +82,31 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
 			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "extra": extra,
 			"effort": bot.effort, "seq_list": seq.duplicate(), "banned": banned}
+
+
+## A new run of this gauntlet with this seed, ready for its intro. replay: the record to take decisions from (null: a new one).
+func prepare(sequence: Array, run_seed: int, replay) -> void:
+	runlog = replay if replay != null else SimLog.new()
+	if replay != null:
+		runlog.replaying = true
+		runlog.cursor = 0
+		runlog.broken = false
+	bot.plans = 0
+	bot.replans = 0
+	bot.mode_log = {}
+	in_battle = false      # a run that ended in a battle leaves this set: the intro of the next one would be answered as if in a battle
+	seq = sequence.duplicate()
+	pos = 0
+	sequence_done = false
+	abort = false
+	battle_serial = 0
+	where = "intro"
+	battles = []
+	cur = {}
+	if ui.has_method("reset_run"):          # (not when a person plays: the ui is the screen)
+		ui.reset_run()
+	uid = 0                # the counter of domino ids is not reset by new_game, and ids feed the random numbers
+	new_game(run_seed, false)
 
 
 ## Play a saved run (SimFiles.load_run) again from its record. The result is the one the run had when it was recorded, as long as the game is
@@ -127,10 +134,15 @@ func _deck_titles() -> Array:
 ## The start of a run uses travel(); here it walks the gauntlet instead of the map. Shops and events are played at once (the
 ## policy decides), and the call ends when a battle has started or the gauntlet is over.
 func travel(_first: bool = false) -> void:
+	if map_run:
+		await super.travel(_first)
+		return
 	var fighting := false
 	while not fighting and not ended and not abort:
 		if pos >= seq.size():
 			sequence_done = true
+			if turn_hook != null:
+				turn_hook.run_over(self)
 			return
 		var kind := str(seq[pos])
 		pos += 1

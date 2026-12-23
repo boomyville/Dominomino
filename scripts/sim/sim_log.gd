@@ -19,6 +19,14 @@ var entries: Array = []
 var replaying := false
 var cursor := 0
 var broken := false
+var side := Callable()     # applies a "gear" entry (a person changing weapon or artifact can do that between any two decisions)
+
+
+func _sides() -> void:
+	while replaying and cursor < entries.size() and str(entries[cursor].t) == "gear":
+		cursor += 1
+		if side.is_valid():
+			side.call(entries[cursor - 1])
 
 
 func add(e: Dictionary) -> void:
@@ -28,6 +36,7 @@ func add(e: Dictionary) -> void:
 
 ## The next entry, which must be of this kind; null when it is not (and `broken` is set).
 func take(kind: String):
+	_sides()
 	if cursor >= entries.size() or str(entries[cursor].t) != kind:
 		broken = true
 		return null
@@ -36,6 +45,7 @@ func take(kind: String):
 
 
 func peek() -> Dictionary:
+	_sides()
 	return entries[cursor] if cursor < entries.size() else {}
 
 

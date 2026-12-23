@@ -11,6 +11,7 @@ extends Control
 ## main.gd tells it what to show with refresh(); it tells main.gd what the player did with signals.
 
 signal watch_requested(saved: Dictionary)
+signal versus_requested(cfg: Dictionary)
 signal end_turn_pressed
 signal ok_pressed
 signal cancel_pressed
@@ -185,6 +186,9 @@ func _ready() -> void:
 	sim_window.watch_requested.connect(func(saved):
 		sim_window.close()
 		watch_requested.emit(saved))
+	sim_window.versus_requested.connect(func(cfg):
+		sim_window.close()
+		versus_requested.emit(cfg))
 	upgrade_window.closed.connect(_sync_modal)
 	settings_window.changed.connect(_on_settings_changed)
 	for w in [settings_window, stack_window, inventory_window, hint_window]:

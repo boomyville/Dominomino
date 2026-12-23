@@ -259,6 +259,11 @@ func _build_gauntlet() -> void:
 	removal_c.text = "Then take out one domino at a time (very slow)"
 	removal_c.tooltip_text = "After the run, the runs that had a domino are played again without it, one domino at a time. New seeds: every domino seen. Fixed seed: the dominoes of the best run. Uses explore deck choices, and %d runs when the cycle limit is 0." % REMOVAL_CYCLES
 	page.add_child(removal_c)
+	var play_b := Button.new()
+	play_b.text = "Play it yourself against the AI"
+	play_b.tooltip_text = "You play this gauntlet. After each turn you see what the AI would have played, and both are scored."
+	play_b.pressed.connect(_play_yourself)
+	page.add_child(play_b)
 
 
 func _build_player() -> void:
@@ -590,6 +595,22 @@ func _replace_report(journal: String) -> void:
 # ---- watching a run -------------------------------------------------------------------------------------------------------
 
 signal watch_requested(saved: Dictionary)
+signal versus_requested(cfg: Dictionary)
+
+
+## Play this gauntlet yourself; the settings of the Player tab are the AI you are compared with.
+func _play_yourself() -> void:
+	if (runner != null and runner.running) or (removal != null and removal.running):
+		status_l.text = "Stop the simulation before playing."
+		return
+	var seq := _sequence()
+	if not seq.has("battle"):
+		seq[0] = "battle"
+	_save_settings()
+	var typed := seed_mode_b.selected == 1 and not seed_edit.text.strip_edges().is_empty()
+	versus_requested.emit({"seq": seq, "intro": intro_c.button_pressed, "extra": int(extra_s.value),
+			"seed": _seed_value() if typed else 100000 + randi() % 900000000, "effort": EFFORT_NAMES[effort_b.selected],
+			"horizon": HORIZONS[horizon_b.selected], "strategy": STRATEGY_NAMES[strategy_b.selected]})
 
 
 func _watch(saved: Dictionary) -> void:

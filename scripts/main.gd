@@ -42,8 +42,10 @@ const FONT_SIZE := 14
 ## is played and pans back afterwards.
 const FOCUS_SCREEN := Vector2(480.0, 235.0)
 const FOCUS_SEC := 0.25
+const Recorder = preload("res://scripts/replay/recorder.gd")
 
 var game
+var versus = null          # replay/versus.gd while you play against the AI
 var hud
 var tile_tex: Texture2D
 var player_tex: Texture2D
@@ -111,8 +113,12 @@ func _ready() -> void:
 	hud.rewind_turn_pressed.connect(_on_rewind_turn)
 	hud.hint_chosen.connect(show_hint)
 	hud.recentre_pressed.connect(recentre)
-	hud.end_battle_pressed.connect(func(): game.debug_end_battle())
-	hud.debug_add_to_hand.connect(func(type_id: int, level: int): game.debug_add_to_hand(type_id, level))
+	hud.end_battle_pressed.connect(func():
+		_record({"t": "debug_win"})
+		game.debug_end_battle())
+	hud.debug_add_to_hand.connect(func(type_id: int, level: int):
+		_record({"t": "debug_add", "type": type_id, "level": level})
+		game.debug_add_to_hand(type_id, level))
 	hud.domino_tapped.connect(_on_domino_tapped)
 	hud.rotate_pressed.connect(_on_rotate_button)
 	hud.domino_drag_started.connect(_on_drag_started)
@@ -124,6 +130,7 @@ func _ready() -> void:
 	hud.quit_pressed.connect(func(): get_tree().quit())
 	hud.menu_pressed.connect(_open_menu)
 	hud.watch_requested.connect(watch_run)
+	hud.versus_requested.connect(play_versus)
 	_refresh_ui()
 	hud.show_title(SaveGame.exists())      # the game starts at the title screen (the run begins with New game or Load game)
 
@@ -237,7 +244,10 @@ const Options = preload("res://scripts/options.gd")
 
 ## Ask the player to choose (see options.gd). Returns the indexes chosen, [] for none.
 func choose(spec: Dictionary) -> Array:
+	var player = game
 	var r: Array = await hud.choose(game, spec)
+	if player.recorder != null:
+		player.recorder.add({"t": "choose", "pick": r.duplicate()})
 	return r
 
 
@@ -278,16 +288,22 @@ func intermission(game_ref) -> void:
 ## The map between nodes: returns the id of the node the player chose. (A shop node opens the shop and waits for Leave.)
 func choose_node(game_ref) -> int:
 	var id: int = await hud.choose_node(game_ref)
+	if game_ref.recorder != null:
+		game_ref.recorder.add({"t": "node", "id": id})
 	return id
 
 
 func shop(game_ref) -> void:
 	await hud.shop(game_ref)
+	if game_ref.recorder != null:
+		game_ref.recorder.add({"t": "shop_end"})
 
 
 ## An event: returns the index of the option the player took (the event screen stays open for its rewards: event_end closes it).
 func event(game_ref, first: bool = true) -> int:
 	var c: int = await hud.event(game_ref, first)
+	if game_ref.recorder != null:
+		game_ref.recorder.add({"t": "event", "option": c})
 	return c
 
 
@@ -397,14 +413,26 @@ func autosave_point() -> void:
 	if run_active and game.in_battle:      # (a save is the start of a turn: between battles there is none)
 		SaveGame.write(game)
 		Library.flush()
+		if game.recorder != null:
+			game.recorder.save()
+	if versus != null:
+		versus.turn_started(game)
 
 
 ## New game: set the run up, then the boon and the starting rewards, then the first battle.
 func _start_new_run(seed_value: int = -1) -> void:
+	if versus != null:
+		versus.close()
 	hud.hide_title()
 	hud.cancel_animations()
 	run_active = false
+	if game.recorder != null and not game.recorder.entries.is_empty():
+		game.recorder.save()          # the run you leave behind stays watchable
+	game = Game.new()                 # (a fresh one: a seed and the decisions must give the same run again)
+	game.ui = self
+	game.recorder = Recorder.new()
 	game.new_game(seed_value, false)
+	game.recorder.seed_value = game.seed_value
 	game.leave_battle()      # (the boon and the starting rewards come before the first battle)
 	_clear_input()
 	_refresh_ui()
@@ -418,9 +446,15 @@ func _start_new_run(seed_value: int = -1) -> void:
 ## Load game: back to the start of the saved turn.
 func _load_run() -> void:
 	hud.cancel_animations()
+	var left = game.recorder          # the run you are leaving: loading must not write into its record
+	game.recorder = null
+	var saved_text := FileAccess.get_file_as_string(SaveGame.path) if SaveGame.exists() else ""
 	if not SaveGame.read_into(game):
+		game.recorder = left
 		hud.toast("There is no saved game", "warn")
 		return
+	game.recorder = Recorder.load_for(game.seed_value)
+	_record({"t": "load", "save": saved_text})       # loading does not restore everything exactly: the replay loads here too
 	hud.hide_title()
 	run_active = true
 	_clear_input()
@@ -440,9 +474,30 @@ func watch_run(saved: Dictionary) -> void:
 	replay.start(self, saved)
 
 
+## Play a gauntlet yourself and compare each turn with the AI (replay/versus.gd); on leaving, back to the simulator.
+func play_versus(cfg: Dictionary) -> void:
+	var under_title: bool = hud.title_screen.visible
+	versus = load("res://scripts/replay/versus.gd").new()
+	add_child(versus)
+	versus.closed.connect(func():
+		versus = null
+		if under_title:
+			hud.show_title(SaveGame.exists())
+		hud.open_simulator())
+	versus.start(self, cfg)
+
+
+func _record(e: Dictionary) -> void:
+	if game.recorder != null:
+		game.recorder.add(e)
+
+
 ## Menu button: save and go back to the title screen.
 func _open_menu() -> void:
 	if game.busy != 0 and not game.ended:
+		return
+	if versus != null:
+		versus.close()
 		return
 	autosave_point()
 	hud.show_title(SaveGame.exists())
@@ -463,6 +518,8 @@ func note_play() -> void:
 
 
 func finished() -> void:
+	if game.recorder != null:
+		game.recorder.save()
 	_refresh_ui()
 
 
@@ -675,6 +732,9 @@ func _commit_pending() -> void:
 		return
 	pending = null
 	sel = -1
+	if game.recorder != null and game.can_queue():
+		# q: played while the one before was still resolving
+		game.recorder.add({"t": "play", "m": m.duplicate(), "key": "%s|%d" % [game.hand[m.i].data.title, game.hand[m.i].level()], "q": game.busy == 2})
 	game.play_domino(m)
 
 
@@ -683,6 +743,8 @@ func _on_end_pressed() -> void:
 		return
 	sel = -1
 	drag = null
+	if not game.ended and (game.busy == 0 or (game.busy == 2 and not game.end_turn_requested)):
+		_record({"t": "end", "q": game.busy == 2})
 	game.end_turn()
 
 
@@ -704,7 +766,11 @@ func _clear_input() -> void:
 
 
 func _on_restart_battle() -> void:
-	if game.restart_battle():
+	_record({"t": "restart"})          # (before: restarting saves the game)
+	if not game.restart_battle():
+		if game.recorder != null:
+			game.recorder.pop()
+	else:
 		_clear_input()
 		_refresh_ui()
 		game.stuck_check()
@@ -712,6 +778,7 @@ func _on_restart_battle() -> void:
 
 func _on_rewind_turn() -> void:
 	if pending == null and game.restart_turn():
+		_record({"t": "rewind"})
 		_clear_input()
 		_refresh_ui()
 

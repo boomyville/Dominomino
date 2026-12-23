@@ -240,7 +240,9 @@ func show_tab(which: String) -> void:
 		"domino":
 			for base in _game.data:
 				if ["c", "u", "r", "l"].has(base.rarity):
+					var uid_was: int = _game.uid          # a picture for the list must not use up an id of the run
 					var d = _game.make_domino(base.id)
+					_game.uid = uid_was
 					var span: Vector2i = d.total_span()
 					_add_row(d, "domino", base.title, {
 						"name": base.title, "type": d.type(), "rarity": base.rarity_name(),

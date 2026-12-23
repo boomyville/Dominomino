@@ -49,12 +49,21 @@ func _gate(text: String) -> void:
 
 ## Called by the bot before it replays an entry of a battle (sim_bot.gd replay_turn).
 func before_step(g, e: Dictionary) -> void:
-	if str(e.get("t", "")) == "play":
-		var i := int(e.m.i)
-		var name := str(g.hand[i].display_name()) if i < g.hand.size() else str(e.get("key", "?"))
-		await _gate("play %s (%d|%d)" % [name, int(e.m.a), int(e.m.b)])
-	else:
-		await _gate("end the turn")
+	match str(e.get("t", "")):
+		"play":
+			var i := int(e.m.i)
+			var name := str(g.hand[i].display_name()) if i < g.hand.size() else str(e.get("key", "?"))
+			await _gate("play %s (%d|%d)" % [name, int(e.m.a), int(e.m.b)])
+		"rewind":
+			await _gate("rewind the turn")
+		"restart":
+			await _gate("restart the battle")
+		"load":
+			await _gate("load the saved game")
+		"debug_win", "debug_add", "debug_mark":
+			await _gate("a debug button")
+		_:
+			await _gate("end the turn")
 
 
 # ---- decisions: shown, then answered from the record ------------------------------------------------------------------
@@ -85,6 +94,15 @@ func pick_change(title: String, sub: String, list: Array, skip: String = "", cha
 
 func reward(title: String, sub: String, list: Array, skip: String = "") -> int:
 	return Options.first(await choose(Options.spec(title, sub, list, 0 if skip != "" else 1, 1, skip, "", "", "reward")))
+
+
+func choose_node(g) -> int:
+	await _gate("go to the next place")
+	var e = g.runlog.take("node")
+	if e == null:          # the record ends here (the run was left at the map): stop the walk
+		g.ended = true
+		return -1
+	return int(e.id)
 
 
 func shop(g) -> void:
