@@ -91,7 +91,7 @@ static func describe(d: Dictionary) -> String:
 	out += "You played: %s\n" % (", ".join(d.you_moves) if not d.you_moves.is_empty() else "nothing")
 	out += "AI would play: %s\n\n" % (", ".join(d.ai_moves) if not d.ai_moves.is_empty() else "nothing")
 	var rows := [["", "[b]You[/b]", "[b]AI[/b]"]]
-	for item in [["Damage to enemy", "dealt"], ["HP lost", "taken"], ["Lives lost", "lost"], ["HP healed", "healed"], ["Shield left", "shield"], ["Set up for later", "setup"]]:
+	for item in [["Damage to enemy", "dealt"], ["HP lost", "taken"], ["Lives lost", "lost"], ["HP healed", "healed"], ["Shield left", "shield"], ["Set up for later", "setup"], ["Enemy block and tricks (cost)", "harm"]]:
 		rows.append([item[0], "%d" % you[item[1]], "%d" % ai[item[1]]])
 	rows.append(["Enemy HP after", "won!" if you.won else str(you.foe_hp), "won!" if ai.won else str(ai.foe_hp)])
 	rows.append(["Your HP after", "died" if you.dead else str(you.hp), "died" if ai.dead else str(ai.hp)])
@@ -107,5 +107,5 @@ static func describe(d: Dictionary) -> String:
 			["Lives (start %d)" % yb.start_lives, str(yb.lives), str(ab.lives)],
 			["[b]Battle score[/b]", "[b]%.1f[/b]" % yb.score, "[b]%.1f[/b]" % ab.score]]
 	out += _rows(rows) + "\n[b]%s[/b]   (turns won this battle: you %d, AI %d, even %d)\n" % [_verdict(yb.score - ab.score), d.wins.you, d.wins.ai, d.wins.even]
-	out += "\n[i]Score: damage - 1.5 x HP lost - 30 x life lost + 1.5 x heal + 0.2 x shield + set up, +50 win, -100 death.[/i]"
+	out += "\n[i]Score: damage - 1.5 x HP lost - 30 x life lost + 1.5 x heal + 0.2 x shield + set up - enemy block and tricks, +50 win, -100 death.[/i]"
 	return out

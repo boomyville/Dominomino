@@ -15,6 +15,7 @@ const SimJournal = preload("res://scripts/sim/sim_journal.gd")
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
 const SimRemoval = preload("res://scripts/sim/sim_removal.gd")
 const SimAddOne = preload("res://scripts/sim/sim_addone.gd")
+const SimTrain = preload("res://scripts/sim/sim_train.gd")
 const Characters = preload("res://scripts/characters.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimFiles = preload("res://scripts/sim/sim_files.gd")
@@ -31,7 +32,7 @@ const PRESETS := {
 }
 const KINDS := ["battle", "shop", "event"]
 const RARITIES := [["All rarities", ""], ["Common", "c"], ["Uncommon", "u"], ["Rare", "r"], ["Legendary", "l"]]
-const STRATEGY_NAMES := ["adaptive", "balanced", "aggressive", "conservative", "tempo", "rotate"]
+const STRATEGY_NAMES := ["adaptive", "balanced", "aggressive", "conservative", "tempo", "rotate", "trained"]
 const POLICY_NAMES := ["explore", "greedy", "mixed"]
 const EFFORT_NAMES := ["fast", "normal", "deep"]
 const HORIZONS := [1, 3, 5]
@@ -78,6 +79,12 @@ var horizon_b: OptionButton
 var removal_c: CheckBox
 var removal = null
 var addone = null
+var train_hours_s: SpinBox
+var train_b: Button
+var train_l: Label
+var train_dir := SimTrain.DIR
+var _train_pid := -1
+var _train_timer: Timer
 var rarity_b: OptionButton
 var names_edit: LineEdit
 var seeds_s: SpinBox
@@ -290,7 +297,7 @@ func _build_player() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 8)
 	page.add_child(grid)
-	strategy_b = _option(STRATEGY_NAMES, "adaptive: switches by the situation. balanced / aggressive / conservative / tempo: one way of judging a turn. rotate: a different one every cycle, to compare them in the report.")
+	strategy_b = _option(STRATEGY_NAMES, "adaptive: switches by the situation. balanced / aggressive / conservative / tempo: one way of judging a turn. rotate: a different one every cycle, to compare them in the report. trained: the numbers found by 'Train AI' below (use with look ahead 1).")
 	policy_b = _option(["explore (by chance: best for measuring)", "greedy (takes the best so far)", "mixed (half and half)"],
 			"How it chooses dominoes, artifacts and events. explore: every offered domino is equally likely, which is what lets the statistics tell what a domino does. greedy: takes the best scored domino so far (checks the ranking). mixed: alternates.")
 	effort_b = _option(EFFORT_NAMES, "How hard it thinks about a turn. Deeper plays better and slower.")
@@ -311,6 +318,29 @@ func _build_player() -> void:
 		l.text = pair[0]
 		grid.add_child(l)
 		grid.add_child(pair[1])
+	var train := HBoxContainer.new()
+	train.add_theme_constant_override("separation", 8)
+	page.add_child(train)
+	train_b = Button.new()
+	train_b.text = "Train AI"
+	train_b.tooltip_text = "The AI plays thousands of gauntlets and tunes what it values in a turn. Leave it overnight; stop whenever you like, it carries on next time. Then pick the strategy 'trained'. Uses the gauntlet, extra dominoes and thinking set here."
+	train_b.pressed.connect(_toggle_training)
+	train.add_child(train_b)
+	train_hours_s = SpinBox.new()
+	train_hours_s.min_value = 1
+	train_hours_s.max_value = 72
+	train_hours_s.value = 8
+	train_hours_s.suffix = "hours"
+	train_hours_s.custom_minimum_size = Vector2(140, 0)
+	train.add_child(train_hours_s)
+	train_l = Label.new()
+	train_l.clip_text = true
+	train_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	train.add_child(train_l)
+	_train_timer = Timer.new()
+	_train_timer.wait_time = 2.0
+	_train_timer.timeout.connect(_train_tick)
+	add_child(_train_timer)
 	autosave_c = CheckBox.new()
 	autosave_c.text = "Save the report (dated) when the simulation ends"
 	autosave_c.button_pressed = true
@@ -584,6 +614,42 @@ func _fill_addone() -> void:
 		elif str(r.verdict).begins_with("WEAK") or str(r.verdict).begins_with("weak"):
 			item.set_custom_color(7, Color(0.9, 0.5, 0.5))
 		item.set_tooltip_text(0, "card:%s|%d" % [r.title, addone.level])
+
+
+# ---- training the AI (its own processes, see sim_train.gd) -----------------------------------------------------------------
+
+func training() -> bool:
+	return _train_pid > 0 and OS.is_process_running(_train_pid)
+
+
+func _toggle_training() -> void:
+	if training():
+		var f := FileAccess.open(train_dir + "/" + SimTrain.STOP, FileAccess.WRITE)
+		if f != null:
+			f.store_string("stop")
+		train_l.text = "Stopping ..."
+		return
+	_save_settings()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(train_dir))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(train_dir + "/" + SimTrain.STATUS))
+	_train_pid = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"-s", "tools/train_bot.gd", "--", "hours=%d" % int(train_hours_s.value), "dir=" + train_dir])
+	train_l.text = "Starting ..." if _train_pid > 0 else "Could not start the training."
+	_train_tick()
+	_train_timer.start()
+
+
+func _train_tick() -> void:
+	var status := train_dir + "/" + SimTrain.STATUS
+	if FileAccess.file_exists(status):
+		var text := FileAccess.get_file_as_string(status)
+		if text != "":
+			train_l.text = text
+			train_l.tooltip_text = text
+	var on := training()
+	train_b.text = "Stop training" if on else "Train AI"
+	if not on:
+		_train_timer.stop()
 
 
 # ---- settings -------------------------------------------------------------------------------------------------------------

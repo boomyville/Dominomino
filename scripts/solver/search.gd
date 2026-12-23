@@ -7,6 +7,15 @@ const Game = preload("res://scripts/game.gd")
 
 const RANKS := ["attack", "defend", "balanced", "tempo", "potential"]
 
+## What a finished turn is worth, in points of damage (see value()). block: a point of block the enemy put up. disc / mill / junk:
+## the enemy discarded your domino / put Garbage on your stack / shuffled Garbage in. The set-up statuses and "cards" (dominoes
+## still in hand) are 0 here: only the trained strategy of the simulator counts them (tools/train_bot.gd finds the numbers).
+const WEIGHTS := {"taken": 1.5, "life": 30.0, "heal": 1.5, "shield": 0.2, "block": 0.8, "disc": 5.0, "mill": 4.0, "junk": 8.0,
+		"cards": 0.0, "fury": 0.0, "power": 0.0, "boost": 0.0, "echo": 0.0, "enhance": 0.0, "vulnerable": 0.0, "poison": 0.0, "burn": 0.0}
+const OWN_SETUP := ["fury", "power", "boost", "echo", "enhance"]
+const FOE_SETUP := ["vulnerable", "poison", "burn"]
+const ENEMY_MOVES := ["foe_blk", "foe_disc", "foe_mill", "foe_junk"]
+
 var sim
 var root: Dictionary          # the save_point the search starts from
 var base: Dictionary          # the numbers at the start, to measure from
@@ -18,6 +27,7 @@ var lines: Array = []         # every finished line: {steps, m (numbers)}
 var nodes := 0
 var done := false
 var cut_short := false        # it ran into node_limit
+var weights: Dictionary = WEIGHTS
 
 var _frontier: Array = []
 var _next: Array = []
@@ -44,9 +54,12 @@ static func foe_health(g) -> int:
 
 
 static func measure_base(g) -> Dictionary:
-	return {"foe": foe_health(g), "hurt": g.stats.taken + g.stats.selfdmg, "lost": g.stats.lost,
+	var out := {"foe": foe_health(g), "hurt": g.stats.taken + g.stats.selfdmg, "lost": g.stats.lost,
 			"healed": g.stats.healed, "spent": g.stats.spent, "played": g.stats.played, "blocked": g.stats.absorbed,
 			"pl_st": status_values(g.pl), "foe_st": status_values(g.foe)}
+	for k in ENEMY_MOVES:
+		out[k] = int(g.stats.get(k, 0))
+	return out
 
 
 ## {status id: value} of a combatant, for what changed.
@@ -256,7 +269,7 @@ func _record(node: Dictionary, played: Dictionary) -> void:
 	_seen[child.key] = true
 	var rank := {}
 	for r in RANKS:
-		rank[r] = score(numbers, r)
+		rank[r] = score(numbers, r, 0.0, weights)
 	rank["potential"] = [potential + numbers.dealt - numbers.taken]
 	child["rank"] = rank
 	_next.append(child)
@@ -271,7 +284,7 @@ func _finish(node: Dictionary) -> Dictionary:
 
 
 func _numbers(random: bool) -> Dictionary:
-	return {
+	var out := {
 		"dealt": base.foe - foe_health(sim),
 		"taken": sim.stats.taken + sim.stats.selfdmg - base.hurt,
 		"lives": sim.stats.lost - base.lost,
@@ -285,7 +298,11 @@ func _numbers(random: bool) -> Dictionary:
 		"random": random and not sim.foresight,          # with foresight nothing is a surprise
 		"pl_change": status_change(base.pl_st, status_values(sim.pl)),
 		"foe_change": status_change(base.foe_st, status_values(sim.foe)),
+		"cards": sim.hand.size(),
 	}
+	for k in ENEMY_MOVES:
+		out[k] = int(sim.stats.get(k, 0)) - int(base[k])
+	return out
 
 
 ## What a half finished turn has set up and not used yet: only for choosing which lines to look further into.
@@ -467,21 +484,32 @@ static func _room(g, cells: Array) -> int:
 
 ## The four ways of judging a finished turn, as lists compared left to right (bigger is better). Staying alive comes first
 ## and winning the battle second in all of them. future is what the next turn is expected to be worth.
-static func score(m: Dictionary, mode: String, future: float = 0.0) -> Array:
+static func score(m: Dictionary, mode: String, future: float = 0.0, w: Dictionary = WEIGHTS) -> Array:
 	var head := [0 if m.dead else 1, 1 if m.won else 0]
 	match mode:
 		"attack":
-			return head + [m.dealt, -m.lives, -m.taken, future, -m.played]
+			return head + [m.dealt - harm(m, w), -m.lives, -m.taken, future, -m.played]
 		"defend":
-			return head + [-m.lives, -m.taken, m.dealt, m.shield, future, -m.played]
+			return head + [-m.lives, -m.taken, -harm(m, w), m.dealt, m.shield, future, -m.played]
 		"tempo":
-			return head + [-m.lives, m.spent + m.played, m.played, value(m) + future]
+			return head + [-m.lives, m.spent + m.played, m.played, value(m, w) + future]
 		_:
-			return head + [value(m) + 0.7 * future, -m.played]
+			return head + [value(m, w) + 0.7 * future, -m.played]
 
 
-static func value(m: Dictionary) -> float:
-	return m.dealt - 1.5 * m.taken - 30.0 * m.lives + 1.5 * m.healed + 0.2 * m.shield
+## What the enemy did apart from damage, as points against you.
+static func harm(m: Dictionary, w: Dictionary = WEIGHTS) -> float:
+	return w.block * m.get("foe_blk", 0) + w.disc * m.get("foe_disc", 0) + w.mill * m.get("foe_mill", 0) + w.junk * m.get("foe_junk", 0)
+
+
+static func value(m: Dictionary, w: Dictionary = WEIGHTS) -> float:
+	var out: float = m.dealt - w.taken * m.taken - w.life * m.lives + w.heal * m.healed + w.shield * m.shield - harm(m, w)
+	out += w.cards * m.get("cards", 0)
+	for id in OWN_SETUP:
+		out += w[id] * m.pl_change.get(id, 0)
+	for id in FOE_SETUP:
+		out += w[id] * m.foe_change.get(id, 0)
+	return out
 
 
 static func better(p: Array, q: Array) -> bool:

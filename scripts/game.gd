@@ -2167,6 +2167,7 @@ func end_turn() -> void:
 				say("c", "%s has lost its %s and does nothing." % [foe.title, it.name])
 				continue
 			foe.discard_uid(int(it.uid))          # played: it goes to the discard pile
+		_count_enemy_move(it)
 		cpu_play()
 		await ui.foe_act(it, _enemy_act.bind(it))
 		_cache.clear()
@@ -2203,6 +2204,14 @@ func _next_turn() -> void:
 	ui.note_play()
 	ui.refresh()
 	await stuck_check()
+
+
+## What the enemy really did to you apart from damage, added up in stats: the AI of the hint and the simulator judges a turn
+## by it, so that stopping a block or a trick (Sabotage, Stun) is worth something to it.
+func _count_enemy_move(it: Dictionary) -> void:
+	var key: String = {"blk": "foe_blk", "discH": "foe_disc", "mill": "foe_mill", "junk": "foe_junk"}.get(str(it.k), "")
+	if key != "":
+		stats[key] = int(stats.get(key, 0)) + (int(it.v) if key == "foe_blk" else 1)
 
 
 ## One planned enemy action. A normal function (no waiting) on purpose, see announce_new_card.

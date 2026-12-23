@@ -268,16 +268,24 @@ static func _setup(g) -> float:
 			+ g.pl.value("enhance") * 3.0 + g.foe.value("vulnerable") * 4.0
 
 
+## What the enemy did apart from damage (block, Garbage, discards), in points.
+static func _harm(g, base: Dictionary) -> float:
+	var m := {}
+	for k in Search.ENEMY_MOVES:
+		m[k] = int(g.stats.get(k, 0)) - int(base.get(k, 0))
+	return Search.harm(m)
+
+
 ## How the battle stands compared with base, and its score:
-## damage dealt - 1.5 x HP lost - 30 x lives lost + 1.5 x HP healed + 0.2 x shield left + change of set-up, +50 won, -100 died.
+## damage dealt - 1.5 x HP lost - 30 x lives lost + 1.5 x HP healed + 0.2 x shield left + change of set-up - enemy block and tricks, +50 won, -100 died.
 static func _numbers(g, base: Dictionary) -> Dictionary:
 	var won: bool = g.foe.hp <= 0
 	var dead: bool = g.ended or g.pl.hp <= 0 or g.lives <= 0
 	var n := {"dealt": base.foe - Search.foe_health(g), "taken": g.stats.taken + g.stats.selfdmg - base.hurt,
 			"lost": g.stats.lost - base.lost, "healed": g.stats.healed - base.healed, "shield": g.pl.shield,
-			"setup": _setup(g) - base.setup, "won": won, "dead": dead, "foe_hp": maxi(0, Search.foe_health(g)), "hp": g.pl.hp,
+			"harm": _harm(g, base), "setup": _setup(g) - base.setup, "won": won, "dead": dead, "foe_hp": maxi(0, Search.foe_health(g)), "hp": g.pl.hp,
 			"lives": g.lives, "start_foe_hp": base.foe_hp, "start_hp": base.hp, "start_lives": base.lives}
-	n["score"] = n.dealt - 1.5 * n.taken - 30.0 * n.lost + 1.5 * n.healed + 0.2 * n.shield + n.setup \
+	n["score"] = n.dealt - 1.5 * n.taken - 30.0 * n.lost + 1.5 * n.healed + 0.2 * n.shield + n.setup - n.harm \
 			+ (50.0 if won else 0.0) - (100.0 if dead else 0.0)
 	return n
 

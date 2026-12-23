@@ -16,6 +16,7 @@ extends RefCounted
 ##   conservative  the least damage taken first (and lives), then damage, then shield
 ##   balanced      damage dealt minus 1.5 x damage taken, with lives counted heavily
 ##   tempo         spend energy and play many dominoes (build up statuses, thin the hand)
+##   trained       like balanced, with the numbers found by the overnight training (tools/train_bot.gd, user://sim/weights.json)
 ##   adaptive      switches by the situation: kills the enemy when it can, defends when low on HP or when the enemy's plan
 ##                 would hurt, attacks when the enemy is nearly dead or its own HP is high, otherwise balanced.
 
@@ -25,7 +26,12 @@ const Search = preload("res://scripts/solver/search.gd")
 const Solver = preload("res://scripts/solver/solver.gd")
 
 const STRATEGIES := ["balanced", "aggressive", "conservative", "tempo", "adaptive"]
-const MODE_OF := {"balanced": "balanced", "aggressive": "attack", "conservative": "defend", "tempo": "tempo"}
+const WEIGHTS_FILE := "user://sim/weights.json"
+## The numbers that are trained: name -> [where it starts, how far the first variations go]
+const PARAMS := {"taken": [1.5, 0.6], "shield": [0.2, 0.2], "heal": [1.5, 0.6], "block": [0.8, 0.4], "disc": [5.0, 3.0],
+		"mill": [4.0, 3.0], "junk": [8.0, 4.0], "cards": [1.0, 1.0], "fury": [2.0, 1.5], "power": [4.0, 3.0], "boost": [1.0, 0.8],
+		"echo": [4.0, 3.0], "enhance": [2.0, 1.5], "vulnerable": [2.0, 1.5], "poison": [1.0, 1.0], "burn": [1.0, 1.0]}
+const MODE_OF := {"trained": "balanced", "balanced": "balanced", "aggressive": "attack", "conservative": "defend", "tempo": "tempo"}
 ## How hard it thinks about a turn: the beam width, the places tried for each domino and how many plays it tries before it stops.
 const EFFORT := {
 	"fast": {"width": 12, "spots": 2, "nodes": 150},
@@ -37,6 +43,7 @@ const MAX_TURNS := 60          # a battle that is still going after this many tu
 var strategy := "adaptive"
 var effort := "normal"
 var horizon := 1               # turns it looks at, this one included (Solver.HORIZONS)
+var weights: Dictionary = {}   # what the trained strategy judges by ({}: read from WEIGHTS_FILE when first needed)
 var host = null                # whoever lets the screen breathe (the runner): `await host.breathe()`
 var ui = null                  # the SimUI of the game: the bot tells it which dominoes to choose when a domino asks
 var sim = null                 # the private copy of the battle (one object, loaded again for every plan)
@@ -148,6 +155,7 @@ func plan(g) -> Dictionary:
 		known[int(d.get_meta("sid"))] = true
 	var cfg: Dictionary = EFFORT.get(effort, EFFORT.normal)
 	var s = Search.new()
+	s.weights = _weights()
 	s.width = int(cfg.width)
 	s.spots = int(cfg.spots)
 	s.node_limit = int(cfg.nodes)
@@ -160,11 +168,32 @@ func plan(g) -> Dictionary:
 	var best = null
 	var best_score := []
 	for line in s.lines:
-		var sc: Array = Search.score(line.m, mode)
+		var sc: Array = Search.score(line.m, mode, 0.0, s.weights)
 		if best == null or Search.better(sc, best_score):
 			best = line
 			best_score = sc
 	return {"line": best, "by_sid": by_sid, "mode": mode}
+
+
+func _weights() -> Dictionary:
+	if strategy != "trained":
+		return Search.WEIGHTS
+	if weights.is_empty():
+		weights = load_weights()
+	return weights
+
+
+## The trained numbers. Before any training (or for what the file does not have) they are where the training starts (PARAMS).
+static func load_weights(path: String = WEIGHTS_FILE) -> Dictionary:
+	var out: Dictionary = Search.WEIGHTS.duplicate()
+	for k in PARAMS:
+		out[k] = float(PARAMS[k][0])
+	if FileAccess.file_exists(path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if d is Dictionary and d.get("weights") is Dictionary:
+			for k in out:
+				out[k] = float(d.weights.get(k, out[k]))
+	return out
 
 
 ## plan() with the solver: it judges the best lines of this turn by where the next turns lead.
@@ -173,6 +202,7 @@ func _plan_ahead(g) -> Dictionary:
 	solver.begin(g, horizon, false)
 	solver.time_limit = 1 << 50       # the node limits decide how far it looks, not the clock
 	var cfg: Dictionary = EFFORT.get(effort, EFFORT.normal)
+	solver._search.weights = _weights()
 	solver._search.width = int(cfg.width)
 	solver._search.spots = int(cfg.spots)
 	solver._search.node_limit = int(cfg.nodes)

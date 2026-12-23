@@ -75,6 +75,8 @@ func start(cfg: Dictionary) -> void:
 	stats = SimStats.new()
 	stats.settings = "starters+%d, look %d, %s" % [int(config.get("extra", 0)), int(config.get("horizon", 1)),
 			str(config.get("effort", "normal"))]
+	if str(config.get("strategy", "")) == "trained":          # other numbers play differently: not to be added up
+		stats.settings += ", trained %08x" % hash(str(SimBot.load_weights()))
 	records = {}
 	cycles = 0
 	_results = []
