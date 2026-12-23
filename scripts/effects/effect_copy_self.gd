@@ -1,6 +1,7 @@
 extends "res://scripts/effects/effect.gd"
 ## Make temporary copies of the domino being played (they exist for this battle only). "pick" says where they go:
 ##   hand, stack            into your hand / shuffled into your stack
+##   discard           into your discard pile
 ##   hand_ephemeral, stack_ephemeral   the same, and the copy is ephemeral (it is discarded if it is in your hand when the turn ends)
 ## "count" is how many copies (1 if left out). The number of the effect ("amount") upticks each copy: both its pips go up by that much
 ## (never past 6), for this battle.
@@ -22,6 +23,8 @@ func icon() -> String:
 func text(_game, s: int) -> String:
 	var what := "a temporary%s copy" % (" ephemeral" if where.ends_with("_ephemeral") else "") if copies == 1 else "%d temporary%s copies" % [copies, " ephemeral" if where.ends_with("_ephemeral") else ""]
 	var up := " (upticked by %d)" % value(s) if mode != "N" and value(s) > 0 else ""
+	if where == "discard":
+		return "Add %s%s to your discard pile" % [what, up]
 	return ("Add %s%s to your hand" if where.begins_with("hand") else "Shuffle %s%s into your draw pile") % [what, up]
 
 
@@ -35,7 +38,9 @@ func apply(game, domino, s: int) -> void:
 		if mode != "N":
 			for k in value(s):
 				c.uptick()
-		if where.begins_with("hand"):
+		if where == "discard":
+			game.discard.append(c)
+		elif where.begins_with("hand"):
 			if not game.add_to_hand(c, "top"):
 				break
 			game.ui.refresh()

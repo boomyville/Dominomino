@@ -15,6 +15,7 @@ const HudScene = preload("res://scenes/hud.tscn")
 const Settings = preload("res://scripts/settings.gd")
 const Special = preload("res://scripts/special_tiles.gd")
 const TileFx = preload("res://scripts/tile_fx.gd")
+const DominoOutline = preload("res://scripts/domino_outline.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Library = preload("res://scripts/library.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
@@ -67,6 +68,9 @@ var _focus_who := "c"            # whom the camera is zoomed in on
 var _focus_t := 0.0              # 0 the board at rest, 1 panned to _focus_who
 var _focus_tween = null
 var _focus_cell := Vector2.ZERO  # the square the camera looks at while _focus_who is "cell" (a new effect tile appearing)
+var picked_cell = null           # the square that was clicked (tapped) while inspecting: it gets an outline
+var cell_outline := DominoOutline.new()
+var _tap = null                  # {pos, cell} of a press that may turn out to be a tap on a square
 var tile_info := ""              # what the tile or marked domino under the pointer (or clicked, or under the dragged domino) does: the hint line says it
 var shown_special := Vector2(-1, -1)   # an effect tile that is dropping in right now (drawn bigger for a moment)
 var _focus_depth := 0            # actions inside actions (Dual Wield): only the outer one moves the camera
@@ -77,6 +81,9 @@ func _ready() -> void:
 	scale = Vector2(ZOOM, ZOOM)
 	_place_board()
 	# the filter comes from the window (Settings.apply_display): nearest, or linear when the picture is stretched smoothly
+	cell_outline.show_behind_parent = false
+	cell_outline.visible = false
+	add_child(cell_outline)
 	tile_tex = _tex("res://images/board_tiles/isometric_tile.png")
 	player_tex = _tex("res://images/battler_sprites/player_still.png")
 	enemy_tex = _tex("res://images/battler_sprites/enemy_still.png")
@@ -916,6 +923,8 @@ func _hit_pending(pos: Vector2) -> bool:         # pos: where the pointer is on 
 func _press(pos: Vector2) -> void:
 	if sel < 0 and drag == null and pending == null:
 		_set_tile_info(_info_at(pos))        # inspecting: a click (a tap) on a tile says what it does
+		var g := _to_grid(to_local(pos))
+		_tap = {"pos": pos, "cell": Vector2(floor(g.x), floor(g.y))}
 	if pending != null and _hit_pending(pos):
 		pdrag = {"start": pos, "g0": _to_grid(to_local(pos)), "x": pending.x, "y": pending.y, "moved": false}
 	elif sel >= 0 and not hud.tray.get_global_rect().has_point(pos):
@@ -924,6 +933,8 @@ func _press(pos: Vector2) -> void:
 
 
 func _motion(pos: Vector2) -> void:
+	if _tap != null and pos.distance_to(_tap.pos) > 8:
+		_tap = null               # a drag of the board, not a tap
 	if pdrag != null:
 		if pos.distance_to(pdrag.start) > 6:
 			pdrag.moved = true
@@ -935,6 +946,11 @@ func _motion(pos: Vector2) -> void:
 
 
 func _release() -> void:
+	if _tap != null:
+		var c: Vector2 = _tap.cell
+		var on_board: bool = c.x >= 0 and c.y >= 0 and c.x < Game.N and c.y < Game.N
+		picked_cell = c if on_board and c != picked_cell else null       # a second tap takes the outline off
+		_tap = null
 	if pdrag != null:
 		var tap: bool = not pdrag.moved
 		pdrag = null
@@ -944,7 +960,23 @@ func _release() -> void:
 
 # ---- per frame ------------------------------------------------------------
 
+## The outline round the picked square: the same glow as a playable domino. It goes as soon as a domino is in play.
+func _show_picked() -> void:
+	if not game.in_battle or sel >= 0 or drag != null or pending != null:
+		picked_cell = null
+	if picked_cell == null:
+		cell_outline.show_outline(PackedVector2Array(), {})
+		return
+	var c: Vector2 = picked_cell
+	var style: Dictionary = DominoOutline.PLAYABLE.duplicate()
+	style.width /= scale.x          # the board is zoomed: keep the line as thick as the one round a domino
+	style.glow /= scale.x
+	style["hollow"] = true
+	cell_outline.show_outline(PackedVector2Array([_P(c.x, c.y), _P(c.x + 1, c.y), _P(c.x + 1, c.y + 1), _P(c.x, c.y + 1)]), style)
+
+
 func _process(_delta: float) -> void:
+	_show_picked()
 	# the tags follow the characters
 	var anchors := {}
 	for who in ["c", "p"]:

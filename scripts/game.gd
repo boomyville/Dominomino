@@ -685,6 +685,20 @@ func discard_from_stack(gone: Array) -> void:
 	_cache.clear()
 
 
+## You put a status on the enemy: dominoes of the discard pile that wait for it (effect_return_on.gd) come back to your
+## hand, as many as fit.
+func status_applied(status_id: String) -> void:
+	for d in discard.duplicate():
+		if d.data.effects.any(func(e): return e.kind == "returnOn" and e.status == status_id):
+			if hand.size() >= MAXH:
+				ui.hand_full()
+				break
+			discard.erase(d)
+			add_to_hand(d, "top")
+			say("p", "%s returns from the discard pile." % d.display_name())
+	ui.refresh()
+
+
 ## A domino of the discard pile goes back into the draw pile: on top, or at a random place (Strategem).
 func discard_to_stack(d, on_top: bool = false) -> void:
 	var at := discard.find(d)

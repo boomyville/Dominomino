@@ -6,6 +6,7 @@ uniform int count = 4;
 uniform vec4 line_color : source_color = vec4(1.0, 0.0, 0.0, 1.0);
 uniform float width = 4.0;
 uniform float glow = 0.0;
+uniform bool hollow = false;      // nothing inside the shape (no picture covers it)
 
 varying vec2 pos;
 
@@ -39,6 +40,9 @@ void fragment() {
 		float pulse = 0.5 + 0.5 * sin(TIME * 4.0);
 		float halo = clamp(1.0 - (d - width) / glow, 0.0, 1.0);
 		a = max(a, halo * halo * (0.25 + 0.75 * pulse));
+	}
+	if (hollow) {
+		a *= step(0.0, d);
 	}
 	COLOR = vec4(line_color.rgb, line_color.a * a);
 }

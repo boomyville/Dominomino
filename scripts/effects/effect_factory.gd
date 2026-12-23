@@ -37,6 +37,7 @@ const KINDS := {
 	"loseShield": preload("res://scripts/effects/effect_lose_shield.gd"),
 	"unlessFatal": preload("res://scripts/effects/effect_unless_fatal.gd"),
 	"copySelf": preload("res://scripts/effects/effect_copy_self.gd"),
+	"returnOn": preload("res://scripts/effects/effect_return_on.gd"),
 	"waitDmg": preload("res://scripts/effects/effect_wait_damage.gd"),
 	"pctDmg": preload("res://scripts/effects/effect_pct_damage.gd"),
 	"stackOut": preload("res://scripts/effects/effect_stack_out.gd"),

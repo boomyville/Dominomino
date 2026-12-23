@@ -35,6 +35,12 @@ func show_outline(points: PackedVector2Array, new_style: Dictionary) -> void:
 	material.set_shader_parameter("line_color", style.color)
 	material.set_shader_parameter("width", style.width)
 	material.set_shader_parameter("glow", style.glow)
+	material.set_shader_parameter("hollow", style.get("hollow", false))
+	# Godot skips drawing a Control whose own rectangle is off the screen: reach from its corner to past the shape
+	var reach := Vector2.ZERO
+	for p in points:
+		reach = Vector2(maxf(reach.x, p.x), maxf(reach.y, p.y))
+	size = reach + Vector2.ONE * (style.width + style.glow)
 	queue_redraw()
 
 
