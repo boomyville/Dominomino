@@ -18,13 +18,20 @@ const Elements = preload("res://scripts/elements.gd")
 ## Enhance: while a domino's effects run, every number of theirs is this much higher (set by Game._resolve_play).
 ## The effects that hurt you (the drawbacks) are not raised.
 static var enhance := 0
+## Counts ("3 dominoes", "2 times", the number of hits) are numbers too: their getters use this.
+static func boosted(n: int) -> int:
+	return n + enhance if enhance > 0 else n
+
+
 const NOT_ENHANCED := ["selfdmg", "impS", "energy", "paylife", "berserk", "endturn", "shieldPct", "unlessFatal", "pctDmg", "execute"]
 
 var kind := ""       # data id, also the icon id in icons.gd
 var mode := "N"
 var a := 0.0
 var b := 0.0
-var hits := 1
+var hits := 1:
+	get:
+		return boosted(hits)
 var src := "sum"     # which pip number s is: sum, max, min, diff or prod
 ## Chaining (see link.gd): the effect is done once for every point of what an earlier effect produced ("from": its index), or
 ## for everything of one kind there is now ("per": what to count). link_n is that number, only set while the effect is played,

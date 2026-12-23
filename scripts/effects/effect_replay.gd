@@ -6,8 +6,12 @@ extends "res://scripts/effects/effect.gd"
 const Options = preload("res://scripts/options.gd")
 
 var pick := "equipment"
-var count := 1
-var times := 1
+var count := 1:
+	get:
+		return boosted(count)
+var times := 1:
+	get:
+		return boosted(times)
 var upgrade_first := false
 
 

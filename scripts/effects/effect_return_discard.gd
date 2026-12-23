@@ -3,7 +3,9 @@ extends "res://scripts/effects/effect.gd"
 ## "pick": "top" puts them on top of the draw pile instead of at a random place.
 const Options = preload("res://scripts/options.gd")
 
-var count := 1
+var count := 1:
+	get:
+		return boosted(count)
 var pick := "random"
 
 

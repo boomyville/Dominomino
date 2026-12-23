@@ -3,7 +3,9 @@ extends "res://scripts/effects/effect.gd"
 ## you look at, "n" how many you draw ("pick": "choose" = exactly that many, "any" = as many as you want).
 const Options = preload("res://scripts/options.gd")
 
-var count := 1
+var count := 1:
+	get:
+		return boosted(count)
 var pick := "choose"
 
 

@@ -5,7 +5,9 @@ extends "res://scripts/effects/effect.gd"
 ## It produces how many it discarded, so an effect after it can be chained to it with "from".
 
 var pick := "all"
-var count := 1
+var count := 1:
+	get:
+		return boosted(count)
 
 
 func setup(row: Dictionary) -> void:

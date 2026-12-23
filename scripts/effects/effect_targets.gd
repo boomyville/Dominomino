@@ -12,7 +12,9 @@ extends "res://scripts/effects/effect.gd"
 const Options = preload("res://scripts/options.gd")
 
 var pick := "all"
-var count := 1
+var count := 1:
+	get:
+		return boosted(count)
 var ty := "attack"
 var scope := "hand"
 var has_pip := -1          # only dominoes with this pip on one of their halves (Landslide); -1 = any

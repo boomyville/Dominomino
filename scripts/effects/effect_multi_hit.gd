@@ -19,7 +19,7 @@ func is_attack() -> bool:
 
 ## How many hits this domino makes (its pips decide when "hits_from" is used).
 func hits_for(domino) -> int:
-	return hits if hits_src == "" or domino == null else PipMetric.of(hits_src, domino.a, domino.b)
+	return hits if hits_src == "" or domino == null else boosted(PipMetric.of(hits_src, domino.a, domino.b))
 
 
 func _dbl_note() -> String:

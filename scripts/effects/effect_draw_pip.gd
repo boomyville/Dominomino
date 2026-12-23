@@ -2,7 +2,9 @@ extends "res://scripts/effects/effect.gd"
 ## Look at the top "n" dominoes of your draw pile and draw every one that has the pip ("p": pip_number). The others stay where they
 ## are (Snowball). It produces how many it drawn, so "deal damage for each" is an effect chained to it with "from".
 
-var look := 3
+var look := 3:
+	get:
+		return boosted(look)
 
 
 func setup(row: Dictionary) -> void:

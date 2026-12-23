@@ -236,12 +236,16 @@ func _draw_caps(top_center: Vector2) -> void:
 			draw_style_box(box, Rect2(round(x) - 3.0, row_y - 1.0, rw + 6.0, row_h + 1.0))
 		for k in range(i, j):
 			var cx: float = round(x)
+			var ink := color
+			if chips[k].get("up", false):      # raised by Enhance: black on a light blue patch
+				draw_rect(Rect2(cx - 2.0, row_y - 1.0, widths[k] + 4.0, row_h + 1.0), Color(0.45, 0.88, 1.0))
+				ink = Color.BLACK
 			if chips[k].num != "":
 				draw_string(font, Vector2(cx, round(row_y + base)), chips[k].num,
-						HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE, color)
+						HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE, ink)
 			if chips[k].k != "":
 				var ix: float = cx + (text_w[k] + 1.0 if chips[k].num != "" else 0.0)
-				Icons.draw(self, chips[k].k, Vector2(round(ix), round(row_y)), color)
+				Icons.draw(self, chips[k].k, Vector2(round(ix), round(row_y)), ink)
 			x += widths[k] + 4
 		row_y += row_h
 		i = j

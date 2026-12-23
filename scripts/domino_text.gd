@@ -70,6 +70,7 @@ static func icon_line(rt: RichTextLabel, kind: String, text: String, tint: Color
 
 ## What an upgrade (or downgrade) shown next to the old card is tinted with: green for a level up, red for a level down.
 const UP_TINT := Color(0.45, 0.95, 0.45)
+const ENHANCE_TINT := Color(0.35, 0.85, 1.0)      # a number Enhance raised
 const DOWN_TINT := Color(1.0, 0.5, 0.45)
 
 
@@ -131,6 +132,23 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 	var old := PackedStringArray()
 	var tint := UP_TINT
 	var changed := {}
+	var old_entries := []
+	# a hand domino: its numbers include the Enhance it would get, and the lines that changes are tinted
+	var boost: int = game.next_enhance() if game != null and index >= 0 and compare == null else 0
+	var effect_script = load("res://scripts/effects/effect.gd")
+	var keep_enhance: int = effect_script.enhance
+	effect_script.enhance = 0
+	if boost > 0:
+		var plain_lines := []
+		for e in def.effects:
+			plain_lines.append(e.shown_text(game, d))
+		for entry in PipFormula.entries(game, d):
+			old_entries.append(entry.text)
+		effect_script.enhance = boost
+		tint = ENHANCE_TINT
+		for i in def.effects.size():
+			if def.effects[i].shown_text(game, d) != plain_lines[i]:
+				changed[i] = true
 	if compare != null:
 		old = _compare_lines(compare)
 		tint = UP_TINT if d.level() >= compare.level() else DOWN_TINT
@@ -152,17 +170,17 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 			if not named.has(i):
 				icon_line(rt, def.effects[i].icon(), def.effects[i].shown_text(game, d) + ".", tint, changed.has(i))
 	else:
-		var old_texts := []
 		if compare != null:
 			for entry in PipFormula.entries(game, compare):
-				old_texts.append(entry.text)
+				old_entries.append(entry.text)
 		for entry in PipFormula.entries(game, d):
-			icon_line(rt, entry.k, entry.text + ".", tint, compare != null and not old_texts.has(entry.text))
+			icon_line(rt, entry.k, entry.text + ".", tint, (compare != null or boost > 0) and not old_entries.has(entry.text))
 	if def.condition != null:
 		var met: bool = index < 0 or game.cond_ok(index)
-		_emit(rt, _cond_line(d, met), old, tint, true)
+		_emit(rt, _cond_line(d, met), old, UP_TINT if boost > 0 else tint, true)
 	if panel:
 		rt.pop()
+	effect_script.enhance = keep_enhance
 
 
 

@@ -2,7 +2,9 @@ extends "res://scripts/effects/effect.gd"
 ## Sudden Raid: draw random attack dominoes from your draw pile (the number of the effect) and downtick each of them: both of its
 ## pips go down by "n" for this battle (never below 0), so they cost less to play.
 
-var down := 1
+var down := 1:
+	get:
+		return boosted(down)
 
 
 func setup(row: Dictionary) -> void:

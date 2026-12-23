@@ -7,7 +7,9 @@ extends "res://scripts/effects/effect.gd"
 ## (never past 6), for this battle.
 
 var where := "hand"
-var copies := 1
+var copies := 1:
+	get:
+		return boosted(copies)
 
 
 func setup(row: Dictionary) -> void:

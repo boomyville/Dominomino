@@ -4,7 +4,9 @@ extends "res://scripts/effects/effect.gd"
 ## without dominoes of its own.
 
 var pick := "planned"
-var count := 1
+var count := 1:
+	get:
+		return boosted(count)
 
 
 func setup(row: Dictionary) -> void:

@@ -4,7 +4,9 @@ extends "res://scripts/effects/effect.gd"
 ## (The pips of every domino drawn count, both halves.)
 
 var pick := "lowest"
-var count := 1
+var count := 1:
+	get:
+		return boosted(count)
 
 
 func setup(row: Dictionary) -> void:

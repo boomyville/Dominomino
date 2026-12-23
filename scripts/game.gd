@@ -1747,7 +1747,34 @@ func caps(i: int) -> Array:
 	var d = hand[i]
 	if d.data.is_garbage():
 		return [{"k": "x", "num": ""}]
-	return DescText.short_chips(self, d, cond_ok(i))
+	var ok := cond_ok(i)
+	var make := func(): return DescText.short_chips(self, d, ok)
+	var plain: Array = with_enhance(0, make)
+	var n := next_enhance()
+	if n <= 0:
+		return plain
+	var out: Array = with_enhance(n, make)
+	for k in out.size():
+		if k >= plain.size() or out[k].num != plain[k].num:
+			out[k]["up"] = true            # a number Enhance raised: drawn highlighted
+	return out
+
+
+## The Enhance the next domino you play will get (0 while a play that has not started yet is going to take it).
+func next_enhance() -> int:
+	if play_queue.any(func(job): return not job.get("started", false)):
+		return 0
+	return pl.value("enhance")
+
+
+## Call fn with every effect number raised by n (previews and card text), then put things back.
+func with_enhance(n: int, fn: Callable):
+	var effect_script = load("res://scripts/effects/effect.gd")
+	var keep: int = effect_script.enhance
+	effect_script.enhance = n
+	var out = fn.call()
+	effect_script.enhance = keep
+	return out
 
 
 func intent_text(it: Dictionary) -> String:
@@ -1776,8 +1803,9 @@ func preview_player_attack(i: int) -> Dictionary:
 	if not d.data.has_attack() or not cond_ok(i):
 		return out
 	var sim := {"pl": pl.snapshot(), "foe": foe.snapshot()}
-	for e in d.data.effects:
-		e.preview_linked(self, d, sim)
+	with_enhance(next_enhance(), func():
+		for e in d.data.effects:
+			e.preview_linked(self, d, sim))
 	out.attack = true
 	out.hp = foe.hp - sim.foe.hp
 	out.absorbed = foe.shield - sim.foe.shield
@@ -2015,6 +2043,7 @@ func _resolve_play(job: Dictionary) -> void:
 	var ctx: Dictionary = job.ctx
 	await ui.pause(0.25)
 	dispatch("on_domino_played", ctx)
+	job["started"] = true          # it has taken its Enhance: previews no longer count on it
 	var effect_script = load("res://scripts/effects/effect.gd")       # (load, not preload: effect.gd uses cmd scripts that use Game)
 	effect_script.enhance = int(ctx.get("enhance", 0))     # Enhance: every number of this domino is higher
 	contact_attack = d.data.contact
