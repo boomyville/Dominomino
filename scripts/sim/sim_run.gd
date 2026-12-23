@@ -26,6 +26,7 @@ var battle_serial := 0          # counts the battles of this run, so a plan know
 var where := ""                 # "intro" / "victory" / "shop" / "event": where the player is (for the notes about offers)
 var extra := 0                  # random dominoes added to the starting stack (see starter_collection)
 
+var added: Dictionary = {}       # {title, level, copies}: a domino put in the starting stack, for the add-one test
 var banned := ""                # a domino (its name, every level) this run never has in a battle, for the removal test
 var battles: Array = []         # one record per battle, see _open_record
 var cur: Dictionary = {}        # the record of the battle in progress ({} between battles)
@@ -81,7 +82,7 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
 			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
 			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "extra": extra,
-			"effort": bot.effort, "seq_list": seq.duplicate(), "banned": banned}
+			"effort": bot.effort, "seq_list": seq.duplicate(), "banned": banned, "added": added.duplicate()}
 
 
 ## A new run of this gauntlet with this seed, ready for its intro. replay: the record to take decisions from (null: a new one).
@@ -116,6 +117,7 @@ func replay(saved: Dictionary) -> Dictionary:
 	bot.effort = str(saved.get("effort", "normal"))
 	bot.strategy = str(saved.get("strategy", "adaptive"))
 	banned = str(saved.get("banned", ""))
+	added = saved.get("added", {})
 	policy.mode = str(saved.get("policy", "explore"))
 	var l := SimLog.new()
 	l.entries = saved.entries
@@ -184,6 +186,11 @@ func starter_collection() -> Array:
 		if left.is_empty():
 			left = pool.duplicate()
 		out.append(make_domino(left.pop_at(rng.randi() % left.size())))
+	if not added.is_empty():          # after the random ones, and it takes no random number: the world stays the same
+		for n in int(added.get("copies", 1)):
+			var d = make_domino(Dominoes.index_of(str(added.title)))
+			d.set_level(int(added.get("level", 1)))
+			out.append(d)
 	return out
 
 

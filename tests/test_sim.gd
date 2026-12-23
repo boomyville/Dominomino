@@ -147,7 +147,7 @@ func test_window() -> void:
 	var win = load("res://scenes/sim_window.tscn").instantiate()
 	root.add_child(win)
 	win.open()
-	expect(win.tabs.get_tab_count() == 3, "the window has three tabs")
+	expect(win.tabs.get_tab_count() == 4, "the window has four tabs")
 	var data := SimFiles.parse(_csv)
 	data["title"] = "test"
 	win._present(data.rows, data, "", {}, false)

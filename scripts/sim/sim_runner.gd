@@ -4,6 +4,7 @@ extends Node
 ##            policy: "explore" / "greedy" / "mixed", effort: "fast"/"normal"/"deep", intro: bool,
 ##            extra: random dominoes added to the starting stack,
 ##            horizon: turns the bot looks at (1, 3, 5), banned: a domino name the player never has (sim_removal.gd),
+##            added: {title, level, copies} put in the starting stack (sim_addone.gd),
 ##            only: [cycle numbers] to play instead of 0, 1, 2 ... (max_cycles is their count),
 ##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
 ##            the player deciding differently each time), workers: number of threads (0 = no threads, the main loop plays in small
@@ -143,6 +144,7 @@ func _make_run():
 	run.bot.effort = str(config.get("effort", "normal"))
 	run.bot.horizon = int(config.get("horizon", 1))
 	run.banned = str(config.get("banned", ""))
+	run.added = config.get("added", {})
 	return run
 
 

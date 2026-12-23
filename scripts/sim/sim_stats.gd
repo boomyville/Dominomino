@@ -131,6 +131,9 @@ func _kind(key: String) -> int:
 	return K - 1
 
 
+const MIN_PLAYS := 10.0
+
+
 static func _bucket() -> PackedFloat64Array:
 	var b := PackedFloat64Array()
 	b.resize(6)
@@ -541,6 +544,7 @@ func report() -> Dictionary:
 ## z, p, q (Benjamini-Hochberg over all the rows) and the verdict of rows that have "beta" and "beta_se". Also used on rows read from
 ## files and on rows made by adding up several files (sim_files.gd).
 static func finish_rows(list: Array) -> void:
+	per_energy_columns(list)
 	var p_values := []
 	var with_p := []
 	for r in list:
@@ -629,6 +633,32 @@ static func draw_columns(r: Dictionary, n_d: float, wins_d: float, n1: float, wi
 		r["iwd_se"] = 100.0 * sqrt(p1 * (1.0 - p1) / n_d + p0 * (1.0 - p0) / n_n)
 
 
+## What a domino really did: per_energy = (damage dealt + shield gained while it was played) for each energy it cost (a free play
+## counts as 1), and vs_rarity = that divided by the typical (median) domino of its rarity: 2.0 does twice as much. Only what happens
+## at the moment of the play: Poison, buffs, draws and heals are not in it. Missing below MIN_PLAYS plays.
+static func per_energy_columns(list: Array) -> void:
+	var by_rarity := {}
+	for r in list:
+		r.erase("per_energy")
+		r.erase("vs_rarity")
+		if float(r.get("played", 0.0)) < MIN_PLAYS:
+			continue
+		r["per_energy"] = (float(r.get("dmg_play", 0.0)) + float(r.get("shield_play", 0.0))) / maxf(1.0, float(r.get("cost_play", 0.0)))
+		if float(r.per_energy) > 0.0:          # a domino that does neither is not part of "typical"
+			var group := str(r.get("rarity", ""))
+			if not by_rarity.has(group):
+				by_rarity[group] = []
+			by_rarity[group].append(float(r.per_energy))
+	for group in by_rarity:
+		by_rarity[group].sort()
+	for r in list:
+		var group := str(r.get("rarity", ""))
+		if r.has("per_energy") and by_rarity.has(group):
+			var s: Array = by_rarity[group]
+			var median: float = (float(s[(s.size() - 1) / 2]) + float(s[s.size() / 2])) / 2.0
+			r["vs_rarity"] = float(r.per_energy) / median
+
+
 static func verdict_of(r: Dictionary) -> String:
 	if float(r.n1) < MIN_EXPOSURE or not r.has("beta"):
 		return "low data"
@@ -669,7 +699,7 @@ static func _csv(v) -> String:
 
 ## The columns of the domino CSV (sim_files.gd reads the same ones back).
 const CSV_COLUMNS := ["title", "base", "level", "rarity", "offered", "picked", "pick_lift", "shop_offered", "shop_afforded", "shop_bought", "n1",
-		"win_with", "score_with", "n_drawn", "gih_win", "gnd_win", "iwd", "iwd_se", "drawn", "played", "play_rate", "dmg_play", "shield_play", "cost_play", "d_score", "d_score_se", "d_win",
+		"win_with", "score_with", "n_drawn", "gih_win", "gnd_win", "iwd", "iwd_se", "drawn", "played", "play_rate", "dmg_play", "shield_play", "cost_play", "per_energy", "vs_rarity", "d_score", "d_score_se", "d_win",
 		"d_win_se", "d_loss", "beta", "beta_se", "beta_win", "z", "p", "q", "verdict", "sim_runs", "sim_battles", "sim_cleared",
 		"version", "settings"]
 

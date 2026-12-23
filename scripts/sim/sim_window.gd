@@ -14,6 +14,8 @@ signal closed
 const SimJournal = preload("res://scripts/sim/sim_journal.gd")
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
 const SimRemoval = preload("res://scripts/sim/sim_removal.gd")
+const SimAddOne = preload("res://scripts/sim/sim_addone.gd")
+const Characters = preload("res://scripts/characters.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
@@ -28,6 +30,7 @@ const PRESETS := {
 	"Battles and shops": ["battle", "battle", "shop", "battle", "battle", "shop", "battle", "battle", "shop", "battle"],
 }
 const KINDS := ["battle", "shop", "event"]
+const RARITIES := [["All rarities", ""], ["Common", "c"], ["Uncommon", "u"], ["Rare", "r"], ["Legendary", "l"]]
 const STRATEGY_NAMES := ["adaptive", "balanced", "aggressive", "conservative", "tempo", "rotate"]
 const POLICY_NAMES := ["explore", "greedy", "mixed"]
 const EFFORT_NAMES := ["fast", "normal", "deep"]
@@ -51,6 +54,8 @@ const ALL_COLUMNS := [
 	["Shop", 76, "shop", "Shop (bought/afforded)"],
 	["Play%", 72, "play_rate", "Play% (played per draw)"],
 	["Dmg", 66, "dmg_play", "Dmg (per play)"],
+	["DS/E", 70, "per_energy", "DS/E (damage + shield per energy, as played)"],
+	["xRarity", 80, "vs_rarity", "xRarity (DS/E against the typical of its rarity)"],
 	["Win/last", 84, "c_last_win", "Win vs newest other file"],
 	["Adj/last", 84, "c_last_beta", "Adj. vs newest other file"],
 	["Win/all", 84, "c_total_win", "Win vs all other files"],
@@ -59,7 +64,7 @@ const MAX_COLUMNS := 6
 ## The ones worth looking at first: how much data, the plain win rate, the effect, the ranking number, whether it is luck, and the call.
 const DEFAULT_COLUMNS := ["n1", "win_with", "d_score", "beta", "q", "verdict"]
 const NAME_COLUMN := ["Domino", 190, "title"]
-const METHOD := "[font_size=11]Click a column title to sort; point at a name for its card. [b]Win%[/b]: win rate of the battles with the domino in the deck. [b]GIH%[/b]: win rate of those in which it was drawn. [b]IWD[/b]: GIH% minus the win rate of the battles that had it in the deck but never drew it (improvement when drawn; it leans a little on long battles drawing more). [b]Score[/b] / [b]Win[/b]: change of the battle score / win rate in points of 100, battles with it against without, compared within the same battle number (stratified). [b]Adj.[/b]: effect of one more copy with every other domino held equal (ridge regression, the ranking). [b]+-[/b]: standard error, widened because battles of one run share a deck. [b]q[/b]: Benjamini-Hochberg false discovery rate. [b]Lift[/b]: taken / taken if all offered were equal. [b]Win/last, Adj/last[/b]: this table minus the newest other saved one; [b]/all[/b]: minus all the other saved ones added up. A + or - after a name is an upgrade level (- is downgraded). GOOD / BAD: q below 0.10 and both estimators agree.[/font_size]"
+const METHOD := "[font_size=11]Click a column title to sort; point at a name for its card. [b]Win%[/b]: win rate of the battles with the domino in the deck. [b]GIH%[/b]: win rate of those in which it was drawn. [b]IWD[/b]: GIH% minus the win rate of the battles that had it in the deck but never drew it (improvement when drawn; it leans a little on long battles drawing more). [b]Score[/b] / [b]Win[/b]: change of the battle score / win rate in points of 100, battles with it against without, compared within the same battle number (stratified). [b]Adj.[/b]: effect of one more copy with every other domino held equal (ridge regression, the ranking). [b]+-[/b]: standard error, widened because battles of one run share a deck. [b]q[/b]: Benjamini-Hochberg false discovery rate. [b]DS/E[/b]: damage dealt and shield gained per energy while it was played (not Poison, buffs, draws or heals). [b]xRarity[/b]: DS/E divided by the typical domino of its rarity (2.0 = twice as much). [b]Lift[/b]: taken / taken if all offered were equal. [b]Win/last, Adj/last[/b]: this table minus the newest other saved one; [b]/all[/b]: minus all the other saved ones added up. A + or - after a name is an upgrade level (- is downgraded). GOOD / BAD: q below 0.10 and both estimators agree.[/font_size]"
 
 var runner: Node = null
 var tabs: TabContainer
@@ -72,6 +77,17 @@ var intro_c: CheckBox
 var horizon_b: OptionButton
 var removal_c: CheckBox
 var removal = null
+var addone = null
+var rarity_b: OptionButton
+var names_edit: LineEdit
+var seeds_s: SpinBox
+var level_b: OptionButton
+var copies_s: SpinBox
+var addone_start_b: Button
+var addone_resume_b: Button
+var addone_l: Label
+var addone_tree: Tree
+var addone_dir := SimAddOne.DIR
 var _stopped := false
 var autosave_c: CheckBox
 var cycles_s: SpinBox
@@ -138,6 +154,7 @@ func _ready() -> void:
 	_build_gauntlet()
 	_build_player()
 	_build_report()
+	_build_addone()
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
 	box.add_child(bar)
@@ -410,6 +427,165 @@ func _build_report() -> void:
 	add_child(file_dialog)
 
 
+func _build_addone() -> void:
+	var page := _tab("Add one")
+	page.add_theme_constant_override("separation", 6)
+	_note(page, "Finds strong dominoes: the gauntlet is played on the same seeds without and with each domino added to the starting stack. Uses the nodes of the Gauntlet tab and the AI of the Player tab.")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	page.add_child(row)
+	rarity_b = _option(RARITIES.map(func(r): return r[0]), "Which dominoes are tested when no names are typed.")
+	row.add_child(rarity_b)
+	names_edit = LineEdit.new()
+	names_edit.placeholder_text = "or only these: Fireball, Quick Draw"
+	names_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(names_edit)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 6)
+	page.add_child(row2)
+	seeds_s = SpinBox.new()
+	seeds_s.min_value = 5
+	seeds_s.max_value = 5000
+	seeds_s.value = 100
+	seeds_s.tooltip_text = "Runs for each domino. More runs, smaller differences can be told. 4 times the runs halves the range."
+	level_b = _option(["Not upgraded", "Upgraded (+)"], "Which level of the domino is added.")
+	level_b.size_flags_horizontal = Control.SIZE_FILL
+	copies_s = SpinBox.new()
+	copies_s.min_value = 1
+	copies_s.max_value = 4
+	copies_s.tooltip_text = "How many copies are added. 2 makes a difference easier to see."
+	for pair in [["Runs each", seeds_s], ["", level_b], ["Copies", copies_s]]:
+		if pair[0] != "":
+			var l := Label.new()
+			l.text = pair[0]
+			row2.add_child(l)
+		row2.add_child(pair[1])
+	addone_start_b = Button.new()
+	addone_start_b.text = "Start test"
+	addone_start_b.pressed.connect(_start_addone)
+	row2.add_child(addone_start_b)
+	addone_resume_b = Button.new()
+	addone_resume_b.text = "Resume"
+	addone_resume_b.visible = false
+	addone_resume_b.pressed.connect(_resume_addone)
+	row2.add_child(addone_resume_b)
+	addone_l = _note(page, "")
+	addone_tree = SimTree.new()
+	addone_tree.card_maker = card_for
+	addone_tree.column_titles_visible = true
+	addone_tree.hide_root = true
+	addone_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	addone_tree.custom_minimum_size = Vector2(0, 150)
+	var cols := [["Domino", 170], ["Rarity", 60], ["Change", 70], ["+-", 60], ["vs rarity", 80], ["q", 60], ["Play%", 60], ["Verdict", 170]]
+	addone_tree.columns = cols.size()
+	for i in cols.size():
+		addone_tree.set_column_title(i, cols[i][0])
+		addone_tree.set_column_expand(i, i == 0)
+		addone_tree.set_column_custom_minimum_width(i, cols[i][1])
+	page.add_child(addone_tree)
+
+
+# ---- the add-one test -----------------------------------------------------------------------------------------------------
+
+## True while something is being simulated.
+func _busy() -> bool:
+	return (runner != null and runner.running) or (removal != null and removal.running) or (addone != null and addone.running)
+
+
+func _addone_dominoes() -> Array:
+	var typed := SimAddOne.parse_names(names_edit.text)
+	if not typed.unknown.is_empty():
+		addone_l.text = "No domino called: %s" % ", ".join(typed.unknown)
+		return []
+	if not typed.titles.is_empty():
+		return typed.titles
+	return SimAddOne.candidates(Characters.DEFAULT_CATEGORIES, RARITIES[rarity_b.selected][1])
+
+
+func _new_addone() -> void:
+	if addone != null:
+		addone.queue_free()
+	addone = SimAddOne.new()
+	add_child(addone)
+	addone.save_dir = addone_dir
+	addone.finished.connect(_addone_finished)
+
+
+func _start_addone() -> void:
+	if _busy():
+		addone_l.text = "Something is already being simulated."
+		return
+	var names := _addone_dominoes()
+	if names.is_empty():
+		return
+	var seq := _sequence()
+	if not seq.has("battle"):
+		seq[0] = "battle"
+	_save_settings()
+	_new_addone()
+	var fixed := seed_mode_b.selected == 1 and not seed_edit.text.strip_edges().is_empty()
+	addone.start({"seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "effort": EFFORT_NAMES[effort_b.selected],
+			"horizon": HORIZONS[horizon_b.selected], "extra": int(extra_s.value), "intro": intro_c.button_pressed,
+			"workers": int(workers_s.value), "max_cycles": int(seeds_s.value),
+			"seed": _seed_value() if fixed else 100000 + randi() % 900000000}, names, level_b.selected + 1, int(copies_s.value))
+	_addone_running()
+
+
+func _resume_addone() -> void:
+	if _busy():
+		return
+	var state := SimAddOne.read_state(addone_dir)
+	if state.is_empty():
+		return
+	_new_addone()
+	addone.resume(state, int(workers_s.value))
+	_addone_running()
+
+
+func _addone_running() -> void:
+	start_b.disabled = true
+	addone_start_b.disabled = true
+	resume_b.visible = false
+	addone_resume_b.visible = false
+	stop_b.disabled = false
+	_fill_addone()
+	_timer.start()
+	_tick()
+
+
+func _addone_finished() -> void:
+	_timer.stop()
+	start_b.disabled = false
+	addone_start_b.disabled = false
+	stop_b.disabled = true
+	_fill_addone()
+	status_l.text = "Add-one test: %d of %d dominoes.%s" % [addone.rows.size(), addone.titles.size(),
+			(" Saved " + addone.path.get_file()) if not addone.rows.is_empty() and addone.path != "" else ""]
+	_sync_resume()
+
+
+func _fill_addone() -> void:
+	addone_tree.clear()
+	if addone == null:
+		return
+	addone_l.text = addone.summary() + ("\nChange: battle score of a run with the domino added. vs rarity: the same against the typical domino of its rarity." if not addone.base.is_empty() else "")
+	var root := addone_tree.create_item()
+	for r in addone.ranked():
+		var item := addone_tree.create_item(root)
+		var cells := [SimKey.label("%s|%d" % [r.title, addone.level]), str(r.rarity).to_upper(), "%+.2f" % r.score,
+				"%.2f" % r.ci if float(r.ci) >= 0.0 else "", "%+.2f" % r.vs, "%.2f" % r.q if r.has("q") else "",
+				("%d" % int(round(100.0 * float(r.play_rate)))) if float(r.drawn) > 0.0 else "", r.verdict]
+		for i in cells.size():
+			item.set_text(i, cells[i])
+			if i > 1 and i < 7:
+				item.set_text_alignment(i, HORIZONTAL_ALIGNMENT_RIGHT)
+		if str(r.verdict).begins_with("OP") or str(r.verdict).begins_with("strong"):
+			item.set_custom_color(7, Color(0.5, 0.85, 0.5))
+		elif str(r.verdict).begins_with("WEAK") or str(r.verdict).begins_with("weak"):
+			item.set_custom_color(7, Color(0.9, 0.5, 0.5))
+		item.set_tooltip_text(0, "card:%s|%d" % [r.title, addone.level])
+
+
 # ---- settings -------------------------------------------------------------------------------------------------------------
 
 func _load_settings() -> void:
@@ -476,6 +652,8 @@ func close() -> void:
 		runner.stop()
 	if removal != null and removal.running:
 		removal.stop()
+	if addone != null and addone.running:
+		addone.stop()
 	_save_settings()
 	visible = false
 	closed.emit()
@@ -495,7 +673,7 @@ func _sequence() -> Array:
 
 
 func _start() -> void:
-	if (runner != null and runner.running) or (removal != null and removal.running):
+	if _busy():
 		return
 	_stopped = false
 	var seq := _sequence()
@@ -543,9 +721,14 @@ func _unfinished() -> Dictionary:
 
 
 func _sync_resume() -> void:
-	if (runner != null and runner.running) or (removal != null and removal.running):
+	if _busy():
 		resume_b.visible = false
+		addone_resume_b.visible = false
 		return
+	var state := SimAddOne.read_state(addone_dir)
+	addone_resume_b.visible = not state.is_empty()
+	if not state.is_empty():
+		addone_resume_b.text = "Resume (%d of %d)" % [state.rows.size(), state.titles.size()]
 	var u := _unfinished()
 	resume_b.visible = not u.is_empty()
 	if resume_b.visible:
@@ -554,7 +737,7 @@ func _sync_resume() -> void:
 
 
 func _resume() -> void:
-	if (runner != null and runner.running) or (removal != null and removal.running):
+	if _busy():
 		return
 	var u := _unfinished()
 	if u.is_empty():
@@ -600,7 +783,7 @@ signal versus_requested(cfg: Dictionary)
 
 ## Play this gauntlet yourself; the settings of the Player tab are the AI you are compared with.
 func _play_yourself() -> void:
-	if (runner != null and runner.running) or (removal != null and removal.running):
+	if _busy():
 		status_l.text = "Stop the simulation before playing."
 		return
 	var seq := _sequence()
@@ -614,7 +797,7 @@ func _play_yourself() -> void:
 
 
 func _watch(saved: Dictionary) -> void:
-	if (runner != null and runner.running) or (removal != null and removal.running):
+	if _busy():
 		export_l.text = "Stop the simulation before watching a run."
 		return
 	if saved.is_empty():
@@ -658,6 +841,10 @@ func _seed_value() -> int:
 
 func _stop() -> void:
 	_stopped = true
+	if addone != null and addone.running:
+		addone.stop()
+		stop_b.disabled = true
+		status_l.text = "Stopping ..."
 	if removal != null and removal.running:
 		removal.stop()
 		stop_b.disabled = true
@@ -721,6 +908,12 @@ func _removal_finished() -> void:
 
 
 func _tick() -> void:
+	if addone != null and addone.running:
+		var done: int = addone.runner.cycles if addone.runner != null else 0
+		status_l.text = "Add-one test: %s, run %d of %d" % [("baseline" if addone.current == "" else "domino %d of %d (%s)" % [addone.rows.size() + 1, addone.titles.size(), addone.current]), done, int(seeds_s.value) if addone.base.is_empty() else int(addone.base.runs)]
+		if addone_tree.get_root() == null or addone_tree.get_root().get_child_count() != addone.rows.size() or (not addone.base.is_empty() and addone_l.text == ""):
+			_fill_addone()
+		return
 	if removal != null and removal.running:
 		status_l.text = "Removal test: domino %d of %d (%s), run %d" % [removal.rows.size() + 1, removal.titles.size(), removal.current, removal.runner.cycles]
 		return

@@ -64,6 +64,19 @@ runs), then for each domino the runs that had it are played again without it, wi
 - "Removed" = the player never has it in a battle. Nothing replaces it, so the deck is thinner; offers and shops are unchanged.
 - Saved after every domino as `user://sim/sim_removal_<date>_<time>.csv`.
 
+## Which dominoes are too strong? (Add one tab)
+The gauntlet is played on **Runs each** seeds as it is, then on the same seeds with the domino added to the starting stack, one domino
+after the other (`sim_addone.gd`). All rarities, one rarity, or the names you type.
+- **Change**: battle score of a run with it minus without it. **+-**: 95% range. **vs rarity**: change minus the typical (median)
+  change of the tested dominoes of that rarity (needs 4 of them, else all tested, else zero). Judge by this: one more domino thins the deck.
+- **OP** / **WEAK**: q below 0.10 (chance of luck, corrected for testing many at once). **strong?** / **weak?**: a hint only.
+- **AI rarely plays it**: played less than 25% of the times drawn. The result then says more about the AI than the domino.
+- The gauntlet should be hard enough: the summary warns when, without the domino, more than 80% of runs clear it or more than 90% of battles are won.
+- Saved after every domino (`user://sim/sim_addone_<date>_<time>.csv`); **Resume** carries on after a stop or a crash.
+
+Report columns **DS/E** and **xRarity**: damage + shield per energy of the plays, and that against the typical domino of the rarity.
+Poison, buffs, draws and heals are not in it.
+
 ## Score, versions
 - A battle's score is 0 if lost, else 1 - (HP lost - HP healed) / max HP, so up to 2.
 - "Aggregate all CSVs" adds only files of this version of the domino data with the same settings. A change to the CODE of an
