@@ -3248,6 +3248,34 @@ const CATALOGUE := [
 			},
 		},
 	},
+	{
+		"name": "Multi Faceted",
+		"rarity": "uncommon",
+		"pips": [1, 6],
+		"condition": "6_different_pips_from_1_in_hand",
+		"categories": ["contact", "aggressive"],
+		"effects": [
+			{"type": "damage", "scaling": "fixed", "amount": 18},
+		],
+		"levels": {
+			"0": {
+				"condition": "7_different_pips_from_0_in_hand",
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 13},
+				],
+			},
+			"2": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 23},
+				],
+			},
+			"3": {
+				"effects": [
+					{"type": "damage", "scaling": "fixed", "amount": 30},
+				],
+			},
+		},
+	},
 ]
 
 ## Index of Garbage: always at this position (saved games remember dominoes by position, so new dominoes go after it).

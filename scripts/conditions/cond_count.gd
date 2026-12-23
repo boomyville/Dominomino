@@ -13,6 +13,7 @@ const MEASURES := {
 	"turn": {"text": "it is turn %s of the battle", "le": "%d or earlier", "ge": "%d or later"},
 	"hand": {"text": "you hold %s dominoes"},
 	"pips": {"text": "your other dominoes have %s %d pips"},
+	"kinds": {"text": "your hand has %s different pip numbers from %d to 6"},
 	"stack": {"text": "your stack has %s dominoes"},
 	"disc": {"text": "your discard pile has %s dominoes"},
 	"sh": {"text": "you have %s shield", "mass": true},
@@ -53,7 +54,7 @@ static func valid(rule_id: String) -> bool:
 	for k in range(3, p.size()):
 		if not p[k].is_valid_int():
 			return false
-	return (p.size() == 5) == (p[1] == "pips")
+	return (p.size() == 5) == (p[1] == "pips" or p[1] == "kinds")      # these two need a second number
 
 
 func configure(rule_id: String) -> void:
@@ -99,6 +100,8 @@ func _text() -> String:
 	if SPECIAL.has(id):
 		return SPECIAL[id]
 	var m: Dictionary = MEASURES[measure_id]
+	if measure_id == "kinds" and op == "ge" and x == 7 - y:
+		return "your hand has every pip from %d to 6" % y
 	var cmp := ""
 	if m.has(op):
 		cmp = m[op] % x
@@ -109,7 +112,7 @@ func _text() -> String:
 				"gt": "more than %d"}[op] % x
 		if m.get("mass", false):
 			cmp = cmp.replace("or fewer", "or less")
-	if measure_id == "pips":
+	if measure_id == "pips" or measure_id == "kinds":
 		return m.text % [cmp, y]
 	return m.text % cmp
 
@@ -132,6 +135,14 @@ func measure(game, i: int) -> int:
 				if j != i:
 					n += int(game.hand[j].a == y) + int(game.hand[j].b == y)
 			return n
+		"kinds":
+			# how many different numbers from y up the whole hand shows, the domino itself included
+			var seen := {}
+			for d in game.hand:
+				for pip in [d.a, d.b]:
+					if pip >= y:
+						seen[pip] = true
+			return seen.size()
 		"stack":
 			return game.stack.size()
 		"disc":

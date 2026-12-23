@@ -57,6 +57,7 @@ const PATTERNS := {
 	"X_or_more_skills_in_hand": "n:sklHand:ge:X",
 	"no_Y_pips_in_hand": "n:pips:le:0:Y",
 	"X_or_more_Y_pips_in_hand": "n:pips:ge:X:Y",
+	"X_different_pips_from_Y_in_hand": "n:kinds:ge:X:Y",
 	"stack_has_X_or_fewer": "n:stack:le:X",
 	"discard_has_X_or_more": "n:disc:ge:X",
 	"shield_below_X": "n:sh:lt:X",
