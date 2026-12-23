@@ -1631,6 +1631,26 @@ func can_play(i: int) -> bool:
 	return queue_block(hand[i]) == "" and cond_ok(i) and _board_can(hand[i].a, hand[i].b, hand[i].mark, hand[i].mark_n, hand[i].type())
 
 
+## Is there a legal spot where the hand domino at index i costs no energy? (Only meaningful when can_play(i).)
+func can_play_free(i: int) -> bool:
+	var d = hand[i]
+	var key := "free,%d,%d,%s,%d,%s" % [d.a, d.b, d.mark, d.mark_n, d.type()]
+	if not _cache.has(key):
+		_cache[key] = _free_spot(d)
+	return _cache[key]
+
+
+func _free_spot(d) -> bool:
+	for r in 4:
+		var dm := dims(r)
+		for x in range(0, N - int(dm.x) + 1):
+			for y in range(0, N - int(dm.y) + 1):
+				var ck := check({"x": x, "y": y, "rot": r, "a": d.a, "b": d.b, "mark": d.mark, "mark_n": d.mark_n, "type": d.type()})
+				if ck.ok and ck.cost == 0:
+					return true
+	return false
+
+
 ## Can the player play a domino or end the turn now? Yes while the game waits for you, and also while earlier plays are only
 ## resolving (the new play joins the queue). Not once End turn has been pressed, or on the computer's turn.
 func can_queue() -> bool:

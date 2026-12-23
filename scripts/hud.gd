@@ -339,9 +339,10 @@ func _sync_tray(game, st: Dictionary) -> void:
 		v.zoom = zoom
 	for i in game.hand.size():
 		var locked: bool = _anim_locked.has(game.hand[i])
-		var can: bool = game.can_queue() and not st.pending and not locked and game.can_play(i)
+		# worked out for flying dominoes too: they show nothing until they land, then the outline is already there
+		var can: bool = game.can_queue() and not st.pending and game.can_play(i)
 		var hide_it: bool = i == st.drag_index or i == st.pending_index
-		views[i].update_view(game.hand[i], i, i == st.sel and not locked, can, game.caps(i), hide_it, locked)
+		views[i].update_view(game.hand[i], i, i == st.sel and not locked, can, game.caps(i), hide_it, locked, can and game.can_play_free(i))
 
 
 # ---- dominoes flying in and out -------------------------------------------

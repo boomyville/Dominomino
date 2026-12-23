@@ -307,6 +307,24 @@ static func _face(ci: CanvasItem, pts: Array, fill: Color, line: Color, width: f
 	ci.draw_polyline(PackedVector2Array(pts + [pts[0]]), line, width)
 
 
+## The corners of a hand domino's picture (the same geometry as draw_flat and draw_slant), for its outline.
+static func outline_points(c: Vector2, ang: float, zoom: float, slant: bool) -> PackedVector2Array:
+	var upright := posmod(roundi(ang / 90.0), 2) == 1
+	if not slant:
+		var half := (Vector2(12, 24) if upright else Vector2(24, 12)) * zoom
+		return PackedVector2Array([c - half, c + Vector2(half.x, -half.y), c + half, c + Vector2(-half.x, half.y)])
+	var lip := roundf(3.0 * zoom)
+	var span := Vector2(1, 2) if upright else Vector2(2, 1)
+	var at := func(gx: float, gy: float) -> Vector2:
+		var u := gx - span.x / 2.0
+		var v := gy - span.y / 2.0
+		return (c + Vector2((u - v) * 16.0 * zoom, (u + v) * 8.0 * zoom - lip / 2.0)).round()
+	var down := Vector2(0, lip)
+	var east: Vector2 = at.call(span.x, 0.0)
+	var west: Vector2 = at.call(0.0, span.y)
+	return PackedVector2Array([at.call(0.0, 0.0), east, east + down, at.call(span.x, span.y) + down, west + down, west])
+
+
 ## The corner mark of an unstable (square) or volatile (lightning bolt) half.
 static func _mark(ci: CanvasItem, x0: float, mark: String, ink: Color) -> void:
 	if mark == "u":
