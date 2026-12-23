@@ -14,6 +14,7 @@ const Marks = preload("res://scripts/marks.gd")
 const HudScene = preload("res://scenes/hud.tscn")
 const Settings = preload("res://scripts/settings.gd")
 const Special = preload("res://scripts/special_tiles.gd")
+const TileFx = preload("res://scripts/tile_fx.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Library = preload("res://scripts/library.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
@@ -885,18 +886,12 @@ func _set_tile_info(text: String) -> void:
 	hud.set_tile_info(text)
 
 
-func _draw_special(cell: Vector2, kind: String) -> void:
-	var k: Dictionary = Special.KINDS[kind]
-	var col: Color = k.color
-	var m := 0.16
-	var pts := PackedVector2Array([_P(cell.x + 0.5, cell.y + m), _P(cell.x + 1 - m, cell.y + 0.5), _P(cell.x + 0.5, cell.y + 1 - m), _P(cell.x + m, cell.y + 0.5)])
-	draw_colored_polygon(pts, col)
-	draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]]), col.darkened(0.55), 1.0)
-	var f: Font = ThemeDB.fallback_font
-	var fs := 8
-	var c := _P(cell.x + 0.5, cell.y + 0.5)
-	var w := f.get_string_size(k.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	draw_string(f, c + Vector2(-w / 2.0, 3.0), k.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.BLACK)
+## An effect tile (special_tiles.gd): its animation, or rising dots. Drawn in turn in draw_order(), so that dominoes in
+## front cover it.
+func _draw_special(cell: Vector2) -> void:
+	var kind: String = game.specials[cell]
+	TileFx.draw(self, kind, _P(cell.x + 0.5, cell.y + 0.5), Special.KINDS[kind].color,
+			Time.get_ticks_msec() / 1000.0, int(cell.x) * 31 + int(cell.y))
 
 
 func _to_grid(p: Vector2) -> Vector2:
@@ -989,8 +984,6 @@ func _draw() -> void:
 		var tp := PackedVector2Array([_P(cell.x, cell.y), _P(cell.x + 1, cell.y), _P(cell.x + 1, cell.y + 1), _P(cell.x, cell.y + 1)])
 		draw_colored_polygon(tp, tc)
 		draw_polyline(PackedVector2Array([tp[0], tp[1], tp[2], tp[3], tp[0]]), tc.darkened(0.4), 1.0)
-	for cell in game.specials:    # effect tiles: heal, Fury, Impair, damage, draw, discard (special_tiles.gd)
-		_draw_special(cell, game.specials[cell])
 	var edge := PackedVector2Array([_P(0, 0), _P(n, 0), _P(n, n), _P(0, n), _P(0, 0)])
 	draw_polyline(edge, Color.BLACK, 2.0)
 
@@ -1014,6 +1007,8 @@ func _draw() -> void:
 	for it in draw_order():
 		if it.has("ch"):
 			_draw_char(it.ch)
+		elif it.has("tile"):
+			_draw_special(it.tile)
 		elif it.has("hint"):
 			_draw_hint(it)
 		else:
@@ -1139,7 +1134,10 @@ func _label_box(center: Vector2, txt: String, ok: bool) -> void:
 
 ## Everything on the board in the order it is drawn: placed dominoes, then the battlers ({"ch": "c"} and {"ch": "p"}).
 func draw_order() -> Array:
-	var out: Array = depth_sorted(game.placed + _hint_items())
+	var tiles: Array = []
+	for cell in game.specials:
+		tiles.append({"tile": cell})
+	var out: Array = depth_sorted(game.placed + _hint_items() + tiles)
 	var who: Array = ["c", "p"]
 	who.sort_custom(func(a, b): return _char_depth(a) < _char_depth(b))
 	for w in who:
@@ -1160,6 +1158,8 @@ func _rect(it: Dictionary) -> Array:
 	if it.has("ch"):
 		var o: Vector2 = Game.CH[it.ch]
 		return [o.x, o.x + Game.CHAR_SIZE, o.y, o.y + Game.CHAR_SIZE]
+	if it.has("tile"):
+		return [it.tile.x, it.tile.x + 1, it.tile.y, it.tile.y + 1]
 	var d := Game.dims(it.rot)
 	return [it.x, it.x + d.x, it.y, it.y + d.y]
 
