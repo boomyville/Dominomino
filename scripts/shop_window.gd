@@ -1,8 +1,8 @@
 extends PanelContainer
 ## The shop: 5 different dominoes, 2 artifacts, 1 weapon and 1 upgrade for gems (game.shop). The things are listed on the
-## left, each row with its own "Buy for N gems" button; the row you hover shows its FULL card on the right, with its cost.
-## A click on a row or its button buys it. With Settings.quick_select off (the default) it asks first. On a touch screen the
-## first tap on a row only shows its card (the button buys at once). The upgrade is one of: pick a domino (5 gems), a random domino (3) or 2 random dominoes
+## left, each row with its own "Buy for N gems" button. A click (or tap) on a row shows its FULL card on the right, with its
+## cost; a second click hides it again. Hovering does nothing. Only the button buys: with Settings.quick_select off (the
+## default) it asks first, showing the card of what you are buying. The upgrade is one of: pick a domino (5 gems), a random domino (3) or 2 random dominoes
 ## (6). Buying "pick" first lists the dominoes you can upgrade: the card shows the domino as it would be after the upgrade, with
 ## what changes tinted green.
 ## One shop in ten also offers to upgrade a weapon (6 gems): you choose which of your weapons.
@@ -32,14 +32,11 @@ var _game = null
 var _note_l: Label = null
 var _picking := -1       # index of the upgrade being paid for while you choose a domino, else -1
 var _pick_items: Array = []   # the dominoes (or weapons) you can choose from while _picking
-var selected := -1       # the row whose card is shown
-var _touch := false
-var _tapped := -1        # touch screen: the row tapped once
+var selected := -1       # the row whose card is shown, or -1 for none
 
 
 func _ready() -> void:
 	visible = false
-	_touch = DisplayServer.is_touchscreen_available()
 	ScrollPager.attach(list_scroll)
 	ScrollPager.attach(info_scroll)
 	# Artifacts and weapons have no picture or title, so their text can use the room (~300px) instead of the usual 5 lines.
@@ -57,6 +54,7 @@ func _ready() -> void:
 func open(game) -> void:
 	_game = game
 	_picking = -1
+	selected = -1
 	_rebuild()
 	visible = true
 
@@ -69,13 +67,13 @@ func close() -> void:
 func _on_leave() -> void:
 	if _picking >= 0:
 		_picking = -1
+		selected = -1
 		_rebuild()
 	else:
 		close()
 
 
 func _clear() -> void:
-	_tapped = -1
 	for c in grid.get_children():
 		grid.remove_child(c)
 		c.queue_free()
@@ -87,9 +85,6 @@ func _row(i: int, item, name: String, buy_text: String, can_buy: bool, faded: bo
 	b.custom_minimum_size = Vector2(0, 44)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(_row_pressed.bind(i))
-	if not _touch:
-		b.mouse_entered.connect(select.bind(i))
-		b.focus_entered.connect(select.bind(i))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -120,8 +115,6 @@ func _row(i: int, item, name: String, buy_text: String, can_buy: bool, faded: bo
 	p.text = buy_text
 	p.disabled = not can_buy
 	p.pressed.connect(_buy_row.bind(i))
-	if not _touch:
-		p.mouse_entered.connect(select.bind(i))
 	if unaffordable:                          # the row still shows its card, but plainly not buyable
 		p.add_theme_color_override("font_disabled_color", InfoScript.UNAFFORDABLE)
 	row.add_child(p)
@@ -158,16 +151,18 @@ func _rebuild() -> void:
 		elif e.kind == "upgrade" and not poor and not g.can_buy(i):
 			buy_text = "Nothing to upgrade"
 		grid.add_child(_row(i, e.item, "%s: %s" % [kind, nm] if e.kind == "upgrade" else nm, buy_text, not e.sold and g.can_buy(i), e.sold, poor))
-	select(0 if g.shop.size() > 0 else -1)
+	select(selected)
 
 
-## Show the card of row i (with its cost).
+## Show the card of row i (with its cost), or no card when i is -1.
 func select(i: int) -> void:
 	selected = i
 	for j in grid.get_child_count():
 		grid.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
 	if i < 0 or i >= grid.get_child_count():
+		selected = -1
 		info.visible = false
+		_two_cards(false)
 		return
 	info.visible = true
 	if _picking >= 0:
@@ -181,17 +176,13 @@ func buy_button(i: int) -> Button:
 	return grid.get_child(i).get_meta("buy")
 
 
+## A click on the row itself shows its card, or hides it if it is the one shown. It never buys.
 func _row_pressed(i: int) -> void:
-	if _touch and _tapped != i:          # the first tap only shows the card
-		_tapped = i
-		select(i)
-		return
-	_buy_row(i)
+	select(-1 if selected == i else i)
 
 
 ## Buy row i (or upgrade it, while choosing). Choosing what to upgrade costs nothing, so it never asks.
 func _buy_row(i: int) -> void:
-	select(i)
 	if buy_button(i).disabled:
 		return
 	var g = _game
@@ -207,7 +198,19 @@ func _buy_row(i: int) -> void:
 	var price: int = g.shop_price(_picking if upgrading else i)
 	var nm: String = _name_of(_pick_items[i] if upgrading else g.shop[i].item)
 	var verb := "Upgrade" if upgrading else "Buy"
-	DominoModal.of(get_tree()).confirm("%s %s?" % [verb, nm], "It costs %d gems. You have %d." % [price, g.gems], verb, _on_buy.bind(i))
+	var modal = DominoModal.of(get_tree())
+	modal.confirm("%s %s?" % [verb, nm], "It costs %d gems. You have %d." % [price, g.gems], verb, _on_buy.bind(i))
+	_confirm_cards(modal, i)
+
+
+## The card of what row i buys, in the "Buy?" window. An upgrade you choose shows the domino now and as it would be.
+func _confirm_cards(modal, i: int) -> void:
+	var g = _game
+	var item = _pick_items[i] if _picking >= 0 else g.shop[i].item
+	var card = modal.add_card(ITEM_TEXT_HEIGHT)
+	card.show_item(g, item)
+	if _picking >= 0 and "specs" in item:
+		modal.add_card(ITEM_TEXT_HEIGHT).show_domino(g, InfoScript.after_change(item, "upgrade"), -1, item)
 
 
 func _show_stock(i: int) -> void:
@@ -253,6 +256,7 @@ func _on_buy(i: int) -> void:
 
 func _start_pick(i: int) -> void:
 	_picking = i
+	selected = -1
 	_rebuild_picker()
 
 
@@ -273,10 +277,11 @@ func _rebuild_picker() -> void:
 		else:
 			label = item.display_name()                  # the cards next to the list say what the upgrade does
 		grid.add_child(_row(k, item, label, "Buy for %d gems" % g.shop_price(_picking), true, false))
-	select(0 if _pick_items.size() > 0 else -1)
+	select(-1)
 
 
 func _on_pick(d) -> void:
 	_game.buy(_picking, d)
 	_picking = -1
+	selected = -1
 	_rebuild()

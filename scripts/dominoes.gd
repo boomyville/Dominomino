@@ -1208,7 +1208,7 @@ const CATALOGUE := [
 	},
 	{
 		"name": "Barrage",
-		"rarity": "common",
+		"rarity": "uncommon",
 		"pips": [1, 3],
 		"condition": "always",
 		"categories": ["contact", "aggressive"],
@@ -2908,7 +2908,7 @@ const CATALOGUE := [
 	},
 	{
 		"name": "Sabotage",
-		"rarity": "common",
+		"rarity": "uncommon",
 		"pips": [2, 4],
 		"condition": "always",
 		"categories": ["debuff"],
@@ -2924,12 +2924,6 @@ const CATALOGUE := [
 			"3": {
 				"effects": [
 					{"type": "discard_enemy", "pick": "planned", "count": 2},
-					{"type": "draw", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "discard_enemy", "pick": "planned", "count": 3},
 					{"type": "draw", "scaling": "fixed", "amount": 1},
 				],
 			},
@@ -3096,20 +3090,20 @@ const CATALOGUE := [
 			},
 			"2": {
 				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 1},
 					{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
+					{"type": "draw", "scaling": "fixed", "amount": 2},
 				],
 			},
 			"3": {
 				"effects": [
 					{"type": "draw", "scaling": "fixed", "amount": 2},
-					{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
+					{"type": "shield", "scaling": "fixed", "amount": 2, "per": "hand"},
 				],
 			},
 			"4": {
 				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 2},
 					{"type": "shield", "scaling": "fixed", "amount": 2, "per": "hand"},
+					{"type": "draw", "scaling": "fixed", "amount": 3},
 				],
 			},
 		},

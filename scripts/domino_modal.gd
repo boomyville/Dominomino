@@ -126,6 +126,17 @@ func confirm(heading: String, text: String, yes_text: String, on_yes: Callable) 
 	close_b.grab_focus()
 
 
+## Add an empty card above the question of confirm() and return it, for show_item() / show_domino(). Only the card itself:
+## no status cards under it (they could make the window taller than the screen) and no links (they would replace the question).
+func add_card(item_text_height: float = 0.0):
+	var info = load("res://scenes/domino_info.tscn").instantiate()
+	info.links_open_popup = false
+	info.item_text_height = item_text_height
+	row.add_child(info)
+	info.cards.visible = false
+	return info
+
+
 ## Back to the plain window of cards.
 func _reset() -> void:
 	holder.theme = UiThemes.build()
