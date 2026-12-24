@@ -1,4 +1,6 @@
 extends "res://tests/harness.gd"
+const DominoModal = preload("res://scripts/domino_modal.gd")
+const Settings = preload("res://scripts/settings.gd")
 ## Tests for domino levels (downgrade, upgrade), the upgrade in the shop, and the small UI changes that came
 ## with them (level tag, deselecting, the two-column game over table). Run:
 ##   godot --headless -s tests/test_upgrades.gd
@@ -358,20 +360,26 @@ func test_ui() -> void:
 	g.gems = 12
 	hud.shop_window.open(g)
 	var sw = hud.shop_window
-	var b = sw.buy_b
-	expect(sw.visible and b.text == "Upgrade: choose, 5" and not b.disabled, "the shop has an upgrade button with its price")
+	var b = sw.buy_button(0)
+	expect(sw.visible and b.text == "Buy for 5 gems" and not b.disabled, "the shop has an upgrade button with its price")
 	expect(sw.info.cost_l.visible and sw.info.cost_l.text == "Cost: 5 gems", "the card shows its cost")
 	b.pressed.emit()
 	expect(sw.grid.get_child_count() == 2 and sw.leave_b.text == "Back" and g.gems == 12, "choosing shows the two dominoes you can upgrade (not the weapon) and costs nothing yet")
 	sw.leave_b.pressed.emit()
 	expect(sw.visible and sw.grid.get_child_count() == 1 and g.gems == 12 and sw.leave_b.text == "Leave shop", "Back returns to the shop")
-	sw.buy_b.pressed.emit()
+	sw.buy_button(0).pressed.emit()
 	sw.select(1)
 	expect(sw.info_after.visible and sw.info.title.text == "Brace" and sw.info_after.title.text == "Brace+" and sw.info_after.cost_l.visible, "the picked domino's card as it is now, and next to it as it would be after the upgrade (with the cost)")
 	expect(sw.info_scroll.custom_minimum_size.x > 400 and sw.list_scroll.custom_minimum_size.x < 300, "the list is narrow to make room for the two cards")
 	expect(sw.grid.get_child(1).get_child(0).get_child(1).text == "Brace", "a row is just the name (the cards say what changes)")
-	sw.buy_b.pressed.emit()
-	expect(g.gems == 7 and g.collection[1].level() == 2 and sw.buy_b.text == "Sold", "picking a domino upgrades it and the upgrade shows Sold")
+	sw.buy_button(1).pressed.emit()
+	var modal = DominoModal.of(self)
+	expect(modal.is_open() and modal.title_l.text == "Upgrade Brace?" and g.gems == 12, "slow select: it asks before it spends")
+	modal.close_b.pressed.emit()
+	expect(not modal.is_open() and g.gems == 12, "Cancel spends nothing")
+	sw.grid.get_child(1).pressed.emit()
+	modal.yes_b.pressed.emit()
+	expect(g.gems == 7 and g.collection[1].level() == 2 and sw.buy_button(0).text == "Sold", "picking a domino upgrades it and the upgrade shows Sold")
 	expect(not sw.info_after.visible and sw.list_scroll.custom_minimum_size.x > 400, "back in the shop there is one card again and the list is wide")
 	expect(sw._note_l.visible and sw._note_l.text.contains("Brace"), "the shop tells you what was upgraded")
 	sw.leave_b.pressed.emit()
@@ -379,16 +387,18 @@ func test_ui() -> void:
 	g.shop = [upgrade_item("random")]
 	g.gems = 3
 	hud.shop_window.open(g)
-	b = sw.buy_b
-	expect(b.text == "Upgrade: buy for 3", "the random upgrade button says buy for 3")
+	b = sw.buy_button(0)
+	expect(b.text == "Buy for 3 gems", "the random upgrade button says buy for 3")
+	Settings.quick_select = true
 	b.pressed.emit()
-	expect(g.gems == 0 and sw.buy_b.text == "Sold", "buying a random upgrade")
+	Settings.quick_select = false
+	expect(not modal.is_open() and g.gems == 0 and sw.buy_button(0).text == "Sold", "buying a random upgrade")
 	sw.leave_b.pressed.emit()
 	g.collection = [make(g, "Quick Strike")]
 	g.shop = [upgrade_item("random")]
 	g.gems = 9
 	hud.shop_window.open(g)
-	expect(sw.buy_b.text == "Nothing to upgrade" and sw.buy_b.disabled, "the button says when there is nothing to upgrade")
+	expect(sw.buy_button(0).text == "Nothing to upgrade" and sw.buy_button(0).disabled, "the button says when there is nothing to upgrade")
 	sw.leave_b.pressed.emit()
 	# clicking outside the hand deselects
 	g.in_battle = true  # the hand (tray) is only shown in a battle

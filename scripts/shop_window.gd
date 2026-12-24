@@ -1,7 +1,8 @@
 extends PanelContainer
 ## The shop: 5 different dominoes, 2 artifacts, 1 weapon and 1 upgrade for gems (game.shop). The things are listed on the
-## left with their price; the one you hover or click shows its FULL card on the right, with its cost, and the Buy button
-## under it (a click never buys). The upgrade is one of: pick a domino (5 gems), a random domino (3) or 2 random dominoes
+## left, each row with its own "Buy for N gems" button; the row you hover shows its FULL card on the right, with its cost.
+## A click on a row or its button buys it. With Settings.quick_select off (the default) it asks first. On a touch screen the
+## first tap on a row only shows its card (the button buys at once). The upgrade is one of: pick a domino (5 gems), a random domino (3) or 2 random dominoes
 ## (6). Buying "pick" first lists the dominoes you can upgrade: the card shows the domino as it would be after the upgrade, with
 ## what changes tinted green.
 ## One shop in ten also offers to upgrade a weapon (6 gems): you choose which of your weapons.
@@ -14,8 +15,10 @@ const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
 const InfoScript = preload("res://scripts/domino_info.gd")
+const DominoModal = preload("res://scripts/domino_modal.gd")
+const Settings = preload("res://scripts/settings.gd")
 
-const ITEM_TEXT_HEIGHT := 260.0   # text box of an artifact / weapon card (the Side column has ~300px above the Buy button)
+const ITEM_TEXT_HEIGHT := 260.0   # text box of an artifact / weapon card (the Side column has ~340px)
 
 @onready var gems_l: Label = %Gems
 @onready var grid: VBoxContainer = %Grid
@@ -24,24 +27,25 @@ const ITEM_TEXT_HEIGHT := 260.0   # text box of an artifact / weapon card (the S
 @onready var info_after = %InfoAfter
 @onready var list_scroll: ScrollContainer = %Scroll
 @onready var info_scroll: ScrollContainer = %InfoScroll
-@onready var buy_b: Button = %Buy
 
 var _game = null
 var _note_l: Label = null
 var _picking := -1       # index of the upgrade being paid for while you choose a domino, else -1
 var _pick_items: Array = []   # the dominoes (or weapons) you can choose from while _picking
 var selected := -1       # the row whose card is shown
+var _touch := false
+var _tapped := -1        # touch screen: the row tapped once
 
 
 func _ready() -> void:
 	visible = false
+	_touch = DisplayServer.is_touchscreen_available()
 	ScrollPager.attach(list_scroll)
 	ScrollPager.attach(info_scroll)
 	# Artifacts and weapons have no picture or title, so their text can use the room (~300px) instead of the usual 5 lines.
 	info.item_text_height = ITEM_TEXT_HEIGHT
 	info_after.item_text_height = ITEM_TEXT_HEIGHT
 	leave_b.pressed.connect(_on_leave)
-	buy_b.pressed.connect(_on_buy)
 	_note_l = Label.new()
 	_note_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_note_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -71,20 +75,21 @@ func _on_leave() -> void:
 
 
 func _clear() -> void:
+	_tapped = -1
 	for c in grid.get_children():
 		grid.remove_child(c)
 		c.queue_free()
 
 
-## One row of the list: a picture (flat domino or artifact icon), the name, and on the right the price.
-func _row(i: int, item, name: String, price: String, faded: bool, unaffordable := false) -> Button:
+## One row of the list: a picture (flat domino or artifact icon), the name, and on the right its Buy button.
+func _row(i: int, item, name: String, buy_text: String, can_buy: bool, faded: bool, unaffordable := false) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 44)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.pressed.connect(select.bind(i))
-	if not DisplayServer.is_touchscreen_available():
+	b.pressed.connect(_row_pressed.bind(i))
+	if not _touch:
 		b.mouse_entered.connect(select.bind(i))
-	b.focus_entered.connect(select.bind(i))
+		b.focus_entered.connect(select.bind(i))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -108,13 +113,19 @@ func _row(i: int, item, name: String, price: String, faded: bool, unaffordable :
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.text = name
 	row.add_child(l)
-	var p := Label.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var p := Button.new()
+	p.custom_minimum_size = Vector2(120, 34)
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	p.text = price
-	if unaffordable:                          # still selectable (to read the card), but plainly not buyable
-		p.add_theme_color_override("font_color", InfoScript.UNAFFORDABLE)
+	p.focus_mode = Control.FOCUS_NONE
+	p.text = buy_text
+	p.disabled = not can_buy
+	p.pressed.connect(_buy_row.bind(i))
+	if not _touch:
+		p.mouse_entered.connect(select.bind(i))
+	if unaffordable:                          # the row still shows its card, but plainly not buyable
+		p.add_theme_color_override("font_disabled_color", InfoScript.UNAFFORDABLE)
 	row.add_child(p)
+	b.set_meta("buy", p)
 	if faded:
 		b.modulate.a = 0.5
 	return b
@@ -141,25 +152,62 @@ func _rebuild() -> void:
 		var kind: String = {"domino": "Domino", "relic": "Artifact", "weapon": "Weapon", "upgrade": "Upgrade"}[e.kind]
 		var nm: String = _name_of(e.item)
 		var poor: bool = not e.sold and g.gems < g.shop_price(i)
-		grid.add_child(_row(i, e.item, "%s: %s" % [kind, nm] if e.kind == "upgrade" else nm, "sold" if e.sold else "%d gems" % g.shop_price(i), e.sold, poor))
+		var buy_text: String = "Buy for %d gems" % g.shop_price(i)
+		if e.sold:
+			buy_text = "Sold"
+		elif e.kind == "upgrade" and not poor and not g.can_buy(i):
+			buy_text = "Nothing to upgrade"
+		grid.add_child(_row(i, e.item, "%s: %s" % [kind, nm] if e.kind == "upgrade" else nm, buy_text, not e.sold and g.can_buy(i), e.sold, poor))
 	select(0 if g.shop.size() > 0 else -1)
 
 
-## Show the card of row i (with its cost) and what the Buy button does for it.
+## Show the card of row i (with its cost).
 func select(i: int) -> void:
 	selected = i
 	for j in grid.get_child_count():
 		grid.get_child(j).self_modulate = Color(1.25, 1.25, 1.4) if j == i else Color.WHITE
 	if i < 0 or i >= grid.get_child_count():
 		info.visible = false
-		buy_b.visible = false
 		return
 	info.visible = true
-	buy_b.visible = true
 	if _picking >= 0:
 		_show_pick(i)
 	else:
 		_show_stock(i)
+
+
+## The Buy button of row i.
+func buy_button(i: int) -> Button:
+	return grid.get_child(i).get_meta("buy")
+
+
+func _row_pressed(i: int) -> void:
+	if _touch and _tapped != i:          # the first tap only shows the card
+		_tapped = i
+		select(i)
+		return
+	_buy_row(i)
+
+
+## Buy row i (or upgrade it, while choosing). Choosing what to upgrade costs nothing, so it never asks.
+func _buy_row(i: int) -> void:
+	select(i)
+	if buy_button(i).disabled:
+		return
+	var g = _game
+	if _picking < 0:
+		var e: Dictionary = g.shop[i]
+		if e.kind == "upgrade" and (e.mode == "pick" or e.mode == "weapon"):
+			_start_pick(i)
+			return
+	if Settings.quick_select:
+		_on_buy(i)
+		return
+	var upgrading := _picking >= 0
+	var price: int = g.shop_price(_picking if upgrading else i)
+	var nm: String = _name_of(_pick_items[i] if upgrading else g.shop[i].item)
+	var verb := "Upgrade" if upgrading else "Buy"
+	DominoModal.of(get_tree()).confirm("%s %s?" % [verb, nm], "It costs %d gems. You have %d." % [price, g.gems], verb, _on_buy.bind(i))
 
 
 func _show_stock(i: int) -> void:
@@ -169,24 +217,13 @@ func _show_stock(i: int) -> void:
 	var price: int = g.shop_price(i)
 	info.show_item(g, e.item, -1, null, -1 if e.sold else price)
 	info.mark_cost_affordable(e.sold or g.gems >= price)
-	var kind: String = {"domino": "Domino", "relic": "Artifact", "weapon": "Weapon", "upgrade": "Upgrade"}[e.kind]
-	if e.sold:
-		buy_b.text = "Sold"
-		buy_b.disabled = true
-		return
-	buy_b.text = "%s: buy for %d" % [kind, price]
-	if e.kind == "upgrade" and (e.mode == "pick" or e.mode == "weapon"):
-		buy_b.text = "Upgrade: choose, %d" % price
-	buy_b.disabled = not g.can_buy(i)
-	if e.kind == "upgrade" and g.gems >= price and not g.can_buy(i):
-		buy_b.text = "Nothing to upgrade"
 
 
 ## While choosing what to upgrade: the card of the domino now, and next to it the card as it would be (what changes is
 ## tinted, the cost is under the new one). A narrow list, so both cards fit.
 func _two_cards(on: bool) -> void:
 	info_after.visible = on
-	list_scroll.custom_minimum_size.x = 250.0 if on else 440.0
+	list_scroll.custom_minimum_size.x = 290.0 if on else 440.0
 	info_scroll.custom_minimum_size.x = 430.0 if on else 230.0
 
 
@@ -200,23 +237,17 @@ func _show_pick(i: int) -> void:
 		info_after.show_domino(g, InfoScript.after_change(item, "upgrade"), -1, item, price)
 	else:
 		info.show_item(g, item, -1, null, price)
-	buy_b.text = "Upgrade for %d" % price
-	buy_b.disabled = false
 
 
-func _on_buy() -> void:
+func _on_buy(i: int) -> void:
 	var g = _game
 	if _picking >= 0:
-		if selected >= 0 and selected < _pick_items.size():
-			_on_pick(_pick_items[selected])
+		if i >= 0 and i < _pick_items.size():
+			_on_pick(_pick_items[i])
 		return
-	if selected < 0 or selected >= g.shop.size():
+	if i < 0 or i >= g.shop.size():
 		return
-	var e: Dictionary = g.shop[selected]
-	if e.kind == "upgrade" and (e.mode == "pick" or e.mode == "weapon"):
-		_start_pick(selected)
-		return
-	g.buy(selected)
+	g.buy(i)
 	_rebuild()
 
 
@@ -241,7 +272,7 @@ func _rebuild_picker() -> void:
 			label = "%s: level %d to %d" % [item.title, item.level, item.level + 1]
 		else:
 			label = item.display_name()                  # the cards next to the list say what the upgrade does
-		grid.add_child(_row(k, item, label, "", false))
+		grid.add_child(_row(k, item, label, "Buy for %d gems" % g.shop_price(_picking), true, false))
 	select(0 if _pick_items.size() > 0 else -1)
 
 

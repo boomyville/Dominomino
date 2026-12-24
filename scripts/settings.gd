@@ -17,7 +17,7 @@ static var show_domino_names := false
 ## Draw the dominoes of the hand slanted (isometric, as they lie on the board) instead of flat.
 static var slant_hand := false
 ## Pick-one screens (choice_window.gd): on, a click on a choice takes it at once. Off, a click only highlights it and the
-## Confirm button takes it.
+## Confirm button takes it. The shop asks before it buys (shop_window.gd).
 static var quick_select := false
 ## Page up / page down buttons ("^" and "v") under every list or text that scrolls and does not fit (scroll_pager.gd). For phones,
 ## where dragging a list is hard.

@@ -27,7 +27,7 @@ const LABELS := {
 	"pan_on_action": "Pan the camera to the target of an attack or effect",
 	"show_domino_names": "Show domino names in the hand",
 	"slant_hand": "Slanted dominoes in the hand",
-	"quick_select": "Quick select (a click takes the choice, no Confirm)",
+	"quick_select": "Quick select (a click takes or buys, no Confirm)",
 	"show_scroll_buttons": "Show page up / down buttons on long lists",
 	"show_scrollbars": "Show scroll bars",
 }

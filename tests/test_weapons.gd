@@ -1,4 +1,5 @@
 extends "res://tests/harness.gd"
+const Settings = preload("res://scripts/settings.gd")
 ## Tests for weapon levels, the weapon upgrade in the shop, no repeated dominoes between the shop and the
 ## rewards, the new artifacts (Eye Patch, Stalwart, Regenerative, the artifacts that break). Run:
 ##   godot --headless -s tests/test_weapons.gd
@@ -342,13 +343,15 @@ func test_ui() -> void:
 	g.gems = 12
 	hud.shop_window.open(g)
 	var sw = hud.shop_window
-	var b = sw.buy_b
-	expect(b.text == "Upgrade: choose, 6" and not b.disabled, "the weapon upgrade has a button with its price")
+	var b = sw.buy_button(0)
+	expect(b.text == "Buy for 6 gems" and not b.disabled, "the weapon upgrade has a button with its price")
 	b.pressed.emit()
 	expect(sw.grid.get_child_count() == 2 and sw.gems_l.text.begins_with("Choose a weapon"), "choosing shows your two weapons")
 	sw.select(1)
-	sw.buy_b.pressed.emit()
-	expect(g.gems == 6 and g.stored_weapons[0].level == 2 and sw.buy_b.text == "Sold", "picking one upgrades it")
+	Settings.quick_select = true
+	sw.buy_button(1).pressed.emit()
+	Settings.quick_select = false
+	expect(g.gems == 6 and g.stored_weapons[0].level == 2 and sw.buy_button(0).text == "Sold", "picking one upgrades it")
 	sw.leave_b.pressed.emit()
 	# weapon cards show the level
 	var rt := RichTextLabel.new()

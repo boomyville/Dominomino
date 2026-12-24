@@ -484,15 +484,16 @@ func _initialize() -> void:
 	await process_frame
 	var sh = hud.shop_window
 	expect(sh.visible and sh.grid.get_child_count() >= 9 and sh.gems_l.text == "Gems: 50", "the shop shows 9 things and your gems")
-	var buy_b = sh.buy_b
-	expect(buy_b.text.contains("buy for") and not buy_b.disabled, "the selected thing has a buy button with its price")
+	var buy_b: Button = sh.buy_button(0)
+	expect(buy_b.text.begins_with("Buy for") and not buy_b.disabled, "each thing has a buy button with its price in its row")
 	var dom_n: int = g.collection.size()
+	Settings.quick_select = true
 	buy_b.pressed.emit()
-	expect(g.collection.size() == dom_n + 1 and sh.buy_b.text == "Sold" and g.gems < 50, "buying takes gems and the thing shows Sold")
+	Settings.quick_select = false
+	expect(g.collection.size() == dom_n + 1 and sh.buy_button(0).text == "Sold" and g.gems < 50, "buying takes gems and the thing shows Sold")
 	g.gems = 0
 	sh._rebuild()
-	sh.select(1)
-	expect(sh.buy_b.disabled, "too expensive: the button is disabled")
+	expect(sh.buy_button(1).disabled, "too expensive: the button is disabled")
 	expect(not sdone[0], "still in the shop")
 	sh.leave_b.pressed.emit()
 	await process_frame

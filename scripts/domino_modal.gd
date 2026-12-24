@@ -14,6 +14,9 @@ var shade: ColorRect
 var title_l: Label
 var row: HBoxContainer         # the cards
 var close_b: Button
+var text_l: Label              # confirm(): the question
+var yes_b: Button              # confirm(): does it
+var _on_yes := Callable()
 
 
 func _init() -> void:
@@ -52,12 +55,21 @@ func _init() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
+	text_l = Label.new()
+	text_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(text_l)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	box.add_child(buttons)
 	close_b = Button.new()
-	close_b.text = "Close"
 	close_b.custom_minimum_size = Vector2(160, 40)
-	close_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close_b.pressed.connect(close)
-	box.add_child(close_b)
+	buttons.add_child(close_b)
+	yes_b = Button.new()
+	yes_b.custom_minimum_size = Vector2(160, 40)
+	yes_b.pressed.connect(_yes)
+	buttons.add_child(yes_b)
 
 
 ## The shared modal (made on first use).
@@ -79,10 +91,7 @@ static func open_link(tree: SceneTree, game, link: String, relic) -> bool:
 
 ## Show the cards of the dominoes called names, all at this level. heading is the title of the window.
 func open(game, names: Array, level: int, heading: String = "") -> bool:
-	holder.theme = UiThemes.build()
-	for c in row.get_children():
-		row.remove_child(c)
-		c.queue_free()
+	_reset()
 	var info_scene: PackedScene = load("res://scenes/domino_info.tscn")      # (not a preload: the card preloads this script)
 	var count := 0
 	for n in names:
@@ -103,12 +112,46 @@ func open(game, names: Array, level: int, heading: String = "") -> bool:
 	return true
 
 
+## A yes / cancel question (the shop's "Buy this?"). on_yes is called only when the yes button is pressed.
+func confirm(heading: String, text: String, yes_text: String, on_yes: Callable) -> void:
+	_reset()
+	title_l.text = heading
+	text_l.text = text
+	text_l.visible = true
+	yes_b.text = yes_text
+	yes_b.visible = true
+	close_b.text = "Cancel"
+	_on_yes = on_yes
+	holder.visible = true
+	close_b.grab_focus()
+
+
+## Back to the plain window of cards.
+func _reset() -> void:
+	holder.theme = UiThemes.build()
+	for c in row.get_children():
+		row.remove_child(c)
+		c.queue_free()
+	text_l.visible = false
+	yes_b.visible = false
+	close_b.text = "Close"
+	_on_yes = Callable()
+
+
+func _yes() -> void:
+	var act := _on_yes
+	close()
+	if act.is_valid():
+		act.call()
+
+
 func is_open() -> bool:
 	return holder.visible
 
 
 func close() -> void:
 	holder.visible = false
+	_on_yes = Callable()
 
 
 func _shade_input(event: InputEvent) -> void:
