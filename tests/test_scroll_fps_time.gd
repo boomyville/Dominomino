@@ -57,6 +57,15 @@ func _initialize() -> void:
 	expect(scroller.scroll_vertical == 30, "drop-down moved %d, want 30" % scroller.scroll_vertical)
 	menu.hide()
 
+	# spinning the wheel fast: every notch counts
+	await create_timer(0.1).timeout
+	Settings.scroll_speed = 0.5
+	sc.scroll_vertical = 0
+	for i in 10:
+		wheel(1)
+		await create_timer(0.02).timeout
+	expect(sc.scroll_vertical == 300, "10 quick notches moved %d, want 300" % sc.scroll_vertical)
+
 	var f = FpsLabel.new()
 	root.add_child(f)
 	Settings.show_fps = true

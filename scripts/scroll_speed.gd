@@ -10,7 +10,7 @@ extends Node
 const Settings = preload("res://scripts/settings.gd")
 
 const STEP := 60.0       # pixels for one notch at 100%
-const WINDOW_MS := 50    # wheel events this close together add up to one notch at most
+const WINDOW_MS := 8      # events closer than this are one notch sent twice; a fast spin is slower than it
 
 var _used := {}          # scroll bar id -> [start of its window (msec), share of a notch used, direction]
 
