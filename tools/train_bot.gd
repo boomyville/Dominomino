@@ -12,6 +12,7 @@ const SimTrain = preload("res://scripts/sim/sim_train.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const Library = preload("res://scripts/library.gd")
+const SimStats = preload("res://scripts/sim/sim_stats.gd")
 
 const DEFAULT_SEQ := ["battle", "battle", "shop", "battle", "event", "battle", "battle", "shop", "battle", "battle"]
 const STUCK_MSEC := 1200000       # a player that has not finished a gauntlet for this long is stopped
@@ -95,8 +96,17 @@ func _train() -> void:
 	var every := maxi(1, int(_args.get("every", 4)))
 	var until := Time.get_ticks_msec() + int(float(_args.get("hours", 8)) * 3600000.0)
 	var state := SimTrain.read_json(_dir + "/" + SimTrain.STATE)
-	if _args.has("reset") or state.is_empty() or state.get("cfg", {}).hash() != _cfg.hash():
+	if _args.has("reset") or state.is_empty() or not SimTrain.same_gauntlet(state.get("cfg", {}), _cfg):
 		state = SimTrain.new_state()           # nothing learned yet, or learned for another gauntlet
+		_keep_old_weights()
+	SimTrain.upgrade(state)
+	if str(state.get("version", SimStats.data_version())) != SimStats.data_version():
+		# the game changed: what was learned is kept, but the marks to beat are played again
+		_keep_old_weights()
+		state.erase("adaptive")
+		state["best_margin"] = -1.0e9
+		state["checks"] = []
+	state["version"] = SimStats.data_version()
 	state["cfg"] = _cfg
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -127,6 +137,13 @@ func _train() -> void:
 		await _check(state, checks)
 		SimTrain.write_json(_dir + "/" + SimTrain.STATE, state)
 	_say("Done after %d generations.%s" % [int(state.generation), _last_check(state)])
+
+
+## The weights found so far are about to be replaced by new ones: keep a copy.
+func _keep_old_weights() -> void:
+	var path := str(_args.get("out", SimBot.WEIGHTS_FILE))
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path.get_basename() + "_previous.json"))
 
 
 func _last_check(state: Dictionary) -> String:

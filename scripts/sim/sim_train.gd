@@ -29,6 +29,19 @@ static func new_state() -> Dictionary:
 	return {"generation": 0, "mean": mean, "sd": sd, "best": {}, "best_margin": -1.0e9, "checks": []}
 
 
+## A state saved by an earlier version may not have every number yet: the new ones start at their beginning, the rest is kept.
+static func upgrade(state: Dictionary) -> void:
+	for k in PARAMS:
+		if not state.mean.has(k):
+			state.mean[k] = float(PARAMS[k][0])
+			state.sd[k] = float(PARAMS[k][1])
+
+
+## Whether a saved gauntlet is the one asked for. (Read back from JSON, every number is a float: compare after the same trip.)
+static func same_gauntlet(saved: Dictionary, asked: Dictionary) -> bool:
+	return JSON.stringify(saved) == JSON.stringify(JSON.parse_string(JSON.stringify(asked)))
+
+
 static func candidates(state: Dictionary, pop: int, rng: RandomNumberGenerator) -> Array:
 	var out := [state.mean.duplicate()]
 	for i in pop - 1:

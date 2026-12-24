@@ -30,7 +30,8 @@ const WEIGHTS_FILE := "user://sim/weights.json"
 ## The numbers that are trained: name -> [where it starts, how far the first variations go]
 const PARAMS := {"taken": [1.5, 0.6], "shield": [0.2, 0.2], "heal": [1.5, 0.6], "block": [0.8, 0.4], "disc": [5.0, 3.0],
 		"mill": [4.0, 3.0], "junk": [8.0, 4.0], "cards": [1.0, 1.0], "fury": [2.0, 1.5], "power": [4.0, 3.0], "boost": [1.0, 0.8],
-		"echo": [4.0, 3.0], "enhance": [2.0, 1.5], "vulnerable": [2.0, 1.5], "poison": [1.0, 1.0], "burn": [1.0, 1.0]}
+		"echo": [4.0, 3.0], "enhance": [2.0, 1.5], "vulnerable": [2.0, 1.5], "poison": [1.0, 1.0], "burn": [1.0, 1.0],
+		"low_hp": [0.0, 0.8], "brink": [0.0, 0.8], "fade": [0.0, 0.4], "fade_block": [0.0, 0.4]}
 const MODE_OF := {"trained": "balanced", "balanced": "balanced", "aggressive": "attack", "conservative": "defend", "tempo": "tempo"}
 ## How hard it thinks about a turn: the beam width, the places tried for each domino and how many plays it tries before it stops.
 const EFFORT := {

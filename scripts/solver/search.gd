@@ -10,8 +10,15 @@ const RANKS := ["attack", "defend", "balanced", "tempo", "potential"]
 ## What a finished turn is worth, in points of damage (see value()). block: a point of block the enemy put up. disc / mill / junk:
 ## the enemy discarded your domino / put Garbage on your stack / shuffled Garbage in. The set-up statuses and "cards" (dominoes
 ## still in hand) are 0 here: only the trained strategy of the simulator counts them (tools/train_bot.gd finds the numbers).
+## The situation numbers (also 0 here) change what the others are worth with how the battle stands:
+##   low_hp     HP lost and healed count more the less HP the turn started with (1: twice as much when at 0)
+##   brink      each HP the turn ends below a third of your maximum
+##   fade       set-up statuses count less the nearer the enemy is to death (1: nothing when it is dead)
+##   fade_block the same for the block the enemy put up
 const WEIGHTS := {"taken": 1.5, "life": 30.0, "heal": 1.5, "shield": 0.2, "block": 0.8, "disc": 5.0, "mill": 4.0, "junk": 8.0,
-		"cards": 0.0, "fury": 0.0, "power": 0.0, "boost": 0.0, "echo": 0.0, "enhance": 0.0, "vulnerable": 0.0, "poison": 0.0, "burn": 0.0}
+		"cards": 0.0, "fury": 0.0, "power": 0.0, "boost": 0.0, "echo": 0.0, "enhance": 0.0, "vulnerable": 0.0, "poison": 0.0, "burn": 0.0,
+		"low_hp": 0.0, "brink": 0.0, "fade": 0.0, "fade_block": 0.0}
+const BRINK := 1.0 / 3.0
 const OWN_SETUP := ["fury", "power", "boost", "echo", "enhance"]
 const FOE_SETUP := ["vulnerable", "poison", "burn"]
 const ENEMY_MOVES := ["foe_blk", "foe_disc", "foe_mill", "foe_junk"]
@@ -56,7 +63,8 @@ static func foe_health(g) -> int:
 static func measure_base(g) -> Dictionary:
 	var out := {"foe": foe_health(g), "hurt": g.stats.taken + g.stats.selfdmg, "lost": g.stats.lost,
 			"healed": g.stats.healed, "spent": g.stats.spent, "played": g.stats.played, "blocked": g.stats.absorbed,
-			"pl_st": status_values(g.pl), "foe_st": status_values(g.foe)}
+			"pl_st": status_values(g.pl), "foe_st": status_values(g.foe),
+			"danger": 1.0 - clampf(float(g.pl.hp) / maxf(1.0, g.pl.max_hp), 0.0, 1.0)}
 	for k in ENEMY_MOVES:
 		out[k] = int(g.stats.get(k, 0))
 	return out
@@ -299,6 +307,9 @@ func _numbers(random: bool) -> Dictionary:
 		"pl_change": status_change(base.pl_st, status_values(sim.pl)),
 		"foe_change": status_change(base.foe_st, status_values(sim.foe)),
 		"cards": sim.hand.size(),
+		"danger": base.danger,
+		"brink": maxf(0.0, BRINK * sim.pl.max_hp - sim.pl.hp),
+		"foe_left": clampf(float(foe_health(sim)) / maxf(1.0, maxi(1, sim.foe.lives) * sim.foe.max_hp), 0.0, 1.0),
 	}
 	for k in ENEMY_MOVES:
 		out[k] = int(sim.stats.get(k, 0)) - int(base[k])
@@ -499,17 +510,25 @@ static func score(m: Dictionary, mode: String, future: float = 0.0, w: Dictionar
 
 ## What the enemy did apart from damage, as points against you.
 static func harm(m: Dictionary, w: Dictionary = WEIGHTS) -> float:
-	return w.block * m.get("foe_blk", 0) + w.disc * m.get("foe_disc", 0) + w.mill * m.get("foe_mill", 0) + w.junk * m.get("foe_junk", 0)
+	return w.block * _faded(m, w, "fade_block") * m.get("foe_blk", 0) + w.disc * m.get("foe_disc", 0) + w.mill * m.get("foe_mill", 0) + w.junk * m.get("foe_junk", 0)
+
+
+## 1, less the nearer the enemy is to death by the weight `name`.
+static func _faded(m: Dictionary, w: Dictionary, name: String) -> float:
+	return clampf(1.0 - w.get(name, 0.0) * (1.0 - m.get("foe_left", 1.0)), 0.0, 1.0)
 
 
 static func value(m: Dictionary, w: Dictionary = WEIGHTS) -> float:
-	var out: float = m.dealt - w.taken * m.taken - w.life * m.lives + w.heal * m.healed + w.shield * m.shield - harm(m, w)
+	var hurts: float = 1.0 + w.get("low_hp", 0.0) * m.get("danger", 0.0)
+	var out: float = m.dealt - hurts * w.taken * m.taken - w.life * m.lives + hurts * w.heal * m.healed + w.shield * m.shield - harm(m, w)
+	out -= w.get("brink", 0.0) * m.get("brink", 0.0)
 	out += w.cards * m.get("cards", 0)
+	var setup := 0.0
 	for id in OWN_SETUP:
-		out += w[id] * m.pl_change.get(id, 0)
+		setup += w[id] * m.pl_change.get(id, 0)
 	for id in FOE_SETUP:
-		out += w[id] * m.foe_change.get(id, 0)
-	return out
+		setup += w[id] * m.foe_change.get(id, 0)
+	return out + setup * _faded(m, w, "fade")
 
 
 static func better(p: Array, q: Array) -> bool:

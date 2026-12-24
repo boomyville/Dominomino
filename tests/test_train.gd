@@ -18,6 +18,8 @@ func _initialize() -> void:
 	await test_sabotage()
 	test_learning()
 	test_weights_file()
+	test_resume()
+	test_situation()
 	finish()
 
 
@@ -81,3 +83,33 @@ func test_weights_file() -> void:
 	var w := SimBot.load_weights(path)
 	expect(w.power == 8.5 and w.taken == 1.5 and w.cards == 1.0, "the trained numbers are read, the others stay")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func test_resume() -> void:
+	var cfg := {"seq": ["battle", "shop"], "extra": 0, "intro": true, "effort": "fast"}
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(cfg))
+	expect(SimTrain.same_gauntlet(saved, cfg), "a saved gauntlet is recognised, so training carries on")
+	expect(not SimTrain.same_gauntlet(saved, {"seq": ["battle"], "extra": 0, "intro": true, "effort": "fast"}), "another gauntlet is not")
+	var state := SimTrain.new_state()
+	state.mean.erase("brink")
+	state.sd.erase("brink")
+	state.mean.power = 7.0
+	SimTrain.upgrade(state)
+	expect(state.mean.brink == 0.0 and state.sd.brink > 0.0 and state.mean.power == 7.0, "new numbers are added, learned ones kept")
+
+
+func test_situation() -> void:
+	var w: Dictionary = Search.WEIGHTS.duplicate()
+	var m := {"dealt": 0, "taken": 10, "lives": 0, "healed": 0, "shield": 0, "pl_change": {"power": 2}, "foe_change": {},
+			"danger": 0.8, "brink": 5.0, "foe_left": 0.25}
+	var plain := Search.value(m, w)
+	expect(is_equal_approx(plain, -15.0), "at zero the situation changes nothing (%.2f)" % plain)
+	w.low_hp = 1.0
+	expect(is_equal_approx(Search.value(m, w), -27.0), "low HP: what is lost counts more")
+	w.low_hp = 0.0
+	w.brink = 2.0
+	expect(is_equal_approx(Search.value(m, w), -25.0), "ending near death costs extra")
+	w.brink = 0.0
+	w.power = 4.0
+	w.fade = 1.0
+	expect(is_equal_approx(Search.value(m, w), -13.0), "set-up is worth less against a nearly dead enemy")

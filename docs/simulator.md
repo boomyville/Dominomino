@@ -81,7 +81,10 @@ Poison, buffs, draws and heals are not in it.
 **Player tab > Train AI** (or `godot --headless --path . -s tools/train_bot.gd -- hours=8`). The AI tunes the numbers it judges a
 turn by (`Search.WEIGHTS`: HP, enemy block, Garbage, set-up statuses, cards kept ...) by playing: cross-entropy method, a simple
 kind of reinforcement learning (`sim_train.gd`). Separate processes play, so a crash only restarts one of them.
-- It uses the gauntlet, extra dominoes, intro and thinking effort of the simulator. Changing those starts the learning again.
+- Situation numbers change what the others are worth: `low_hp` (HP counts more when low), `brink` (ending below a third of max
+  HP), `fade` and `fade_block` (set-up and enemy block count less against a nearly dead enemy).
+- It uses the gauntlet, extra dominoes, intro and thinking effort of the simulator. Changing those starts the learning again
+  (the old numbers are copied to `weights_previous.json`). After a change to the game it keeps what it learned and checks again.
 - It can be stopped at any time and carries on later. It does not stop when the game is closed: it ends after its hours.
 - Checks are played on seeds it did not train on, next to the "adaptive" strategy. The best one is saved to `user://sim/weights.json`.
 - **Strategy: trained** also works before any training: it then uses the starting numbers, which already count set-up and kept
