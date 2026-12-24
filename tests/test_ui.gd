@@ -230,6 +230,7 @@ func _initialize() -> void:
 	expect(hud.pick_window.cards_mode and cards.get_child_count() == 3 and not cards.get_child(0).get_child(0).pic_box.visible, "relic choices: a card each, no domino picture")
 	expect(cards.get_child(0).get_child(0).text.get_parsed_text().contains("artifact"), "each relic card has the rarity line")
 	cards.get_child(1).pressed.emit()
+	hud.pick_window.choose_b.pressed.emit()
 	await process_frame
 	expect(got[0] == 1, "choosing a relic card answers its index")
 	# ---- settings
@@ -360,6 +361,7 @@ func _initialize() -> void:
 	await process_frame
 	expect(hud.reward_window.list.get_child_count() == 2 and hud.reward_window.list.get_child(1).get_child(0).get_child(0).text.contains("artifact"), "the reward window lists a domino slot and an artifact slot")
 	hud.reward_window.list.get_child(1).pressed.emit()
+	hud.reward_window.choose_b.pressed.emit()
 	await process_frame
 	# ---- seed, restart battle, rewind turn
 	main._clear_input()

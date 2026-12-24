@@ -4,11 +4,11 @@ extends PanelContainer
 ## With 4 choices or fewer (dominoes, weapons, artifacts) every choice is shown as a whole card side by side, so they can be
 ## compared at a glance, and a click on a card chooses it. With more choices, or the text slots of a reward: a list.
 ## Left: a list with one row for each choice (a domino with its pips and its name, an artifact with its icon). Right:
-## the info panel (domino_info.gd) of the highlighted row. The pointer over a row highlights it; a click on it chooses it.
-## On a touch screen the first tap highlights and the second tap (or the Choose button) chooses.
-## ask() waits for the player and returns the index chosen, or -1 for Skip. There is NO Choose button when you pick one: the click
-## is the choice (on a touch screen the second tap). The Choose button is only for ask_many(), where a click ticks / unticks a
-## card or a row, and Choose confirms the ones ticked.
+## the info panel (domino_info.gd) of the highlighted row.
+## ask() waits for the player and returns the index chosen, or -1 for Skip. Picking one has two ways (Settings.quick_select):
+##   off (default)  a click highlights a choice, the Confirm button (next to Skip) takes it. Confirm is off until one is clicked.
+##   on             no Confirm: the pointer over a row highlights it and a click chooses it (on a touch screen the second tap).
+## With ask_many() a click ticks / unticks a card or a row, and Choose confirms the ones ticked, whatever the setting.
 
 signal chosen(index)
 
@@ -16,6 +16,7 @@ const FlatScene = preload("res://scenes/flat_domino.tscn")
 const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Icons = preload("res://scripts/icons.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 @onready var title_l: Label = %Title
 @onready var sub_l: Label = %Sub
@@ -36,6 +37,8 @@ const InfoScript = preload("res://scripts/domino_info.gd")
 var cards_mode := false
 var change := ""          # "upgrade", "downgrade" or "uptick": a domino is about to change, so a second card shows it after
 var highlighted := -1
+var selected := -1        # slow select: the choice clicked, which Confirm takes (-1: none yet)
+var confirming := false   # slow select: this window picks one and waits for Confirm
 var multi := false        # choosing several (ask_many): a click ticks a row, Choose confirms the ticked ones
 var multi_max := 0
 var multi_min := 0        # at least this many must be ticked (0: you may take none, with the Skip button)
@@ -52,7 +55,7 @@ func _ready() -> void:
 	ScrollPager.attach(list_scroll)
 	ScrollPager.attach(info_scroll)
 	skip_b.pressed.connect(_choose.bind(-1))
-	choose_b.pressed.connect(func(): _choose(highlighted))     # (only shown by ask_many)
+	choose_b.pressed.connect(_confirm)
 	choose_b.visible = false
 
 
@@ -86,8 +89,12 @@ func ask(game, title: String, sub: String, items: Array, skip_text: String = "",
 			list.add_child(_row(i, items[i]))
 	skip_b.visible = skip_text != ""
 	skip_b.text = skip_text
-	choose_b.visible = false         # one choice: the click is the choice
-	_select(0 if not items.is_empty() else -1)
+	selected = -1
+	confirming = not Settings.quick_select
+	choose_b.visible = confirming
+	choose_b.text = "Confirm"
+	choose_b.disabled = true
+	_select(0 if not items.is_empty() else -1)     # the info panel starts on the first row (not tinted until clicked)
 	visible = true
 	var r: int = await chosen
 	visible = false
@@ -118,6 +125,8 @@ func ask_many(game, title: String, sub: String, items: Array, max_count: int, wh
 	_items = items
 	change = what
 	multi = true
+	confirming = false
+	selected = -1
 	multi_max = mini(max_count, items.size())
 	multi_min = mini(min_count, multi_max)
 	picked = []
@@ -178,6 +187,8 @@ func _tint() -> void:
 
 
 func _shade(j: int) -> Color:
+	if confirming:
+		return Color(0.9, 1.45, 0.95) if j == selected else Color.WHITE
 	if multi and picked.has(j):
 		return Color(0.75, 1.3, 0.8) if j != highlighted else Color(0.9, 1.45, 0.95)
 	return Color(1.25, 1.25, 1.4) if j == highlighted else Color.WHITE
@@ -198,7 +209,7 @@ func _row(i: int, item) -> Button:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(_pressed.bind(i))
 	b.mouse_entered.connect(_hover.bind(i))
-	b.focus_entered.connect(_select.bind(i))
+	b.focus_entered.connect(_focus.bind(i))
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -237,7 +248,7 @@ func _card(i: int, item) -> Button:
 		b.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	b.pressed.connect(_pressed.bind(i))
 	b.mouse_entered.connect(_hover.bind(i))
-	b.focus_entered.connect(_select.bind(i))
+	b.focus_entered.connect(_focus.bind(i))
 	card_row.add_child(b)
 	var card = InfoScene.instantiate()
 	card.fit_items = true          # a weapon's card is as tall as its text, it does not scroll
@@ -254,6 +265,11 @@ func _pressed(i: int) -> void:
 		_select(i)
 		_toggle(i)
 		return
+	if confirming:
+		selected = i
+		choose_b.disabled = false
+		_select(i)
+		return
 	if _touch and highlighted != i:
 		_select(i)
 	else:
@@ -261,7 +277,13 @@ func _pressed(i: int) -> void:
 
 
 func _hover(i: int) -> void:
-	if not _touch:
+	if not _touch and not confirming:
+		_select(i)
+
+
+## Keyboard focus moves the highlight, except in slow select, where only a click does.
+func _focus(i: int) -> void:
+	if not confirming:
 		_select(i)
 
 
@@ -280,6 +302,11 @@ func _select(i: int) -> void:
 	info_after.visible = change != "" and not (item is Dictionary) and "specs" in item
 	if info_after.visible:
 		info_after.show_domino(_game, InfoScript.after_change(item, change), in_hand, item)
+
+
+## The Choose / Confirm button.
+func _confirm() -> void:
+	_choose(selected if confirming else highlighted)
 
 
 func _choose(index: int) -> void:

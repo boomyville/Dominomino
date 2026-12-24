@@ -1,4 +1,5 @@
 extends "res://tests/harness.gd"
+const Settings = preload("res://scripts/settings.gd")
 ## Tests for the one way of choosing (scripts/options.gd): the spec, the headless answers, the real window by spec, and the effects
 ## that discard (one screen, tick, Discard). Run:
 ##   godot --headless -s tests/test_options.gd
@@ -43,6 +44,7 @@ func test_window() -> void:
 	var items := [g.make_named("Slash"), g.make_named("Guard"), g.make_named("War Cry")]
 	var got := [null]
 	win.chosen.connect(func(r): got[0] = r)
+	Settings.quick_select = true
 	win.ask_spec(g, Options.spec("Pick", "x", items, 1, 1))
 	await process_frame
 	expect(not win.choose_b.visible and not win.skip_b.visible, "one choice: no Choose button, no Skip")
@@ -63,6 +65,7 @@ func test_window() -> void:
 	await process_frame
 	expect(got[0] == [2, 0], "several answer in the order ticked")
 	win.queue_free()
+	Settings.quick_select = false
 
 
 func _hand_game(n: int) -> Game:

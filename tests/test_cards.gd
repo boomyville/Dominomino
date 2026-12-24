@@ -382,6 +382,8 @@ func claim_vital(g: Game, slot: Dictionary) -> void:
 
 
 func test_choice(g: Game) -> void:
+	await test_choice_slow(g)
+	Settings.quick_select = true      # the rest of this test is the one-click way
 	var win = load("res://scenes/choice_window.tscn").instantiate()
 	root.add_child(win)
 	await process_frame
@@ -463,6 +465,36 @@ func test_choice(g: Game) -> void:
 	expect(not win.info_after.visible and win.cards_mode and win.list_scroll.custom_minimum_size.x > 300, "a plain choice has no second card and the wide list")
 	win.skip_b.pressed.emit()
 	await process_frame
+	win.queue_free()
+	Settings.quick_select = false
+
+
+## Slow select (the default): a click only highlights, Confirm takes it.
+func test_choice_slow(g: Game) -> void:
+	var win = load("res://scenes/choice_window.tscn").instantiate()
+	root.add_child(win)
+	await process_frame
+	var three := [g.make_named("Slash"), g.make_named("Guard"), g.make_named("War Cry")]
+	var five := three + [g.make_named("Slash"), g.make_named("Guard")]
+	for items in [[three[0]], three, five]:
+		for skip in ["Skip", ""]:
+			var got := [-5]
+			var take := func(i): got[0] = i
+			win.chosen.connect(take)
+			win.ask(g, "Choose", "x", items, skip)
+			await process_frame
+			var box = win.card_row if win.cards_mode else win.list
+			var last: int = items.size() - 1
+			expect(win.choose_b.visible and win.choose_b.disabled and win.choose_b.text == "Confirm" and win.skip_b.visible == (skip != ""), "slow select: Confirm is off until something is clicked")
+			win._hover(last)
+			expect(win.selected == -1 and win.choose_b.disabled, "hovering selects nothing")
+			box.get_child(last).pressed.emit()
+			await process_frame
+			expect(got[0] == -5 and win.visible and win.selected == last and not win.choose_b.disabled, "a click only highlights, even with one choice")
+			win.choose_b.pressed.emit()
+			await process_frame
+			expect(got[0] == last and not win.visible, "Confirm takes the highlighted one")
+			win.chosen.disconnect(take)
 	win.queue_free()
 
 
