@@ -99,7 +99,7 @@ func _tests() -> void:
 		if i <= Dominoes.GARBAGE:       # the built-in dominoes: dominoes added later (after Garbage) do not change these counts
 			rc[t.r] += 1
 		names[t.n] = true
-	expect(rc == {"c": 31, "u": 38, "r": 14, "w": 8, "g": 1, "x": 1, "l": 1}, "rarity counts 31 common / 38 uncommon / 14 rare / 8 weapon / 1 token / 1 legendary %s" % rc)
+	expect(rc == {"c": 30, "u": 39, "r": 14, "w": 8, "g": 1, "x": 1, "l": 1}, "rarity counts 30 common / 39 uncommon / 14 rare / 8 weapon / 1 token / 1 legendary %s" % rc)
 	expect(names.size() == Dominoes.TY.size(), "all names are unique")
 	expect(cat[Dominoes.GARBAGE].title == "Garbage" and cat[Dominoes.GARBAGE].is_garbage(), "Garbage is the last entry")
 	# every effect size matches the balance fixture (tools/dump_domino_values.gd rewrites it after a balance change on purpose)

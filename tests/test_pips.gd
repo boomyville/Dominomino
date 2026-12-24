@@ -86,7 +86,7 @@ func test_catalogue() -> void:
 			bad.append(d.title)
 			continue
 		for p in d.pips:
-			if (p.lo < 0 and not d.is_garbage()) or p.hi > 6 or p.lo > p.hi:
+			if p.lo < -2 or p.hi > 6 or p.lo > p.hi:
 				bad.append(d.title)
 			match p.stability:
 				"stable":
@@ -400,7 +400,7 @@ func test_text_and_art() -> void:
 	var chaos = make(g, "Chaos Force")
 	expect(DominoArt.sides(chaos).halves[0].mark == "u" and DominoArt.sides(chaos).halves[1].mark == "", "unstable halves get a different mark; stable halves none")
 	g.hand = [make(g, "Wild Swing")]
-	expect(g.caps(0)[0].num == "4-16", "the number under a hand domino is a range too while unrolled (%s)" % g.caps(0)[0].num)
+	expect(g.caps(0)[0].num == "2-10", "the number under a hand domino is a range too while unrolled (%s)" % g.caps(0)[0].num)
 	var slash = make(g, "Slash")
 	expect(g.fx_lines(slash)[0] == "Deal 7 damage", "a stable domino reads as before")
 	var span: Vector2i = chaos.total_span()

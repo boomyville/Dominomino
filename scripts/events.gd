@@ -78,6 +78,19 @@ const LIST := {
 		"chance": {"mad_pay": 0.5, "mad_gems": 0.5},
 		"acts": [],
 	},
+	"sacrificial_altar": {
+		"title": "Sacrificial Altar",
+		"splash": "blessing",                  # (needs its own picture: images/event_art/sacrificial_altar.png)
+		"text": "A black stone altar stands in a ring of burnt-out candles. Old stains run down its sides. Something here still takes offerings, and still pays for them.",
+		"npc": "",
+		"talk": [],
+		"pool": ["altar_offer", "altar_trade", "altar_hone", "altar_vigour"],
+		"offer": 4,
+		"shuffle": false,
+		"rolls": {"scar": [0, 1], "offer_pct": [20, 25], "scar_pct": [8, 12], "trade_pct": [10, 15], "grow": [5, 8], "grow_pct": [20, 25]},
+		"chance": {},
+		"acts": [],
+	},
 	"domino_cache": {
 		"title": "The Forgotten Cache",
 		"splash": "spiny_treasure",           # (needs its own picture: images/event_art/domino_cache.png)
@@ -293,6 +306,33 @@ static func _option(g, id: String, heal_pct: int, hurt_pct: int, ev: Dictionary 
 			slots = [{"k": "downgrade_pick", "n": 3, "min_level": 2, "skip": false, "title": "Give back a blessing", "sub": "Choose an upgraded domino to go down a level."}, {"k": "gems", "v": BLESS_GEMS}]
 			name = "Give the blessings back"
 			text = "Choose 3 dominoes you have upgraded: each goes down a level. Gain %d gems." % BLESS_GEMS
+		# ---- Sacrificial Altar
+		"altar_offer":
+			# the altar asks for one of two prices: HP now, or max HP for good (rolled with the event)
+			var gift := {"k": "give_domino", "what": "Sacrifice", "skip": false, "title": "The altar answers", "sub": "Take it."}
+			if int(rolls.scar) == 1:
+				var m := Rewards.prepare(g, {"k": "maxhp_loss", "v": int(rolls.scar_pct), "pct": true})
+				slots = [m, gift]
+				text = "Lose %d%% of your max HP for good (%d HP) and gain a Sacrifice domino." % [int(rolls.scar_pct), int(m.hp)]
+			else:
+				var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.offer_pct), "pct": true, "lethal": true})
+				slots = [h, gift]
+				text = "Lose %d%% of your max HP (%d HP) and gain a Sacrifice domino." % [int(rolls.offer_pct), int(h.hp)]
+			name = "Make the offering"
+		"altar_trade":
+			var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.trade_pct), "pct": true, "lethal": true})
+			slots = [h, {"k": "gems", "v": int(h.hp) * 2}]
+			name = "Sell your blood"
+			text = "Lose %d%% of your max HP (%d HP) and gain %d gems." % [int(rolls.trade_pct), int(h.hp), int(h.hp) * 2]
+		"altar_hone":
+			slots = [{"k": "upgrade_pick", "n": 1, "skip": false, "title": "The altar glows", "sub": "Choose a domino to go up a level."}]
+			name = "Lay a domino on the stone"
+			text = "Choose 1 domino of your stack and upgrade it."
+		"altar_vigour":
+			var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.grow_pct), "pct": true, "lethal": true})
+			slots = [h, Rewards.prepare(g, {"k": "maxhp", "v": int(rolls.grow)})]
+			name = "Bleed to grow"
+			text = "Lose %d%% of your max HP (%d HP) and gain %d max HP for good." % [int(rolls.grow_pct), int(h.hp), int(rolls.grow)]
 		# ---- The Forgotten Cache
 		"cache_take":
 			slots = [{"k": "domino_many", "of": CACHE_FREE_OF, "min": 1, "max": CACHE_FREE_OF, "title": "The cache", "sub": "Choose 1 to %d dominoes to add to your stack, then press Choose." % CACHE_FREE_OF}]

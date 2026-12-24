@@ -28,6 +28,7 @@ const MEASURES := {
 	"enSh": {"text": "the enemy has %s shield", "mass": true},
 	"atkHand": {"text": "you have %s other attack dominoes in hand"},
 	"sklHand": {"text": "you have %s other skill dominoes in hand"},
+	"arrows": {"text": "you have %s other arrow dominoes in hand"},
 	"atkPlay": {"text": "you have played %s attacks this turn"},
 	"sklPlay": {"text": "you have played %s skills this turn"},
 	"lastAtk": {"text": "the last %s dominoes you played this turn were attacks", "ge": "%d"},
@@ -76,6 +77,7 @@ const SPECIAL := {
 	"n:lives:gt:1": "you have more than 1 life",
 	"n:atkHand:le:0": "you have no attack dominoes in hand",
 	"n:sklHand:le:0": "you have no skill dominoes in hand",
+	"n:arrows:ge:1": "you have an arrow domino in hand",
 	"n:hpLost:le:0": "you have not lost HP this battle",
 	"n:hpPct:le:50": "your HP is half or less",
 	"n:enHpPct:le:50": "the enemy's HP is half or less",
@@ -171,6 +173,12 @@ func measure(game, i: int) -> int:
 			var n := 0
 			for j in game.hand.size():
 				if j != i and game.hand[j].data.has_attack() == (measure_id == "atkHand"):
+					n += 1
+			return n
+		"arrows":
+			var n := 0
+			for j in game.hand.size():
+				if j != i and game.hand[j].data.categories.has("arrow"):
 					n += 1
 			return n
 		"atkPlay", "sklPlay":

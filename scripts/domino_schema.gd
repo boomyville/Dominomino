@@ -58,6 +58,7 @@ const PATTERNS := {
 	"X_or_more_attacks_in_hand": "n:atkHand:ge:X",
 	"X_or_fewer_skills_in_hand": "n:sklHand:le:X",
 	"X_or_more_skills_in_hand": "n:sklHand:ge:X",
+	"X_or_more_arrows_in_hand": "n:arrows:ge:X",
 	"no_Y_pips_in_hand": "n:pips:le:0:Y",
 	"X_or_more_Y_pips_in_hand": "n:pips:ge:X:Y",
 	"X_different_pips_from_Y_in_hand": "n:kinds:ge:X:Y",
@@ -183,7 +184,7 @@ static func condition_name(id: String) -> String:
 	return id
 
 const EFFECT := {
-	"damage": "dmg", "multi_hit": "hit", "shield": "shield", "max_shield": "maxs", "draw": "draw",
+	"damage": "dmg", "shoot_arrows": "shoot", "arrow_bonus": "arrow", "gain_quiver": "quiver", "multi_hit": "hit", "shield": "shield", "max_shield": "maxs", "draw": "draw",
 	"find_in_stack": "tutor", "power": "power",
 	"boost_next_attack": "boost", "heal": "heal", "reroll": "reroll", "discard": "discard", "upgrade": "upgrade", "uptick": "uptick", "mark": "mark",
 	"fury": "fury", "impair_self": "impS", "impair_enemy": "impE", "self_damage": "selfdmg",
@@ -223,10 +224,10 @@ const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_fro
 ##   starter                 the starting stack: never a reward, in a shop or from an event
 ##   event                   only an event gives it
 ##   the rest                themes: no effect on where the domino turns up
-const CATEGORIES := ["contact", "non-contact", "melee", "blade", "lance", "axe", "aggressive", "defensive", "gambler", "draw",
+const CATEGORIES := ["contact", "non-contact", "melee", "blade", "lance", "axe", "archer", "arrow", "shoot", "aggressive", "defensive", "gambler", "draw",
 		"discard", "self-harm", "fury", "thorn", "debuff", "fire", "ice", "lightning", "terrain", "light", "dark", "chain",
 		"starter", "event"]
-const CLASS_CATEGORIES := ["melee", "blade", "lance", "axe"]
+const CLASS_CATEGORIES := ["melee", "blade", "lance", "axe", "archer"]
 
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).
 const SCALING := {

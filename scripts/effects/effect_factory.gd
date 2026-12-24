@@ -53,6 +53,8 @@ const KINDS := {
 	"drawPip": preload("res://scripts/effects/effect_draw_pip.gd"),
 	"drawGamble": preload("res://scripts/effects/effect_draw_gamble.gd"),
 	"execute": preload("res://scripts/effects/effect_execute.gd"),
+	"shoot": preload("res://scripts/effects/effect_shoot.gd"),
+	"arrow": preload("res://scripts/effects/effect_arrow.gd"),
 }
 
 

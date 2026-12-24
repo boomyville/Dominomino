@@ -5,7 +5,7 @@ extends RefCounted
 
 ## [id, label, engine kinds]
 const TAGS := [
-	["damage", "Damage", ["dmg", "hit", "dmgdbl", "handDmg", "playedDmg", "waitDmg", "pctDmg", "playedpips", "unlessFatal"]],
+	["damage", "Damage", ["dmg", "hit", "dmgdbl", "handDmg", "playedDmg", "waitDmg", "pctDmg", "playedpips", "unlessFatal", "shoot"]],
 	["multi_hit", "Multi hit", ["hit"]],
 	["execute", "Execute", ["execute"]],
 	["shield", "Shield", ["shield", "shieldFirst", "shieldPct"]],
@@ -58,6 +58,7 @@ const TAGS := [
 	["equalisation", "Equalise", ["equalisation"]],
 	["enemy_discard", "Enemy discard", ["foediscard"]],
 	["end_turn", "End turn", ["endturn"]],
+	["arrows", "Arrows", ["shoot", "arrow", "quiver"]],
 ]
 
 

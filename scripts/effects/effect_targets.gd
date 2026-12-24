@@ -43,6 +43,11 @@ func can_target(d) -> bool:
 	return d != null
 
 
+## The fewest an "up_to" or "any" choice may tick.
+func at_least() -> int:
+	return 0
+
+
 ## An action on "every other domino" leaves the domino being played alone (upgrade does).
 func leaves_played() -> bool:
 	return false
@@ -96,7 +101,7 @@ func targets(game, domino) -> Array:
 			if p.is_empty():
 				return []
 			var most: int = p.size() if pick == "any" else mini(count, p.size())
-			var least: int = most if pick == "choose" else 0
+			var least: int = most if pick == "choose" else mini(at_least(), most)
 			if least == p.size() and not single_pick():            # nothing to choose: they all go
 				return p
 			if single_pick():
