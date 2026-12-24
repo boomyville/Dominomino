@@ -40,7 +40,9 @@ const LEAD := 250           # columns mode: the room for the picture and the nam
 const WIDTH := 900
 ## The columns shown the first time ("c:" a category, "e:" an effect), a category next to the effect that goes with it.
 const DEFAULT_COLUMNS := ["c:aggressive", "e:damage", "c:defensive", "e:shield", "c:draw", "e:draw", "e:energy_gain", "c:fury", "e:fury",
-		"e:enhance"]
+		"e:enhance", "t:ephemeral", "t:condition"]
+## Columns that are neither a category nor an effect.
+const TRAITS := {"ephemeral": "Ephemeral", "condition": "Condition"}
 const RARITIES := ["All rarities", "Common", "Uncommon", "Rare", "Legendary"]
 
 var tab_buttons := {}
@@ -360,6 +362,8 @@ func set_columns(keys: Array) -> void:
 
 static func column_title(key: String) -> String:
 	var id := key.substr(2)
+	if key.begins_with("t:"):
+		return TRAITS[id]
 	if key.begins_with("e:"):
 		return EffectTags.label(id)
 	return id.left(1).to_upper() + id.substr(1)
@@ -367,6 +371,10 @@ static func column_title(key: String) -> String:
 
 ## Does the domino of a row, at the level shown, belong under this column?
 func has_column(r: Dictionary, key: String) -> bool:
+	if key == "t:ephemeral":
+		return r.item.data.ephemeral
+	if key == "t:condition":
+		return r.item.data.condition != null
 	if key.begins_with("e:"):
 		return r.tags.has(key.substr(2))
 	return r.categories.has(key.substr(2))
@@ -380,7 +388,8 @@ func _build_picker() -> void:
 	menu.set_item_metadata(menu.item_count - 1, "all")
 	menu.add_item("Clear columns")
 	menu.set_item_metadata(menu.item_count - 1, "none")
-	for group in [["Categories", "c:", DominoSchema.CATEGORIES], ["Effects", "e:", EffectTags.ids()]]:
+	for group in [["Categories", "c:", DominoSchema.CATEGORIES], ["Effects", "e:", EffectTags.ids()],
+			["Traits", "t:", TRAITS.keys()]]:
 		menu.add_separator(group[0])
 		for id in group[2]:
 			var key: String = group[1] + id
@@ -431,14 +440,14 @@ func _layout_columns() -> void:
 		for key in columns:
 			var h := Button.new()
 			h.text = column_title(key).replace(" ", "\n")
-			h.tooltip_text = "%s: %s. Click to put the ticked ones first" % ["Category" if key.begins_with("c:") else "Effect", column_title(key)]
+			h.tooltip_text = "%s: %s. Click to put the ticked ones first" % [{"c:": "Category", "e:": "Effect", "t:": "Trait"}[key.left(2)], column_title(key)]
 			h.clip_text = true
 			h.toggle_mode = true
 			h.set_pressed_no_signal(key == column_sort)
 			h.custom_minimum_size = Vector2(COLUMN, 44)
 			h.add_theme_font_size_override("font_size", 11)
 			# categories and effects in two colours: the same word can be both
-			h.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5) if key.begins_with("c:") else Color(0.6, 0.85, 1.0))
+			h.add_theme_color_override("font_color", {"c:": Color(1.0, 0.85, 0.5), "e:": Color(0.6, 0.85, 1.0), "t:": Color(0.65, 1.0, 0.65)}[key.left(2)])
 			h.pressed.connect(sort_by_column.bind(key))
 			header_row.add_child(h)
 	for r in _rows:
@@ -456,7 +465,11 @@ func ask_edit(r: Dictionary, key: String) -> void:
 	_highlight(r)
 	var title := column_title(key)
 	var has := has_column(r, key)
-	if key.begins_with("e:"):
+	if key.begins_with("t:"):
+		_ask = {"row": r}
+		dialog.dialog_text = "%s %s: %s.\n\nOpen %s in the domino editor?" % [r.name, "has" if has else "does not have", title, r.name]
+		dialog.ok_button_text = "Edit domino"
+	elif key.begins_with("e:"):
 		_ask = {"row": r}
 		dialog.dialog_text = "%s %s the %s effect. Effects come from what the domino does.\n\nOpen %s in the domino editor?" \
 				% [r.name, "has" if has else "does not have", title, r.name]

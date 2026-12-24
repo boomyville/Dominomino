@@ -13,7 +13,7 @@ func _initialize() -> void:
 	var g = main.game
 	g.start_battle()
 	await create_timer(2.0).timeout
-	var data = g.data[Dominoes.index_of("Multi Faceted")]
+	var data = g.data[Dominoes.index_of("Multifaceted Strike")]
 	var d = Domino.new(data)
 	var rest := [Domino.new(data, 2, 3), Domino.new(data, 4, 4)]
 	g.hand.clear()

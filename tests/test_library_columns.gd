@@ -36,6 +36,12 @@ func _initialize() -> void:
 	var has := names.map(func(n): return w._rows.filter(func(r): return r.name == n)[0].tags.has("draw"))
 	expect(has[0] and not has[-1] and has.find(false) == has.count(true), "ticked dominoes first")
 
+	w.set_columns(["t:ephemeral", "t:condition"])
+	w._set_global_level(1)
+	var luck: Dictionary = w._rows.filter(func(r): return r.name == "Beginner's Luck")[0]
+	expect(luck.cells.ticks == [true, false], "Beginner's Luck: ephemeral, no condition: %s" % str(luck.cells.ticks))
+	expect(w._rows.any(func(r): return r.which == "domino" and r.cells.ticks[1]), "some domino has a condition")
+
 	w.set_columns(["c:aggressive"])
 	expect(w.column_sort == "" and w.header_row.get_child_count() == 1, "one column")
 	w._set_global_level(0)

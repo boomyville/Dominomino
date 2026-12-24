@@ -3249,7 +3249,7 @@ const CATALOGUE := [
 		},
 	},
 	{
-		"name": "Multi Faceted",
+		"name": "Multifaceted Strike",
 		"rarity": "uncommon",
 		"pips": [1, 6],
 		"condition": "6_different_pips_from_1_in_hand",
