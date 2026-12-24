@@ -36,6 +36,27 @@ func _initialize() -> void:
 		wheel(c[1])
 		expect(sc.scroll_vertical == c[2], "speed %s, %d events: %d, want %d" % [c[0], c[1], sc.scroll_vertical, c[2]])
 
+	# a drop-down list: one notch, or a burst of them, is one small step
+	var pick := MenuButton.new()
+	root.add_child(pick)
+	var menu := pick.get_popup()
+	for i in 80:
+		menu.add_item("item %d" % i)
+	menu.max_size = Vector2i(200, 200)
+	menu.popup()
+	await process_frame
+	await process_frame
+	Settings.scroll_speed = 0.5
+	var scroller: ScrollContainer = root.get_node("ScrollSpeed")._popup_scroller(menu)
+	for i in 20:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		e.pressed = true
+		e.factor = 1.0
+		menu.window_input.emit(e)
+	expect(scroller.scroll_vertical == 30, "drop-down moved %d, want 30" % scroller.scroll_vertical)
+	menu.hide()
+
 	var f = FpsLabel.new()
 	root.add_child(f)
 	Settings.show_fps = true
