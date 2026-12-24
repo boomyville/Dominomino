@@ -39,7 +39,7 @@ const COLUMN := 84          # width of a tick box column
 const LEAD := 250           # columns mode: the room for the picture and the name, left of the columns
 const WIDTH := 900
 ## The columns shown the first time ("c:" a category, "e:" an effect), a category next to the effect that goes with it.
-const DEFAULT_COLUMNS := ["c:aggressive", "e:damage", "c:defensive", "e:shield", "c:draw", "e:draw", "c:fury", "e:fury",
+const DEFAULT_COLUMNS := ["c:aggressive", "e:damage", "c:defensive", "e:shield", "c:draw", "e:draw", "e:energy_gain", "c:fury", "e:fury",
 		"e:enhance"]
 const RARITIES := ["All rarities", "Common", "Uncommon", "Rare", "Legendary"]
 
