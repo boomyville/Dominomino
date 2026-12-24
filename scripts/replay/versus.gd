@@ -152,7 +152,7 @@ func turn_over(g) -> void:
 		if _line.turn_closed:
 			await _next_line_turn(_line)
 		if not _line.ended:
-			await _ai_turn(_line)
+			line_moves = await _ai_turn(_line)
 		if _line.ended or _line.foe.hp <= 0:
 			_line_over = turn
 	var line := _numbers(_line, _line_base)
@@ -160,7 +160,7 @@ func turn_over(g) -> void:
 		return
 	var diff: float = yours.score - ai.score
 	_wins["even" if absf(diff) < 0.5 else ("you" if diff > 0.0 else "ai")] += 1
-	last = {"turn": turn, "you": yours, "ai": ai, "you_moves": your_moves, "ai_moves": ai_moves, "you_battle": your_battle,
+	last = {"turn": turn, "you": yours, "ai": ai, "you_moves": your_moves, "ai_moves": ai_moves, "line_moves": line_moves, "you_battle": your_battle,
 			"ai_battle": line, "ai_battle_over": _line_over, "wins": _wins.duplicate()}
 	await window.show_turn(last)
 

@@ -247,6 +247,9 @@ func test_versus() -> void:
 				else:
 					print(c)
 	expect(compared.size() >= 4, "a comparison after each turn (%d)" % compared.size())
+	expect(compared.any(func(c): return not c.line_moves.is_empty()), "the AI's own battle lists its dominoes")
+	var shown: String = load("res://scripts/replay/compare_window.gd").describe(compared.back())
+	expect(compared.back().ai_moves.all(func(m): return m in shown) and compared.back().line_moves.all(func(m): return m in shown), "the window names every domino of the AI")
 	expect(same_moves >= 2 and same == same_moves, "the same moves from the same start give the same numbers (%d of %d)" % [same, same_moves])
 	expect(compared.size() > 0 and compared.back().has("ai_battle") and compared.back().wins.size() == 3, "with the totals of the battle")
 	if main.versus != null:

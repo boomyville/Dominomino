@@ -28,7 +28,7 @@ func _init() -> void:
 	panel.add_child(box)
 	text = RichTextLabel.new()
 	text.bbcode_enabled = true
-	text.custom_minimum_size = Vector2(700, 430)
+	text.custom_minimum_size = Vector2(700, 450)
 	box.add_child(text)
 	ok_b = Button.new()
 	ok_b.text = "Continue"
@@ -77,19 +77,37 @@ static func _verdict(diff: float) -> String:
 
 
 static func _rows(rows: Array) -> String:
-	var out := "[table=3]"
+	var out: String = "[table=%d]" % rows[0].size()
 	for r in rows:
 		for c in r:
 			out += "[cell expand=1]%s    [/cell]" % c
 	return out + "[/table]"
 
 
+## The dominoes in the order they were played, side by side: yours, the AI's from your start of turn, and the AI's in the
+## battle it plays on its own (where the board and hand are not yours).
+static func _moves_table(d: Dictionary) -> String:
+	var over: int = d.ai_battle_over
+	var lists := [d.you_moves, d.ai_moves, d.get("line_moves", [])]
+	var rows := [["[b]Order[/b]", "[b]You played[/b]", "[b]AI, your start[/b]", "[b]AI, own battle[/b]"]]
+	var most := maxi(1, maxi(lists[0].size(), maxi(lists[1].size(), lists[2].size())))
+	for i in most:
+		var row := [str(i + 1)]
+		for k in lists.size():
+			var list: Array = lists[k]
+			var cell := str(list[i]) if i < list.size() else ""
+			if i == 0 and list.is_empty():
+				cell = "(battle over)" if k == 2 and over > 0 and over < int(d.turn) else "nothing"
+			row.append(cell)
+		rows.append(row)
+	return _rows(rows) + "\n"
+
+
 static func describe(d: Dictionary) -> String:
 	var you: Dictionary = d.you
 	var ai: Dictionary = d.ai
 	var out: String = "[b]TURN %d, from the same start[/b]\n" % d.turn
-	out += "You played: %s\n" % (", ".join(d.you_moves) if not d.you_moves.is_empty() else "nothing")
-	out += "AI would play: %s\n\n" % (", ".join(d.ai_moves) if not d.ai_moves.is_empty() else "nothing")
+	out += _moves_table(d) + "\n"
 	var rows := [["", "[b]You[/b]", "[b]AI[/b]"]]
 	for item in [["Damage to enemy", "dealt"], ["HP lost", "taken"], ["Lives lost", "lost"], ["HP healed", "healed"], ["Shield left", "shield"], ["Set up for later", "setup"], ["Enemy block and tricks (cost)", "harm"]]:
 		rows.append([item[0], "%d" % you[item[1]], "%d" % ai[item[1]]])
