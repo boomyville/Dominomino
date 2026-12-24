@@ -135,8 +135,8 @@ func _tests() -> void:
 	for r in all:
 		rc[r.rarity] += 1
 		ids[r.id] = true
-	expect(all.size() == 51 and ids.size() == 51, "51 artifacts (43 + 5 new + 2 for boons + 1 only an event gives + the Equaliser and the Dynamo - Phial of Renewal and Tally Stick) with unique ids")
-	expect(rc == {"c": 18, "u": 21, "r": 12}, "artifact rarities 18 common / 21 uncommon / 12 rare (one of them only an event gives) %s" % rc)
+	expect(all.size() == 52 and ids.size() == 52, "52 artifacts (Mysterious Box + 43 + 5 new + 2 for boons + 1 only an event gives + the Equaliser and the Dynamo - Phial of Renewal and Tally Stick) with unique ids")
+	expect(rc == {"c": 18, "u": 21, "r": 13}, "artifact rarities 18 common / 21 uncommon / 13 rare (one of them only an event gives) %s" % rc)
 	expect(Relics.by_id("talisman") != null and Relics.by_id("talisman").title == "Talisman", "ids drop apostrophes and spaces")
 	var owned := ids.keys().slice(2)
 	var left := Relics.roll(owned, 3)

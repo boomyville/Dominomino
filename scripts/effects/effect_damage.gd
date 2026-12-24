@@ -14,7 +14,7 @@ func is_attack() -> bool:
 
 
 func _doubled(domino) -> int:
-	return 2 if dd and domino != null and domino.a == domino.b else 1
+	return 2 if dd and domino != null and domino.a == domino.b and domino.a >= 0 else 1
 
 
 func text(game, s: int) -> String:

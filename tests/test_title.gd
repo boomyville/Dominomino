@@ -283,6 +283,8 @@ func test_save() -> void:
 	r2.roll_all(board.rng)
 	board.hand = [r2]
 	board.energy = 99
+	board.foe.max_hp = 999      # Product Smash can hit for 36: a kill would end the battle and clear the board
+	board.foe.hp = 999
 	var spot = find_spot(board, r2.a, r2.b)
 	board.play_domino({"x": spot.x, "y": spot.y, "rot": spot.rot, "a": r2.a, "b": r2.b, "i": 0})
 	board.stack.append(r2)

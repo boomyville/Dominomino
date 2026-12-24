@@ -10,4 +10,4 @@ static func icon(pip: int) -> String:
 
 
 static func label(pip: int) -> String:
-	return NAMES.get(pip, "%d" % pip)
+	return NAMES.get(pip, "?" if pip == -1 else ("X" if pip == -2 else "%d" % pip))

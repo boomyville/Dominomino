@@ -26,7 +26,7 @@ func icon() -> String:
 
 
 func _own(domino) -> String:
-	return str(domino.a + domino.b) if domino != null else "its pips"
+	return str(domino.total()) if domino != null else "its pips"
 
 
 func text_for(_game, domino, s: int) -> String:
@@ -47,11 +47,11 @@ func caption_for(_game, _domino, s: int) -> String:
 
 
 func apply(game, domino, s: int) -> void:
-	var own: int = domino.a + domino.b
+	var own: int = domino.total()
 	var drawn := -1
 	if game.hand.size() < game.MAXH and not game.stack.is_empty():
 		var top = game.stack[game.stack.size() - 1]
-		drawn = top.a + top.b
+		drawn = top.total()
 		game.draw_specific(top)
 		game.announce_new_card()
 		game.ui.refresh()

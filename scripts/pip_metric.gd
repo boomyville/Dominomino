@@ -13,6 +13,8 @@ const NOTES := {
 
 
 static func of(src: String, a: int, b: int) -> int:
+	a = maxi(a, 0)      # ? and X count as nothing
+	b = maxi(b, 0)
 	match src:
 		"max":
 			return maxi(a, b)

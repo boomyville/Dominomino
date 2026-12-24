@@ -84,8 +84,6 @@ static func _cond_line(d, met: bool) -> String:
 	var cond = d.data.condition
 	if cond == null:
 		return ""
-	if cond.id == "never":
-		return "Cannot be played."
 	return "Only if %s%s." % [cond.text, "" if met else " (not met)"]
 
 

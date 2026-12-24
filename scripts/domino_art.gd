@@ -6,6 +6,19 @@ extends RefCounted
 const PIPS := [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
 
 
+## The ? (-1) and X (-2) halves, as 5 x 5 pixel glyphs. s is the size of one pixel.
+const GLYPHS := {-1: [".###.", "#...#", "..##.", ".....", "..#.."], -2: ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"]}
+
+
+static func glyph(ci: CanvasItem, centre: Vector2, n: int, col: Color, s: float = 2.0) -> void:
+	var rows: Array = GLYPHS[n]
+	var at := (centre - Vector2(2.5, 2.5) * s).round()
+	for y in 5:
+		for x in 5:
+			if rows[y][x] == "#":
+				ci.draw_rect(Rect2(at + Vector2(x, y) * s, Vector2(s, s)), col)
+
+
 ## One pip: a 2x2 texture (the black pixel image) or a plain rectangle if there is no texture.
 static func dot(ci: CanvasItem, pos: Vector2, white: bool, dot_tex: Texture2D = null, kind: String = "") -> void:
 	if kind != "":
@@ -187,6 +200,8 @@ static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, in
 		if half.label != "":
 			var font: Font = ci.get_theme_font("font", "CounterText")
 			ci.draw_string(font, Vector2(x0, 4), half.label, HORIZONTAL_ALIGNMENT_CENTER, 24, 11, ink)
+		elif n < 0:
+			glyph(ci, Vector2(x0 + 12, 0), n, ink)
 		elif skinned:
 			ci.draw_set_transform(c, deg_to_rad(ang), Vector2.ONE)
 			_skin_pips(ci, x0, n, zoom, inverted, str(half.get("kind", "")), size)
@@ -287,7 +302,10 @@ static func draw_slant(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, i
 			if tex != null and (kind != "" or inverted):
 				tex = _recoloured("pip" + size, "white")
 				tint = pip_color(kind, inverted)
-			for idx in PIPS[a if i == 0 else b]:
+			var value := a if i == 0 else b
+			if value < 0:
+				glyph(ci, middle, value, ink, maxf(1.0, roundf(zoom)))
+			for idx in (PIPS[value] if value >= 0 else []):
 				var p: Vector2 = at.call(cell.x + 0.27 + (idx % 3) * 0.23, cell.y + 0.27 + int(idx / 3.0) * 0.23)
 				if tex != null:
 					ci.draw_texture(tex, (p - tex.get_size() / 2.0).round(), tint)

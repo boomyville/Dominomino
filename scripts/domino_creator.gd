@@ -41,7 +41,7 @@ const ANIMATIONS := {
 const NEW_EFFECT := {"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0}
 ## The keys of an effect the form has a field for. Any other key goes into that effect's extras box.
 const EFFECT_FIELDS := ["type", "scaling", "per_pip", "pips_per_point", "plus", "amount", "hits", "pips_used"]
-const PIP_MODES := ["Fixed", "Unstable (rolled each battle)", "Volatile (rolled each turn)"]
+const PIP_MODES := ["Fixed", "Unstable (rolled each battle)", "Volatile (rolled each turn)", "? (wild)", "X (dead)"]
 
 var holder: Control
 var shade: ColorRect
@@ -509,7 +509,8 @@ func _effect_labels(row: Dictionary) -> void:
 
 
 func _pip_vis(i: int) -> void:
-	var range_: bool = pip_mode[i].selected > 0
+	var range_: bool = pip_mode[i].selected in [1, 2]
+	pip_lo[i].visible = pip_mode[i].selected < 3
 	pip_hi[i].visible = range_
 	pip_to[i].visible = range_
 
@@ -560,6 +561,8 @@ func _load_row(r: Dictionary) -> void:
 			pip_mode[i].select(1 if key == "unstable" else 2)
 			pip_lo[i].set_value_no_signal(x[key][0])
 			pip_hi[i].set_value_no_signal(x[key][1])
+		elif x is String:
+			pip_mode[i].select(3 if x == "?" else 4)
 		else:
 			pip_mode[i].select(0)
 			pip_lo[i].set_value_no_signal(x)
@@ -1077,6 +1080,8 @@ func read_form() -> Dictionary:
 		match pip_mode[i].selected:
 			1: pips.append({"unstable": [lo, hi]})
 			2: pips.append({"volatile": [lo, hi]})
+			3: pips.append("?")
+			4: pips.append("X")
 			_: pips.append(lo)
 	r["pips"] = pips
 	r["condition"] = _condition_name()

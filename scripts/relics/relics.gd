@@ -103,6 +103,8 @@ const TABLE := [
 	{"n": "Pendulum", "r": "r", "on": "passive", "do": "bargain", "v": 1,
 		"text": "Boons are one level stronger, and so are the bad things that happen to you (lost HP, lost max HP)."},
 	# ---- rule benders and doubled turns
+	{"n": "Mysterious Box", "r": "r", "on": "passive", "do": "free_wild", "v": 1,
+		"text": "Your ? dominoes no longer need their ? to touch another domino."},
 	{"n": "Eye Patch", "r": "u", "on": "passive", "do": "ignore_hand", "v": 1,
 		"text": "Ignore every \"you must hold N dominoes\" condition on your dominoes."},
 	{"n": "Vambrace", "r": "u", "on": "battle", "do": "stalwart", "v": 1,

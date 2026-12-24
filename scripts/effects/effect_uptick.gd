@@ -36,3 +36,7 @@ func do_all(game, targets: Array, s: int) -> void:
 	produce(game, targets.size())
 	for d in targets:
 		game.uptick_card_by(game.hand.find(d), value(s))
+
+
+func can_target(d) -> bool:
+	return d != null and not d.all_special()

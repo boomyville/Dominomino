@@ -19,6 +19,8 @@ func after_card_drawn(game, ctx: Dictionary) -> void:
 		return
 	var d = ctx.card
 	for i in 2:
+		if d.specs[i].special():
+			continue
 		d.specs[i] = PipSpec.new(0, PipSpec.MAX_PIP, PipSpec.VOLATILE)
 	d.rolled = true          # it keeps the pips it was drawn with until the next turn
 

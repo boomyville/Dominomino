@@ -1,4 +1,6 @@
 extends Node
+
+const PipSpec = preload("res://scripts/pip_spec.gd")
 ## You against the AI: you play a gauntlet of the simulator yourself, and after each of your turns a window shows what you did, what
 ## the AI would have done and which of the two left the battle in a better state.
 ##
@@ -222,7 +224,7 @@ func _ai_turn(s) -> Array:
 					want.append(_sid_in_copy(p, sid))
 			s.ui.want = want
 			s.ui.asked = []
-			moves.append("%s %d|%d" % [d.display_name(), d.a, d.b])
+			moves.append("%s %s" % [d.display_name(), d.pips_text()])
 			s.play_domino(m)
 			done += 1
 		if done == 0:
@@ -295,7 +297,7 @@ static func _moves_since(entries: Array, from: int) -> Array:
 	for i in range(from, entries.size()):
 		var e: Dictionary = entries[i]
 		if str(e.t) == "play":
-			out.append("%s %d|%d" % [str(e.key).get_slice("|", 0), int(e.m.a), int(e.m.b)])
+			out.append("%s %s|%s" % [str(e.key).get_slice("|", 0), PipSpec.symbol(int(e.m.a)), PipSpec.symbol(int(e.m.b))])
 		elif str(e.t) == "rewind":
 			out.append("(rewind)")
 	return out

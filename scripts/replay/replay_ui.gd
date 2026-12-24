@@ -1,4 +1,6 @@
 extends "res://scripts/sim/sim_ui.gd"
+
+const PipSpec = preload("res://scripts/pip_spec.gd")
 ## The UI of a run that is being watched. The decisions come from the record (sim_ui.gd reads them); everything there is to SEE
 ## goes to the real battle screen (main.gd). Before each decision it waits for the person: paused until Next or Play, and a short
 ## while when playing so each step can be followed. The screens that are not battles (rewards, shop, events) are told in a line.
@@ -53,7 +55,7 @@ func before_step(g, e: Dictionary) -> void:
 		"play":
 			var i := int(e.m.i)
 			var name := str(g.hand[i].display_name()) if i < g.hand.size() else str(e.get("key", "?"))
-			await _gate("play %s (%d|%d)" % [name, int(e.m.a), int(e.m.b)])
+			await _gate("play %s (%s|%s)" % [name, PipSpec.symbol(int(e.m.a)), PipSpec.symbol(int(e.m.b))])
 		"rewind":
 			await _gate("rewind the turn")
 		"restart":

@@ -35,8 +35,8 @@ func apply(game, _domino, _s: int) -> void:
 	for i in count:
 		if game.draw_one():
 			var d = game.hand.back()
-			lo = mini(lo, mini(d.a, d.b))
-			hi = maxi(hi, maxi(d.a, d.b))
+			lo = mini(lo, maxi(0, mini(d.a, d.b)))
+			hi = maxi(hi, maxi(0, maxi(d.a, d.b)))
 			got += 1
 			game.announce_new_card()
 		game.ui.refresh()

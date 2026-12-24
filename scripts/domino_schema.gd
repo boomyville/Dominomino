@@ -7,7 +7,7 @@ extends RefCounted
 ##   name              -> n                 text
 ##   rarity            -> r                 RARITY below
 ##   weapon_tier       -> tier              RARITY (common/uncommon/rare), weapons only
-##   pips              -> p                 [left, right], each a number 0-6, {"unstable": [lo, hi]} or {"volatile": [lo, hi]}
+##   pips              -> p                 [left, right], each a number 0-6, "?" (wild), "X" (dead), {"unstable": [lo, hi]} or {"volatile": [lo, hi]}
 ##   condition         -> c                 CONDITION below
 ##   ephemeral         -> e                 true / false
 ##   contact           -> ct                false for a ranged attack (left out = contact). Old way: see categories
@@ -28,8 +28,8 @@ const RARITY := {
 	"common": "c", "uncommon": "u", "rare": "r", "weapon": "w", "junk": "g", "token": "x", "legendary": "l",
 }
 
-## The two conditions without a number. Everything else has one in its name: PATTERNS and STATUS_PATTERNS below.
-const CONDITION := {"always": "", "cannot_be_played": "never",
+## The conditions without a number. Everything else has one in its name: PATTERNS and STATUS_PATTERNS below.
+const CONDITION := {"always": "", 
 		"enemy_hp_below_yours": "n:hpGap:lt:0", "enemy_hp_below_your_max_hp": "n:maxGap:lt:0"}
 
 ## Conditions with a number in their name (cond_count.gd): X is any whole number, Y a pip (0 to 6). The readable name
@@ -315,6 +315,8 @@ static func to_row(r: Dictionary, partial: bool = false) -> Dictionary:
 
 
 static func _pip(x):
+	if x is String:
+		return -1 if x == "?" else -2
 	if x is Dictionary:
 		if x.has("unstable"):
 			return [x["unstable"][0], x["unstable"][1], "u"]
@@ -418,8 +420,10 @@ static func _check_pip(x) -> Array:
 		if x[key][0] < 0 or x[key][1] > 6 or x[key][0] > x[key][1]:
 			return ["a pip range needs 0 <= lo <= hi <= 6"]
 		return []
+	if x is String and x in ["?", "X"]:
+		return []
 	if not (x is int):
-		return ["a pip must be a whole number from 0 to 6"]
+		return ["a pip must be a whole number from 0 to 6, \"?\" or \"X\""]
 	if x < 0 or x > 6:
 		return ["a pip must be from 0 to 6"]
 	return []
@@ -482,6 +486,8 @@ static func from_row(row: Dictionary) -> Dictionary:
 			var range_ := {}
 			range_["volatile" if str(x[2]) == "v" else "unstable"] = [int(x[0]), int(x[1])]
 			pips.append(range_)
+		elif int(x) < 0:
+			pips.append("?" if int(x) == -1 else "X")
 		else:
 			pips.append(int(x))
 	out["pips"] = pips

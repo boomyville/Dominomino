@@ -42,7 +42,7 @@ func set_played(g: Game, n: int) -> void:
 
 
 func garb():
-	return Domino.new(cat[Dominoes.GARBAGE], 0, 0)
+	return Domino.new(cat[Dominoes.GARBAGE])
 
 
 ## A game set up for testing one domino: 30/50 HP, a 200 HP enemy, 4 dominoes in the stack.
@@ -288,7 +288,7 @@ func _tests() -> void:
 				g.foe.shield = c[3]
 		expect(not before and g.cond_ok(0), "%s: blocked, then playable" % c[0])
 	g = fresh(); g.hand = [garb()]
-	expect(not g.can_play(0) and g.check_p(mki(12, 8, 0, 0, 0, 0)).why == "Garbage cannot be played", "Garbage can never be played")
+	expect(not g.can_play(0) and not g.check_p(mki(9, 7, 0, -2, -2, 0)).ok, "Garbage can never be played")
 	g.hand = [dom("Fortress", 3, 3)]
 	g.pl.shield = 5
 	expect(g.check_p(mki(12, 8, 0, 3, 3, 0)).why.begins_with("Needs:") and not g.can_play(0), "an unmet condition blocks the drop and the highlight")

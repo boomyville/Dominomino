@@ -21,3 +21,7 @@ func do_all(game, targets: Array, _s: int) -> void:
 		return
 	for d in targets:
 		await game.reroll_card(game.hand.find(d))
+
+
+func can_target(d) -> bool:
+	return d != null and not d.all_special()

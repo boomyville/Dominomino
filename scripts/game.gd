@@ -15,6 +15,7 @@ extends RefCounted
 const Characters = preload("res://scripts/characters.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Domino = preload("res://scripts/domino.gd")
+const PipSpec = preload("res://scripts/pip_spec.gd")
 const Combatant = preload("res://scripts/combatant.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Enemies = preload("res://scripts/enemies.gd")
@@ -245,7 +246,7 @@ func leave_battle() -> void:
 
 ## A domino of this kind with the kind's own pips (see pip_spec.gd). Give pips_a / pips_b (0 to 6) to
 ## force a stable pip of that value on that half.
-func make_domino(type_id: int, pips_a: int = -1, pips_b: int = -1):
+func make_domino(type_id: int, pips_a: int = PipSpec.NONE, pips_b: int = PipSpec.NONE):
 	return Domino.new(data[type_id], pips_a, pips_b)
 
 
@@ -1481,6 +1482,8 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 	var touches := {}
 	var cost := 0
 	var stem := false
+	var domino_touch := false      # does any half touch a domino?
+	var wild_touch := false        # does a ? half touch a domino?
 	var mark := str(m.get("mark", "")) if who == "p" else ""
 	var mark_n := int(m.get("mark_n", 0)) if mark != "" else 0
 	for c in cs:
@@ -1492,7 +1495,7 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 			if tiles.has(c) and tiles[c] != ty:
 				return {"ok": false, "why": TILE_NAMES[tiles[c]]}
 	for k in 2:
-		var touched := false
+		var matched := false      # a real number match: this half costs no energy
 		for d in DIRS:
 			var nb: Vector2 = cs[k] + d
 			if chars.has(nb):
@@ -1506,16 +1509,26 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 			var o: Dictionary = occ[nb]
 			if o.owner == who:
 				stem = true
-			if o.pip != pips[k]:
+			if pips[k] == PipSpec.DEAD or o.pip == PipSpec.DEAD:
+				return {"ok": false, "why": "X matches nothing"}
+			if pips[k] != PipSpec.WILD and o.pip != PipSpec.WILD and o.pip != pips[k]:
 				return {"ok": false, "why": "Pips must match"}
-			touched = true
+			domino_touch = true
+			if pips[k] == PipSpec.WILD:
+				wild_touch = true
+			if o.pip != PipSpec.WILD:
+				matched = true    # touching only a ? fits, but takes nothing off the cost
 			touches[o.id] = touches.get(o.id, 0) + 1
 			if touches[o.id] > 1:
 				return {"ok": false, "why": "Touches same domino twice"}
-		if not touched:
-			cost += pips[k]
+		if not matched:
+			cost += PipSpec.value(pips[k])
 	if not stem:
 		return {"ok": false, "why": "Connect to your character"}
+	if pips.has(PipSpec.DEAD) and not domino_touch:
+		return {"ok": false, "why": "X dominoes must touch a domino"}
+	if pips.has(PipSpec.WILD) and not wild_touch and not (who == "p" and relic_sum("free_wild") > 0):
+		return {"ok": false, "why": "A ? must touch a domino"}
 	if mark == "frostbite" and touches.size() > 1:
 		return {"ok": false, "why": "Frostbite: touches 1 domino at most"}
 	var burn_in := 0       # the numbers of the burned dominoes it touches
@@ -1613,8 +1626,6 @@ func block_reason(i: int) -> String:
 	if pl.value("berserk") > 0 and d.type() != "attack":
 		return "Berserk: attacks only"
 	var c = d.data.condition
-	if c != null and c.id == "never":
-		return "Garbage cannot be played"
 	if c != null and not cond_ok(i):
 		return "Needs: " + c.text
 	return ""
@@ -1936,9 +1947,12 @@ func cpu_play() -> bool:
 					touch = true
 					if o.owner == "c":
 						stem = true
-					if req[k] != -1 and req[k] != o.pip:
+					if o.pip == PipSpec.DEAD:
 						bad = true
-					req[k] = o.pip
+					elif o.pip != PipSpec.WILD:      # a ? takes whatever goes next to it
+						if req[k] != -1 and req[k] != o.pip:
+							bad = true
+						req[k] = o.pip
 		if bad or not stem:
 			continue
 		if own and not rare and not touch:
@@ -1974,8 +1988,8 @@ func play_domino(m: Dictionary) -> void:
 	energy -= ck.cost
 	stats.played += 1
 	stats.spent += ck.cost
-	stats.pips += m.a + m.b
-	if m.a == m.b:
+	stats.pips += PipSpec.value(m.a) + PipSpec.value(m.b)
+	if m.a == m.b and m.a >= 0:
 		stats.doubles += 1
 	if ck.cost == 0:
 		stats.free += 1
@@ -1988,7 +2002,7 @@ func play_domino(m: Dictionary) -> void:
 	hand.remove_at(m.i)
 	_play_marks(d, ck)
 	d.played_first = history.count("domino_played", {"turn": history.turn}) == 0       # the first domino of the turn?
-	say("p", "Player plays %s (%d|%d) for %d energy (%d left)." % [d.display_name(), m.a, m.b, ck.cost, energy])
+	say("p", "Player plays %s (%s|%s) for %d energy (%d left)." % [d.display_name(), PipSpec.symbol(m.a), PipSpec.symbol(m.b), ck.cost, energy])
 	_note_use(d)
 	_trigger_specials(m)
 	var played := history.add("domino_played", {"a": m.a, "b": m.b, "cost": ck.cost,

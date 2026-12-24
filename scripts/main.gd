@@ -596,7 +596,7 @@ func _stats_rows() -> Array:
 	var s: Dictionary = game.stats
 	var board_pips := 0
 	for p in game.placed:
-		board_pips += p.a + p.b
+		board_pips += maxi(p.a, 0) + maxi(p.b, 0)
 	var hand_pips := 0
 	for d in game.hand:
 		hand_pips += d.total()
@@ -1177,7 +1177,9 @@ func _draw_iso(m: Dictionary, z: float, t: float, style: String) -> void:
 	var pips := [m.a, m.b]
 	var pk: Array = m.get("pk", ["", ""])
 	for k in 2:
-		for idx in DominoArt.PIPS[pips[k]]:
+		if pips[k] < 0:
+			DominoArt.glyph(self, _P(cs[k].x + 0.5, cs[k].y + 0.5, z1), pips[k], line_c, 1.0)
+		for idx in (DominoArt.PIPS[pips[k]] if pips[k] >= 0 else []):
 			var gx: float = cs[k].x + 0.27 + (idx % 3) * 0.23
 			var gy: float = cs[k].y + 0.27 + int(idx / 3.0) * 0.23
 			DominoArt.dot(self, _P(gx, gy, z1) - Vector2(1, 1), pip_white, dot_tex, str(pk[k]))

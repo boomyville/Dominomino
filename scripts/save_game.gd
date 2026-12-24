@@ -378,8 +378,8 @@ static func _pile(objs: Array, saved: Array):
 		if not _is_int(st.a) or not _is_int(st.b) or typeof(st.rolled) != TYPE_BOOL or not _is_num(st.ang) or not _is_int(st.lv):
 			return null
 		var d = objs[st.i]
-		d.a = st.a
-		d.b = st.b
+		d.set_current(0, st.a)
+		d.set_current(1, st.b)
 		d.rolled = st.rolled
 		d.ang = st.ang
 		d.set_level(st.lv)

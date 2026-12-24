@@ -41,18 +41,18 @@ var base_level := -1       # the level when the battle began (-1 outside a battl
 var played_first := false   # it was the first domino played this turn (set when it is played; Opening Guard style effects read it)
 
 
-## pips_a / pips_b: leave them out to use the kind's pips. A number from 0 to 6 makes that half a stable
+## pips_a / pips_b: leave them out to use the kind's pips. A number from 0 to 6 (or PipSpec.WILD / DEAD) makes that half a stable
 ## pip of that value instead (tests and special dominoes).
-func _init(domino_data = null, pips_a: int = -1, pips_b: int = -1) -> void:
+func _init(domino_data = null, pips_a: int = PipSpec.NONE, pips_b: int = PipSpec.NONE) -> void:
 	data = domino_data
 	for i in 2:
 		if data != null and data.pips.size() == 2:
 			specs.append(data.pips[i].copy())
 		else:
 			specs.append(PipSpec.stable(0))
-	if pips_a >= 0:
+	if pips_a != PipSpec.NONE:
 		specs[0] = PipSpec.stable(pips_a)
-	if pips_b >= 0:
+	if pips_b != PipSpec.NONE:
 		specs[1] = PipSpec.stable(pips_b)
 	a = specs[0].lo
 	b = specs[1].lo
@@ -152,7 +152,17 @@ func display_name() -> String:
 
 ## Both halves added together: what the domino costs to play (and the number most effects start from).
 func total() -> int:
-	return a + b
+	return PipSpec.value(a) + PipSpec.value(b)
+
+
+## Is one of the halves this special pip (PipSpec.WILD or DEAD)?
+func has_pip(pip: int) -> bool:
+	return a == pip or b == pip
+
+
+## Both halves are ? or X, so there is no pip to reroll or move.
+func all_special() -> bool:
+	return specs[0].special() and specs[1].special()
 
 
 func has_ranged() -> bool:
@@ -183,7 +193,8 @@ func current(side: int) -> int:
 
 
 func set_current(side: int, value: int) -> void:
-	value = clampi(value, 0, PipSpec.MAX_PIP)
+	# a ? or X half is always itself, and only such a half can show one
+	value = specs[side].lo if specs[side].special() else clampi(value, 0, PipSpec.MAX_PIP)
 	if side == 0:
 		a = value
 	else:
@@ -192,8 +203,8 @@ func set_current(side: int, value: int) -> void:
 
 ## What the pips look like in text: "3|5", or "1-6|6" while a range has no value yet.
 func pips_text() -> String:
-	var l: String = specs[0].text() if unsettled() and specs[0].ranged() else str(a)
-	var r: String = specs[1].text() if unsettled() and specs[1].ranged() else str(b)
+	var l: String = specs[0].text() if unsettled() and specs[0].ranged() else PipSpec.symbol(a)
+	var r: String = specs[1].text() if unsettled() and specs[1].ranged() else PipSpec.symbol(b)
 	return "%s|%s" % [l, r]
 
 
@@ -201,7 +212,8 @@ func pips_text() -> String:
 func total_span() -> Vector2i:
 	if not unsettled():
 		return Vector2i(total(), total())
-	return Vector2i(specs[0].lo + specs[1].lo, specs[0].hi + specs[1].hi)
+	return Vector2i(PipSpec.value(specs[0].lo) + PipSpec.value(specs[1].lo),
+			PipSpec.value(specs[0].hi) + PipSpec.value(specs[1].hi))
 
 
 ## Start of a battle: every unstable and volatile half gets a value, every stable half is its core pip.
@@ -222,13 +234,16 @@ func roll_volatile(rng: RandomNumberGenerator) -> void:
 
 ## The pips this domino can still change for good: a reroll needs a stable half (a range keeps its range).
 func can_reroll_core() -> bool:
-	return not specs[0].ranged() or not specs[1].ranged()
+	for sp in specs:
+		if not sp.ranged() and not sp.special():
+			return true
+	return false
 
 
 ## The core pips can go up for good (an event): not when every half is a stable 6 already, or a range already at the top.
 func can_uptick_core() -> bool:
 	for i in 2:
-		if specs[i].hi < PipSpec.MAX_PIP:
+		if not specs[i].special() and specs[i].hi < PipSpec.MAX_PIP:
 			return true
 	return false
 
@@ -237,7 +252,7 @@ func can_uptick_core() -> bool:
 ## it is the core pip that changes). A half with a range keeps it.
 func reroll_core(rng: RandomNumberGenerator) -> void:
 	for i in 2:
-		if not specs[i].ranged():
+		if not specs[i].ranged() and not specs[i].special():
 			var old: int = specs[i].lo
 			specs[i] = PipSpec.stable(rng.randi() % (PipSpec.MAX_PIP + 1))
 			if specs[i].lo != old:
@@ -354,10 +369,10 @@ func set_state(s: Dictionary) -> void:
 		specs.clear()
 		for sp in s.specs:
 			specs.append(PipSpec.new(int(sp.lo), int(sp.hi), str(sp.stability)))
-	if s.has("a"):
-		a = clampi(int(s.a), 0, PipSpec.MAX_PIP)
-	if s.has("b"):
-		b = clampi(int(s.b), 0, PipSpec.MAX_PIP)
+	if data != null and data.is_garbage() and data.pips.size() == 2:
+		specs = [data.pips[0].copy(), data.pips[1].copy()]      # old saves have Garbage as 0|0
+	set_current(0, int(s.get("a", a)))
+	set_current(1, int(s.get("b", b)))
 	rolled = bool(s.get("rolled", false))
 	origin = str(s.get("origin", origin))
 	hand_turn = int(s.get("ht", hand_turn))

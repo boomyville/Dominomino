@@ -16,7 +16,7 @@ func count(game, domino, placed: bool = false) -> int:
 	var n := 0
 	for p in game.placed:
 		if p.owner == "p":
-			n += p.a + p.b
+			n += maxi(p.a, 0) + maxi(p.b, 0)
 	if domino != null and not placed:
 		n += domino.total()
 	return n

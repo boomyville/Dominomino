@@ -41,7 +41,7 @@ extends "res://scripts/model.gd"
 ##                                  all dominoes ("play") you play; every 3 it does its action and the counter drops by 3.
 ##                                  "reset": "turn" sets it back to 0 at the start of every turn. It never breaks.
 ## A row with "breaks": true crumbles after it has done its action once (it leaves your inventory for good).
-## Passive keys: ignore_hand (every "you must hold N dominoes" condition on your dominoes is ignored), max_energy (energy you get each turn), max_hp (more max HP), rewards (extra dominoes offered
+## Passive keys: free_wild (a ? half need not touch a domino), ignore_hand (every "you must hold N dominoes" condition on your dominoes is ignored), max_energy (energy you get each turn), max_hp (more max HP), rewards (extra dominoes offered
 ## after a battle), gems (extra gems after a battle), shop_discount (gems off every shop price), boon_up (the heal and max HP
 ## rewards that have "tiers" are one level stronger), bargain (the same, and the lost HP and max HP are one level worse) and rewind
 ## (the Piece of Time: shows the Rewind turn button).

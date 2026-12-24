@@ -221,8 +221,8 @@ func _creator_tests() -> void:
 	expect(w.cond_x.visible and w.cond_y.visible and w.read_form().condition == "2_or_more_5_pips_in_hand", "X and Y")
 	w._set_condition("hand_has_13_or_more")
 	expect(w.read_form().condition == "hand_has_13_or_more", "an X above 5 (written in dominoes.gd) is kept: %s" % w.read_form().condition)
-	w._set_condition("cannot_be_played")
-	expect(w.condition_o.get_item_text(w.condition_o.selected) == "cannot_be_played" and not w.cond_x.visible, "a name without a number has no X box")
+	w._set_condition("enemy_hp_below_yours")
+	expect(w.condition_o.get_item_text(w.condition_o.selected) == "enemy_hp_below_yours" and not w.cond_x.visible, "a name without a number has no X box")
 	var listed: int = w.condition_o.item_count
 	w._set_condition("have_at_least_3_condition_fury")
 	expect(w.condition_o.get_item_text(w.condition_o.selected) == "have_at_least_3_condition_fury" and not w.cond_x.visible

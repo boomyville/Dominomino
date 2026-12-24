@@ -86,7 +86,7 @@ func test_catalogue() -> void:
 			bad.append(d.title)
 			continue
 		for p in d.pips:
-			if p.lo < 0 or p.hi > 6 or p.lo > p.hi:
+			if (p.lo < 0 and not d.is_garbage()) or p.hi > 6 or p.lo > p.hi:
 				bad.append(d.title)
 			match p.stability:
 				"stable":

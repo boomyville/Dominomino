@@ -336,13 +336,13 @@ static func play(g, sid: int, m: Dictionary, want: Array, known: Dictionary) -> 
 	var ck: Dictionary = g.check_p(move)
 	if not ck.ok:
 		return {}
-	var step := {"sid": sid, "name": d.display_name(), "pips": "%d|%d" % [d.a, d.b], "cost": ck.cost,
+	var step := {"sid": sid, "name": d.display_name(), "pips": d.pips_text(), "cost": ck.cost,
 			"m": move, "want": [], "choices": [], "real": d.get_meta("real") if d.has_meta("real") else null, "title": d.data.title, "a": d.a, "b": d.b}
 	var rng_before: int = g.rng.state
 	var stack_before: int = g.stack.size()
 	var pips_before := {}
 	for h in g.hand:
-		pips_before[h] = h.a * 7 + h.b
+		pips_before[h] = h.a * 16 + h.b
 	g.ui.want = want
 	g.ui.asked = []
 	g.play_domino(move)
@@ -352,7 +352,7 @@ static func play(g, sid: int, m: Dictionary, want: Array, known: Dictionary) -> 
 		var chosen: Array = asked.sid if asked.sid is Array else [asked.sid]
 		for c in asked.list:
 			if chosen.has(int(c.get_meta("sid", -1))):
-				step.choices.append("%s %d|%d" % [c.display_name(), c.a, c.b])
+				step.choices.append("%s %s" % [c.display_name(), c.pips_text()])
 				picked[int(c.get_meta("sid", -1))] = true
 	var rolled: bool = g.rng.state != rng_before
 	var random: bool = rolled or (g.stack.size() != stack_before and picked.is_empty())
@@ -373,7 +373,7 @@ static func play(g, sid: int, m: Dictionary, want: Array, known: Dictionary) -> 
 			now[h.get_meta("sid")] = true
 		elif picked.has(int(h.get_meta("sid"))):
 			now[h.get_meta("sid")] = true
-		elif rolled and pips_before.has(h) and pips_before[h] != h.a * 7 + h.b:
+		elif rolled and pips_before.has(h) and pips_before[h] != h.a * 16 + h.b:
 			now.erase(h.get_meta("sid"))       # rerolled: nobody knows what it will be
 	return {"step": step, "known": now, "random": random}
 

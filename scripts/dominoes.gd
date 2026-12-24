@@ -2875,8 +2875,8 @@ const CATALOGUE := [
 	{
 		"name": "Garbage",
 		"rarity": "junk",
-		"pips": [0, 0],
-		"condition": "cannot_be_played",
+		"pips": ["X", "X"],
+		"condition": "always",
 		"effects": [],
 	},
 	{
