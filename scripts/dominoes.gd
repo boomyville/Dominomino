@@ -106,11 +106,22 @@ extends RefCounted
 ##   "retired": true         out of the game: never rolled, never in the starting deck (keep the row: saved games use the positions)
 ##   "ephemeral": true       discarded at the end of the turn if you do not play it
 ##   "starts_on_top": true   starts on top of the stack
-##   "levels": {"2": {...}}  spell out an upgrade level by replacing keys of the domino (see upgrades.gd). Without
-##                           it, upgrades are generated. Level 1 is the domino itself.
 ##   "animation" / "animation_fast": steps like [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8}],
 ##                           "damage_enemy", "return_to_base"]. All the steps are in scripts/anim/actions.gd.
 ##   "short_text" / "long_text": templates like "{0}{damage}", see desc_text.gd.
+##
+## LEVELS: a domino is written ONCE. A value that changes with the level is a list with one entry per level, entry 0 first:
+##   common 0-4 (five entries), uncommon 0-3, rare 0-2, legendary 0-1. Level 1 is the normal domino, 0 the downgrade.
+##   A weapon or token uses its "weapon_tier". A domino with one level (junk) has no lists.
+##       {"type": "damage", "scaling": "fixed", "amount": [5, 7, 10, 15, 20]},     a plain value is the same on every level
+##       {"type": "end_turn", ...}  ->  {"type": ["end_turn", null, null]},         "type": null = not on that level
+##       {"type": "reroll", "pick": ["random", "choose", "up_to"], "count": [1, 1, 2]},    a null key is left out
+##   "pips", "condition", "ephemeral", "contact", "starts_on_top", "starts_on_bottom", "short_text" and "long_text" work
+##   the same way:  "ephemeral": [true, false, false],  "pips": [[1, 1], [1, 1], [0, 0]]
+##   If the ORDER of the effects changes between levels, give "effects" a whole list for each level:
+##       "effects": [ [level 0 effects], [level 1 effects], [level 2 effects] ],
+##   "from": the position is counted among the effects that level has.
+##   Every level must be there: tests/test_schema.gd fails if a domino has levels and one is missing.
 ##
 ## NOTES
 ##   * To take a domino out of the game, give it "retired": true (do not delete the row: it would move the others)
@@ -131,30 +142,8 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {0} damage.",
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 7},
+			{"type": "damage", "scaling": "fixed", "amount": [5, 7, 10, 15, 20]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 10},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 15},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 20},
-				],
-			},
-		},
 		"animation": [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
 		"animation_fast": ["slash"],
 	},
@@ -165,30 +154,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive"],
 		"effects": [
-			{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 2},
+			{"type": "multi_hit", "scaling": "fixed", "amount": [1, 3, 5, 8, 12], "hits": 2},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 1, "hits": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 5, "hits": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 8, "hits": 2},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 12, "hits": 2},
-				],
-			},
-		},
 	},
 	{
 		"name": "Triple Attack",
@@ -197,25 +164,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive"],
 		"effects": [
-			{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 3},
+			{"type": "multi_hit", "scaling": "fixed", "amount": [2, 3, 4, 6], "hits": 3},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 2, "hits": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 4, "hits": 3},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 6, "hits": 3},
-				],
-			},
-		},
 	},
 	{
 		"name": "Guard",
@@ -224,30 +174,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive"],
 		"effects": [
-			{"type": "shield", "scaling": "linear", "per_pip": 2, "plus": 0},
+			{"type": "shield", "scaling": "linear", "per_pip": [1, 2, 3, 4, 6], "plus": 0},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 3, "plus": 0},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 4, "plus": 0},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 6, "plus": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Fortify",
@@ -256,29 +184,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive"],
 		"effects": [
-			{"type": "max_shield", "scaling": "fixed", "amount": 6},
-			{"type": "shield", "scaling": "fixed", "amount": 5},
+			{"type": "max_shield", "scaling": "fixed", "amount": [3, 6, 8, 10]},
+			{"type": "shield", "scaling": "fixed", "amount": [2, 5, 8, 12]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "max_shield", "scaling": "fixed", "amount": 3},
-					{"type": "shield", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "max_shield", "scaling": "fixed", "amount": 8},
-					{"type": "shield", "scaling": "fixed", "amount": 8},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "max_shield", "scaling": "fixed", "amount": 10},
-					{"type": "shield", "scaling": "fixed", "amount": 12},
-				],
-			},
-		},
 	},
 	{
 		"name": "Brace",
@@ -287,35 +195,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee", "defensive", "discard", "chain"],
 		"effects": [
-			{"type": "discard", "pick": "up_to", "count": 3},
-			{"type": "shield", "scaling": "fixed", "amount": 4, "from": 0},
+			{"type": "discard", "pick": ["up_to", "up_to", "up_to", "any", "any"], "count": [2, 3, 4, null, null]},
+			{"type": "shield", "scaling": "fixed", "amount": [3, 4, 5, 6, 8], "from": 0},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "discard", "pick": "up_to", "count": 2},
-					{"type": "shield", "scaling": "fixed", "amount": 3, "from": 0},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "discard", "pick": "up_to", "count": 4},
-					{"type": "shield", "scaling": "fixed", "amount": 5, "from": 0},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "discard", "pick": "any"},
-					{"type": "shield", "scaling": "fixed", "amount": 6, "from": 0},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "discard", "pick": "any"},
-					{"type": "shield", "scaling": "fixed", "amount": 8, "from": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Surveillance",
@@ -324,30 +206,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["draw"],
 		"effects": [
-			{"type": "draw", "scaling": "fixed", "amount": 2},
+			{"type": "draw", "scaling": "fixed", "amount": [1, 2, 3, 4, 5]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 4},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 5},
-				],
-			},
-		},
 	},
 	{
 		"name": "Reckless Strike",
@@ -356,35 +216,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "discard"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 15},
-			{"type": "discard", "pick": "random", "count": 1},
+			{"type": "damage", "scaling": "fixed", "amount": [10, 15, 19, 20, 26]},
+			{"type": "discard", "pick": ["random", "random", "random", "choose", "choose"], "count": 1},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 10},
-					{"type": "discard", "pick": "random", "count": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 19},
-					{"type": "discard", "pick": "random", "count": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 20},
-					{"type": "discard", "pick": "choose", "count": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 26},
-					{"type": "discard", "pick": "choose", "count": 1},
-				],
-			},
-		},
 	},
 	{
 		"name": "Gambit",
@@ -394,31 +228,9 @@ const CATALOGUE := [
 		"categories": ["gambler", "draw", "self-harm", "fury"],
 		"effects": [
 			{"type": "draw", "scaling": "fixed", "amount": 1},
-			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-			{"type": "self_damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
+			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", "highest", null, null]},
+			{"type": ["self_damage", "self_damage", "self_damage", null], "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["highest", "lowest", "lowest", null]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 1},
-					{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-					{"type": "self_damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 1},
-					{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0},
-					{"type": "self_damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 1},
-					{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "War Cry",
@@ -427,25 +239,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["aggressive"],
 		"effects": [
-			{"type": "power", "scaling": "fixed", "amount": 3},
+			{"type": "power", "scaling": "fixed", "amount": [2, 3, 4, 6]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "power", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "power", "scaling": "fixed", "amount": 4},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "power", "scaling": "fixed", "amount": 6},
-				],
-			},
-		},
 	},
 	{
 		"name": "Sharpen",
@@ -454,30 +249,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee", "blade", "aggressive"],
 		"effects": [
-			{"type": "boost_next_attack", "scaling": "fixed", "amount": 6},
+			{"type": "boost_next_attack", "scaling": "fixed", "amount": [3, 6, 8, 11, 16]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "boost_next_attack", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "boost_next_attack", "scaling": "fixed", "amount": 8},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "boost_next_attack", "scaling": "fixed", "amount": 11},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "boost_next_attack", "scaling": "fixed", "amount": 16},
-				],
-			},
-		},
 	},
 	{
 		"name": "Chaotic Force",
@@ -486,29 +259,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["gambler"],
 		"effects": [
-			{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "all", "count": 1},
-			{"type": "gain_energy", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
+			{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["highest", "lowest", "lowest", "lowest"], "pick": ["all", "all", "all", "random"], "count": 1},
+			{"type": "gain_energy", "scaling": "linear", "per_pip": [1, 1, 2, 2], "plus": 0, "pips_used": "highest"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest", "pick": "all", "count": 1},
-					{"type": "gain_energy", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "all", "count": 1},
-					{"type": "gain_energy", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest", "pick": "random", "count": 1},
-					{"type": "gain_energy", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Reroll",
@@ -517,31 +270,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["gambler"],
 		"effects": [
-			{"type": "reroll", "pick": "choose", "count": 1},
+			{"type": "reroll", "pick": ["random", "choose", "up_to", "any", "any"], "count": [1, 1, 2, null, null]},
+			{"type": [null, null, null, null, "add_to_hand"], "scaling": "fixed", "amount": 1, "domino": "Reroll", "level": 4, "temporary_ephemeral": true},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "reroll", "pick": "random", "count": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "reroll", "pick": "up_to", "count": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "reroll", "pick": "any"},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "reroll", "pick": "any"},
-					{"type": "add_to_hand", "scaling": "fixed", "amount": 1, "domino": "Reroll", "level": 4, "temporary_ephemeral": true},
-				],
-			},
-		},
 	},
 	{
 		"name": "Regenerate",
@@ -550,20 +281,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive"],
 		"effects": [
-			{"type": "heal", "scaling": "fixed", "amount": 4},
+			{"type": "heal", "scaling": "fixed", "amount": [2, 4, 7]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "heal", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "heal", "scaling": "fixed", "amount": 7},
-				],
-			},
-		},
 	},
 	{
 		"name": "Battle Trance",
@@ -572,25 +291,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["draw"],
 		"effects": [
-			{"type": "draw_attacks", "scaling": "fixed", "amount": 2},
+			{"type": "draw_attacks", "scaling": "fixed", "amount": [1, 2, 3, 5]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "draw_attacks", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw_attacks", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "draw_attacks", "scaling": "fixed", "amount": 5},
-				],
-			},
-		},
 	},
 	{
 		"name": "Barge",
@@ -599,34 +301,26 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "chain"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
+			[   # level 0
+				{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
+				{"type": "lose_all_shield"},
+			],
+			[   # level 1
+				{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
+			],
+			[   # level 2
+				{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
+				{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
+			],
+			[   # level 3
+				{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
+				{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
+			],
+			[   # level 4
+				{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
+				{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
+			],
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
-					{"type": "lose_all_shield"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
-					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Enrage",
@@ -635,30 +329,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["aggressive", "fury"],
 		"effects": [
-			{"type": "fury", "scaling": "fixed", "amount": 3},
+			{"type": "fury", "scaling": "fixed", "amount": [1, 3, 4, 5, 7]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 4},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 7},
-				],
-			},
-		},
 	},
 	{
 		"name": "Cripple",
@@ -667,25 +339,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["debuff"],
 		"effects": [
-			{"type": "impair_enemy", "scaling": "fixed", "amount": 4},
+			{"type": "impair_enemy", "scaling": "fixed", "amount": [2, 4, 6, 8]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 6},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 8},
-				],
-			},
-		},
 	},
 	{
 		"name": "Ward",
@@ -694,30 +349,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee", "defensive"],
 		"effects": [
-			{"type": "shield", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
+			{"type": "shield", "scaling": "linear", "per_pip": [1, 2, 2, 3, 5], "plus": 0, "pips_used": ["highest", "highest", null, null, null]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 2, "plus": 0},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 3, "plus": 0},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 5, "plus": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Vengeance",
@@ -726,30 +359,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee", "aggressive", "fury", "chain"],
 		"effects": [
-			{"type": "fury", "scaling": "fixed", "amount": 1, "per": "hp_lost"},
+			{"type": "fury", "scaling": "fixed", "amount": [1, 1, 1, 2, 3], "per": ["hp_lost_turn", "hp_lost", "attacked_or_lost", "attacked_or_lost", "attacked_or_lost"]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 1, "per": "hp_lost_turn"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 1, "per": "attacked_or_lost"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 2, "per": "attacked_or_lost"},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 3, "per": "attacked_or_lost"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Opening Guard",
@@ -758,35 +369,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee", "defensive"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 5},
-			{"type": "shield_if_first_play", "scaling": "fixed", "amount": 5},
+			{"type": "shield", "scaling": "fixed", "amount": [3, 5, 7, 10, 15]},
+			{"type": "shield_if_first_play", "scaling": "fixed", "amount": [3, 5, 7, 10, 15]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 3},
-					{"type": "shield_if_first_play", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 7},
-					{"type": "shield_if_first_play", "scaling": "fixed", "amount": 7},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 10},
-					{"type": "shield_if_first_play", "scaling": "fixed", "amount": 10},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 15},
-					{"type": "shield_if_first_play", "scaling": "fixed", "amount": 15},
-				],
-			},
-		},
 	},
 	{
 		"name": "Desperate Attack",
@@ -795,30 +380,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive"],
 		"effects": [
-			{"type": "damage_less_per_hand", "scaling": "fixed", "amount": 13},
+			{"type": "damage_less_per_hand", "scaling": "fixed", "amount": [9, 13, 16, 19, 25]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage_less_per_hand", "scaling": "fixed", "amount": 9},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage_less_per_hand", "scaling": "fixed", "amount": 16},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage_less_per_hand", "scaling": "fixed", "amount": 19},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage_less_per_hand", "scaling": "fixed", "amount": 25},
-				],
-			},
-		},
 	},
 	{
 		"name": "Toughness",
@@ -827,25 +390,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee", "defensive"],
 		"effects": [
-			{"type": "gain_shield_percent", "scaling": "fixed", "amount": 100},
+			{"type": "gain_shield_percent", "scaling": "fixed", "amount": [50, 100, 150, 200]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "gain_shield_percent", "scaling": "fixed", "amount": 50},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "gain_shield_percent", "scaling": "fixed", "amount": 150},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "gain_shield_percent", "scaling": "fixed", "amount": 200},
-				],
-			},
-		},
 	},
 	{
 		"name": "Scramble",
@@ -854,25 +400,11 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["draw"],
 		"effects": [
-			{"type": "draw_until", "scaling": "fixed", "amount": 5},
+			{"type": "draw_until", "scaling": "fixed", "amount": [3, 5, 7, 9, 5]},
+			{"type": [null, null, null, null, "heal"], "scaling": "fixed", "amount": 1},
+			{"type": [null, null, null, null, "draw"], "scaling": "fixed", "amount": 1},
+			{"type": [null, null, null, null, "max_shield"], "scaling": "fixed", "amount": 1},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "draw_until", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw_until", "scaling": "fixed", "amount": 7},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "draw_until", "scaling": "fixed", "amount": 9},
-				],
-			},
-		},
 	},
 	{
 		"name": "Clean Hands",
@@ -882,29 +414,9 @@ const CATALOGUE := [
 		"categories": ["draw", "discard", "chain"],
 		"effects": [
 			{"type": "discard", "pick": "any"},
-			{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
+			{"type": [null, "draw", "draw", "draw"], "scaling": "fixed", "amount": 1, "from": 0},
+			{"type": [null, null, "gain_energy", "gain_energy"], "scaling": "fixed", "amount": [null, null, 1, 2], "from": 0},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "discard", "pick": "any"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "discard", "pick": "any"},
-					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
-					{"type": "gain_energy", "scaling": "fixed", "amount": 1, "from": 0},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "discard", "pick": "any"},
-					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
-					{"type": "gain_energy", "scaling": "fixed", "amount": 2, "from": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Finishing Blow",
@@ -913,29 +425,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "self-harm"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 40},
-			{"type": "damage_unless_fatal_lose_lives", "scaling": "fixed", "amount": 99},
+			{"type": "damage", "scaling": "fixed", "amount": [20, 40, 46, 53]},
+			{"type": "damage_unless_fatal_lose_lives", "scaling": "fixed", "amount": [99, 99, 4, 2]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 20},
-					{"type": "damage_unless_fatal_lose_lives", "scaling": "fixed", "amount": 99},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 46},
-					{"type": "damage_unless_fatal_lose_lives", "scaling": "fixed", "amount": 4},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 53},
-					{"type": "damage_unless_fatal_lose_lives", "scaling": "fixed", "amount": 2},
-				],
-			},
-		},
 	},
 	{
 		"name": "Intimidate",
@@ -944,35 +436,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["melee", "defensive", "debuff"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 4},
-			{"type": "impair_enemy", "scaling": "fixed", "amount": 3},
+			{"type": "shield", "scaling": "fixed", "amount": [2, 4, 6, 7, 11]},
+			{"type": "impair_enemy", "scaling": "fixed", "amount": [2, 3, 4, 5, 6]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 2},
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 6},
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 4},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 7},
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 11},
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 6},
-				],
-			},
-		},
 	},
 	{
 		"name": "Glow Up",
@@ -981,29 +447,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["aggressive", "fury", "light"],
 		"effects": [
-			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-			{"type": "gain_energy", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
+			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", "lowest", "highest", "highest"]},
+			{"type": "gain_energy", "scaling": "linear", "per_pip": [1, 1, 1, 2], "plus": 0, "pips_used": ["lowest", "highest", "highest", "highest"]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-					{"type": "gain_energy", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-					{"type": "gain_energy", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-					{"type": "gain_energy", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
-				],
-			},
-		},
 	},
 	{
 		"name": "All Out Attack",
@@ -1012,35 +458,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "self-harm"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 11},
-			{"type": "impair_self", "scaling": "fixed", "amount": 3},
+			{"type": "damage", "scaling": "fixed", "amount": [11, 11, 12, 14, 19]},
+			{"type": "impair_self", "scaling": "fixed", "amount": [5, 3, 2, 1, 1]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 11},
-					{"type": "impair_self", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 12},
-					{"type": "impair_self", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 14},
-					{"type": "impair_self", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 19},
-					{"type": "impair_self", "scaling": "fixed", "amount": 1},
-				],
-			},
-		},
 	},
 	{
 		"name": "Rummage",
@@ -1049,25 +469,11 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["draw"],
 		"effects": [
-			{"type": "look_pick", "scaling": "fixed", "amount": 3, "count": 2, "pick": "choose"},
+			{"type": "look_pick", "scaling": "fixed", "amount": [4, 3, 5, 5, 3], "count": [2, 2, 3, 3, 2], "pick": ["choose", "choose", "choose", "any", "choose"]},
+			{"type": [null, null, null, null, "max_shield"], "scaling": "fixed", "amount": 1},
+			{"type": [null, null, null, null, "heal"], "scaling": "fixed", "amount": 1},
+			{"type": [null, null, null, null, "draw"], "scaling": "fixed", "amount": 1},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "look_pick", "scaling": "fixed", "amount": 4, "count": 2, "pick": "choose"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "look_pick", "scaling": "fixed", "amount": 5, "count": 3, "pick": "choose"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "look_pick", "scaling": "fixed", "amount": 5, "count": 3, "pick": "any"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Cover Drive",
@@ -1076,35 +482,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "defensive"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 10},
-			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
+			{"type": "shield", "scaling": ["linear", "fixed", "fixed", "fixed", "fixed"], "per_pip": [1, null, null, null, null], "plus": [0, null, null, null, null], "pips_used": ["lowest", null, null, null, null], "amount": [null, 10, 13, 18, 24]},
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", "lowest", "highest", "highest", "highest"]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 13},
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 18},
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 24},
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Reset",
@@ -1113,32 +493,11 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["draw", "chain"],
 		"effects": [
-			{"type": "shuffle_hand_into_draw_pile"},
+			{"type": "shuffle_hand_into_draw_pile", "where": [null, null, null, "hand+discard"]},
 			{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
+			{"type": [null, null, "draw", "draw"], "scaling": "fixed", "amount": 2},
+			{"type": ["end_turn", null, null, null]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shuffle_hand_into_draw_pile"},
-					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
-					{"type": "end_turn"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shuffle_hand_into_draw_pile"},
-					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
-					{"type": "draw", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shuffle_hand_into_draw_pile", "where": "hand+discard"},
-					{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
-					{"type": "draw", "scaling": "fixed", "amount": 2},
-				],
-			},
-		},
 	},
 	{
 		"name": "Seething Rage",
@@ -1147,28 +506,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["aggressive", "draw", "fury"],
 		"effects": [
-			{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
+			{"type": [null, "draw", "draw", "draw"], "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": [null, "lowest", "highest", "highest"]},
+			{"type": "fury", "scaling": "linear", "per_pip": [1, 1, 1, 2], "plus": 0, "pips_used": "highest"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-					{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-					{"type": "fury", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Sharp Eyes",
@@ -1177,34 +517,26 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["aggressive", "debuff"],
 		"effects": [
-			{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
+			[   # level 0
+				{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
+				{"type": "end_turn"},
+			],
+			[   # level 1
+				{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
+			],
+			[   # level 2
+				{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
+				{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
+			],
+			[   # level 3
+				{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
+				{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
+			],
+			[   # level 4
+				{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
+				{"type": "gain_doubled", "scaling": "fixed", "amount": 2},
+			],
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
-					{"type": "end_turn"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
-					{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
-					{"type": "gain_doubled", "scaling": "fixed", "amount": 2},
-				],
-			},
-		},
 	},
 	{
 		"name": "Barrage",
@@ -1213,29 +545,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "aggressive"],
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0},
-			{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "hand", "count": 1},
+			{"type": "damage", "scaling": "linear", "per_pip": [1, 1, 2, 3], "plus": 0, "pips_used": ["lowest", null, null, null]},
+			{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": ["stack", "hand", "hand", "hand"], "count": [1, 1, 1, 2]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "stack", "count": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 0},
-					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "hand", "count": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 3, "plus": 0},
-					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "hand", "count": 2},
-				],
-			},
-		},
 	},
 	{
 		"name": "Rampage",
@@ -1244,30 +556,10 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive"],
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0},
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", null, "product", "product"]},
+			{"type": [null, null, null, "fury"], "scaling": "fixed", "amount": 2},
 			{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-					{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
-					{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
-					{"type": "fury", "scaling": "fixed", "amount": 2},
-					{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Debilitate",
@@ -1276,25 +568,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["debuff"],
 		"effects": [
-			{"type": "impair_enemy", "scaling": "fixed", "amount": 5},
+			{"type": "impair_enemy", "scaling": "fixed", "amount": [3, 5, 7, 9]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 7},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 9},
-				],
-			},
-		},
 	},
 	{
 		"name": "Iron Will",
@@ -1303,25 +578,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive"],
 		"effects": [
-			{"type": "gain_fortitude", "scaling": "fixed", "amount": 2},
+			{"type": "gain_fortitude", "scaling": "fixed", "amount": [1, 2, 3, 5]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "gain_fortitude", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "gain_fortitude", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "gain_fortitude", "scaling": "fixed", "amount": 5},
-				],
-			},
-		},
 	},
 	{
 		"name": "Last Stand",
@@ -1329,31 +587,11 @@ const CATALOGUE := [
 		"pips": [1, 6],
 		"condition": "always",
 		"categories": ["aggressive", "self-harm", "fury"],
+		"ephemeral": [true, false, false, false],
 		"effects": [
-			{"type": "fury", "scaling": "fixed", "amount": 7},
+			{"type": "fury", "scaling": "fixed", "amount": [5, 7, 9, 13]},
 			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 99},
 		],
-		"levels": {
-			"0": {
-				"ephemeral": true,
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 5},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 99},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 9},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 99},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 13},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 99},
-				],
-			},
-		},
 	},
 	{
 		"name": "Levelheaded",
@@ -1362,31 +600,10 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive", "fury", "chain"],
 		"effects": [
-			{"type": "lose_fury", "pick": "lose"},
-			{"type": "max_shield", "scaling": "fixed", "amount": 1, "from": 0},
-			{"type": "shield", "scaling": "fixed", "amount": 1, "from": 0},
+			{"type": ["lose_fury", "lose_fury", null, null], "pick": ["lose_impair", "lose", null, null]},
+			{"type": "max_shield", "scaling": "fixed", "amount": 1, "from": [0, 0, null, null], "per": [null, null, "fury", "fury"]},
+			{"type": "shield", "scaling": "fixed", "amount": [1, 1, 1, 2], "from": [0, 0, null, null], "per": [null, null, "fury", "fury"]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "lose_fury", "pick": "lose_impair"},
-					{"type": "max_shield", "scaling": "fixed", "amount": 1, "from": 0},
-					{"type": "shield", "scaling": "fixed", "amount": 1, "from": 0},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "max_shield", "scaling": "fixed", "amount": 1, "per": "fury"},
-					{"type": "shield", "scaling": "fixed", "amount": 1, "per": "fury"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "max_shield", "scaling": "fixed", "amount": 1, "per": "fury"},
-					{"type": "shield", "scaling": "fixed", "amount": 2, "per": "fury"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Spare Parts",
@@ -1396,7 +613,9 @@ const CATALOGUE := [
 		"categories": ["defensive"],
 		"effects": [
 			{"type": "generate_dominoes", "scaling": "rounded", "per_pip": 0, "plus": 1},
-			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": 3},
+			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": [3, 3, 5, 7]},
+			{"type": [null, null, null, "draw"], "scaling": "fixed", "amount": 1},
+			{"type": ["end_turn", null, null, null]},
 		],
 	},
 	{
@@ -1405,34 +624,13 @@ const CATALOGUE := [
 		"pips": [1, 2],
 		"condition": "always",
 		"categories": ["draw"],
-		"ephemeral": true,
+		"ephemeral": [true, true, false, false],
 		"starts_on_top": true,
 		"effects": [
-			{"type": "shuffle_hand_into_draw_pile"},
-			{"type": "draw", "scaling": "fixed", "amount": 5},
+			{"type": [null, "shuffle_hand_into_draw_pile", "shuffle_hand_into_draw_pile", "shuffle_hand_into_draw_pile"]},
+			{"type": ["discard", null, null, null], "pick": "all"},
+			{"type": "draw", "scaling": "fixed", "amount": [5, 5, 5, 7]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "discard", "pick": "all"},
-					{"type": "draw", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"2": {
-				"ephemeral": false,
-				"effects": [
-					{"type": "shuffle_hand_into_draw_pile"},
-					{"type": "draw", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"3": {
-				"ephemeral": false,
-				"effects": [
-					{"type": "shuffle_hand_into_draw_pile"},
-					{"type": "draw", "scaling": "fixed", "amount": 7},
-				],
-			},
-		},
 	},
 	{
 		"name": "Shatter",
@@ -1441,29 +639,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "discard"],
 		"effects": [
-			{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 4},
+			{"type": "multi_hit", "scaling": "fixed", "amount": [1, 3, 3, 6], "hits": [4, 4, 5, 6]},
 			{"type": "discard", "pick": "all"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 1, "hits": 4},
-					{"type": "discard", "pick": "all"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 5},
-					{"type": "discard", "pick": "all"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 6, "hits": 6},
-					{"type": "discard", "pick": "all"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Patient Strike",
@@ -1472,25 +650,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive"],
 		"effects": [
-			{"type": "damage_grows_while_held", "scaling": "fixed", "amount": 3, "times": 2},
+			{"type": "damage_grows_while_held", "scaling": "fixed", "amount": 3, "times": [1, 2, 3, 5]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage_grows_while_held", "scaling": "fixed", "amount": 3, "times": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage_grows_while_held", "scaling": "fixed", "amount": 3, "times": 3},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage_grows_while_held", "scaling": "fixed", "amount": 3, "times": 5},
-				],
-			},
-		},
 	},
 	{
 		"name": "Second Chance",
@@ -1501,6 +662,8 @@ const CATALOGUE := [
 		"effects": [
 			{"type": "gain_lives", "scaling": "rounded", "per_pip": 0, "plus": 2},
 			{"type": "generate_dominoes", "scaling": "rounded", "per_pip": 0, "plus": 2},
+			{"type": [null, null, "max_shield"], "scaling": "fixed", "amount": 1},
+			{"type": ["impair_self", null, null], "scaling": "fixed", "amount": 2},
 		],
 	},
 	{
@@ -1510,22 +673,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "aggressive", "discard"],
 		"effects": [
-			{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": 25},
-			{"type": "discard_draw_pile", "pick": "same"},
+			{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": [20, 25, 30]},
+			{"type": ["discard_draw_pile", "discard_draw_pile", null], "pick": "same"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": 20},
-					{"type": "discard_draw_pile", "pick": "same"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": 30},
-				],
-			},
-		},
 	},
 	{
 		"name": "Patience",
@@ -1534,25 +684,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive", "chain"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 2, "per": "turn"},
+			{"type": "shield", "scaling": "fixed", "amount": [1, 2, 3, 5], "per": "turn"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 1, "per": "turn"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 3, "per": "turn"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 5, "per": "turn"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Rekindle",
@@ -1561,20 +694,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["fire", "chain"],
 		"effects": [
-			{"type": "gain_energy", "scaling": "fixed", "amount": 1, "per": "discard_pile"},
+			{"type": "gain_energy", "scaling": "fixed", "amount": [1, 1, 2], "per": ["discard_pair", "discard_pile", "discard_pile"]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "gain_energy", "scaling": "fixed", "amount": 1, "per": "discard_pair"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "gain_energy", "scaling": "fixed", "amount": 2, "per": "discard_pile"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Frenzy",
@@ -1583,26 +704,10 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["gambler"],
 		"effects": [
-			{"type": "gain_energy", "scaling": "fixed", "amount": 10},
+			{"type": "gain_energy", "scaling": "fixed", "amount": [7, 10, 14]},
 			{"type": "reroll", "pick": "all"},
-			{"type": "uptick", "scaling": "fixed", "amount": 2, "pick": "all"},
+			{"type": "uptick", "scaling": "fixed", "amount": [3, 2, 2], "pick": "all"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "gain_energy", "scaling": "fixed", "amount": 7},
-					{"type": "reroll", "pick": "all"},
-					{"type": "uptick", "scaling": "fixed", "amount": 3, "pick": "all"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "gain_energy", "scaling": "fixed", "amount": 14},
-					{"type": "reroll", "pick": "all"},
-					{"type": "uptick", "scaling": "fixed", "amount": 2, "pick": "all"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Revelation",
@@ -1610,22 +715,10 @@ const CATALOGUE := [
 		"pips": [4, 5],
 		"condition": "always",
 		"categories": ["light"],
+		"starts_on_top": [false, false, true],
 		"effects": [
-			{"type": "play_from_pile", "where": "stack", "pick": "choose", "count": 1, "times": 2},
+			{"type": "play_from_pile", "where": ["discard", "stack", "stack"], "pick": "choose", "count": 1, "times": 2},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "play_from_pile", "where": "discard", "pick": "choose", "count": 1, "times": 2},
-				],
-			},
-			"2": {
-				"starts_on_top": true,
-				"effects": [
-					{"type": "play_from_pile", "where": "stack", "pick": "choose", "count": 1, "times": 2},
-				],
-			},
-		},
 	},
 	{
 		"name": "Outrage",
@@ -1634,23 +727,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["discard", "fury", "chain"],
 		"effects": [
-			{"type": "discard", "pick": "all"},
-			{"type": "fury", "scaling": "fixed", "amount": 1, "from": 0},
+			{"type": "discard", "pick": "all", "domino_type": ["attack", null, null]},
+			{"type": "fury", "scaling": "fixed", "amount": [1, 1, 2], "from": 0},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "discard", "pick": "all", "domino_type": "attack"},
-					{"type": "fury", "scaling": "fixed", "amount": 1, "from": 0},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "discard", "pick": "all"},
-					{"type": "fury", "scaling": "fixed", "amount": 2, "from": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Strategem",
@@ -1659,25 +738,10 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive", "draw"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 12},
-			{"type": "draw", "scaling": "fixed", "amount": 2},
-			{"type": "return_from_discard", "count": 1},
+			{"type": "shield", "scaling": "fixed", "amount": [12, 12, 17]},
+			{"type": "draw", "scaling": "fixed", "amount": [1, 2, 3]},
+			{"type": [null, "return_from_discard", "return_from_discard"], "count": 1},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 12},
-					{"type": "draw", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 17},
-					{"type": "draw", "scaling": "fixed", "amount": 3},
-					{"type": "return_from_discard", "count": 1},
-				],
-			},
-		},
 	},
 	{
 		"name": "Obliterate",
@@ -1687,22 +751,8 @@ const CATALOGUE := [
 		"categories": ["contact", "aggressive", "discard", "chain"],
 		"effects": [
 			{"type": "discard_draw_pile", "pick": "all"},
-			{"type": "damage", "scaling": "fixed", "amount": 2, "from": 0},
+			{"type": "damage", "scaling": "fixed", "amount": [1, 2, 3], "from": 0},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "discard_draw_pile", "pick": "all"},
-					{"type": "damage", "scaling": "fixed", "amount": 1, "from": 0},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "discard_draw_pile", "pick": "all"},
-					{"type": "damage", "scaling": "fixed", "amount": 3, "from": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Ravage",
@@ -1712,25 +762,8 @@ const CATALOGUE := [
 		"categories": ["contact", "melee", "aggressive"],
 		"ephemeral": true,
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 20},
+			{"type": "damage", "scaling": "fixed", "amount": [16, 20, 25, 32]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 16},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 25},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 32},
-				],
-			},
-		},
 	},
 	{
 		"name": "Resolution",
@@ -1739,23 +772,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": [],
 		"effects": [
-			{"type": "play_from_pile", "where": "stack", "pick": "top", "count": 3},
+			{"type": "play_from_pile", "where": "stack", "pick": "top", "count": [2, 3, 5]},
 			{"type": "end_turn"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "play_from_pile", "where": "stack", "pick": "top", "count": 2},
-					{"type": "end_turn"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "play_from_pile", "where": "stack", "pick": "top", "count": 5},
-					{"type": "end_turn"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Multi Strike",
@@ -1764,28 +783,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "chain"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 4, "per": "energy"},
-			{"type": "lose_energy", "scaling": "fixed", "amount": 99},
+			{"type": "damage", "scaling": "fixed", "amount": [2, 4, 6, 6], "per": "energy"},
+			{"type": ["lose_energy", "lose_energy", "lose_energy", null], "scaling": "fixed", "amount": 99},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 2, "per": "energy"},
-					{"type": "lose_energy", "scaling": "fixed", "amount": 99},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 6, "per": "energy"},
-					{"type": "lose_energy", "scaling": "fixed", "amount": 99},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 6, "per": "energy"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Overwhelm",
@@ -1794,28 +794,11 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["debuff"],
 		"effects": [
-			{"type": "impair_enemy", "scaling": "fixed", "amount": 3},
-			{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 2},
-			{"type": "gain_enhance", "scaling": "fixed", "amount": 1},
-			{"type": "boost_next_attack", "scaling": "fixed", "amount": 3},
+			{"type": "impair_enemy", "scaling": "fixed", "amount": [2, 3, 5]},
+			{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": [1, 2, 3]},
+			{"type": [null, "gain_enhance", "gain_enhance"], "scaling": "fixed", "amount": [null, 1, 2]},
+			{"type": "boost_next_attack", "scaling": "fixed", "amount": [2, 3, 5]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 2},
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
-					{"type": "boost_next_attack", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 5},
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 3},
-					{"type": "gain_enhance", "scaling": "fixed", "amount": 2},
-					{"type": "boost_next_attack", "scaling": "fixed", "amount": 5},
-				],
-			},
-		},
 	},
 	{
 		"name": "Shining Light",
@@ -1826,30 +809,8 @@ const CATALOGUE := [
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {light} pip on the board: {0} now.",
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 2, "per": "pips", "pip_number": 1, "where": "board"},
+			{"type": "damage", "scaling": "fixed", "amount": [1, 2, 3, 5, 8], "per": "pips", "pip_number": 1, "where": "board"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "pips", "pip_number": 1, "where": "board"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 3, "per": "pips", "pip_number": 1, "where": "board"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 5, "per": "pips", "pip_number": 1, "where": "board"},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 8, "per": "pips", "pip_number": 1, "where": "board"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Landslide",
@@ -1858,35 +819,10 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["non-contact", "aggressive", "discard", "terrain", "chain"],
 		"effects": [
-			{"type": "discard", "pick": "any", "has_pip": 3},
-			{"type": "damage", "scaling": "fixed", "amount": 5, "from": 0},
+			{"type": [null, null, null, null, "shuffle_into_draw_pile"], "pick": "any", "has_pip": 3},
+			{"type": ["discard", "discard", "discard", "discard", null], "pick": ["all", "any", "any", "any", null], "has_pip": 3},
+			{"type": "damage", "scaling": "fixed", "amount": [3, 5, 7, 10, 10], "from": 0},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "discard", "pick": "all", "has_pip": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 3, "from": 0},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "discard", "pick": "any", "has_pip": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 7, "from": 0},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "discard", "pick": "any", "has_pip": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 10, "from": 0},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shuffle_into_draw_pile", "pick": "any", "has_pip": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 10, "from": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Snowball",
@@ -1895,35 +831,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["non-contact", "aggressive", "draw", "ice", "chain"],
 		"effects": [
-			{"type": "draw_matching_pip", "count": 3, "pip_number": 3},
-			{"type": "damage", "scaling": "fixed", "amount": 3, "from": 0},
+			{"type": "draw_matching_pip", "count": [2, 3, 3, 3, 3], "pip_number": 3},
+			{"type": "damage", "scaling": "fixed", "amount": [3, 3, 5, 8, 12], "from": 0},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "draw_matching_pip", "count": 2, "pip_number": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 3, "from": 0},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw_matching_pip", "count": 3, "pip_number": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 5, "from": 0},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "draw_matching_pip", "count": 3, "pip_number": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 8, "from": 0},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "draw_matching_pip", "count": 3, "pip_number": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 12, "from": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Fireball",
@@ -1931,32 +841,10 @@ const CATALOGUE := [
 		"pips": [4, 2],
 		"condition": "always",
 		"categories": ["non-contact", "aggressive", "fire", "chain"],
+		"starts_on_top": [false, false, false, false, true],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 1, "per": "pip_dominoes", "pip_number": 4, "where": "stack"},
+			{"type": "damage", "scaling": "fixed", "amount": [1, 1, 2, 3, 3], "per": "pip_dominoes", "pip_number": 4, "where": ["hand", "stack", "stack", "stack", "stack"]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 1, "per": "pip_dominoes", "pip_number": 4, "where": "hand"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 2, "per": "pip_dominoes", "pip_number": 4, "where": "stack"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 3, "per": "pip_dominoes", "pip_number": 4, "where": "stack"},
-				],
-			},
-			"4": {
-				"starts_on_top": true,
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 3, "per": "pip_dominoes", "pip_number": 4, "where": "stack"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Ball Lightning",
@@ -1965,30 +853,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["non-contact", "aggressive", "lightning", "chain"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 5, "per": "pip_dominoes", "pip_number": 5, "where": "hand"},
+			{"type": "damage", "scaling": "fixed", "amount": [5, 5, 7, 9, 12], "per": "pip_dominoes", "pip_number": 5, "where": "hand", "domino_type": ["attack", null, null, null, null]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 5, "per": "pip_dominoes", "pip_number": 5, "where": "hand", "domino_type": "attack"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 7, "per": "pip_dominoes", "pip_number": 5, "where": "hand"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 9, "per": "pip_dominoes", "pip_number": 5, "where": "hand"},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 12, "per": "pip_dominoes", "pip_number": 5, "where": "hand"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Eclipse",
@@ -1997,34 +863,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["non-contact", "aggressive", "discard", "dark", "chain"],
 		"effects": [
-			{"type": "discard", "pick": "choose", "count": 1},
-			{"type": "damage", "scaling": "fixed", "amount": 6, "per": "pip_dominoes", "pip_number": 6, "where": "discard"},
+			{"type": [null, "discard", "discard", "discard", "discard"], "pick": [null, "choose", "up_to", "up_to", "up_to"], "count": [null, 1, 2, 3, 4]},
+			{"type": "damage", "scaling": "fixed", "amount": [6, 6, 6, 9, 12], "per": "pip_dominoes", "pip_number": 6, "where": "discard"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 6, "per": "pip_dominoes", "pip_number": 6, "where": "discard"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "discard", "pick": "up_to", "count": 2},
-					{"type": "damage", "scaling": "fixed", "amount": 6, "per": "pip_dominoes", "pip_number": 6, "where": "discard"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "discard", "pick": "up_to", "count": 3},
-					{"type": "damage", "scaling": "fixed", "amount": 9, "per": "pip_dominoes", "pip_number": 6, "where": "discard"},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "discard", "pick": "up_to", "count": 4},
-					{"type": "damage", "scaling": "fixed", "amount": 12, "per": "pip_dominoes", "pip_number": 6, "where": "discard"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Strategise",
@@ -2033,29 +874,23 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["draw", "discard"],
 		"effects": [
-			{"type": "draw", "scaling": "fixed", "amount": 3},
-			{"type": "discard", "pick": "choose", "count": 2},
+			[   # level 0
+				{"type": "discard", "pick": "choose", "count": 2},
+				{"type": "draw", "scaling": "fixed", "amount": 2},
+			],
+			[   # level 1
+				{"type": "draw", "scaling": "fixed", "amount": 3},
+				{"type": "discard", "pick": "choose", "count": 2},
+			],
+			[   # level 2
+				{"type": "draw", "scaling": "fixed", "amount": 3},
+				{"type": "discard", "pick": "choose", "count": 1},
+			],
+			[   # level 3
+				{"type": "draw", "scaling": "fixed", "amount": 4},
+				{"type": "discard", "pick": "choose", "count": 1},
+			],
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "discard", "pick": "choose", "count": 2},
-					{"type": "draw", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 3},
-					{"type": "discard", "pick": "choose", "count": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 4},
-					{"type": "discard", "pick": "choose", "count": 1},
-				],
-			},
-		},
 	},
 	{
 		"name": "Enfeeble",
@@ -2064,29 +899,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["debuff"],
 		"effects": [
-			{"type": "impair_enemy", "scaling": "fixed", "amount": 5},
-			{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 3},
+			{"type": "impair_enemy", "scaling": "fixed", "amount": [3, 5, 7, 10]},
+			{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": [1, 3, 4, 6]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 3},
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 7},
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 4},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "impair_enemy", "scaling": "fixed", "amount": 10},
-					{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": 6},
-				],
-			},
-		},
 	},
 	{
 		"name": "Seek",
@@ -2095,23 +910,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["draw"],
 		"effects": [
-			{"type": "gain_energy", "scaling": "fixed", "amount": 6},
-			{"type": "find_in_stack", "pick": "hand", "count": 1},
+			{"type": "gain_energy", "scaling": "fixed", "amount": [3, 6, 10]},
+			{"type": "find_in_stack", "pick": ["top", "hand", "hand"], "count": [1, 1, 2]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "gain_energy", "scaling": "fixed", "amount": 3},
-					{"type": "find_in_stack", "pick": "top", "count": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "gain_energy", "scaling": "fixed", "amount": 10},
-					{"type": "find_in_stack", "pick": "hand", "count": 2},
-				],
-			},
-		},
 	},
 	{
 		"name": "Shining Blade",
@@ -2120,21 +921,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "blade", "aggressive", "light"],
 		"effects": [
-			{"type": "multi_hit", "scaling": "fixed", "amount": 5, "hits": 5},
+			{"type": [null, null, "fury"], "scaling": "fixed", "amount": 3},
+			{"type": "multi_hit", "scaling": "fixed", "amount": [3, 5, 5], "hits": 5},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 5},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 3},
-					{"type": "multi_hit", "scaling": "fixed", "amount": 5, "hits": 5},
-				],
-			},
-		},
 	},
 
 	# ---- ephemeral: stronger than the normal kind, but discarded at the end of the turn if you do not play them
@@ -2145,73 +934,20 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "lance", "aggressive", "self-harm"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 14},
-			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
+			{"type": "damage", "scaling": "fixed", "amount": [11, 14, 19, 25, 30]},
+			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": [2, 1, 1, 1, 1]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 11},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 19},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 25},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 30},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
-				],
-			},
-		},
 	},
 	{
 		"name": "Quick Guard",
 		"rarity": "common",
 		"pips": [3, 3],
-		"condition": "played_0_or_fewer_this_turn",
+		"condition": ["played_0_or_fewer_this_turn", "played_0_or_fewer_this_turn", "played_0_or_fewer_this_turn", "played_0_or_fewer_this_turn", "played_1_or_fewer_this_turn"],
 		"categories": ["defensive"],
-		"ephemeral": true,
+		"ephemeral": [true, true, true, false, false],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 10},
+			{"type": "shield", "scaling": "fixed", "amount": [5, 10, 14, 17, 20]},
 		],
-		"levels": {
-			"0": {
-				"ephemeral": true,
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"2": {
-				"ephemeral": true,
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 14},
-				],
-			},
-			"3": {
-				"ephemeral": false,
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 17},
-				],
-			},
-			"4": {
-				"condition": "played_1_or_fewer_this_turn",
-				"ephemeral": false,
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 20},
-				],
-			},
-		},
 	},
 	{
 		"name": "Indignation",
@@ -2220,29 +956,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["aggressive", "self-harm", "fury"],
 		"effects": [
-			{"type": "fury", "scaling": "fixed", "amount": 7},
-			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 2},
+			{"type": "fury", "scaling": "fixed", "amount": [5, 7, 9, 14]},
+			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": [3, 2, 1, 1]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 5},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 9},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 14},
-					{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": 1},
-				],
-			},
-		},
 	},
 	{
 		"name": "Quick Draw",
@@ -2250,30 +966,11 @@ const CATALOGUE := [
 		"pips": [2, 3],
 		"condition": "played_0_or_fewer_this_turn",
 		"categories": ["draw"],
-		"ephemeral": true,
+		"ephemeral": [true, true, false, false],
+		"starts_on_top": [false, false, false, true],
 		"effects": [
-			{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
+			{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", "highest", "highest", "highest"]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "lowest"},
-				],
-			},
-			"2": {
-				"ephemeral": false,
-				"effects": [
-					{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"3": {
-				"ephemeral": false,
-				"starts_on_top": true,
-				"effects": [
-					{"type": "draw", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Overpower",
@@ -2282,23 +979,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "discard"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 60},
-			{"type": "discard_draw_pile", "pick": "top", "count": 7},
+			{"type": "damage", "scaling": "fixed", "amount": [40, 60, 90]},
+			{"type": "discard_draw_pile", "pick": "top", "count": [9, 7, 5]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 40},
-					{"type": "discard_draw_pile", "pick": "top", "count": 9},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 90},
-					{"type": "discard_draw_pile", "pick": "top", "count": 5},
-				],
-			},
-		},
 	},
 
 	# ---- weapon dominoes (rarity w): only a weapon adds them, they are never offered as rewards
@@ -2309,36 +992,12 @@ const CATALOGUE := [
 		"pips": [1, 1],
 		"condition": "played_0_or_fewer_this_turn",
 		"categories": ["contact", "melee", "aggressive"],
-		"ephemeral": true,
+		"ephemeral": [true, true, true, false, false],
 		"short_text": "{0}{damage} {first}",
 		"long_text": "Deal {0} damage.",
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 5},
+			{"type": "damage", "scaling": "fixed", "amount": [3, 5, 9, 13, 19]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 9},
-				],
-			},
-			"3": {
-				"ephemeral": false,
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 13},
-				],
-			},
-			"4": {
-				"ephemeral": false,
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 19},
-				],
-			},
-		},
 	},
 	{
 		"name": "Heavy Blade",
@@ -2347,33 +1006,10 @@ const CATALOGUE := [
 		"pips": [4, 5],
 		"condition": "always",
 		"categories": ["contact", "melee", "blade", "aggressive"],
-		"starts_on_bottom": true,
+		"starts_on_bottom": [true, true, true, true, false],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 18},
+			{"type": "damage", "scaling": "fixed", "amount": [15, 18, 21, 25, 30]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 15},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 21},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 25},
-				],
-			},
-			"4": {
-				"starts_on_bottom": false,
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 30},
-				],
-			},
-		},
 	},
 	{
 		"name": "Rip and Shred",
@@ -2382,8 +1018,11 @@ const CATALOGUE := [
 		"pips": [3, 2],
 		"condition": "always",
 		"categories": ["contact", "melee", "blade", "aggressive"],
+		"ephemeral": [true, false, false, false],
 		"effects": [
 			{"type": "damage_from_played_pips", "scaling": "fixed", "amount": 1},
+			{"type": [null, null, "heal", "heal"], "scaling": "fixed", "amount": 1},
+			{"type": [null, null, null, "draw"], "scaling": "fixed", "amount": 1},
 		],
 	},
 	{
@@ -2394,20 +1033,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "blade", "aggressive", "gambler"],
 		"effects": [
-			{"type": "draw_gamble", "scaling": "fixed", "amount": 18, "else_damage": 9, "else_vulnerable": 2},
+			{"type": "draw_gamble", "scaling": "fixed", "amount": [13, 18, 18], "else_damage": [6, 9, 9], "else_vulnerable": [1, 2, 2], "equal_damage": [null, null, 60]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "draw_gamble", "scaling": "fixed", "amount": 13, "else_damage": 6, "else_vulnerable": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw_gamble", "scaling": "fixed", "amount": 18, "else_damage": 9, "else_vulnerable": 2, "equal_damage": 60},
-				],
-			},
-		},
 	},
 	{
 		"name": "Uptick",
@@ -2416,31 +1043,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": [],
 		"effects": [
-			{"type": "uptick", "pick": "choose", "scaling": "fixed", "amount": 1, "count": 1},
+			{"type": "uptick", "pick": ["random", "choose", "up_to", "any", "any"], "scaling": "fixed", "amount": 1, "count": [1, 1, 2, null, null]},
+			{"type": [null, null, null, null, "gain_energy"], "scaling": "fixed", "amount": 2, "from": 0},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "uptick", "pick": "random", "scaling": "fixed", "amount": 1, "count": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "uptick", "pick": "up_to", "scaling": "fixed", "amount": 1, "count": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "uptick", "pick": "any", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "uptick", "pick": "any", "scaling": "fixed", "amount": 1},
-					{"type": "gain_energy", "scaling": "fixed", "amount": 2, "from": 0},
-				],
-			},
-		},
 	},
 	{
 		"name": "Wild Swing",
@@ -2449,35 +1054,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "gambler"],
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 0},
-			{"type": "reroll", "pick": "random", "count": 1},
+			{"type": "damage", "scaling": "linear", "per_pip": [1, 2, 2, 3, 4], "plus": 0},
+			{"type": "reroll", "pick": ["random", "random", "choose", "choose", "choose"], "count": 1},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0},
-					{"type": "reroll", "pick": "random", "count": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 2, "plus": 0},
-					{"type": "reroll", "pick": "choose", "count": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 3, "plus": 0},
-					{"type": "reroll", "pick": "choose", "count": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 4, "plus": 0},
-					{"type": "reroll", "pick": "choose", "count": 1},
-				],
-			},
-		},
 	},
 
 	# ---- volatile pips (extremely rare): rolled again at the start of every turn, even in the stack and the discard pile
@@ -2488,25 +1067,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["gambler", "draw"],
 		"effects": [
-			{"type": "risky_draw", "pick": "lowest", "count": 1},
+			{"type": "risky_draw", "pick": ["highest", "lowest", "lowest", "lowest"], "count": [1, 1, 2, 3]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "risky_draw", "pick": "highest", "count": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "risky_draw", "pick": "lowest", "count": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "risky_draw", "pick": "lowest", "count": 3},
-				],
-			},
-		},
 	},
 	{
 		"name": "Unstable Shields",
@@ -2515,53 +1077,19 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive", "gambler"],
 		"effects": [
-			{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "difference"},
-			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0},
+			{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["difference", "difference", "difference", null]},
+			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["highest", null, "product", "product"]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "difference"},
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "difference"},
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0},
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Product Smash",
 		"rarity": "uncommon",
-		"pips": [{"volatile": [4, 6]}, {"volatile": [3, 6]}],
+		"pips": [[{"volatile": [1, 6]}, {"volatile": [1, 6]}], [{"volatile": [4, 6]}, {"volatile": [3, 6]}], [{"volatile": [4, 6]}, {"volatile": [5, 6]}], [{"volatile": [5, 6]}, {"volatile": [5, 6]}]],
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "gambler"],
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product"},
+			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product", "double_if_doubles": [null, null, null, true]},
 		],
-		"levels": {
-			"0": {
-				"pips": [{"volatile": [1, 6]}, {"volatile": [1, 6]}],
-			},
-			"2": {
-				"pips": [{"volatile": [4, 6]}, {"volatile": [5, 6]}],
-			},
-			"3": {
-				"pips": [{"volatile": [5, 6]}, {"volatile": [5, 6]}],
-				"effects": [
-					{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product", "double_if_doubles": true},
-				],
-			},
-		},
 	},
 
 	# ---- equipment, skills and attacks: the weapon domino that replaces Slash, and dominoes that care about types
@@ -2574,25 +1102,8 @@ const CATALOGUE := [
 		"categories": ["non-contact", "blade", "aggressive"],
 		"ephemeral": true,
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 4},
+			{"type": "damage", "scaling": "fixed", "amount": [2, 4, 7, 11]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 7},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 11},
-				],
-			},
-		},
 	},
 	{
 		"name": "Hidden Blades",
@@ -2601,25 +1112,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["blade"],
 		"effects": [
-			{"type": "add_to_hand", "scaling": "fixed", "amount": 2, "domino": "Throwing Knife", "where": "stack"},
+			{"type": "add_to_hand", "scaling": "fixed", "amount": [1, 2, 2, 3], "domino": "Throwing Knife", "where": ["stack", "stack", "hand", "hand"], "level": [null, null, 2, 3]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "add_to_hand", "scaling": "fixed", "amount": 1, "domino": "Throwing Knife", "where": "stack"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "add_to_hand", "scaling": "fixed", "amount": 2, "domino": "Throwing Knife", "where": "hand", "level": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "add_to_hand", "scaling": "fixed", "amount": 3, "domino": "Throwing Knife", "where": "hand", "level": 3},
-				],
-			},
-		},
 	},
 	{
 		"name": "Dual Wield",
@@ -2628,25 +1122,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["gambler"],
 		"effects": [
-			{"type": "replay_from_hand", "pick": "random", "count": 1, "times": 2},
+			{"type": "replay_from_hand", "pick": ["random", "random", "choose", "choose"], "count": 1, "times": [1, 2, 2, 2], "upgrade_first": [null, null, null, true]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "replay_from_hand", "pick": "random", "count": 1, "times": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "replay_from_hand", "pick": "choose", "count": 1, "times": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "replay_from_hand", "pick": "choose", "count": 1, "times": 2, "upgrade_first": true},
-				],
-			},
-		},
 	},
 	{
 		"name": "Berserk",
@@ -2655,29 +1132,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["aggressive", "fury"],
 		"effects": [
-			{"type": "berserk", "scaling": "fixed", "amount": 2},
-			{"type": "fury", "scaling": "fixed", "amount": 6},
+			{"type": "berserk", "scaling": "fixed", "amount": [3, 2, 2, 2]},
+			{"type": "fury", "scaling": "fixed", "amount": [4, 6, 8, 12]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "berserk", "scaling": "fixed", "amount": 3},
-					{"type": "fury", "scaling": "fixed", "amount": 4},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "berserk", "scaling": "fixed", "amount": 2},
-					{"type": "fury", "scaling": "fixed", "amount": 8},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "berserk", "scaling": "fixed", "amount": 2},
-					{"type": "fury", "scaling": "fixed", "amount": 12},
-				],
-			},
-		},
 	},
 	{
 		"name": "Tactical Strike",
@@ -2686,25 +1143,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "chain"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 4, "per": "hand_skill"},
+			{"type": "damage", "scaling": "fixed", "amount": [3, 4, 5, 7], "per": "hand_skill"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 3, "per": "hand_skill"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 5, "per": "hand_skill"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 7, "per": "hand_skill"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Momentum Strike",
@@ -2713,7 +1153,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive", "chain"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 3, "per": "played_attack"},
+			{"type": "damage", "scaling": "fixed", "amount": [2, 3, 4, 5, 6], "per": "played_attack"},
+			{"type": [null, null, null, "heal", "heal"], "scaling": "fixed", "amount": 1},
+			{"type": [null, null, null, null, "draw"], "scaling": "fixed", "amount": 1},
 		],
 	},
 	{
@@ -2723,8 +1165,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive", "discard", "chain"],
 		"effects": [
-			{"type": "discard", "pick": "type", "domino_type": "attack"},
-			{"type": "shield", "scaling": "fixed", "amount": 7, "from": 0},
+			{"type": "discard", "domino_type": "attack", "pick": "type"},
+			{"type": "shield", "scaling": "fixed", "amount": [5, 7, 9, 12], "from": 0},
+			{"type": [null, null, null, "max_shield"], "scaling": "fixed", "amount": 1},
 		],
 	},
 
@@ -2737,35 +1180,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "lance", "aggressive"],
 		"effects": [
-			{"type": "break_shield", "scaling": "fixed", "amount": 10},
-			{"type": "damage", "scaling": "fixed", "amount": 5},
+			{"type": "break_shield", "scaling": ["fixed", "fixed", "fixed", "fixed", null], "amount": [5, 10, 20, 30, null]},
+			{"type": "damage", "scaling": "fixed", "amount": [3, 5, 7, 10, 15]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "break_shield", "scaling": "fixed", "amount": 5},
-					{"type": "damage", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "break_shield", "scaling": "fixed", "amount": 20},
-					{"type": "damage", "scaling": "fixed", "amount": 7},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "break_shield", "scaling": "fixed", "amount": 30},
-					{"type": "damage", "scaling": "fixed", "amount": 10},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "break_shield"},
-					{"type": "damage", "scaling": "fixed", "amount": 15},
-				],
-			},
-		},
 	},
 	{
 		"name": "Chop Chop",
@@ -2775,30 +1192,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "axe", "aggressive"],
 		"effects": [
-			{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 2, "double_if_no_shield": true},
+			{"type": "multi_hit", "scaling": "fixed", "amount": [3, 3, 4, 6, 9], "hits": 2, "double_if_no_shield": [null, true, true, true, true]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 3, "hits": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 4, "hits": 2, "double_if_no_shield": true},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 6, "hits": 2, "double_if_no_shield": true},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "multi_hit", "scaling": "fixed", "amount": 9, "hits": 2, "double_if_no_shield": true},
-				],
-			},
-		},
 	},
 	{
 		"name": "Swift Strike",
@@ -2808,30 +1203,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive"],
 		"effects": [
-			{"type": "damage_less_per_played", "scaling": "fixed", "amount": 14, "count": 3},
+			{"type": "damage_less_per_played", "scaling": "fixed", "amount": [11, 14, 17, 20, 25], "count": [5, 3, 2, 1, 1]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage_less_per_played", "scaling": "fixed", "amount": 11, "count": 5},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage_less_per_played", "scaling": "fixed", "amount": 17, "count": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage_less_per_played", "scaling": "fixed", "amount": 20, "count": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage_less_per_played", "scaling": "fixed", "amount": 25, "count": 1},
-				],
-			},
-		},
 	},
 	{
 		"name": "Beginner's Luck",
@@ -2841,15 +1214,8 @@ const CATALOGUE := [
 		"categories": ["gambler", "event"],
 		"ephemeral": true,
 		"effects": [
-			{"type": "gain_energy", "scaling": "fixed", "amount": 6},
+			{"type": "gain_energy", "scaling": "fixed", "amount": [3, 6]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "gain_energy", "scaling": "fixed", "amount": 3},
-				],
-			},
-		},
 	},
 	{
 		"name": "Self Improvement",
@@ -2857,20 +1223,11 @@ const CATALOGUE := [
 		"pips": [2, 2],
 		"condition": "always",
 		"categories": [],
+		"starts_on_top": [false, false, true, true],
 		"effects": [
-			{"type": "upgrade", "pick": "all", "where": "hand"},
+			{"type": "upgrade", "pick": "all", "where": ["hand", "hand", "hand", "hand+stack"]},
+			{"type": ["self_damage", null, null, null], "scaling": "fixed", "amount": 1},
 		],
-		"levels": {
-			"2": {
-				"starts_on_top": true,
-			},
-			"3": {
-				"starts_on_top": true,
-				"effects": [
-					{"type": "upgrade", "pick": "all", "where": "hand+stack"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Garbage",
@@ -2886,48 +1243,19 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": [],
 		"effects": [
-			{"type": "upgrade", "pick": "up_to", "count": 2},
+			{"type": "upgrade", "pick": ["random", "up_to", "up_to", "any"], "count": [1, 2, 4, null]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "upgrade", "pick": "random", "count": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "upgrade", "pick": "up_to", "count": 4},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "upgrade", "pick": "any"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Sabotage",
 		"rarity": "uncommon",
 		"pips": [2, 4],
-		"condition": "always",
+		"condition": ["hp_lost_0_or_fewer_times_this_battle", "always", "always", "always"],
 		"categories": ["debuff"],
 		"effects": [
-			{"type": "discard_enemy", "pick": "planned", "count": 1},
+			{"type": "discard_enemy", "pick": "planned", "count": [1, 1, 2, 2]},
+			{"type": [null, null, null, "draw"], "scaling": "fixed", "amount": 1},
 		],
-		"levels": {
-			"2": {
-				"effects": [
-					{"type": "discard_enemy", "pick": "planned", "count": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "discard_enemy", "pick": "planned", "count": 2},
-					{"type": "draw", "scaling": "fixed", "amount": 1},
-				],
-			},
-		},
 	},
 	{
 		"name": "Sudden Raid",
@@ -2936,46 +1264,20 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["draw"],
 		"effects": [
-			{"type": "draw_attacks_downtick", "scaling": "fixed", "amount": 3, "count": 3},
+			{"type": "draw_attacks_downtick", "scaling": "fixed", "amount": [2, 3, 4], "count": [2, 3, 4]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "draw_attacks_downtick", "scaling": "fixed", "amount": 2, "count": 2},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "draw_attacks_downtick", "scaling": "fixed", "amount": 4, "count": 4},
-				],
-			},
-		},
 	},
 	{
 		"name": "Death Blow",
 		"rarity": "weapon",
 		"weapon_tier": "uncommon",
 		"pips": [2, 5],
-		"condition": "enemy_hp_below_yours",
+		"condition": ["enemy_hp_below_yours", "enemy_hp_below_yours", "enemy_hp_below_your_max_hp", "enemy_hp_below_your_max_hp"],
 		"categories": ["aggressive"],
-		"starts_on_bottom": true,
+		"starts_on_bottom": [true, true, true, false],
 		"effects": [
-			{"type": "kill_enemy", "scaling": "fixed", "amount": 99},
+			{"type": "kill_enemy", "scaling": "fixed", "amount": [1, 99, 99, 99]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "kill_enemy", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"condition": "enemy_hp_below_your_max_hp",
-			},
-			"3": {
-				"condition": "enemy_hp_below_your_max_hp",
-				"starts_on_bottom": false,
-			},
-		},
 	},
 	{
 		"name": "Thorn Armour",
@@ -2984,29 +1286,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["defensive", "thorn"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 3},
-			{"type": "gain_thorns", "scaling": "fixed", "amount": 3},
+			{"type": "shield", "scaling": "fixed", "amount": [1, 3, 5, 8]},
+			{"type": "gain_thorns", "scaling": "fixed", "amount": [1, 3, 5, 8]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 1},
-					{"type": "gain_thorns", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 5},
-					{"type": "gain_thorns", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 8},
-					{"type": "gain_thorns", "scaling": "fixed", "amount": 8},
-				],
-			},
-		},
 	},
 	{
 		"name": "Defend",
@@ -3015,30 +1297,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["blade", "defensive", "starter"],
 		"effects": [
-			{"type": "shield", "scaling": "linear", "per_pip": 2, "plus": 0, "pips_used": "highest"},
+			{"type": "shield", "scaling": "linear", "per_pip": [1, 2, 3, 4, 6], "plus": 0, "pips_used": "highest"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 3, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 4, "plus": 0, "pips_used": "highest"},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shield", "scaling": "linear", "per_pip": 6, "plus": 0, "pips_used": "highest"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Block",
@@ -3047,30 +1307,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["blade", "defensive", "starter"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 5},
+			{"type": "shield", "scaling": "fixed", "amount": [3, 5, 8, 11, 15]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 8},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 11},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 15},
-				],
-			},
-		},
 	},
 	{
 		"name": "Accumulate",
@@ -3079,34 +1317,26 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["blade", "defensive", "draw", "chain", "starter"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
-			{"type": "draw", "scaling": "fixed", "amount": 1},
+			[   # level 0
+				{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
+			],
+			[   # level 1
+				{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
+				{"type": "draw", "scaling": "fixed", "amount": 1},
+			],
+			[   # level 2
+				{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
+				{"type": "draw", "scaling": "fixed", "amount": 2},
+			],
+			[   # level 3
+				{"type": "draw", "scaling": "fixed", "amount": 2},
+				{"type": "shield", "scaling": "fixed", "amount": 2, "per": "hand"},
+			],
+			[   # level 4
+				{"type": "shield", "scaling": "fixed", "amount": 2, "per": "hand"},
+				{"type": "draw", "scaling": "fixed", "amount": 3},
+			],
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
-					{"type": "draw", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "draw", "scaling": "fixed", "amount": 2},
-					{"type": "shield", "scaling": "fixed", "amount": 2, "per": "hand"},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "shield", "scaling": "fixed", "amount": 2, "per": "hand"},
-					{"type": "draw", "scaling": "fixed", "amount": 3},
-				],
-			},
-		},
 	},
 	{
 		"name": "Razor Edge",
@@ -3115,35 +1345,27 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "blade", "aggressive", "fury", "starter"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 3},
-			{"type": "fury", "scaling": "fixed", "amount": 1},
+			[   # level 0
+				{"type": "damage", "scaling": "fixed", "amount": 1},
+				{"type": "fury", "scaling": "fixed", "amount": 1},
+			],
+			[   # level 1
+				{"type": "damage", "scaling": "fixed", "amount": 3},
+				{"type": "fury", "scaling": "fixed", "amount": 1},
+			],
+			[   # level 2
+				{"type": "damage", "scaling": "fixed", "amount": 5},
+				{"type": "fury", "scaling": "fixed", "amount": 2},
+			],
+			[   # level 3
+				{"type": "damage", "scaling": "fixed", "amount": 7},
+				{"type": "fury", "scaling": "fixed", "amount": 3},
+			],
+			[   # level 4
+				{"type": "fury", "scaling": "fixed", "amount": 5},
+				{"type": "damage", "scaling": "fixed", "amount": 10},
+			],
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 1},
-					{"type": "fury", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 5},
-					{"type": "fury", "scaling": "fixed", "amount": 2},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 7},
-					{"type": "fury", "scaling": "fixed", "amount": 3},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "fury", "scaling": "fixed", "amount": 5},
-					{"type": "damage", "scaling": "fixed", "amount": 10},
-				],
-			},
-		},
 	},
 	{
 		"name": "Strike",
@@ -3152,30 +1374,8 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "blade", "aggressive", "starter"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 6},
+			{"type": "damage", "scaling": "fixed", "amount": [4, 6, 9, 12, 16]},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 4},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 9},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 12},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 16},
-				],
-			},
-		},
 	},
 	{
 		"name": "Advancing Strike",
@@ -3184,34 +1384,9 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "blade", "aggressive", "draw", "starter"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 8},
-			{"type": "draw_attacks", "scaling": "fixed", "amount": 1},
+			{"type": "damage", "scaling": "fixed", "amount": [5, 8, 12, 16, 22]},
+			{"type": [null, "draw_attacks", "draw_attacks", "draw_attacks", "draw_attacks"], "scaling": "fixed", "amount": 1},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 5},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 12},
-					{"type": "draw_attacks", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 16},
-					{"type": "draw_attacks", "scaling": "fixed", "amount": 1},
-				],
-			},
-			"4": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 22},
-					{"type": "draw_attacks", "scaling": "fixed", "amount": 1},
-				],
-			},
-		},
 	},
 	# ==== NEW DOMINOES GO ABOVE THIS LINE (the "Create a domino" window inserts them here) ====,
 	{
@@ -3221,54 +1396,20 @@ const CATALOGUE := [
 		"condition": "always",
 		"categories": ["contact", "melee", "aggressive"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 9},
+			{"type": "damage", "scaling": "fixed", "amount": [5, 9, 15]},
 			{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "discard", "count": 1},
 			{"type": "return_on", "pick": "vulnerable"},
 		],
-		"levels": {
-			"0": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 5},
-					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "discard", "count": 1},
-					{"type": "return_on", "pick": "vulnerable"},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 15},
-					{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "discard", "count": 1},
-					{"type": "return_on", "pick": "vulnerable"},
-				],
-			},
-		},
 	},
 	{
 		"name": "Multifaceted Strike",
 		"rarity": "uncommon",
 		"pips": [1, 6],
-		"condition": "6_different_pips_from_1_in_hand",
+		"condition": ["7_different_pips_from_0_in_hand", "6_different_pips_from_1_in_hand", "6_different_pips_from_1_in_hand", "6_different_pips_from_1_in_hand"],
 		"categories": ["contact", "aggressive"],
 		"effects": [
-			{"type": "damage", "scaling": "fixed", "amount": 18},
+			{"type": "damage", "scaling": "fixed", "amount": [13, 18, 23, 30]},
 		],
-		"levels": {
-			"0": {
-				"condition": "7_different_pips_from_0_in_hand",
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 13},
-				],
-			},
-			"2": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 23},
-				],
-			},
-			"3": {
-				"effects": [
-					{"type": "damage", "scaling": "fixed", "amount": 30},
-				],
-			},
-		},
 	},
 ]
 

@@ -59,13 +59,13 @@ Number the effects from 0 in the order of the list: "{0}{damage} {1}{shield}" fo
 
 [b]8. Upgrade levels and the downgrade[/b]
 Every domino has levels: 1 is the domino itself, 2 and up are upgrades (a common one goes up to 4, an uncommon one to 3, a rare one to 2) and 0 is the downgrade. Without anything extra the game works them out by itself (upgrades.gd: numbers rise by about a third per level, level 3 adds a small bonus, the downgrade lowers a number or adds a drawback or a restriction).
-To decide a level yourself, use the [b]Level[/b] drop-down at the top of the form, pick the level and tick [b]Write this level by hand[/b]. The form then shows that level, starting as a copy of the base domino: change what should be different (the effects, the condition, the texts, the pips, ephemeral, starts on top or bottom). Only what differs from the base is written, as a "levels" entry:
-[code]"levels": {
-	"0": {"condition": "played_0_or_fewer_this_turn"},
-	"2": {"effects": [ ...the whole list again... ]},
-	"3": {"starts_on_top": true},
-},[/code]
-A level you do not tick stays automatic. Name, rarity and animation are the same on every level. Change the base domino and the levels you did not write by hand follow it, but a level you wrote keeps its own numbers (so check them after changing the base).
+To decide a level yourself, use the [b]Level[/b] drop-down at the top of the form, pick the level and tick [b]Write this level by hand[/b]. The form then shows that level, starting as what the game makes: change what should be different (the effects, the condition, the texts, the pips, ephemeral, starts on top or bottom).
+Saving writes the domino ONCE, with every level in it. A value that changes is a list with one entry per level, starting at level 0:
+[code]{"type": "damage", "scaling": "fixed", "amount": [5, 7, 10, 15, 20]},    a plain value is the same on every level
+{"type": ["end_turn", null, null]},                                    "type": null = no such effect on that level
+"ephemeral": [true, false, false],[/code]
+null leaves a key out on that level. When the ORDER of the effects changes between levels, "effects" holds a whole list for each level: "effects": [ [level 0], [level 1], [level 2] ].
+Name, rarity and animation are the same on every level. Once a domino is saved all its levels are written, so changing the base domino in the form does not change them: check each level (or untick it to have the game work it out again).
 
 [b]9. Animation[/b]
 Leave "Automatic" and the character moves and casts according to what the effects do. "Melee attack with a sprite effect" plays a sprite from scenes/fx (strike, explosion...) on the target. "Keep what dominoes.gd has" leaves a hand-written sequence alone. Longer sequences (push, lift, move, wait...) are written in dominoes.gd by hand: every step is listed in scripts/anim/actions.gd.

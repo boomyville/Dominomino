@@ -56,7 +56,8 @@ func _name_tests() -> void:
 		expect(DominoSchema.condition_id(old) == null, "the old name %s is gone (it has a pattern now)" % old)
 	var old_used := []
 	for r in Dominoes.CATALOGUE:
-		for row in [r] + r.get("levels", {}).values():
+		var full: Dictionary = DominoSchema.expand(r)
+		for row in [full] + full.get("levels", {}).values():
 			if row.has("condition") and DominoSchema.condition_id(row.condition) == null:
 				old_used.append(r.name)
 	expect(old_used.is_empty(), "every condition in dominoes.gd is a current one %s" % [old_used])

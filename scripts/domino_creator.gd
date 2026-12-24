@@ -6,7 +6,7 @@ extends CanvasLayer
 ## Edit mode (open(game, "Slash"), or the Edit button in the library): the form starts as that domino, the name is locked and Save
 ## replaces its entry in dominoes.gd. What the form has no field for ("levels", a hand-written animation) is kept as it was.
 ## The Help button opens a long text on how to make a domino with several effects (domino_help.gd).
-## "Edit as text" shows the whole entry (with "levels") written like dominoes.gd, to type in and Apply; "Write out
+## "Edit as text" shows the whole entry (a list per level for what changes) written like dominoes.gd, to type in and Apply; "Write out
 ## levels" adds the levels the game would work out to it, ready to change. "Random" rolls a new domino from a rarity,
 ## attack / skill and two pips (domino_random.gd), upgrades and downgrade included, for you to name and Save.
 ##
@@ -246,7 +246,7 @@ func start(edit_name: String = "") -> void:
 func catalogue_row(name_: String) -> Dictionary:
 	for r in Dominoes.CATALOGUE:
 		if r.get("name", "") == name_:
-			var row: Dictionary = r.duplicate(true)
+			var row: Dictionary = DominoSchema.expand(r).duplicate(true)      # lists per level -> base + "levels"
 			if CategoryEdit.saved.has(name_):
 				row["categories"] = CategoryEdit.saved[name_].duplicate()
 			return row
@@ -717,7 +717,7 @@ func _level_note_text(custom: bool) -> void:
 	if custom:
 		level_note.text = "You write %s. Change what should be different from the base domino; the rest stays as the base has it." % what
 	else:
-		level_note.text = "The game works %s out by itself from the base domino (see upgrades.gd); this is what it makes. Tick the box to write it by hand: it starts as what the game makes, so you only change what you want." % what
+		level_note.text = "The game works %s out by itself from the base domino (see upgrades.gd); this is what it makes. Saving writes it into the entry like this. Tick the box to change it: you start from what the game makes." % what
 
 
 func _on_custom_toggled(on: bool) -> void:
@@ -775,22 +775,9 @@ func _load_whole(row: Dictionary) -> void:
 	_apply_view()
 
 
-## The keys of a level's row that differ from the base row. A key the form no longer has is switched off with an empty value.
+## The keys of a level's row that differ from the base row.
 func _diff(level: Dictionary, base: Dictionary) -> Dictionary:
-	var out := {}
-	for k in ["pips", "condition", "ephemeral", "contact", "starts_on_top", "starts_on_bottom", "short_text", "long_text", "effects"]:
-		if level.has(k):
-			if not base.has(k) or base[k] != level[k]:
-				out[k] = level[k]
-		elif base.has(k):
-			match k:
-				"short_text", "long_text":
-					out[k] = ""
-				"ephemeral", "starts_on_top", "starts_on_bottom":
-					out[k] = false
-				"contact":
-					out[k] = true
-	return out
+	return DominoSchema.level_diff(level, base)
 
 
 ## Switch the inputs under a node on or off.
@@ -825,7 +812,7 @@ func _build_text_panel() -> void:
 	form.add_child(text_holder)
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.text = "Written exactly like an entry in dominoes.gd. \"levels\": {\"0\": {...}, \"2\": {...}} spells out the downgrade (0) and the upgrades (2 and up): each level lists only the keys that differ from the base (usually \"effects\", \"condition\", \"ephemeral\"). A level you leave out is worked out by the game. Apply puts the text into the form."
+	note.text = "Written exactly like an entry in dominoes.gd. A value that changes with the level is a list with one entry per level, starting at level 0: \"amount\": [5, 7, 10]. null leaves it out on that level, and \"type\": [null, \"end_turn\", null] gives only level 1 that effect. When the ORDER of effects changes, \"effects\" holds a whole list for each level instead. Every level is written; one you did not write by hand gets what the game works out. Apply puts the text into the form."
 	text_holder.add_child(note)
 	text_e = TextEdit.new()
 	text_e.custom_minimum_size = Vector2(0, 260)
@@ -844,7 +831,7 @@ func _build_text_panel() -> void:
 	reset_b.tooltip_text = "Throw away what you typed and show the form again"
 	buttons.add_child(reset_b)
 	var gen_b := _button("Write out levels", _write_out_levels)
-	gen_b.tooltip_text = "Add every level the game would work out by itself to \"levels\", ready to change"
+	gen_b.tooltip_text = "Tick every level as written by hand, starting from what the game works out, ready to change"
 	buttons.add_child(gen_b)
 	text_holder.add_child(buttons)
 
@@ -883,7 +870,7 @@ func _apply_text() -> void:
 	if _editing != "" and str(row.get("name", "")) != _editing:
 		row["name"] = _editing
 		note = " The name stays \"%s\" while editing (pick \"(new domino)\" to make a copy under another name)." % _editing
-	_load_whole(row)
+	_load_whole(DominoSchema.expand(row))
 	_say("Text applied." + note)
 
 

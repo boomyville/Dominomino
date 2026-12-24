@@ -142,32 +142,26 @@ func _creator_tests() -> void:
 	g.new_game(-1, false)
 	var w = load("res://scripts/domino_creator.gd").of(self)
 	await process_frame
-	w.open(g, "Momentum Strike")     # (a domino that does not spell its levels out)
+	w.open(g, "Momentum Strike")
 	var base_fx: Array = w.read_row().effects
 	w._show_text(true)
 	expect(w.text_e.text.begins_with("{") and w.text_e.text.contains("\"name\": \"Momentum Strike\""), "Edit as text shows the entry")
-	# write a level 2 by hand in the text
-	var t: String = w.text_e.text
-	t = t.trim_suffix("}") + "\t\"levels\": {\"2\": {\"effects\": [{\"type\": \"damage\", \"scaling\": \"linear\", \"per_pip\": 1, \"plus\": 9}]}},\n}"
-	w.text_e.text = t
+	# change one level's number in the list of the text
+	var plus: Array = DominoSchema.parse_text(w.text_e.text).row.effects[0].amount
+	var changed := plus.duplicate()
+	changed[2] = 9
+	w.text_e.text = w.text_e.text.replace(DominoSchema.literal(plus), DominoSchema.literal(changed))
 	w._apply_text()
 	var row: Dictionary = w.read_row()
-	expect(row.has("levels") and row.levels.has("2") and row.levels["2"].effects[0].plus == 9, "Apply text puts a hand-written level into the form: %s" % [row.get("levels", {})])
+	expect(row.levels["2"].effects[0].amount == 9, "Apply text puts a level's number into the form: %s" % [row.get("levels", {})])
 	expect(row.name == "Momentum Strike" and row.effects == base_fx, "the base domino stays as the text has it")
+	expect(w.text_e.text.contains(DominoSchema.literal(changed)), "the text box shows one list with an entry per level")
+	# a new domino: Write out levels fills every level in
+	w.start("")
+	w.name_e.text = "Written Out"
 	w._write_out_levels()
 	row = w.read_row()
-	expect(row.levels.keys().size() == 4 and row.levels.has("0") and row.levels.has("3") and row.levels.has("4"),
-			"Write out levels adds the levels the game would make: %s" % [row.levels.keys()])
-	expect(row.levels["2"].effects[0].plus == 9, "...and keeps the one written by hand")
-	expect(w.text_e.text.contains("\"4\": {"), "the text box shows the written-out levels")
-	# a level not written by hand shows what the game makes
-	w.start("Spare Parts")
-	w._switch_level(2)
-	var shown: Dictionary = w.read_form()
-	var expected := DominoSchema.from_row(Upgrades.level_row(Dominoes.TY[Dominoes.index_of("Spare Parts")], 2))
-	expect(shown.effects == expected.effects, "a worked-out level shows its own numbers, not the base's: %s" % [shown.effects])
-	w.level_custom.button_pressed = true
-	expect(w._levels.has(2) and w.read_form().effects == expected.effects, "ticking 'write by hand' starts from what the game makes")
+	expect(row.levels.keys().size() == w._level_ids.size() - 1, "Write out levels adds the levels the game would make: %s" % [row.levels.keys()])
 	# random
 	w.rand_rarity.select(DominoRandom.RARITIES.find("uncommon"))
 	w.rand_type.select(DominoRandom.TYPES.find("skill"))

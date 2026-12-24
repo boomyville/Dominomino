@@ -14,6 +14,7 @@ func _initialize() -> void:
 
 func _tests() -> void:
 	_hardening_tests()
+	_level_tests()
 	# ---------- the catalogue and the engine table line up ----------
 	expect(Dominoes.CATALOGUE.size() == Dominoes.TY.size(), "one engine row per readable row")
 	expect(Dominoes.CATALOGUE.size() >= 97, "the built-in 97 dominoes are there")
@@ -79,7 +80,7 @@ func _tests() -> void:
 			"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}]}
 	expect(DominoSchema.literal(made.pips) == "[1, {\"unstable\": [1, 3]}]", "literal() writes JSON-like text")
 	var text := DominoSchema.row_text(made)
-	expect(text.begins_with("\t{\n\t\t\"name\": \"Test Jab\",\n") and text.contains("\t\t\t{\"type\": \"damage\", \"scaling\": \"linear\", \"per_pip\": 1, \"plus\": 2},\n") and text.ends_with("\t},"), "row_text() lays the row out")
+	expect(text.begins_with("\t{\n\t\t\"name\": \"Test Jab\",\n") and text.contains("\t\t\t{\"type\": \"damage\", \"scaling\": \"linear\", \"per_pip\": 1, \"plus\": [") and text.ends_with("\t},"), "row_text() lays the row out")
 	var src := "const CATALOGUE := [\n\t{\"x\": 1},\n\n\t" + DominoSchema.END_MARKER + " ====\n]\n"
 	var out := DominoSchema.insert_into(src, made)
 	expect(out.find("Test Jab") > out.find("\"x\"") and out.find("Test Jab") < out.find(DominoSchema.END_MARKER), "insert_into() puts the row above the marker")
@@ -102,6 +103,46 @@ func _tests() -> void:
 	expect(odd.is_empty(), "replacing any domino with its own row changes nothing in dominoes.gd %s" % [odd])
 
 ## The "Create a domino" window.
+## One definition per domino, with a list per level: nothing may be missing.
+func _level_tests() -> void:
+	var missing := []
+	for r in Dominoes.CATALOGUE:
+		if r.has("levels"):
+			missing.append("%s (old \"levels\" key)" % r.name)
+		elif DominoSchema.level_ids(r).size() > 1:
+			if not DominoSchema.is_leveled(r) or not DominoSchema.validate(r).is_empty():
+				missing.append(r.name)
+			else:
+				var got: Array = DominoSchema.expand(r).levels.keys()
+				for i in DominoSchema.level_ids(r):
+					if i != 1 and not got.has(str(i)):
+						missing.append("%s level %d" % [r.name, i])
+	expect(missing.is_empty(), "every domino spells out every one of its levels %s" % [missing])
+	var rare := {"name": "Probe", "rarity": "rare", "pips": [1, 2], "effects": [
+			{"type": "damage", "scaling": "fixed", "amount": [4, 6, 9]},
+			{"type": ["end_turn", null, null]}]}
+	expect(DominoSchema.validate(rare).is_empty(), "levels: a list per level is valid")
+	var rows := DominoSchema.to_row(rare)
+	expect(rows.fx.size() == 1 and rows.fx[0].b == 6, "levels: level 1 is the base, without the null effect")
+	expect(rows.levels["0"].fx.size() == 2 and rows.levels["2"].fx[0].b == 9, "levels: each level takes its own entry")
+	var short := rare.duplicate(true)
+	short.effects[0].amount = [4, 6]
+	expect(not DominoSchema.validate(short).is_empty(), "levels: a list that is too short is a problem")
+	var gap := rare.duplicate(true)
+	gap.effects[0].amount = [4, 6, null]
+	expect(not DominoSchema.validate(gap).is_empty(), "levels: a null where a number is needed is a problem")
+	var ordered := rare.duplicate(true)
+	ordered.effects = [[{"type": "draw", "amount": 1}], [{"type": "heal", "amount": 1}]]
+	expect(not DominoSchema.validate(ordered).is_empty(), "levels: a missing effect list is a problem")
+	ordered.effects.append([{"type": "heal", "amount": 2}, {"type": "draw", "amount": 1}])
+	expect(DominoSchema.validate(ordered).is_empty() and DominoSchema.to_row(ordered).levels["2"].fx[0].k == "heal",
+			"levels: a list per level keeps its order")
+	var draft := {"name": "Probe", "rarity": "common", "pips": [1, 2], "effects": [{"type": "damage", "scaling": "fixed", "amount": 6}]}
+	var full := DominoSchema.compact(draft)
+	expect(full.effects[0].amount is Array and full.effects[0].amount.size() == 5 and DominoSchema.validate(full).is_empty(),
+			"levels: compact() fills in the levels that were not written")
+
+
 ## Rows that are wrong must be reported (never crash), and a row is only written when it is whole.
 func _hardening_tests() -> void:
 	var base := {"name": "Probe", "rarity": "common", "pips": [1, 2]}
@@ -143,7 +184,7 @@ func _hardening_tests() -> void:
 			"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1.0, "plus": 2}]}
 	expect(DominoSchema.save_to_file(made, "", tmp) == "", "a good new row is written")
 	var written := FileAccess.get_file_as_string(tmp)
-	expect(written.contains("\"name\": \"Test Jab\"") and written.contains("\"per_pip\": 1.0"), "and it is in the file, written the way the window writes it")
+	expect(written.contains("\"name\": \"Test Jab\"") and written.contains("\"per_pip\": [") and written.contains("1.0"), "and it is in the file, written the way the window writes it")
 	expect(DominoSchema.save_to_file(made, "", tmp).contains("already exists"), "a second row with that name is refused")
 	var edited := made.duplicate(true)
 	edited["rarity"] = "rare"
@@ -215,14 +256,20 @@ func _creator_tests() -> void:
 	expect(w.long_e.editable and w._effect_rows[1].b.value == 4 and w._condition_name() == "always", "the downgrade shows its own numbers (4 Fury)")
 	w._switch_level(1)
 	expect(w._condition_name() == "always" and w._effect_rows[1].b.value == 6 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
-	w.start("Momentum Strike")
+	# a new domino: levels not written by hand show what the game makes
+	w.start("")
+	w.name_e.text = "Level Draft"
+	w.rarity_o.select(0)
+	w.rarity_o.item_selected.emit(0)
 	w._switch_level(2)
-	expect(not w.level_custom.button_pressed and not w.long_e.editable and w.read_row() == w.catalogue_row("Momentum Strike"), "a level that is worked out by the game is shown greyed out")
+	expect(not w.level_custom.button_pressed and not w.long_e.editable and not w.read_row().has("levels"), "a level that is worked out by the game is shown greyed out")
 	w.level_custom.button_pressed = true
-	var made_l2 := DominoSchema.from_row(load("res://scripts/upgrades.gd").level_row(Dominoes.TY[Dominoes.index_of("Momentum Strike")], 2))
-	expect(w.long_e.editable and w.read_row().levels == {"2": {"effects": made_l2.effects}}, "ticking the box starts a level as what the game makes")
+	var made_l2: Dictionary = w._generated(2)
+	expect(w.long_e.editable and w.read_row().levels.keys() == ["2"] and w.read_form().effects == made_l2.effects, "ticking the box starts a level as what the game makes")
 	w.long_e.text = "Level two text"
-	expect(w.read_row().levels == {"2": {"effects": made_l2.effects, "long_text": "Level two text"}}, "only what differs from the base is written")
+	expect(w.read_row().levels["2"].long_text == "Level two text", "a change to a level is kept")
+	var full := DominoSchema.compact(w.read_row())
+	expect(full.long_text == ["", "", "Level two text", "", ""] and DominoSchema.validate(full).is_empty(), "written out as one definition with every level")
 	w.level_custom.button_pressed = false
 	expect(not w.read_row().has("levels"), "unticking the box takes the level out again")
 	w._switch_level(1)
@@ -242,7 +289,7 @@ func _creator_tests() -> void:
 	var bad := []
 	for r in Dominoes.CATALOGUE:
 		w.start(r.name)
-		if w.read_row() != r:
+		if w.read_row() != DominoSchema.expand(r):
 			bad.append(r.name)
 	expect(bad.is_empty(), "every domino loads into the form and reads back unchanged %s" % [bad])
 	w.start("")

@@ -245,7 +245,7 @@ report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_va
   (`{"mode": "up", "every": 3, "event": "attack", "reset": "turn"}`) counts the attacks, skills or dominoes you play, works every 3 and resets to 0 at the start
   of every turn (War Gloves: every 3 attacks, 3 shield). The number shows on the artifact's icon (`Relic.counter_text()`).
 - **Berserk** is a status (`only attack dominoes can be played`, checked in `Game.cond_ok`) that goes down 1 at the start of each turn.
-  The Berserk domino spells its levels out with `"levels"` in its row. **Dual Wield** and **Barrage** use the `replay` effect (`Game.replay_domino`: play a
+  The catalogue writes each domino once, with a list per level for the values that change (`DominoSchema.expand` / `compact`; see the header of `dominoes.gd`). **Dual Wield** and **Barrage** use the `replay` effect (`Game.replay_domino`: play a
   domino from your hand for free, it does not go on the board, then discard it). Others: `addhand` (Phantom Blades), `typedmg`, `playeddmg`, `scrap`, `drawattack`.
 
 ## Title screen, saving, the library, boons

@@ -23,6 +23,9 @@ extends RefCounted
 ##   animation         -> anim              list of steps, see scripts/anim/actions.gd
 ##   animation_fast    -> quick             list of steps
 ##   levels            -> levels            {"2": {...readable keys to replace...}}
+##
+## PER LEVEL (how dominoes.gd writes upgrades): any value may be a list with one entry per level, entry 0 = level 0.
+## expand() turns that into the base row plus "levels" (above), compact() does the reverse.
 
 const RARITY := {
 	"common": "c", "uncommon": "u", "rare": "r", "weapon": "w", "junk": "g", "token": "x", "legendary": "l",
@@ -277,8 +280,322 @@ static func duplicate_names(catalogue: Array) -> Array:
 	return dup
 
 
+# ---------- one definition, one value per level ----------
+
+## The keys of a domino that can differ between levels (name, rarity, categories and animation cannot).
+const LEVEL_KEYS := ["pips", "condition", "ephemeral", "contact", "starts_on_top", "starts_on_bottom", "short_text", "long_text", "effects"]
+## What a key that is left out (or null) means.
+const LEVEL_DEFAULTS := {"condition": "always", "ephemeral": false, "contact": true, "starts_on_top": false,
+		"starts_on_bottom": false, "short_text": "", "long_text": "", "effects": []}
+
+
+## The levels a domino of this rarity has: 0 to its highest ([1] when it cannot be upgraded or downgraded).
+static func level_ids(r: Dictionary) -> Array:
+	var rarity := str(r.get("rarity", ""))
+	var key := str(r.get("weapon_tier", rarity)) if rarity == "weapon" or rarity == "token" else rarity
+	var top: int = load("res://scripts/domino_data.gd").MAX_LEVEL.get(RARITY.get(key, ""), 1)
+	if top <= 1 and RARITY.get(key, "") != "l":
+		return [1]
+	return range(maxi(top, 1) + 1)
+
+
+static func _is_per_level(key: String, v) -> bool:
+	if not (v is Array):
+		return false
+	if key == "pips":
+		return not v.is_empty() and v[0] is Array
+	if key == "effects":
+		for e in v:
+			if e is Array:
+				return true
+			if e is Dictionary:
+				for x in e.values():
+					if x is Array:
+						return true
+		return false
+	return true
+
+
+## Does this row give different values for different levels?
+static func is_leveled(r: Dictionary) -> bool:
+	for key in LEVEL_KEYS:
+		if r.has(key) and _is_per_level(key, r[key]):
+			return true
+	return false
+
+
+## "effects" as a list of lists: a whole list for each level (for when the ORDER of the effects changes).
+static func _is_list_per_level(v) -> bool:
+	return v is Array and not v.is_empty() and v[0] is Array
+
+
+static func _at(v, i: int):
+	if v is Array:
+		return v[i] if i < v.size() else null
+	return v
+
+
+## The effects of level i, from either way of writing them.
+static func _effects_at(v: Array, i: int) -> Array:
+	if _is_list_per_level(v):
+		var list = _at(v, i)
+		return list.duplicate(true) if list is Array else []
+	var out := []
+	for e in v:
+		if not (e is Dictionary):
+			out.append(e)
+			continue
+		if _at(e.get("type"), i) == null:
+			continue          # "type" is null: the domino does not have this effect on this level
+		var one := {}
+		for k in e:
+			var x = _at(e[k], i)
+			if x != null:     # null: the key is left out on this level
+				one[k] = x
+		out.append(one)
+	return out
+
+
+## The row of one level: no lists per level left in it.
+static func _row_at(r: Dictionary, i: int) -> Dictionary:
+	var out := {}
+	for key in r:
+		var v = r[key]
+		if not LEVEL_KEYS.has(key) or not _is_per_level(key, v):
+			out[key] = v
+		elif key == "effects":
+			out[key] = _effects_at(v, i)
+		else:
+			var x = _at(v, i)
+			if x != null and (not LEVEL_DEFAULTS.has(key) or x != LEVEL_DEFAULTS[key] or key == "condition"):
+				out[key] = x
+	return out
+
+
+## The keys of a level's row that differ from the base row. A key the level does not have is switched off with its default.
+static func level_diff(level: Dictionary, base: Dictionary) -> Dictionary:
+	var out := {}
+	for key in LEVEL_KEYS:
+		if level.has(key):
+			if not base.has(key) or base[key] != level[key]:
+				out[key] = level[key]
+		elif base.has(key) and LEVEL_DEFAULTS.has(key):
+			out[key] = LEVEL_DEFAULTS[key]
+	return out
+
+
+## A row with lists per level -> the level 1 row plus "levels" with what each other level changes. Other rows are returned
+## as they are.
+static func expand(r: Dictionary) -> Dictionary:
+	if not is_leveled(r):
+		return r
+	var ids := level_ids(r)
+	var base := _row_at(r, 1 if ids.size() > 1 else 0)
+	base.erase("levels")
+	var levels := {}
+	for i in ids:
+		if i != 1:
+			levels[str(i)] = level_diff(_row_at(r, i), base)
+	base["levels"] = levels
+	return base
+
+
+## Lists of the wrong length, and levels with nothing in them.
+static func _level_errors(r: Dictionary) -> Array:
+	var errs := []
+	var count := level_ids(r).size()
+	if r.has("levels"):
+		errs.append("give either \"levels\" or lists per level, not both")
+	for key in LEVEL_KEYS:
+		if not r.has(key) or not _is_per_level(key, r[key]):
+			continue
+		if count == 1:
+			errs.append("\"%s\" has a list per level, but this domino has only one level" % key)
+		elif key != "effects" or _is_list_per_level(r[key]):
+			if r[key].size() != count:
+				errs.append("\"%s\" needs %d entries (levels 0 to %d), it has %d" % [key, count, count - 1, r[key].size()])
+			if key == "effects":
+				for i in r[key].size():
+					if not (r[key][i] is Array):
+						errs.append("\"effects\": level %d is missing its list" % i)
+		else:
+			for n in r[key].size():
+				var e = r[key][n]
+				if not (e is Dictionary):
+					continue
+				for k in e:
+					if e[k] is Array and e[k].size() != count:
+						errs.append("effect %d: \"%s\" needs %d entries (levels 0 to %d), it has %d" % [n + 1, k, count, count - 1, e[k].size()])
+	if errs.is_empty():
+		errs.append_array(_number_errors(r))
+	return errs
+
+
+## A level that has an effect must have the number its scaling works with (a null there would quietly count as 0).
+static func _number_errors(r: Dictionary) -> Array:
+	var errs := []
+	var needs := {"fixed": "amount", "linear": "per_pip", "rounded": "per_pip", "divided_up": "pips_per_point", "divided_down": "pips_per_point"}
+	if not (r.get("effects") is Array) or _is_list_per_level(r["effects"]):
+		return errs
+	for i in level_ids(r).size():
+		for e in r["effects"]:
+			if not (e is Dictionary) or _at(e.get("type"), i) == null:
+				continue
+			var key: String = needs.get(str(_at(e.get("scaling"), i)), "")
+			if key != "" and e.has(key) and _at(e[key], i) == null:
+				errs.append("level %d: \"%s\" is null, but the effect is there and needs it" % [i, key])
+	return errs
+
+
+static func _same(a, b) -> bool:
+	return typeof(a) == typeof(b) and a == b
+
+
+## One value for all levels if they are the same, otherwise the list.
+static func _one_or_list(values: Array):
+	for v in values:
+		if not _same(v, values[0]):
+			return values
+	return values[0]
+
+
+## Which entries of two lists of effect types pair up (longest common subsequence): [[index in a, index in b], ...].
+static func _pairs(a: Array, b: Array) -> Array:
+	var best := []
+	for i in a.size() + 1:
+		var line := []
+		line.resize(b.size() + 1)
+		line.fill(0)
+		best.append(line)
+	for i in range(a.size() - 1, -1, -1):
+		for j in range(b.size() - 1, -1, -1):
+			best[i][j] = best[i + 1][j + 1] + 1 if a[i] == b[j] else maxi(best[i + 1][j], best[i][j + 1])
+	var out := []
+	var i := 0
+	var j := 0
+	while i < a.size() and j < b.size():
+		if a[i] == b[j]:
+			out.append([i, j])
+			i += 1
+			j += 1
+		elif best[i + 1][j] >= best[i][j + 1]:
+			i += 1
+		else:
+			j += 1
+	return out
+
+
+## Do two effect types come in one order on one level and the other way round on another?
+static func _order_changes(lists: Array) -> bool:
+	var before := {}
+	for list in lists:
+		for i in list.size():
+			for j in range(i + 1, list.size()):
+				var a := str(list[i].type)
+				var b := str(list[j].type)
+				if a != b:
+					if before.has([b, a]):
+						return true
+					before[[a, b]] = true
+	return false
+
+
+## The effect lists of the levels as one list: an effect a level does not have gets "type": null there.
+static func _merge_effects(lists: Array) -> Array:
+	var slots := []          # each: {level: effect}
+	var types := []
+	for level in lists.size():
+		var mine: Array = lists[level].map(func(e): return str(e.type))
+		var paired := {}
+		for p in _pairs(types, mine):
+			paired[p[1]] = p[0]
+		var at := 0
+		var added := 0
+		for j in mine.size():
+			if paired.has(j):
+				at = paired[j] + added
+				slots[at][level] = lists[level][j]
+				at += 1
+			else:
+				slots.insert(at, {level: lists[level][j]})
+				types.insert(at, mine[j])
+				at += 1
+				added += 1
+	var out := []
+	for slot in slots:
+		var keys := []
+		for level in slot:
+			for k in slot[level]:
+				if not keys.has(k):
+					keys.append(k)
+		var one := {}
+		for k in keys:
+			var values := []
+			var here := []
+			for level in lists.size():
+				var x = slot[level].get(k) if slot.has(level) else null
+				values.append(x)
+				if slot.has(level):
+					here.append(x)
+			var same = _one_or_list(here)
+			# a value that never changes is written once; "type" keeps its nulls, they say which levels have the effect
+			one[k] = _one_or_list(values) if k == "type" or here.any(func(x): return not _same(x, here[0])) else same
+		out.append(one)
+	return out
+
+
+## A readable row with "levels" (or with none) -> one definition with lists per level. EVERY level is written: one that is
+## not in "levels" is filled in with what the game would work out (upgrades.gd). A row with a problem is returned as it is.
+static func compact(r: Dictionary) -> Dictionary:
+	if is_leveled(r) and not r.has("levels"):
+		return r
+	var ids := level_ids(r)
+	if ids.size() == 1 or not validate(r).is_empty():
+		return r
+	var base := r.duplicate(true)
+	base.erase("levels")
+	var rows := []
+	for i in ids:
+		var patches: Dictionary = r.get("levels", {})
+		if i == 1:
+			rows.append(base)
+		elif patches.has(str(i)):
+			var row := base.duplicate(true)
+			row.merge(patches[str(i)], true)
+			rows.append(row)
+		else:
+			var engine := to_row(base)
+			rows.append(from_row(load("res://scripts/upgrades.gd").level_row(engine, i)))
+	var changed := {}
+	for key in LEVEL_KEYS:
+		var values := rows.map(func(row): return row.get(key, LEVEL_DEFAULTS.get(key)))
+		if values.all(func(v): return v == values[1]):
+			continue
+		if key != "effects":
+			changed[key] = values
+		elif _order_changes(values):
+			changed[key] = values
+		else:
+			changed[key] = _merge_effects(values)
+			if not _is_per_level(key, changed[key]):
+				changed[key] = values
+	var out := {}
+	for key in base:
+		if key == "effects":
+			for k in changed:          # keys only some levels have go in above the effects
+				if not base.has(k):
+					out[k] = changed[k]
+		out[key] = changed.get(key, base[key])
+	for k in changed:
+		if not out.has(k):
+			out[k] = changed[k]
+	return out
+
+
 ## One readable row -> the engine row. partial = true for a level patch (nothing is filled in).
 static func to_row(r: Dictionary, partial: bool = false) -> Dictionary:
+	if not partial:
+		r = expand(r)
 	var out := {}
 	for key in r:
 		var v = r[key]
@@ -349,6 +666,11 @@ static func effect_row(e: Dictionary) -> Dictionary:
 
 ## Problems in one readable row, as readable sentences (an empty list = fine).
 static func validate(r: Dictionary, partial: bool = false) -> Array:
+	if not partial and is_leveled(r):
+		var shape := _level_errors(r)
+		if not shape.is_empty():
+			return shape
+		r = expand(r)
 	var errs := []
 	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "contact", "categories", "retired", "starts_on_top", "starts_on_bottom", "short_text",
 			"long_text", "effects", "animation", "animation_fast", "levels"]
@@ -579,6 +901,8 @@ const END_MARKER := "# ==== NEW DOMINOES GO ABOVE THIS LINE"
 
 ## A value as GDScript / JSON text: {"a": 1, "b": [1, 2]}
 static func literal(v) -> String:
+	if v == null:
+		return "null"
 	if v is String:
 		return JSON.stringify(v)
 	if v is float:
@@ -596,8 +920,10 @@ static func literal(v) -> String:
 	return str(v)
 
 
-## One readable row as the lines to paste into CATALOGUE (one key per line, one effect per line).
+## One readable row as the lines to paste into CATALOGUE (one key per line, one effect per line), one definition with
+## lists per level (compact()).
 static func row_text(r: Dictionary) -> String:
+	r = compact(r)
 	var lines := PackedStringArray(["\t{"])
 	for key in r:
 		if key == "effects":
@@ -605,23 +931,18 @@ static func row_text(r: Dictionary) -> String:
 				lines.append("\t\t\"effects\": [],")
 				continue
 			lines.append("\t\t\"effects\": [")
-			for e in r[key]:
-				lines.append("\t\t\t" + literal(e) + ",")
+			if _is_list_per_level(r[key]):
+				for i in r[key].size():
+					lines.append("\t\t\t[   # level %d" % i)
+					for e in r[key][i]:
+						lines.append("\t\t\t\t" + literal(e) + ",")
+					lines.append("\t\t\t],")
+			else:
+				for e in r[key]:
+					lines.append("\t\t\t" + literal(e) + ",")
 			lines.append("\t\t],")
-		elif key == "levels":
-			lines.append("\t\t\"levels\": {")
-			for lv in r[key]:
-				lines.append("\t\t\t%s: {" % literal(lv))
-				for pk in r[key][lv]:
-					if pk == "effects":
-						lines.append("\t\t\t\t\"effects\": [")
-						for e in r[key][lv][pk]:
-							lines.append("\t\t\t\t\t" + literal(e) + ",")
-						lines.append("\t\t\t\t],")
-					else:
-						lines.append("\t\t\t\t%s: %s," % [literal(pk), literal(r[key][lv][pk])])
-				lines.append("\t\t\t},")
-			lines.append("\t\t},")
+		elif key == "levels":          # (only a row with a problem still has it: compact() left it alone)
+			lines.append("\t\t\"levels\": %s," % literal(r[key]))
 		else:
 			lines.append("\t\t%s: %s," % [literal(key), literal(r[key])])
 	lines.append("\t},")

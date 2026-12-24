@@ -4,8 +4,8 @@ extends RefCounted
 ## domino has them without being written out; they are built the first time a level is needed
 ## (DominoData.at_level).
 ##
-## A catalogue row can spell out a level itself with "levels": {"0": {"c": "n:tPlay:le:0"}, "2": {"fx": [...]}}: the keys
-## of that level replace the row's (see Berserk). Levels it does not list are worked out as below.
+## The catalogue spells every level out (see dominoes.gd; DominoSchema.expand turns it into "levels" patches on the level 1
+## row). The rules below only work out levels for a domino that has none yet, such as a new one in "Create a domino".
 ## UPGRADE (level 2 and up): every helpful number (damage, shield, heal, draw ...) rises by about a third of its
 ## value per level (6 damage becomes 8, then 10 ...). From level 3 a small extra effect is added too: draw a domino,
 ## gain 1 max shield or heal 1 HP. A domino with no number to raise (it only rerolls, say) gets an extra
