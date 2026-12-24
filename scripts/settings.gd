@@ -32,7 +32,10 @@ static var scroll_speed := 0.5
 ## enemy attacks you), then back once the action has resolved.
 static var pan_on_action := false
 
-const KEYS := ["show_damage_taken", "show_status_names", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars", "slant_hand", "quick_select"]
+## Frames per second at the top of the screen.
+static var show_fps := false
+
+const KEYS := ["show_damage_taken", "show_status_names", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars", "slant_hand", "quick_select", "show_fps"]
 
 ## The hint window's Foresight switch: the hint knows the real draws, random numbers and enemy plans (solver/sim_game.gd).
 ## It lives in the hint window, not in the Settings window, so it is not one of KEYS.
@@ -79,6 +82,8 @@ static var _settle_until := 0      # msec: the game is changing the window size 
 
 static func get_value(key: String) -> bool:
 	match key:
+		"show_fps":
+			return show_fps
 		"show_damage_taken":
 			return show_damage_taken
 		"show_status_names":
@@ -103,6 +108,8 @@ static func get_value(key: String) -> bool:
 
 static func set_value(key: String, value: bool) -> void:
 	match key:
+		"show_fps":
+			show_fps = value
 		"show_damage_taken":
 			show_damage_taken = value
 		"show_status_names":

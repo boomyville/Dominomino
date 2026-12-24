@@ -33,6 +33,7 @@ signal domino_drag_moved(view, pos)
 signal domino_drag_released(view, pos)
 signal domino_rotate_requested(view)
 
+const FpsLabel = preload("res://scripts/fps_label.gd")
 const DominoViewScene = preload("res://scenes/domino_view.tscn")
 const FloatingText = preload("res://scripts/floating_text.gd")
 const StatusPopup = preload("res://scripts/status_popup.gd")
@@ -143,6 +144,7 @@ func _ready() -> void:
 	foe_lives_view = LivesView.new()
 	for c in [energy_badge, lives_view, foe_lives_view]:
 		enemy_tag.get_parent().add_child(c)
+	add_child(FpsLabel.new())
 	toast_stack = ToastStack.new()
 	add_child(toast_stack)
 	move_child(toast_stack, floats.get_index() + 1)    # above the board and the tags, below the windows
@@ -949,7 +951,9 @@ func _sync_hand_numbers(now: int) -> void:
 			views[i].set_chips(_game.caps(i))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _game != null and not title_screen.visible and not game_over.visible:
+		_game.play_time += delta
 	var now := Time.get_ticks_msec()
 	_sync_hand_numbers(now)
 	_show_statuses(now)

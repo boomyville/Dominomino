@@ -30,6 +30,7 @@ const LABELS := {
 	"quick_select": "Quick select (a click takes or buys, no Confirm)",
 	"show_scroll_buttons": "Show page up / down buttons on long lists",
 	"show_scrollbars": "Show scroll bars",
+	"show_fps": "Show FPS counter",
 }
 
 ## id, text of the tab. The pages are the nodes of the same name in the scene.
@@ -56,6 +57,8 @@ var _skin_buttons := {}
 var _volume_sliders := {}
 var _volume_labels := {}
 var scroll_slider: HSlider
+var time_l: Label                    # Game page: how long this run has been played
+var _timed_game = null
 var scroll_label: Label
 var _last_window_size := Vector2i.ZERO
 var display_box: VBoxContainer      # Window and Size rows (not on phones)
@@ -89,7 +92,7 @@ func _ready() -> void:
 	for key in Settings.KEYS:
 		var b := Button.new()
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(0, 28)
+		b.custom_minimum_size = Vector2(0, 26)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggled.connect(_on_toggled.bind(key))
 		list.add_child(b)
@@ -275,7 +278,13 @@ func _build_camera_row(page: Control) -> void:
 	var col := VBoxContainer.new()
 	var l := Label.new()
 	l.text = "Recentre the camera"
-	col.add_child(l)
+	# the time played shares this line: the page has no height to spare
+	var head := HBoxContainer.new()
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(l)
+	time_l = Label.new()
+	head.add_child(time_l)
+	col.add_child(head)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	col.add_child(row)
@@ -499,6 +508,8 @@ func _run_button(label: String, sig: Signal) -> Button:
 ## Watch the window's size. The window's size_changed signal is no use: it is about the game's own 960 x 540 picture, which does not
 ## change when the window is resized (the picture is only stretched).
 func _process(_delta: float) -> void:
+	if visible and time_l != null:
+		_show_time()
 	var size := get_window().size
 	if size != _last_window_size:
 		_last_window_size = size
@@ -558,6 +569,8 @@ func _on_speed(id: String) -> void:
 ## in_run: a run is going on (so the Run tab and End battle make sense). The title screen opens it without.
 func open(game = null, in_run: bool = true) -> void:
 	var running: bool = game != null and in_run
+	_timed_game = game if running else null
+	_show_time()
 	seed_edit.text = str(game.seed_value) if game != null else ""
 	battle_l.visible = running and game.in_battle
 	if battle_l.visible:
@@ -593,6 +606,18 @@ func open(game = null, in_run: bool = true) -> void:
 	_refresh_display()
 	_select_tab(_tab)
 	visible = true
+
+
+func _show_time() -> void:
+	time_l.visible = _timed_game != null
+	if time_l.visible:
+		time_l.text = "Time played: " + time_text(_timed_game.play_time)
+
+
+## 3725.9 -> "1:02:05"
+static func time_text(seconds: float) -> String:
+	var s := int(seconds)
+	return "%d:%02d:%02d" % [s / 3600, s / 60 % 60, s % 60]
 
 
 func close() -> void:

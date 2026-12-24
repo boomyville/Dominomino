@@ -65,6 +65,7 @@ var battle_log: Array = []
 ## Every random choice in the game goes through rng, so a run is repeatable from its seed: the stack
 ## order and the enemy's plans of a battle come out the same if you restart the battle.
 var seed_value := 0
+var play_time := 0.0      # seconds this run has been on screen (the HUD counts, the save keeps it)
 var rng := RandomNumberGenerator.new()
 ## A new game starts with the Short Sword and the Piece of Time. (Tests turn this off.)
 const STARTER_COPIES := 2
@@ -155,6 +156,7 @@ func _init() -> void:
 ## starting rewards).
 func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	seed_value = seed_override if seed_override >= 0 else 100000000 + randi() % 900000000
+	play_time = 0.0
 	rng.seed = hash("run:%d" % seed_value)
 	collection = starter_collection()
 	weapon = null

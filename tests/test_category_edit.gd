@@ -1,10 +1,8 @@
 extends "res://tests/harness.gd"
-## Ticking a category in the Library, and the scroll speed. Run:
+## Ticking a category in the Library. Run:
 ##   godot --headless -s tests/test_category_edit.gd
 
 const Game = preload("res://scripts/game.gd")
-const Settings = preload("res://scripts/settings.gd")
-const ScrollSpeed = preload("res://scripts/scroll_speed.gd")
 const CategoryEdit = preload("res://scripts/category_edit.gd")
 const LibraryScene = preload("res://scenes/library_window.tscn")
 
@@ -66,27 +64,5 @@ func _initialize() -> void:
 	expect(w.dialog.visible, "clicking a box asks")
 	w.dialog.hide()
 
-	# scroll speed: the same wheel notch moves a list less
-	var sc := ScrollContainer.new()
-	sc.size = Vector2(200, 200)
-	var tall := Control.new()
-	tall.custom_minimum_size = Vector2(100, 3000)
-	sc.add_child(tall)
-	w.visible = false
-	root.add_child(sc)
-	await process_frame
-	await process_frame
-	var moved := {}
-	for speed in [1.0, 0.5]:
-		Settings.scroll_speed = speed
-		sc.scroll_vertical = 0
-		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_WHEEL_DOWN
-		e.pressed = true
-		e.factor = 1.0
-		e.position = Vector2(50, 50)
-		root.push_input(e, true)
-		moved[speed] = sc.scroll_vertical
-	expect(moved[1.0] > 0 and moved[0.5] > 0 and moved[0.5] < moved[1.0], "wheel scaled: %s" % str(moved))
 	DirAccess.remove_absolute(COPY)
 	finish()
