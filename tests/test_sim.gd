@@ -17,6 +17,7 @@ const SEQ := ["battle", "shop", "battle", "event", "battle"]
 
 
 func _initialize() -> void:
+	await process_frame          # until then the root is not in the tree, and nodes added to it have no get_tree()
 	Game.starter_names = []      # the simulator builds on the real starters, not the 20 test dominoes
 	test_math()
 	test_known_effect()

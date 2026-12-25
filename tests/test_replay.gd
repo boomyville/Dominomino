@@ -12,6 +12,7 @@ const DIR := "user://test_journal"
 
 
 func _initialize() -> void:
+	await process_frame          # until then the root is not in the tree, and nodes added to it have no get_tree()
 	Game.starter_names = []
 	await test_journal()
 	await test_resume_button()

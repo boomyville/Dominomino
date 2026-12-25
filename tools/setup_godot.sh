@@ -1,9 +1,9 @@
 #!/bin/bash
-# Download Godot 4.1.4 (the version the project targets), import the project and print the path to use as GODOT.
+# Download Godot 4.7.2 (the version the project targets), import the project and print the path to use as GODOT.
 #   tools/setup_godot.sh            then   GODOT=$(tools/setup_godot.sh) tests/run_all.sh
 # Works in a sandbox with only github.com reachable. Needs curl and unzip. Put the editor in ~/godot (not in the repo).
 set -e
-VER=${GODOT_VERSION:-4.1.4-stable}
+VER=${GODOT_VERSION:-4.7.2-stable}
 DIR=${GODOT_DIR:-$HOME/godot}
 BIN="$DIR/Godot_v${VER}_linux.x86_64"
 if [ ! -x "$BIN" ]; then

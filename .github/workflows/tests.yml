@@ -21,12 +21,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Godot 4.1.3
+      - name: Set up Godot 4.7.2
         shell: bash
         run: |
           set -euo pipefail
 
-          GODOT_VERSION="4.1.3"
+          GODOT_VERSION="4.7.2"
           GODOT_DIR="$RUNNER_TEMP/godot"
 
           mkdir -p "$GODOT_DIR"
@@ -44,7 +44,7 @@ jobs:
           godot --version
 
       - name: Import project assets
-        # In Godot 4.1, --quit exits before the import finishes, which leaves the fonts and theme unloaded.
+        # --quit exits before the import finishes, which leaves the fonts and theme unloaded.
         # --quit-after gives the editor enough frames to import everything.
         run: godot --headless --editor --path . --quit-after 1000
 

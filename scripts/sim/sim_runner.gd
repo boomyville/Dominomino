@@ -108,6 +108,8 @@ func start(cfg: Dictionary) -> void:
 	_library_was = Library.recording
 	Library.recording = false          # a simulation is not the player's history (library.gd)
 	var workers := int(config.get("workers", default_threads()))
+	if OS.has_feature("web"):
+		workers = 0                    # the web export is built without threads
 	_runs = []
 	_procs = []
 	if workers > 0 and OS.has_feature("editor") and _start_processes(workers):

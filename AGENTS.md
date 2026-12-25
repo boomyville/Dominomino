@@ -1,11 +1,11 @@
 # Notes for AI agents (and anyone new) working on Dominomino
 
-Godot 4.1.x project (`config/features` says 4.1), GDScript only, no addons.
+Godot 4.7.2 project, GDScript only, no addons in git (the optional Switch exporter is downloaded into addons/).
 
 ## Running the game's tests (headless)
 
 ```bash
-GODOT=$(tools/setup_godot.sh)     # downloads Godot 4.1.4 from github.com into ~/godot the first time, imports the project
+GODOT=$(tools/setup_godot.sh)     # downloads Godot 4.7.2 from github.com into ~/godot the first time, imports the project
 GODOT=$GODOT tests/run_all.sh     # one line per test file; about 2 minutes on one core
 $GODOT --headless --path . -s tests/test_ui.gd     # a single test file; prints FAIL lines and "CHECKS: n  FAILURES: m"
 ```

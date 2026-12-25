@@ -6,6 +6,7 @@ const Game = preload("res://scripts/game.gd")
 
 
 func _initialize() -> void:
+	await process_frame          # until then the root is not in the tree, and nodes added to it have no get_tree()
 	var cfg := {"seq": ["battle", "battle"], "strategy": "trained", "effort": "fast", "horizon": 1, "extra": 2, "intro": true,
 			"max_cycles": 6, "seed": 77, "workers": 0}
 	var alone: Dictionary = await play(cfg, false)

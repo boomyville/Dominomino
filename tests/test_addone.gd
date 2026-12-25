@@ -15,6 +15,7 @@ const SEQ := ["battle", "battle", "battle"]
 
 
 func _initialize() -> void:
+	await process_frame          # until then the root is not in the tree, and nodes added to it have no get_tree()
 	Game.starter_names = []
 	test_names()
 	test_ranking()
