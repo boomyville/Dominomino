@@ -184,6 +184,7 @@ func _ready() -> void:
 	start_b.text = "Start simulation"
 	start_b.custom_minimum_size = Vector2(160, 32)
 	start_b.pressed.connect(_start)
+	start_b.tooltip_text = "Plays the gauntlet of the Gauntlet tab over and over and reports how it went (Report tab). Not the Add one test."
 	bar.add_child(start_b)
 	_timer = Timer.new()
 	_timer.wait_time = 0.5
@@ -345,7 +346,7 @@ func _build_player() -> void:
 	autosave_c.text = "Save the report (dated) when the simulation ends"
 	autosave_c.button_pressed = true
 	page.add_child(autosave_c)
-	_note(page, "Why explore and a random stack: the dominoes in a deck are then there by chance, so a difference in how battles go is the domino and not the taste of the player. Threads: Godot 4.1 does not promise GDScript is safe on several threads; if the output shows script errors from search.gd, use fewer.")
+	_note(page, "Why explore and a random stack: the dominoes in a deck are then there by chance, so a difference in how battles go is the domino and not the taste of the player. Players at once: each is its own background program when the game runs from the editor; elsewhere set 0 if the simulator crashes.")
 
 
 func _build_report() -> void:
@@ -461,6 +462,7 @@ func _build_addone() -> void:
 	var page := _tab("Add one")
 	page.add_theme_constant_override("separation", 6)
 	_note(page, "Finds strong dominoes: the gauntlet is played on the same seeds without and with each domino added to the starting stack. Uses the nodes of the Gauntlet tab and the AI of the Player tab.")
+	_note(page, "Start test (here): which of the chosen dominoes are strong? Results fill the table below.\nStart simulation (bottom right): how does the gauntlet go? Results are on the Report tab. It does not use the settings of this tab.")
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	page.add_child(row)
@@ -493,6 +495,7 @@ func _build_addone() -> void:
 	addone_start_b = Button.new()
 	addone_start_b.text = "Start test"
 	addone_start_b.pressed.connect(_start_addone)
+	addone_start_b.tooltip_text = "Tests each chosen domino, one after the other, by adding it to the starting stack."
 	row2.add_child(addone_start_b)
 	addone_resume_b = Button.new()
 	addone_resume_b.text = "Resume"
