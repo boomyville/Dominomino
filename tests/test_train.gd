@@ -18,6 +18,7 @@ func _initialize() -> void:
 	await test_sabotage()
 	test_learning()
 	test_weights_file()
+	await test_classes()
 	test_resume()
 	test_situation()
 	finish()
@@ -83,6 +84,20 @@ func test_weights_file() -> void:
 	var w := SimBot.load_weights(path)
 	expect(w.power == 8.5 and w.taken == 1.5 and w.cards == 1.0, "the trained numbers are read, the others stay")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## Each class has its own numbers and its own training folder; the swordmaster's stay where they were.
+func test_classes() -> void:
+	expect(SimBot.weights_file("swordmaster") == SimBot.WEIGHTS_FILE and SimTrain.dir_for("swordmaster") == SimTrain.DIR,
+			"the swordmaster's training from before there were classes still counts")
+	expect(SimBot.weights_file("ranger").ends_with("weights_ranger.json") and SimTrain.dir_for("ranger") == SimTrain.DIR + "/ranger",
+			"the ranger's is kept apart")
+	for id in ["swordmaster", "ranger"]:
+		var g = SimRun.new()
+		g.character = id
+		g.prepare(["battle"], 5, null)
+		expect(g.bot.character == id, "the player of a %s run uses the %s's numbers" % [id, id])
+		g.release()
 
 
 func test_resume() -> void:

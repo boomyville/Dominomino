@@ -5,7 +5,7 @@ extends RefCounted
 ##   2. every one plays the same gauntlets (the same seeds); its fitness is how well they went
 ##   3. the mean moves to the best quarter, and the variations get as wide as that quarter is spread
 ## Now and then the mean plays a fixed set of seeds it was not trained on, next to the normal player ("adaptive"). The best mean
-## of those checks is written to user://sim/weights.json, which the strategy "trained" uses.
+## of those checks is written to user://sim/weights.json (other classes: weights_<class>.json), which the strategy "trained" uses.
 ## tools/train_bot.gd runs it; each player is a separate process (threads can crash Godot, a process cannot take the others down).
 
 const Search = preload("res://scripts/solver/search.gd")
@@ -35,6 +35,11 @@ static func upgrade(state: Dictionary) -> void:
 		if not state.mean.has(k):
 			state.mean[k] = float(PARAMS[k][0])
 			state.sd[k] = float(PARAMS[k][1])
+
+
+## Each class keeps what it learned in its own folder. (The swordmaster's is the one from before there were classes.)
+static func dir_for(id: String, base: String = DIR) -> String:
+	return base if id == "swordmaster" else base + "/" + id
 
 
 ## Whether a saved gauntlet is the one asked for. (Read back from JSON, every number is a float: compare after the same trip.)

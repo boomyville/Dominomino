@@ -63,6 +63,7 @@ func start(main_node, cfg: Dictionary) -> void:
 	run.watched = true
 	run.extra = int(cfg.get("extra", 0))
 	run.character = str(cfg.get("character", "swordmaster"))
+	bot.character = run.character
 	var rec = Recorder.new("versus")
 	rec.seq = cfg.seq.duplicate()
 	rec.extra = run.extra

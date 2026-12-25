@@ -90,6 +90,7 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 
 ## A new run of this gauntlet with this seed, ready for its intro. replay: the record to take decisions from (null: a new one).
 func prepare(sequence: Array, run_seed: int, replay) -> void:
+	bot.character = character            # the trained strategy has its own numbers for each class
 	runlog = replay if replay != null else SimLog.new()
 	if replay != null:
 		runlog.replaying = true

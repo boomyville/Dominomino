@@ -44,7 +44,8 @@ const MAX_TURNS := 60          # a battle that is still going after this many tu
 var strategy := "adaptive"
 var effort := "normal"
 var horizon := 1               # turns it looks at, this one included (Solver.HORIZONS)
-var weights: Dictionary = {}   # what the trained strategy judges by ({}: read from WEIGHTS_FILE when first needed)
+var weights: Dictionary = {}   # what the trained strategy judges by ({}: read from the class's file when first needed)
+var character := "swordmaster" # the class it plays: each one is trained by itself
 var host = null                # whoever lets the screen breathe (the runner): `await host.breathe()`
 var ui = null                  # the SimUI of the game: the bot tells it which dominoes to choose when a domino asks
 var sim = null                 # the private copy of the battle (one object, loaded again for every plan)
@@ -180,8 +181,13 @@ func _weights() -> Dictionary:
 	if strategy != "trained":
 		return Search.WEIGHTS
 	if weights.is_empty():
-		weights = load_weights()
+		weights = load_weights(weights_file(character))
 	return weights
+
+
+## Where the trained numbers of a class are. (The swordmaster's keep the name they had before there were classes.)
+static func weights_file(id: String) -> String:
+	return WEIGHTS_FILE if id == "swordmaster" else "%s_%s.json" % [WEIGHTS_FILE.get_basename(), id]
 
 
 ## The trained numbers. Before any training (or for what the file does not have) they are where the training starts (PARAMS).

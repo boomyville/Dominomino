@@ -75,7 +75,7 @@ func start(config: Dictionary, names: Array, add_level: int = 1, add_copies: int
 		_config.erase(k)
 	_config["policy"] = "explore"          # learned scores change while running, the runs would not match
 	if str(_config.get("strategy", "")) == "trained":
-		_config["weights"] = SimBot.load_weights()      # the same numbers for the baseline and every domino, also after Resume
+		_config["weights"] = SimBot.load_weights(SimBot.weights_file(str(_config.get("character", "swordmaster"))))      # the same numbers for the baseline and every domino, also after Resume
 	_config["max_cycles"] = maxi(1, int(_config.get("max_cycles", 100)))
 	titles = names.duplicate()
 	level = add_level
@@ -307,12 +307,12 @@ func _write() -> void:
 		return
 	var ids := SimScenarios.LIST.map(func(s): return s.id) if _mixed() else []
 	f.store_csv_line(PackedStringArray(["domino", "rarity", "level", "copies", "runs", "score_change", "score_range", "vs_rarity", "q",
-			"nodes_change", "cleared_change", "play_rate", "verdict"] + ids.map(func(id): return "change_" + id)))
+			"nodes_change", "cleared_change", "play_rate", "verdict", "class"] + ids.map(func(id): return "change_" + id)))
 	for r in ranked():
 		var by: Dictionary = r.get("by", {})
 		f.store_csv_line(PackedStringArray([r.title, r.rarity, str(level), str(copies), str(int(r.seeds)), "%.4f" % r.score,
 				"" if float(r.ci) < 0.0 else "%.4f" % r.ci, "%.4f" % r.vs, "%.4f" % r.q if r.has("q") else "",
-				"%.3f" % r.nodes, "%.3f" % r.cleared, "%.3f" % r.play_rate, r.verdict]
+				"%.3f" % r.nodes, "%.3f" % r.cleared, "%.3f" % r.play_rate, r.verdict, str(_config.get("character", "swordmaster"))]
 				+ ids.map(func(id): return "%.4f" % by[id] if by.has(id) else "")))
 
 

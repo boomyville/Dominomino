@@ -92,7 +92,7 @@ func start(cfg: Dictionary) -> void:
 		stats.settings += ", " + str(config.character)
 	if str(config.get("strategy", "")) == "trained":          # other numbers play differently: not to be added up
 		if not config.has("weights"):
-			config["weights"] = SimBot.load_weights()        # the same numbers for every gauntlet, even if training goes on
+			config["weights"] = SimBot.load_weights(SimBot.weights_file(str(config.get("character", "swordmaster"))))        # the same numbers for every gauntlet, even if training goes on
 		stats.settings += ", trained %08x" % hash(str(config.weights))
 	records = {}
 	cycles = 0

@@ -7,7 +7,8 @@ extends SceneTree
 ##   seeds=24    gauntlets each      pop=16      players in a generation
 ##   check=60    gauntlets of a check, every=4   generations between checks
 ##   reset       forget what was learned
-##   class=ranger which class plays (default: the one picked in the simulator)
+##   class=ranger which class plays (default: the one picked in the simulator); each class is learned by itself:
+##                weights_<class>.json, and train/<class>/ for where it is
 
 const SimTrain = preload("res://scripts/sim/sim_train.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
@@ -22,6 +23,7 @@ var _args := {}
 var _dir := SimTrain.DIR
 var _cfg := {}
 var _workers := 1
+var _class := "swordmaster"
 
 
 func _initialize() -> void:
@@ -74,9 +76,9 @@ func _config() -> Dictionary:
 	var out := {"seq": seq, "extra": int(_args.get("extra", cfg.get_value("sim", "extra", 10))),
 			"intro": bool(cfg.get_value("sim", "intro", true)),
 			"effort": str(_args.get("effort", ["fast", "normal", "deep"][clampi(int(cfg.get_value("sim", "effort", 1)), 0, 2)]))}
-	var character := str(_args.get("class", cfg.get_value("sim", "character", "swordmaster")))
-	if character != "swordmaster":        # (no key for the swordmaster: what was learned before still counts)
-		out["character"] = character
+	_class = str(_args.get("class", cfg.get_value("sim", "character", "swordmaster")))
+	if _class != "swordmaster":        # (no key for the swordmaster: what was learned before still counts)
+		out["character"] = _class
 	return out
 
 
@@ -92,9 +94,11 @@ func _stop_asked() -> bool:
 
 
 func _train() -> void:
+	_cfg = _config()
+	if not _args.has("dir"):
+		_dir = SimTrain.dir_for(_class)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_dir))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_dir + "/" + SimTrain.STOP))
-	_cfg = _config()
 	_workers = maxi(1, int(_args.get("workers", clampi(OS.get_processor_count() - 4, 1, 8))))
 	var pop := maxi(4, int(_args.get("pop", 16)))
 	var per := maxi(2, int(_args.get("seeds", 24)))
@@ -114,9 +118,10 @@ func _train() -> void:
 		state["checks"] = []
 	state["version"] = SimStats.data_version()
 	state["cfg"] = _cfg
+	state["class"] = _class
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	_say("Training starts at generation %d, %d players at once." % [int(state.generation), _workers])
+	_say("Training the %s starts at generation %d, %d players at once." % [_class, int(state.generation), _workers])
 	# what the normal player does on the check seeds: the mark to beat
 	if not state.has("adaptive"):
 		var base := await _play([{"strategy": "adaptive", "weights": {}}], _seeds(SimTrain.CHECK_SEED, checks))
@@ -147,7 +152,7 @@ func _train() -> void:
 
 ## The weights found so far are about to be replaced by new ones: keep a copy.
 func _keep_old_weights() -> void:
-	var path := str(_args.get("out", SimBot.WEIGHTS_FILE))
+	var path := str(_args.get("out", SimBot.weights_file(_class)))
 	if FileAccess.file_exists(path):
 		DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path.get_basename() + "_previous.json"))
 
@@ -168,8 +173,8 @@ func _check(state: Dictionary, checks: int) -> void:
 	if margin > float(state.best_margin):
 		state.best_margin = margin
 		state.best = state.mean.duplicate()
-		var path := str(_args.get("out", SimBot.WEIGHTS_FILE))
-		SimTrain.write_json(path, {"weights": state.best, "margin": margin, "generation": int(state.generation), "cfg": _cfg})
+		var path := str(_args.get("out", SimBot.weights_file(_class)))
+		SimTrain.write_json(path, {"class": _class, "weights": state.best, "margin": margin, "generation": int(state.generation), "cfg": _cfg})
 	_say("Check at generation %d: trained %.2f, normal AI %.2f (%+.2f)." % [int(state.generation), got[0], float(state.adaptive), margin])
 
 

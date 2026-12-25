@@ -17,6 +17,7 @@ const SimRemoval = preload("res://scripts/sim/sim_removal.gd")
 const SimScenarios = preload("res://scripts/sim/sim_scenarios.gd")
 const SimAddOne = preload("res://scripts/sim/sim_addone.gd")
 const SimTrain = preload("res://scripts/sim/sim_train.gd")
+const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const Characters = preload("res://scripts/characters.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimFiles = preload("res://scripts/sim/sim_files.gd")
@@ -84,7 +85,8 @@ var addone = null
 var train_hours_s: SpinBox
 var train_b: Button
 var train_l: Label
-var train_dir := SimTrain.DIR
+var train_dir := SimTrain.DIR       # the swordmaster's; other classes have a folder in it
+var _train_run_dir := ""           # where the training that was started last writes
 var _train_pid := -1
 var _train_timer: Timer
 var rarity_b: OptionButton
@@ -308,6 +310,7 @@ func _build_player() -> void:
 	effort_b.select(1)
 	class_b = _option(Characters.LIST.keys().map(func(id): return Characters.hero(id).title),
 			"Which class the simulator plays: its starting deck, weapon, dominoes and artifacts. Add-one tests and playing against the AI use it too.")
+	class_b.item_selected.connect(func(_i): _sync_trained())
 	extra_s = SpinBox.new()
 	extra_s.min_value = 0
 	extra_s.max_value = 48
@@ -643,23 +646,24 @@ func training() -> bool:
 
 func _toggle_training() -> void:
 	if training():
-		var f := FileAccess.open(train_dir + "/" + SimTrain.STOP, FileAccess.WRITE)
+		var f := FileAccess.open(_train_run_dir + "/" + SimTrain.STOP, FileAccess.WRITE)
 		if f != null:
 			f.store_string("stop")
 		train_l.text = "Stopping ..."
 		return
 	_save_settings()
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(train_dir))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(train_dir + "/" + SimTrain.STATUS))
+	_train_run_dir = SimTrain.dir_for(character_id(), train_dir)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_train_run_dir))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_train_run_dir + "/" + SimTrain.STATUS))
 	_train_pid = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
-			"-s", "tools/train_bot.gd", "--", "hours=%d" % int(train_hours_s.value), "dir=" + train_dir])
+			"-s", "tools/train_bot.gd", "--", "hours=%d" % int(train_hours_s.value), "dir=" + _train_run_dir, "class=" + character_id()])
 	train_l.text = "Starting ..." if _train_pid > 0 else "Could not start the training."
 	_train_tick()
 	_train_timer.start()
 
 
 func _train_tick() -> void:
-	var status := train_dir + "/" + SimTrain.STATUS
+	var status := _train_run_dir + "/" + SimTrain.STATUS
 	if FileAccess.file_exists(status):
 		var text := FileAccess.get_file_as_string(status)
 		if text != "":
@@ -669,6 +673,20 @@ func _train_tick() -> void:
 	train_b.text = "Stop training" if on else "Train AI"
 	if not on:
 		_train_timer.stop()
+
+
+## What the Player tab says about the training of the class picked (while a training runs, it says how that goes).
+func _sync_trained() -> void:
+	if training():
+		return
+	var id := character_id()
+	var title: String = Characters.hero(id).title
+	var d := SimTrain.read_json(SimBot.weights_file(id))
+	if d.is_empty():
+		train_l.text = "%s: not trained yet ('trained' plays with starting guesses)." % title
+	else:
+		train_l.text = "%s: trained, generation %d, %+.2f against the normal AI." % [title, int(d.get("generation", 0)), float(d.get("margin", 0.0))]
+	train_l.tooltip_text = train_l.text
 
 
 # ---- settings -------------------------------------------------------------------------------------------------------------
@@ -732,6 +750,7 @@ func open(game = null) -> void:
 	_game = game
 	visible = true
 	_sync_resume()
+	_sync_trained()
 	_tick()
 
 
