@@ -65,6 +65,8 @@ func _initialize() -> void:
 	root.add_child(screen)
 	await process_frame
 	screen.open()
+	await process_frame
+	expect(screen.size == screen.get_viewport_rect().size and screen.bg.size == screen.size, "the screen covers the whole window %s" % screen.size)
 	screen.highlight("ranger")
 	expect(screen.heading.text == "Ranger" and screen.outlines.ranger.visible and not screen.outlines.swordmaster.visible, "hovering names and outlines the class")
 	var picked := []
