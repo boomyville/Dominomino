@@ -239,9 +239,14 @@ static func display_supported() -> bool:
 	return not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
 
 
-## A browser decides how big its page is: there only fullscreen and pixel perfect can be changed.
+## The game is shown inside the editor's Game tab: the editor owns the window.
+static func embedded() -> bool:
+	return Engine.is_embedded_in_editor()
+
+
+## A browser decides how big its page is, and so does the editor's Game tab: there the window is left alone.
 static func size_supported() -> bool:
-	return display_supported() and not OS.has_feature("web")
+	return display_supported() and not OS.has_feature("web") and not embedded()
 
 
 ## How the picture is stretched to the window.
@@ -266,6 +271,8 @@ static func apply_display(startup := false) -> void:
 		return
 	var win := tree.root
 	_apply_scaling(win)
+	if embedded():          # changing the mode or size here puts the picture and the mouse out of step
+		return
 	if window_mode == "fullscreen":
 		if startup and OS.has_feature("web"):
 			return
