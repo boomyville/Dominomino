@@ -70,6 +70,30 @@ static func read(path: String) -> Dictionary:
 	return {"config": header.config, "version": str(header.get("version", "")), "results": results, "good": good}
 
 
+## The whole records added since `offset` (0: from the start, the header is skipped): {results, offset to go on from}.
+static func read_new(path: String, offset: int) -> Dictionary:
+	var out := {"results": [], "offset": offset}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return out
+	f.seek(offset)
+	while f.get_position() + 4 <= f.get_length():
+		var header: bool = f.get_position() == 0
+		var size := f.get_32()
+		if size <= 0 or f.get_position() + size > f.get_length():
+			break
+		var value = bytes_to_var(f.get_buffer(size))
+		if not (value is Dictionary):
+			break
+		if not header:
+			var l := SimLog.new()
+			l.entries = value.log
+			value["log"] = l
+			out.results.append(value)
+		out.offset = f.get_position()
+	return out
+
+
 ## Cut off a half written record at the end, so that new ones are not added after it.
 static func repair(path: String, good: int) -> void:
 	var f := FileAccess.open(path, FileAccess.READ)

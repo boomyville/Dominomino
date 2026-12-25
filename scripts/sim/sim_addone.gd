@@ -11,6 +11,7 @@ const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
+const SimBot = preload("res://scripts/sim/sim_bot.gd")
 
 const DIR := "user://sim"
 const STATE := "addone_state.json"
@@ -72,6 +73,8 @@ func start(config: Dictionary, names: Array, add_level: int = 1, add_copies: int
 	for k in ["journal", "banned", "only", "added", "fixed_seed"]:
 		_config.erase(k)
 	_config["policy"] = "explore"          # learned scores change while running, the runs would not match
+	if str(_config.get("strategy", "")) == "trained":
+		_config["weights"] = SimBot.load_weights()      # the same numbers for the baseline and every domino, also after Resume
 	_config["max_cycles"] = maxi(1, int(_config.get("max_cycles", 100)))
 	titles = names.duplicate()
 	level = add_level

@@ -312,8 +312,8 @@ func _build_player() -> void:
 	workers_s = SpinBox.new()
 	workers_s.max_value = 8
 	workers_s.value = SimRunner.default_threads()
-	workers_s.tooltip_text = "How many threads play at once (0: in small slices between frames, slow). More than 8 is not offered."
-	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Look ahead", horizon_b], ["Extra random dominoes", extra_s], ["Threads", workers_s]]:
+	workers_s.tooltip_text = "How many games are played at once, each in its own background process (0: in small slices between frames, slow)."
+	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Look ahead", horizon_b], ["Extra random dominoes", extra_s], ["Players at once", workers_s]]:
 		var l := Label.new()
 		l.text = pair[0]
 		grid.add_child(l)

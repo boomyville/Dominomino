@@ -5,6 +5,7 @@ extends Node
 ##            extra: random dominoes added to the starting stack,
 ##            horizon: turns the bot looks at (1, 3, 5), banned: a domino name the player never has (sim_removal.gd),
 ##            added: {title, level, copies} put in the starting stack (sim_addone.gd),
+##            weights: what the trained strategy judges by (read from its file when missing),
 ##            only: [cycle numbers] to play instead of 0, 1, 2 ... (max_cycles is their count),
 ##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
 ##            the player deciding differently each time), workers: number of threads (0 = no threads, the main loop plays in small
@@ -13,18 +14,23 @@ extends Node
 ##            they are counted first and not played again}
 ## The best run so far (`best`: {rank, result}) is kept: result.log is the record of all its decisions (sim_log.gd).
 ## workers = 0: one SimRun plays between frames, in slices of SLICE_MS, so the screen stays smooth (the web build, slow).
-## workers > 0 plays on that many threads at once (about 20 gauntlets a minute on 8 threads of a 12 thread desktop CPU). Each worker owns a
-## SimRun and never yields. Godot 4.1 does not promise that GDScript is safe in several threads at once (in a test a search once
-## read a half written value and printed a script error; the search now ignores it and goes on). Results are collected on the main
-## thread, so SimStats is only ever touched by one thread. If the output shows script errors from search.gd, use fewer threads.
+## workers > 0 plays that many at once, each in its own PROCESS (tools/sim_worker.gd): a headless Godot that writes its finished
+## gauntlets to a file, which is read here. Threads are not used when processes can be: GDScript in several threads corrupts memory
+## in Godot 4.1 and takes the game down. A process that does die is started again and carries on. (Without the editor binary,
+## e.g. an exported game, it is still threads.)
 ## stop() ends the cycles at once: the gauntlets in progress are thrown away (they would be biased towards short runs).
 
+const GameScript = preload("res://scripts/game.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
 const Library = preload("res://scripts/library.gd")
 const SimJournal = preload("res://scripts/sim/sim_journal.gd")
+
+const PROC_DIR := "user://sim/procs"
+const POLL_MS := 500
+const MAX_CRASHES := 3            # of one process in a row without finishing a gauntlet: it is given up
 
 const SLICE_MS := 10
 const SCORE_EVERY := 25           # cycles between new numbers for the greedy policy
@@ -56,6 +62,11 @@ var _slice_t0 := 0
 var _slow_run = null
 var _library_was := true
 var _last_scores_at := 0
+var _procs: Array = []             # {pid, index, out, offset, tries, over}
+var _proc_dir := ""
+var _proc_count := 0
+var _polled := 0
+var _got: Dictionary = {}          # cycles that have arrived from the processes
 
 
 ## A good number of threads for this machine: some cores are left for the game and the system (12 logical cores: 8, which works;
@@ -76,7 +87,9 @@ func start(cfg: Dictionary) -> void:
 	stats.settings = "starters+%d, look %d, %s" % [int(config.get("extra", 0)), int(config.get("horizon", 1)),
 			str(config.get("effort", "normal"))]
 	if str(config.get("strategy", "")) == "trained":          # other numbers play differently: not to be added up
-		stats.settings += ", trained %08x" % hash(str(SimBot.load_weights()))
+		if not config.has("weights"):
+			config["weights"] = SimBot.load_weights()        # the same numbers for every gauntlet, even if training goes on
+		stats.settings += ", trained %08x" % hash(str(config.weights))
 	records = {}
 	cycles = 0
 	_results = []
@@ -96,6 +109,9 @@ func start(cfg: Dictionary) -> void:
 	Library.recording = false          # a simulation is not the player's history (library.gd)
 	var workers := int(config.get("workers", default_threads()))
 	_runs = []
+	_procs = []
+	if workers > 0 and OS.has_feature("editor") and _start_processes(workers):
+		return
 	for i in workers:
 		_runs.append(null)
 	for i in workers:
@@ -131,6 +147,10 @@ func _open_journal() -> void:
 ## Stop now. The report can be read at once; finished is emitted when the workers are done.
 func stop() -> void:
 	_stopping = true
+	for p in _procs:
+		if not p.over:
+			OS.kill(p.pid)
+			p.over = true
 	_mutex.lock()
 	for r in _runs:
 		if r != null:
@@ -147,6 +167,8 @@ func _make_run():
 	run.bot.horizon = int(config.get("horizon", 1))
 	run.banned = str(config.get("banned", ""))
 	run.added = config.get("added", {})
+	if config.has("weights"):
+		run.bot.weights = config.weights.duplicate()
 	return run
 
 
@@ -260,9 +282,102 @@ func breathe() -> void:
 		_slice_t0 = Time.get_ticks_msec()
 
 
+# ---- processes ----------------------------------------------------------------------------------------------------------
+
+func _start_processes(count: int) -> bool:
+	_proc_dir = "%s/%d_%d" % [PROC_DIR, OS.get_process_id(), get_instance_id()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_proc_dir))
+	_clear_proc_dir()
+	_proc_count = count
+	_got = {}
+	_polled = 0
+	_beat()
+	_write_scores()
+	for i in count:
+		var p := {"pid": -1, "index": i, "out": "%s/w%d.simj" % [_proc_dir, i], "offset": 0, "tries": 0, "over": false}
+		SimJournal.create(p.out, {"config": {}})
+		if _spawn(p):
+			_procs.append(p)
+	return not _procs.is_empty()
+
+
+func _spawn(p: Dictionary) -> bool:
+	var job := "%s/w%d.job" % [_proc_dir, p.index]
+	var f := FileAccess.open(job, FileAccess.WRITE)
+	if f == null:
+		return false
+	var plain := config.duplicate(true)
+	plain.erase("journal")
+	f.store_var({"config": plain, "index": p.index, "count": _proc_count, "done": _done.keys() + _got.keys(), "out": p.out,
+			"dir": _proc_dir,
+			# the rules switches of this game: a new process starts with the defaults
+			"rules": {"starter_gear": GameScript.starter_gear, "starter_names": GameScript.starter_names,
+					"board_tiles": GameScript.board_tiles, "custom_foes": GameScript.custom_foes}})
+	f.close()
+	p.pid = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"-s", "tools/sim_worker.gd", "--", "job=" + job])
+	return p.pid > 0
+
+
+## A sign of life: the processes stop by themselves when it stops (the game was closed or crashed).
+func _beat() -> void:
+	var f := FileAccess.open(_proc_dir + "/alive", FileAccess.WRITE)
+	if f != null:
+		f.store_string(str(Time.get_unix_time_from_system()))
+
+
+func _write_scores() -> void:
+	var f := FileAccess.open(_proc_dir + "/scores.tmp", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_var(scores)
+	f.close()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(_proc_dir + "/scores.tmp"), ProjectSettings.globalize_path(_proc_dir + "/scores"))
+
+
+func _take(p: Dictionary) -> void:
+	var got := SimJournal.read_new(p.out, p.offset)
+	p.offset = got.offset
+	for res in got.results:
+		var n := int(res.cycle)
+		if not _got.has(n):
+			_got[n] = true
+			p.tries = 0
+			_results.append(res)
+
+
+## Read what the processes finished and start the dead ones again.
+func _poll() -> void:
+	if Time.get_ticks_msec() - _polled < POLL_MS:
+		return
+	_polled = Time.get_ticks_msec()
+	_beat()
+	for p in _procs:
+		var alive: bool = not p.over and OS.is_process_running(p.pid)
+		_take(p)                  # (after the check: nothing written before it ended is missed)
+		if alive or p.over:
+			continue
+		if FileAccess.file_exists("%s/w%d.done" % [_proc_dir, p.index]):
+			p.over = true
+			continue
+		p.tries += 1
+		if p.tries > MAX_CRASHES or not _spawn(p):
+			push_warning("A simulation process kept failing and was given up.")
+			p.over = true
+
+
+func _clear_proc_dir() -> void:
+	var d := DirAccess.open(_proc_dir)
+	if d != null:
+		for f in d.get_files():
+			d.remove(f)
+
+
 func _process(_delta: float) -> void:
 	if not running:
 		return
+	if not _procs.is_empty():
+		_poll()
 	_mutex.lock()
 	var batch := _results
 	_results = []
@@ -280,12 +395,18 @@ func _process(_delta: float) -> void:
 			_mutex.lock()
 			scores = fresh
 			_mutex.unlock()
+			if not _procs.is_empty():
+				_write_scores()
 	if not _stopping:
 		elapsed_msec = Time.get_ticks_msec() - started_msec
 	var alive := _slow_run != null
 	for t in _threads:
 		if t.is_alive():
 			alive = true
+	if not _procs.is_empty():
+		if _procs.all(func(p): return p.over) and _results.is_empty():
+			_finish()
+		return
 	if not alive and (_stopping or _no_more_cycles() or not _threads.is_empty() or _runs.size() > 0):
 		_finish()
 
@@ -323,6 +444,10 @@ func _finish() -> void:
 		t.wait_to_finish()
 	_threads = []
 	_runs = []
+	if not _procs.is_empty():
+		_procs = []
+		_clear_proc_dir()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_proc_dir))
 	running = false
 	Library.recording = _library_was
 	emit_signal("finished")
@@ -335,6 +460,9 @@ func _exit_tree() -> void:
 			t.wait_to_finish()
 		_threads = []
 		var journal := str(config.get("journal", ""))
+		for p in _procs:
+			_take(p)
+		_procs = []
 		for res in _results:            # finished but not counted yet: keep them
 			if journal != "":
 				SimJournal.append(journal, res)
