@@ -86,6 +86,8 @@ func start(cfg: Dictionary) -> void:
 	stats = SimStats.new()
 	stats.settings = "starters+%d, look %d, %s" % [int(config.get("extra", 0)), int(config.get("horizon", 1)),
 			str(config.get("effort", "normal"))]
+	if str(config.get("character", "swordmaster")) != "swordmaster":      # tables of different classes are not added up
+		stats.settings += ", " + str(config.character)
 	if str(config.get("strategy", "")) == "trained":          # other numbers play differently: not to be added up
 		if not config.has("weights"):
 			config["weights"] = SimBot.load_weights()        # the same numbers for every gauntlet, even if training goes on
@@ -165,6 +167,7 @@ func stop() -> void:
 func _make_run():
 	var run = SimRun.new()
 	run.extra = int(config.get("extra", 0))
+	run.character = str(config.get("character", "swordmaster"))
 	run.bot.effort = str(config.get("effort", "normal"))
 	run.bot.horizon = int(config.get("horizon", 1))
 	run.banned = str(config.get("banned", ""))

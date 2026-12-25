@@ -73,6 +73,7 @@ var kind_buttons: Array = []
 var strategy_b: OptionButton
 var policy_b: OptionButton
 var effort_b: OptionButton
+var class_b: OptionButton
 var extra_s: SpinBox
 var intro_c: CheckBox
 var horizon_b: OptionButton
@@ -303,6 +304,8 @@ func _build_player() -> void:
 			"How it chooses dominoes, artifacts and events. explore: every offered domino is equally likely, which is what lets the statistics tell what a domino does. greedy: takes the best scored domino so far (checks the ranking). mixed: alternates.")
 	effort_b = _option(EFFORT_NAMES, "How hard it thinks about a turn. Deeper plays better and slower.")
 	effort_b.select(1)
+	class_b = _option(Characters.LIST.keys().map(func(id): return Characters.hero(id).title),
+			"Which class the simulator plays: its starting deck, weapon, dominoes and artifacts. Add-one tests and playing against the AI use it too.")
 	extra_s = SpinBox.new()
 	extra_s.min_value = 0
 	extra_s.max_value = 48
@@ -314,7 +317,7 @@ func _build_player() -> void:
 	workers_s.max_value = 8
 	workers_s.value = SimRunner.default_threads()
 	workers_s.tooltip_text = "How many games are played at once, each in its own background process (0: in small slices between frames, slow)."
-	for pair in [["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Look ahead", horizon_b], ["Extra random dominoes", extra_s], ["Players at once", workers_s]]:
+	for pair in [["Class", class_b], ["Strategy", strategy_b], ["Deck choices", policy_b], ["Thinking", effort_b], ["Look ahead", horizon_b], ["Extra random dominoes", extra_s], ["Players at once", workers_s]]:
 		var l := Label.new()
 		l.text = pair[0]
 		grid.add_child(l)
@@ -532,7 +535,12 @@ func _addone_dominoes() -> Array:
 		return []
 	if not typed.titles.is_empty():
 		return typed.titles
-	return SimAddOne.candidates(Characters.DEFAULT_CATEGORIES, RARITIES[rarity_b.selected][1])
+	return SimAddOne.candidates(Characters.categories(character_id()), RARITIES[rarity_b.selected][1])
+
+
+## The class picked on the Player tab.
+func character_id() -> String:
+	return Characters.LIST.keys()[class_b.selected]
 
 
 func _new_addone() -> void:
@@ -557,7 +565,7 @@ func _start_addone() -> void:
 	_save_settings()
 	_new_addone()
 	var fixed := seed_mode_b.selected == 1 and not seed_edit.text.strip_edges().is_empty()
-	addone.start({"seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "effort": EFFORT_NAMES[effort_b.selected],
+	addone.start({"seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "effort": EFFORT_NAMES[effort_b.selected], "character": character_id(),
 			"horizon": HORIZONS[horizon_b.selected], "extra": int(extra_s.value), "intro": intro_c.button_pressed,
 			"workers": int(workers_s.value), "max_cycles": int(seeds_s.value),
 			"seed": _seed_value() if fixed else 100000 + randi() % 900000000}, names, level_b.selected + 1, int(copies_s.value))
@@ -669,6 +677,7 @@ func _load_settings() -> void:
 	policy_b.select(clampi(int(cfg.get_value("sim", "policy", 0)), 0, POLICY_NAMES.size() - 1))
 	effort_b.select(clampi(int(cfg.get_value("sim", "effort", 1)), 0, EFFORT_NAMES.size() - 1))
 	extra_s.value = int(cfg.get_value("sim", "extra", 10))
+	class_b.select(maxi(0, Characters.LIST.keys().find(str(cfg.get_value("sim", "character", Characters.DEFAULT)))))
 	intro_c.button_pressed = bool(cfg.get_value("sim", "intro", true))
 	horizon_b.select(clampi(int(cfg.get_value("sim", "horizon", 0)), 0, HORIZONS.size() - 1))
 	removal_c.button_pressed = bool(cfg.get_value("sim", "removal", false))
@@ -694,6 +703,7 @@ func _save_settings() -> void:
 	cfg.set_value("sim", "policy", policy_b.selected)
 	cfg.set_value("sim", "effort", effort_b.selected)
 	cfg.set_value("sim", "extra", int(extra_s.value))
+	cfg.set_value("sim", "character", character_id())
 	cfg.set_value("sim", "intro", intro_c.button_pressed)
 	cfg.set_value("sim", "horizon", horizon_b.selected)
 	cfg.set_value("sim", "removal", removal_c.button_pressed)
@@ -762,7 +772,7 @@ func _start() -> void:
 	best_path = ""
 	var removing := removal_c.button_pressed
 	runner.start({"journal": SimJournal.new_path(SimFiles.stamp(), journal_dir), "horizon": HORIZONS[horizon_b.selected], "fixed_seed": fixed, "seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "policy": "explore" if removing else POLICY_NAMES[policy_b.selected],
-			"effort": EFFORT_NAMES[effort_b.selected], "extra": int(extra_s.value), "intro": intro_c.button_pressed,
+			"effort": EFFORT_NAMES[effort_b.selected], "character": character_id(), "extra": int(extra_s.value), "intro": intro_c.button_pressed,
 			"max_cycles": REMOVAL_CYCLES if removing and cycles_s.value == 0 else int(cycles_s.value), "workers": int(workers_s.value), "seed": _seed_value() if fixed else 100000 + randi() % 900000000})
 	_running_now()
 
@@ -861,7 +871,7 @@ func _play_yourself() -> void:
 	_save_settings()
 	var typed := seed_mode_b.selected == 1 and not seed_edit.text.strip_edges().is_empty()
 	versus_requested.emit({"seq": seq, "intro": intro_c.button_pressed, "extra": int(extra_s.value),
-			"seed": _seed_value() if typed else 100000 + randi() % 900000000, "effort": EFFORT_NAMES[effort_b.selected],
+			"seed": _seed_value() if typed else 100000 + randi() % 900000000, "effort": EFFORT_NAMES[effort_b.selected], "character": character_id(),
 			"horizon": HORIZONS[horizon_b.selected], "strategy": STRATEGY_NAMES[strategy_b.selected]})
 
 

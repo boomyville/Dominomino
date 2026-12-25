@@ -3,6 +3,7 @@ extends RefCounted
 ## Every line it finds is finished with the real end of turn, so "taken" includes what the enemy does next. Work is done in
 ## small pieces (step) so the screen does not freeze.
 
+const PipSpec = preload("res://scripts/pip_spec.gd")
 const Game = preload("res://scripts/game.gd")
 
 const RANKS := ["attack", "defend", "balanced", "tempo", "potential"]
@@ -389,7 +390,7 @@ static func placements(g, i: int, n: int, cache: Dictionary = {}) -> Array:
 	var found := []
 	for spot in cache[turned]:
 		# most places fail on a wrong pip: see that first, the full check is much slower
-		if (spot[3] >= 0 and spot[3] != d.a) or (spot[4] >= 0 and spot[4] != d.b):
+		if (spot[3] >= 0 and d.a != PipSpec.WILD and spot[3] != d.a) or (spot[4] >= 0 and d.b != PipSpec.WILD and spot[4] != d.b):
 			continue
 		var m := {"x": spot[0], "y": spot[1], "rot": spot[2], "a": d.a, "b": d.b}
 		var ck: Dictionary = g.check(m)
@@ -471,6 +472,11 @@ static func _need(g, cell: Vector2, needs: Dictionary) -> int:
 		for dir in Game.DIRS:
 			var o = g.occ.get(cell + dir)
 			if o != null:
+				if o.pip == PipSpec.WILD:      # anything fits next to a ?
+					continue
+				if o.pip == PipSpec.DEAD:      # nothing fits next to an X
+					need = -2
+					break
 				if need >= 0 and need != o.pip:
 					need = -2
 					break

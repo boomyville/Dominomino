@@ -7,6 +7,7 @@ extends SceneTree
 ##   seeds=24    gauntlets each      pop=16      players in a generation
 ##   check=60    gauntlets of a check, every=4   generations between checks
 ##   reset       forget what was learned
+##   class=ranger which class plays (default: the one picked in the simulator)
 
 const SimTrain = preload("res://scripts/sim/sim_train.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
@@ -50,6 +51,7 @@ func _work(path: String) -> void:
 			continue
 		var run = SimRun.new()
 		run.extra = int(job.cfg.extra)
+		run.character = str(job.cfg.get("character", "swordmaster"))
 		run.bot.effort = str(job.cfg.effort)
 		run.bot.strategy = str(job.strategy)
 		if job.strategy == "trained":
@@ -69,9 +71,13 @@ func _config() -> Dictionary:
 	var seq: Array = cfg.get_value("sim", "seq", DEFAULT_SEQ)
 	if _args.has("seq"):
 		seq = Array(str(_args.seq).split(","))
-	return {"seq": seq, "extra": int(_args.get("extra", cfg.get_value("sim", "extra", 10))),
+	var out := {"seq": seq, "extra": int(_args.get("extra", cfg.get_value("sim", "extra", 10))),
 			"intro": bool(cfg.get_value("sim", "intro", true)),
 			"effort": str(_args.get("effort", ["fast", "normal", "deep"][clampi(int(cfg.get_value("sim", "effort", 1)), 0, 2)]))}
+	var character := str(_args.get("class", cfg.get_value("sim", "character", "swordmaster")))
+	if character != "swordmaster":        # (no key for the swordmaster: what was learned before still counts)
+		out["character"] = character
+	return out
 
 
 func _say(text: String) -> void:

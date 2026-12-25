@@ -657,6 +657,8 @@ static func _relic_pool(g, weapons: bool, rarity: String, wtype: String) -> Arra
 	var owned: Array = g.relic_ids()
 	var pool := []
 	for r in (Relics.build_weapons() if weapons else Relics.build()):
+		if not r.usable_by(g.character):
+			continue
 		if owned.has(r.id) or r.starter or r.event_only:
 			continue
 		if rarity != "" and r.rarity != rarity:
@@ -672,7 +674,7 @@ static func _relic_pool(g, weapons: bool, rarity: String, wtype: String) -> Arra
 static func _roll_relics(g, weapons: bool, rarity: String, wtype: String, n: int) -> Array:
 	if rarity == "" and wtype == "":                # any: the usual 60 / 30 / 10 chance
 		var owned: Array = g.relic_ids()
-		return Relics.roll_weapons(owned, n, g.rng, g.hero().wtype) if weapons else Relics.roll(owned, n, g.rng)
+		return Relics.roll_weapons(owned, n, g.rng, g.hero().wtype) if weapons else Relics.roll(owned, n, g.rng, g.character)
 	var pool := _relic_pool(g, weapons, rarity, wtype)
 	g.rshuffle(pool)
 	return pool.slice(0, n)

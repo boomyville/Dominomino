@@ -81,7 +81,7 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 			"nodes_cleared": seq.size() if cleared else maxi(0, pos - 1), "died_in": "" if cleared else str(reason),
 			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
 			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
-			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "extra": extra,
+			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "extra": extra, "character": character,
 			"effort": bot.effort, "seq_list": seq.duplicate(), "banned": banned, "added": added.duplicate()}
 
 

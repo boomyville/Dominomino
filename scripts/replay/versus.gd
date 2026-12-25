@@ -62,9 +62,11 @@ func start(main_node, cfg: Dictionary) -> void:
 	run.ui = main                      # you answer everything, on the real screens
 	run.watched = true
 	run.extra = int(cfg.get("extra", 0))
+	run.character = str(cfg.get("character", "swordmaster"))
 	var rec = Recorder.new("versus")
 	rec.seq = cfg.seq.duplicate()
 	rec.extra = run.extra
+	rec.character = run.character
 	rec.intro = bool(cfg.get("intro", true))
 	main.hud.cancel_animations()
 	main.hud.hide_title()

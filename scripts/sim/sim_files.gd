@@ -260,7 +260,7 @@ static func run_to_dict(res: Dictionary) -> Dictionary:
 	for b in res.battles:
 		total += float(b.score)
 	return {"version": SimLog.VERSION, "seed": res.seed, "bot_seed": res.bot_seed, "seq": res.seq_list, "intro": res.intro,
-			"extra": res.extra, "effort": res.effort, "strategy": res.strategy, "policy": res.policy,
+			"extra": res.extra, "character": res.get("character", "swordmaster"), "effort": res.effort, "strategy": res.strategy, "policy": res.policy,
 			"saved": Time.get_datetime_string_from_system(false, true),
 			"banned": res.get("banned", ""), "added": res.get("added", {}), "game": SimStats.data_version(),
 			"result": {"cleared": res.cleared, "nodes": res.nodes, "nodes_cleared": res.nodes_cleared, "battles": res.battles.size(),

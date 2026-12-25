@@ -6,6 +6,8 @@ const Characters = preload("res://scripts/characters.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
+const SimRun = preload("res://scripts/sim/sim_run.gd")
+const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const CharacterSelect = preload("res://scripts/character_select.gd")
 
 
@@ -35,6 +37,29 @@ func _initialize() -> void:
 		expect(weapon_boon == (id == "swordmaster"), "%s: weapon boons only when there is a weapon to find" % id)
 	expect(Characters.hero("fighter").id == "swordmaster", "an old save is a swordmaster")
 	expect(Relics.roll_weapons([], 9, g.rng, "bow").is_empty(), "no bow to find besides the starting one")
+
+	# artifacts: all tagged, and a class lock is obeyed
+	for r in Relics.build() + Relics.build_weapons():
+		expect(not r.cats.is_empty() and r.cats.all(func(c): return c in Relics.CATEGORIES), "%s has categories %s" % [r.title, r.cats])
+	var locked = Relics.make({"n": "Test Quiver", "r": "c", "cats": ["bow"], "only": ["ranger"], "text": ""})
+	expect(locked.usable_by("ranger") and not locked.usable_by("swordmaster"), "a class artifact is for that class only")
+
+	# the simulator plays the class it is given
+	var wins := 0
+	for seed_value in [11, 12, 13]:
+		var run = SimRun.new()
+		run.character = "ranger"
+		var res: Dictionary = await run.play_gauntlet(["battle", "shop", "battle", "event", "battle"], seed_value)
+		expect(res.character == "ranger" and run.weapon.wtype == "bow" and res.battles.size() > 0 and not res.aborted, "a ranger gauntlet, seed %d: %d battles, %d cleared" % [seed_value, res.battles.size(), res.nodes_cleared])
+		wins += res.nodes_cleared
+		var again = SimRun.new()
+		var saved: Dictionary = JSON.parse_string(JSON.stringify(SimFiles.run_to_dict(res)))
+		var back: Dictionary = await again.replay(saved)
+		expect(back.nodes_cleared == res.nodes_cleared and again.character == "ranger", "the saved ranger run replays the same")
+		run.release()
+		again.release()
+
+	expect(wins > 0, "the simulated ranger can win: it places ? dominoes next to numbers (%d nodes)" % wins)
 
 	var screen = CharacterSelect.new()
 	root.add_child(screen)

@@ -2406,7 +2406,7 @@ func _begin_reward() -> Array:
 	for d in opts:
 		Library.offer("domino", d.data.title, "reward")
 	reward_note = ""
-	artifact_offered = rng.randf() < relic_chance and not Relics.roll(relic_ids(), 1, rng).is_empty()
+	artifact_offered = rng.randf() < relic_chance and not Relics.roll(relic_ids(), 1, rng, character).is_empty()
 	return opts
 
 

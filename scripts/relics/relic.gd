@@ -70,6 +70,8 @@ var amount := 0
 var pip := -1
 var once := false
 var weapon := false
+var cats: Array = []        # what it is about (Relics.CATEGORIES)
+var only: Array = []        # class ids it is kept to ([] = every class)
 var starter := false      # you start the run with it: never offered as a reward or sold
 var event_only := false   # only an event gives it (events.gd): never offered as a reward or sold
 var adds := []
@@ -99,6 +101,8 @@ func setup(row: Dictionary, icons) -> void:
 	once = bool(row.get("once", false))
 	weapon = bool(row.get("weapon", false))
 	wtype = str(row.get("wtype", "sword")) if weapon else ""
+	cats = row.get("cats", ["aggressive", wtype] if weapon else [])
+	only = row.get("only", [])
 	starter = bool(row.get("starter", false))
 	event_only = bool(row.get("event_only", false))
 	adds = row.get("adds", [])
@@ -116,6 +120,11 @@ func setup(row: Dictionary, icons) -> void:
 	counter_event = cnt.get("event", "play")
 	counter_reset = cnt.get("reset", "")
 	counter_scales = bool(row.get("vc", false))
+
+
+## May this class find it (rewards, the shop, boons, events)?
+func usable_by(class_id: String) -> bool:
+	return only.is_empty() or only.has(class_id)
 
 
 func rarity_name() -> String:
