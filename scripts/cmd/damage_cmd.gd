@@ -19,6 +19,8 @@ static func calculate(models: Array, base: int, ctx: Dictionary) -> int:
 		delta += m.modify_damage_additive(base, ctx)
 	var n := maxi(0, base + delta)
 	var factor := 1.0
+	if ctx.get("source") != null:
+		factor = ctx.source.damage_scale
 	for m in ordered:
 		factor *= m.modify_damage_multiplicative(n, ctx)
 	n = int(floor(n * factor))

@@ -14,6 +14,7 @@ signal closed
 const SimJournal = preload("res://scripts/sim/sim_journal.gd")
 const SimRunner = preload("res://scripts/sim/sim_runner.gd")
 const SimRemoval = preload("res://scripts/sim/sim_removal.gd")
+const SimScenarios = preload("res://scripts/sim/sim_scenarios.gd")
 const SimAddOne = preload("res://scripts/sim/sim_addone.gd")
 const SimTrain = preload("res://scripts/sim/sim_train.gd")
 const Characters = preload("res://scripts/characters.gd")
@@ -94,6 +95,7 @@ var copies_s: SpinBox
 var addone_start_b: Button
 var addone_resume_b: Button
 var addone_l: Label
+var scenarios_c: CheckBox
 var addone_tree: Tree
 var addone_dir := SimAddOne.DIR
 var _stopped := false
@@ -505,6 +507,11 @@ func _build_addone() -> void:
 	addone_resume_b.visible = false
 	addone_resume_b.pressed.connect(_resume_addone)
 	row2.add_child(addone_resume_b)
+	scenarios_c = CheckBox.new()
+	scenarios_c.text = "Mix %d scenarios (runs are shared out between them)" % SimScenarios.LIST.size()
+	scenarios_c.button_pressed = true
+	scenarios_c.tooltip_text = "\n".join(SimScenarios.LIST.map(func(s): return "%s: %s" % [s.id, s.name]))
+	page.add_child(scenarios_c)
 	addone_l = _note(page, "")
 	addone_tree = SimTree.new()
 	addone_tree.card_maker = card_for
@@ -568,7 +575,8 @@ func _start_addone() -> void:
 	addone.start({"seq": seq, "strategy": STRATEGY_NAMES[strategy_b.selected], "effort": EFFORT_NAMES[effort_b.selected], "character": character_id(),
 			"horizon": HORIZONS[horizon_b.selected], "extra": int(extra_s.value), "intro": intro_c.button_pressed,
 			"workers": int(workers_s.value), "max_cycles": int(seeds_s.value),
-			"seed": _seed_value() if fixed else 100000 + randi() % 900000000}, names, level_b.selected + 1, int(copies_s.value))
+			"seed": _seed_value() if fixed else 100000 + randi() % 900000000,
+			"scenarios": scenarios_c.button_pressed}, names, level_b.selected + 1, int(copies_s.value))
 	_addone_running()
 
 
@@ -679,6 +687,7 @@ func _load_settings() -> void:
 	extra_s.value = int(cfg.get_value("sim", "extra", 10))
 	class_b.select(maxi(0, Characters.LIST.keys().find(str(cfg.get_value("sim", "character", Characters.DEFAULT)))))
 	intro_c.button_pressed = bool(cfg.get_value("sim", "intro", true))
+	scenarios_c.button_pressed = bool(cfg.get_value("sim", "scenarios", true))
 	horizon_b.select(clampi(int(cfg.get_value("sim", "horizon", 0)), 0, HORIZONS.size() - 1))
 	removal_c.button_pressed = bool(cfg.get_value("sim", "removal", false))
 	autosave_c.button_pressed = bool(cfg.get_value("sim", "autosave", true))
@@ -705,6 +714,7 @@ func _save_settings() -> void:
 	cfg.set_value("sim", "extra", int(extra_s.value))
 	cfg.set_value("sim", "character", character_id())
 	cfg.set_value("sim", "intro", intro_c.button_pressed)
+	cfg.set_value("sim", "scenarios", scenarios_c.button_pressed)
 	cfg.set_value("sim", "horizon", horizon_b.selected)
 	cfg.set_value("sim", "removal", removal_c.button_pressed)
 	cfg.set_value("sim", "autosave", autosave_c.button_pressed)

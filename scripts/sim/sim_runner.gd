@@ -5,6 +5,7 @@ extends Node
 ##            extra: random dominoes added to the starting stack,
 ##            horizon: turns the bot looks at (1, 3, 5), banned: a domino name the player never has (sim_removal.gd),
 ##            added: {title, level, copies} put in the starting stack (sim_addone.gd),
+##            scenarios: true = cycle n is played in scenario n of sim_scenarios.gd (the add-one test),
 ##            weights: what the trained strategy judges by (read from its file when missing),
 ##            only: [cycle numbers] to play instead of 0, 1, 2 ... (max_cycles is their count),
 ##            max_cycles: 0 = until stopped, seed: first seed, fixed_seed: true = every cycle plays THE SAME seed (the same world, with
@@ -22,6 +23,7 @@ extends Node
 
 const GameScript = preload("res://scripts/game.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
+const SimScenarios = preload("res://scripts/sim/sim_scenarios.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
@@ -210,6 +212,7 @@ func plan_for(n: int) -> Dictionary:
 func play_cycle(run, n: int) -> Dictionary:
 	var p := plan_for(n)
 	run.bot.strategy = p.strategy
+	run.scenario = SimScenarios.for_cycle(n) if bool(config.get("scenarios", false)) else {}
 	run.policy.mode = p.policy
 	_mutex.lock()
 	run.policy.scores = scores

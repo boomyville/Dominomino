@@ -262,7 +262,7 @@ static func run_to_dict(res: Dictionary) -> Dictionary:
 	return {"version": SimLog.VERSION, "seed": res.seed, "bot_seed": res.bot_seed, "seq": res.seq_list, "intro": res.intro,
 			"extra": res.extra, "character": res.get("character", "swordmaster"), "effort": res.effort, "strategy": res.strategy, "policy": res.policy,
 			"saved": Time.get_datetime_string_from_system(false, true),
-			"banned": res.get("banned", ""), "added": res.get("added", {}), "game": SimStats.data_version(),
+			"banned": res.get("banned", ""), "added": res.get("added", {}), "scenario": res.get("scenario", ""), "game": SimStats.data_version(),
 			"result": {"cleared": res.cleared, "nodes": res.nodes, "nodes_cleared": res.nodes_cleared, "battles": res.battles.size(),
 					"battle_score": snappedf(total, 0.001), "died_in": res.died_in, "plays": res.log.plays()},
 			"entries": res.log.entries}

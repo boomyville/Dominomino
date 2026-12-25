@@ -8,6 +8,7 @@ extends "res://scripts/game.gd"
 ##   many times it was drawn and played and what its plays did.
 ## One SimRun can play any number of gauntlets one after the other (play_gauntlet starts a new run each time).
 
+const SimScenarios = preload("res://scripts/sim/sim_scenarios.gd")
 const SimUI = preload("res://scripts/sim/sim_ui.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
 const SimLog = preload("res://scripts/sim/sim_log.gd")
@@ -27,6 +28,7 @@ var where := ""                 # "intro" / "victory" / "shop" / "event": where 
 var extra := 0                  # random dominoes added to the starting stack (see starter_collection)
 
 var added: Dictionary = {}       # {title, level, copies}: a domino put in the starting stack, for the add-one test
+var scenario: Dictionary = {}   # sim_scenarios.gd, {}: the gauntlet as it is
 var banned := ""                # a domino (its name, every level) this run never has in a battle, for the removal test
 var battles: Array = []         # one record per battle, see _open_record
 var cur: Dictionary = {}        # the record of the battle in progress ({} between battles)
@@ -82,7 +84,8 @@ func play_gauntlet(sequence: Array, run_seed: int, intro: bool = true, bot_seed:
 			"battles": battles, "offers": ui.offers, "shops": ui.shops, "strategy": bot.strategy,
 			"policy": policy.mode, "deck": _deck_titles(), "gems": gems, "log": runlog, "broken": runlog.broken,
 			"bot_seed": run_seed if bot_seed < 0 else bot_seed, "intro": intro, "extra": extra, "character": character,
-			"effort": bot.effort, "seq_list": seq.duplicate(), "banned": banned, "added": added.duplicate()}
+			"effort": bot.effort, "seq_list": seq.duplicate(), "banned": banned, "added": added.duplicate(),
+			"scenario": str(scenario.get("id", ""))}
 
 
 ## A new run of this gauntlet with this seed, ready for its intro. replay: the record to take decisions from (null: a new one).
@@ -108,6 +111,35 @@ func prepare(sequence: Array, run_seed: int, replay) -> void:
 		ui.reset_run()
 	uid = 0                # the counter of domino ids is not reset by new_game, and ids feed the random numbers
 	new_game(run_seed, false)
+	_apply_scenario(run_seed)
+
+
+## What the scenario changes at the start of a run (the enemies and your max HP: make_foe and base_max_hp below). The artifacts
+## have their own random numbers, so the rest of the world is the one of this seed.
+func _apply_scenario(run_seed: int) -> void:
+	if scenario.is_empty():
+		return
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("scenario:%d" % run_seed)
+	for relic in Relics.roll(relic_ids(), int(scenario.get("artifacts", 0)), r, character):
+		relics.append(relic)          # past the equip slots: the starter artifact does not count against them
+	lives = int(scenario.get("lives", lives))
+	pl.max_hp = base_max_hp()
+	pl.hp = maxi(1, roundi(pl.max_hp * float(scenario.get("start_hp", 1.0))))
+	pl.lives = lives
+	foe = make_foe()
+
+
+func base_max_hp() -> int:
+	return maxi(1, roundi(super.base_max_hp() * float(scenario.get("hp", 1.0))))
+
+
+func make_foe():
+	var f = super.make_foe()
+	f.max_hp = maxi(1, roundi(f.max_hp * float(scenario.get("foe_hp", 1.0))))
+	f.hp = f.max_hp
+	f.damage_scale = float(scenario.get("foe_dmg", 1.0))
+	return f
 
 
 ## Play a saved run (SimFiles.load_run) again from its record. The result is the one the run had when it was recorded, as long as the game is
@@ -119,6 +151,7 @@ func replay(saved: Dictionary) -> Dictionary:
 	bot.strategy = str(saved.get("strategy", "adaptive"))
 	banned = str(saved.get("banned", ""))
 	added = saved.get("added", {})
+	scenario = SimScenarios.by_id(str(saved.get("scenario", "")))
 	policy.mode = str(saved.get("policy", "explore"))
 	var l := SimLog.new()
 	l.entries = saved.entries
@@ -183,7 +216,7 @@ func starter_collection() -> Array:
 		if row.r in ["c", "u", "r"] and not row.get("ret", false) and Dominoes.can_offer(row.get("cat", []), player_categories(), "reward"):
 			pool.append(i)
 	var left := []
-	for n in extra:
+	for n in int(scenario.get("extra", extra)):
 		if left.is_empty():
 			left = pool.duplicate()
 		out.append(make_domino(left.pop_at(rng.randi() % left.size())))

@@ -12,6 +12,7 @@ const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
+const SimScenarios = preload("res://scripts/sim/sim_scenarios.gd")
 
 const DIR := "user://sim"
 const STATE := "addone_state.json"
@@ -162,6 +163,11 @@ func _take_baseline() -> void:
 	var rep: Dictionary = runner.stats.report()
 	base = {"runs": runner.cycles, "score": runner.totals.score / n, "nodes": runner.totals.nodes / n,
 			"cleared": runner.totals.cleared / n, "win_rate": rep.win_rate}
+	if _mixed():
+		base["by"] = {}
+		var by := _by_scenario(runner.records.keys(), func(k): return float(runner.records[k].cleared))
+		for id in by:
+			base.by[id] = by[id]
 	_records = {}
 	for k in runner.records:
 		var r: Dictionary = runner.records[k]
@@ -170,19 +176,38 @@ func _take_baseline() -> void:
 
 func _take_domino() -> void:
 	var diffs := {"score": [], "nodes": [], "cleared": []}
-	for n in runner.records:
-		if not _records.has(n):
-			continue
+	var both: Array = runner.records.keys().filter(func(n): return _records.has(n))
+	for n in both:
 		for k in diffs:
 			diffs[k].append(float(runner.records[n][k]) - float(_records[n][k]))
 	var row := {"title": current, "rarity": _rarity(current), "seeds": diffs.score.size()}
 	for k in diffs:
 		row[k] = SimRemoval._mean(diffs[k])
+	if _mixed():
+		row["by"] = _by_scenario(both, func(n): return float(runner.records[n].score) - float(_records[n].score))
 	row["ci"] = SimRemoval._half_range(diffs.score)
 	var k: int = runner.stats._kind("%s|%d" % [current, level])
 	row["drawn"] = runner.stats.drawn[k] if k >= 0 else 0.0
 	row["play_rate"] = runner.stats.played[k] / row.drawn if k >= 0 and row.drawn > 0.0 else 0.0
 	rows.append(row)
+
+
+func _mixed() -> bool:
+	return bool(_config.get("scenarios", false))
+
+
+## {scenario id: average of value(cycle) over its cycles}.
+static func _by_scenario(cycles: Array, value: Callable) -> Dictionary:
+	var lists := {}
+	for n in cycles:
+		var id: String = SimScenarios.for_cycle(int(n)).id
+		if not lists.has(id):
+			lists[id] = []
+		lists[id].append(float(value.call(n)))
+	var out := {}
+	for id in lists:
+		out[id] = SimRemoval._mean(lists[id])
+	return out
 
 
 static func _rarity(title: String) -> String:
@@ -252,6 +277,12 @@ func summary() -> String:
 		return ""
 	var out := "Without any added domino: score %.2f, %.1f nodes, %d%% cleared, %d%% of battles won (%d runs)." % [
 			float(base.score), float(base.nodes), int(round(float(base.cleared) * 100.0)), int(round(float(base.win_rate) * 100.0)), int(base.runs)]
+	if base.has("by"):
+		var parts := []
+		for s in SimScenarios.LIST:
+			if base.by.has(s.id):
+				parts.append("%s %d%%" % [s.id, int(round(float(base.by[s.id]) * 100.0))])
+		return out + " Cleared by scenario: %s." % ", ".join(parts)
 	if float(base.cleared) > 0.8 or float(base.win_rate) > 0.9:
 		out += " EASY: most battles are won, so dominoes differ only in HP saved. Use more battles or fewer extra dominoes."
 	elif float(base.cleared) < 0.05 and float(base.nodes) < 3.0:
@@ -274,12 +305,15 @@ func _write() -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return
+	var ids := SimScenarios.LIST.map(func(s): return s.id) if _mixed() else []
 	f.store_csv_line(PackedStringArray(["domino", "rarity", "level", "copies", "runs", "score_change", "score_range", "vs_rarity", "q",
-			"nodes_change", "cleared_change", "play_rate", "verdict"]))
+			"nodes_change", "cleared_change", "play_rate", "verdict"] + ids.map(func(id): return "change_" + id)))
 	for r in ranked():
+		var by: Dictionary = r.get("by", {})
 		f.store_csv_line(PackedStringArray([r.title, r.rarity, str(level), str(copies), str(int(r.seeds)), "%.4f" % r.score,
 				"" if float(r.ci) < 0.0 else "%.4f" % r.ci, "%.4f" % r.vs, "%.4f" % r.q if r.has("q") else "",
-				"%.3f" % r.nodes, "%.3f" % r.cleared, "%.3f" % r.play_rate, r.verdict]))
+				"%.3f" % r.nodes, "%.3f" % r.cleared, "%.3f" % r.play_rate, r.verdict]
+				+ ids.map(func(id): return "%.4f" % by[id] if by.has(id) else "")))
 
 
 func _new_path() -> String:

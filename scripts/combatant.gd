@@ -45,6 +45,7 @@ var statuses := {}     # id -> Status (each one is a model, see model.gd)
 ## Every battler has lives (shown as hearts under its tag). The enemy loses one instead of being defeated (see
 ## DamageCmd); the player's are Game.lives, which lasts the whole run and is copied here so both sides read the same way.
 var lives := 1
+var damage_scale := 1.0      # every attack of this combatant times this (the simulator's scenarios)
 
 
 ## While a domino attack resolves: the Fury (or Impair) its last hit used. Only that ticks down when the attack is over, so
@@ -203,7 +204,8 @@ func get_state() -> Dictionary:
 	var st := {}
 	for id in statuses:
 		st[id] = statuses[id].get_state()
-	return {"hp": hp, "max_hp": max_hp, "shield": shield, "max_shield": max_shield, "statuses": st, "lives": lives}
+	return {"hp": hp, "max_hp": max_hp, "shield": shield, "max_shield": max_shield, "statuses": st, "lives": lives,
+			"damage_scale": damage_scale}
 
 
 func set_state(s: Dictionary) -> void:
@@ -212,6 +214,7 @@ func set_state(s: Dictionary) -> void:
 	shield = s.shield
 	max_shield = s.max_shield
 	lives = int(s.get("lives", 1))          # (saves from before lives have none)
+	damage_scale = float(s.get("damage_scale", 1.0))
 	statuses.clear()
 	for id in s.statuses:
 		var restored_status = status(id)
@@ -226,6 +229,7 @@ func snapshot():
 	c.shield = shield
 	c.max_shield = max_shield
 	c.lives = lives
+	c.damage_scale = damage_scale
 	for id in statuses:
 		c.add(id, statuses[id].value)
 	return c
