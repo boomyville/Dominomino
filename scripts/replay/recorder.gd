@@ -15,6 +15,7 @@ static var dir := "user://sim/runs"
 var entries: Array = []
 var mark := 0
 var seed_value := 0
+var character := "swordmaster"
 var kind := "player"              # "player": a normal game with its map. "versus": a gauntlet played against the AI
 var seq: Array = []               # versus: the gauntlet
 var extra := 0
@@ -40,7 +41,7 @@ func mark_turn() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"version": 1, "kind": kind, "human": true, "map": kind == "player", "seed": seed_value, "seq": seq, "extra": extra,
+	return {"version": 1, "kind": kind, "human": true, "map": kind == "player", "seed": seed_value, "character": character, "seq": seq, "extra": extra,
 			"intro": intro, "mark": mark, "game": SimStats.data_version(), "entries": entries,
 			"saved": Time.get_datetime_string_from_system(false, true)}
 
@@ -83,6 +84,7 @@ static func load_for(run_seed: int):
 		return null
 	var r = load("res://scripts/replay/recorder.gd").new()
 	r.seed_value = run_seed
+	r.character = str(saved.get("character", "swordmaster"))
 	r.mark = int(saved.get("mark", 0))
 	r.entries = saved.entries.slice(0, r.mark)
 	r.path = dir + "/" + str(names.back())

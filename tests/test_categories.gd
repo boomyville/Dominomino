@@ -113,7 +113,7 @@ func test_categories() -> void:
 	var owned: Array = every.player_categories()
 	expect(not Dominoes.can_offer(by.call("Block").categories, owned, "shop"), "a starter domino is never sold")
 	expect(not Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "reward") and Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "event"), "event only")
-	expect(not Dominoes.can_offer(by.call("Lunge").categories, owned) and Dominoes.can_offer(by.call("Lunge").categories, ["melee", "lance"]), "lance needs the lance category")
+	expect(not Dominoes.can_offer(by.call("Lunge").categories, owned) and Dominoes.can_offer(by.call("Lunge").categories, ["melee", "lance", "aggressive"]), "lance needs the lance category")
 	for i in 300:
 		var k: int = Dominoes.rand_type(every.rng, [], owned, "shop")
 		if not Dominoes.can_offer(every.data[k].categories, owned, "shop"):

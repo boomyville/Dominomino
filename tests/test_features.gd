@@ -774,7 +774,7 @@ func _tests() -> void:
 	expect(qs[0].total() == 2 and qs[0].data.ephemeral, "Quick Strike has small pips (2 energy) and is ephemeral")
 	g = fresh()
 	g.add_relic(Relics.by_id("piece_of_time"))
-	expect(Relics.by_id("short_sword").weapon and Relics.build_weapons().size() == 8, "8 weapons")
+	expect(Relics.by_id("short_sword").weapon and Relics.build_weapons().size() == 9, "9 weapons")
 	var cases := [["long_sword", "Heavy Blade", 2, "bottom"], ["shining_blade", "Cutting Edge", 1, "top"], ["sawtooth_blade", "Rip and Shred", 2, "any"]]
 	for c in cases:
 		g = Game.new()

@@ -114,6 +114,7 @@ func prepare(sequence: Array, run_seed: int, replay) -> void:
 ## the same; result.broken says the record did not fit (the game changed since).
 func replay(saved: Dictionary) -> Dictionary:
 	extra = int(saved.get("extra", 0))
+	character = str(saved.get("character", "swordmaster"))
 	bot.effort = str(saved.get("effort", "normal"))
 	bot.strategy = str(saved.get("strategy", "adaptive"))
 	banned = str(saved.get("banned", ""))

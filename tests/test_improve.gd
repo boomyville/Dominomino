@@ -324,6 +324,6 @@ func test_library_tools() -> void:
 		by_rarity = by_rarity and rank.call(order[i - 1]) <= rank.call(order[i])
 	expect(by_rarity, "artifacts sorted by rarity")
 	lib.tab_buttons["weapon"].pressed.emit()
-	expect(lib.shown() == Relics.build_weapons().size() and lib.entries() == 8, "the weapons tab")
+	expect(lib.shown() == Relics.build_weapons().size() and lib.entries() == 9, "the weapons tab")
 	main.queue_free()
 	await process_frame

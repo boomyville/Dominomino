@@ -1,13 +1,19 @@
 extends RefCounted
-## The playable characters. "categories" decides which class dominoes (domino_schema.gd CLASS_CATEGORIES) a character
-## can be offered. Add a row for each new character.
+## The playable classes (scripts/classes/). A run keeps its class id in Game.character; Game.hero() is the class itself.
+## Add a row for each new class: the character selection screen shows them in this order.
 
-const DEFAULT := "fighter"
-const DEFAULT_CATEGORIES := ["melee", "blade"]
+const DEFAULT := "swordmaster"
+const DEFAULT_CATEGORIES := ["melee", "blade", "aggressive"]      # the default class's (swordmaster.gd)
 const LIST := {
-	"fighter": {"name": "Fighter", "categories": DEFAULT_CATEGORIES},
+	"swordmaster": preload("res://scripts/classes/swordmaster.gd"),
+	"ranger": preload("res://scripts/classes/ranger.gd"),
 }
 
 
+## The class with this id. An unknown id (a save from when there was only the "fighter") gets the default one.
+static func hero(id: String):
+	return LIST.get(id, LIST[DEFAULT]).new()
+
+
 static func categories(id: String) -> Array:
-	return LIST.get(id, LIST[DEFAULT]).categories
+	return hero(id).categories

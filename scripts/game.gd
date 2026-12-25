@@ -188,7 +188,7 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 	pl.lives = lives
 	foe = make_foe()
 	if starter_gear:
-		weapon = Relics.by_id("short_sword")
+		weapon = Relics.by_id(hero().weapon)
 		add_relic(Relics.by_id("piece_of_time"))
 	if begin:
 		map.go(map.available()[0])      # (no map screen: the first battle is the first node of the map)
@@ -199,7 +199,7 @@ func new_game(seed_override: int = -1, begin: bool = true) -> void:
 ## dominoes, then the map: you choose the first node (a battle) and the first battle begins.
 func run_intro() -> void:
 	reseed("intro")
-	var boons: Array = Boons.pick(rng, 3)
+	var boons: Array = Boons.pick(rng, 3, self)
 	var slots := []
 	for b in boons:
 		slots.append(Boons.slot_of(b))
@@ -255,8 +255,13 @@ func new_domino(exclude: Array = [], source: String = "reward"):
 	return make_domino(Dominoes.rand_type(rng, exclude, player_categories(), source))
 
 
+## The class you play (scripts/classes/).
+func hero():
+	return Characters.hero(character)
+
+
 func player_categories() -> Array:
-	return Characters.categories(character)
+	return hero().categories
 
 
 ## A domino of this kind by name, at level 1 (for effects that make dominoes).
@@ -278,15 +283,16 @@ func times_attacked() -> int:
 ## of that list, starting again from the top when it is longer than the list.
 func starter_collection() -> Array:
 	var kinds := []
+	var named: Array = starter_names if not starter_names.is_empty() else hero().deck_names()
 	for i in Dominoes.TY.size():
 		var row: Dictionary = Dominoes.TY[i]
-		if not starter_names.is_empty():
+		if not named.is_empty():
 			continue
 		if row.get("cat", []).has("starter") and not row.get("ret", false) \
 				and Dominoes.can_offer(row.cat, player_categories(), "battle"):
 			kinds.append(i)
-	var copies := STARTER_COPIES if starter_names.is_empty() else 1
-	for n in starter_names:
+	var copies := STARTER_COPIES if named.is_empty() else 1
+	for n in named:
 		kinds.append(Dominoes.TY.find(Dominoes.TY.filter(func(r): return r.n == n)[0]))
 	var out := []
 	for n in (start_size if start_size > 0 else kinds.size() * copies):

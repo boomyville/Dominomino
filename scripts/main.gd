@@ -125,7 +125,8 @@ func _ready() -> void:
 	hud.domino_drag_moved.connect(_on_drag_moved)
 	hud.domino_drag_released.connect(_on_drag_released)
 	hud.domino_rotate_requested.connect(_on_rotate_requested)
-	hud.title_new_game_pressed.connect(func(): _start_new_run(hud.title_seed()))
+	hud.title_new_game_pressed.connect(func(): hud.open_character_select(hud.title_seed()))
+	hud.character_chosen.connect(func(id: String, seed_value: int): _start_new_run(seed_value, id))
 	hud.title_load_game_pressed.connect(_load_run)
 	hud.quit_pressed.connect(func(): get_tree().quit())
 	hud.menu_pressed.connect(_open_menu)
@@ -420,7 +421,7 @@ func autosave_point() -> void:
 
 
 ## New game: set the run up, then the boon and the starting rewards, then the first battle.
-func _start_new_run(seed_value: int = -1) -> void:
+func _start_new_run(seed_value: int = -1, character: String = "swordmaster") -> void:
 	if versus != null:
 		versus.close()
 	hud.hide_title()
@@ -431,6 +432,8 @@ func _start_new_run(seed_value: int = -1) -> void:
 	game = Game.new()                 # (a fresh one: a seed and the decisions must give the same run again)
 	game.ui = self
 	game.recorder = Recorder.new()
+	game.character = character
+	game.recorder.character = character
 	game.new_game(seed_value, false)
 	game.recorder.seed_value = game.seed_value
 	game.leave_battle()      # (the boon and the starting rewards come before the first battle)
@@ -749,7 +752,7 @@ func _on_end_pressed() -> void:
 
 
 func _on_new_game() -> void:
-	_start_new_run()       # (from the game over screen: a new run starts with a boon too)
+	hud.open_character_select(-1)      # (from the game over screen or Settings)
 
 
 ## Forget any half-made move (selection, drag, placed-but-not-confirmed domino).

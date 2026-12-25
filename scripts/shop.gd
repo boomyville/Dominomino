@@ -127,7 +127,7 @@ static func generate(g) -> Array:
 		items.append({"kind": "domino", "item": d, "price": _domino_price(g, d.data.rarity), "sold": false})
 	for r in Relics.roll(g.relic_ids(), 2, g.rng):
 		items.append({"kind": "relic", "item": r, "price": 2 * _domino_price(g, r.rarity), "sold": false})
-	for w in Relics.roll_weapons(g.relic_ids(), 1, g.rng):
+	for w in Relics.roll_weapons(g.relic_ids(), 1, g.rng, g.hero().wtype):
 		items.append({"kind": "weapon", "item": w, "price": roundi(1.5 * _domino_price(g, w.rarity)), "sold": false})
 	var mode: String = UPGRADE_MODES[g.rng.randi() % UPGRADE_MODES.size()]
 	items.append({"kind": "upgrade", "mode": mode, "item": {"text": UPGRADE_TEXT[mode]}, "price": UPGRADE_PRICE[mode], "sold": false})

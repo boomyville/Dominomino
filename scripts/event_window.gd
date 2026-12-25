@@ -36,7 +36,8 @@ func ask(game, first: bool = true) -> int:
 	_clear_options()
 	if first:
 		splash.texture = _load("res://images/event_art/%s.png" % ev.splash)
-		player_bust.texture = _load(PLAYER_BUST)
+		var own: String = game.hero().bust_path()      # your class's bust, else the plain one
+		player_bust.texture = _load(own if ResourceLoader.exists(own) else PLAYER_BUST)
 		npc_bust.texture = _load("res://images/event_art/%s_bust.png" % ev.npc) if str(ev.npc) != "" else null
 		npc_bust.visible = npc_bust.texture != null
 	title_l.text = str(ev.title)

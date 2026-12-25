@@ -227,6 +227,8 @@ const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_fro
 const CATEGORIES := ["contact", "non-contact", "melee", "blade", "lance", "axe", "archer", "arrow", "shoot", "aggressive", "defensive", "gambler", "draw",
 		"discard", "self-harm", "fury", "thorn", "debuff", "fire", "ice", "lightning", "terrain", "light", "dark", "chain",
 		"starter", "event"]
+## Theme categories that are also kept to the classes that have them (Dominoes.can_offer).
+const CLASS_ONLY := ["aggressive"]
 const CLASS_CATEGORIES := ["melee", "blade", "lance", "axe", "archer"]
 
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).

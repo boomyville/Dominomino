@@ -412,7 +412,7 @@ func test_new_dominoes() -> void:
 	var by := {}
 	for w in all:
 		by[w.rarity] = by.get(w.rarity, []) + [w.id]
-	expect(by.c.size() == 4 and by.u.size() == 3 and by.r.size() == 1, "weapons: 4 common (Short Sword, Rapier, Machete, Swift Sword), 3 uncommon, 1 rare")
+	expect(by.c.size() == 5 and by.u.size() == 3 and by.r.size() == 1, "weapons: 5 common (Short Sword, Wooden Bow, Rapier, Machete, Swift Sword), 3 uncommon, 1 rare")
 	expect(by.c.has("rapier") and by.c.has("machete") and by.c.has("swift_sword") and by.u.has("killing_edge"), "the old uncommon Rapier is now the Killing Edge")
 	# Piercing Strike (the Rapier's domino)
 	var g := fresh()
@@ -522,6 +522,8 @@ func test_title_ui() -> void:
 	Library.reset_memory()
 	SaveGame.delete()
 	hud.title_screen.new_game_pressed.emit()
+	expect(hud.character_select.visible, "New game asks for a character first")
+	hud.character_select.cards.swordmaster.pressed.emit()
 	var guard := 0
 	while not main.run_active and guard < 400:
 		await process_frame

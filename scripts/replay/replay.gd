@@ -80,6 +80,7 @@ func _play_human(saved: Dictionary) -> void:
 	log_.side = _gear
 	player.map_run = bool(saved.get("map", true))
 	player.extra = int(saved.get("extra", 0))
+	player.character = str(saved.get("character", "swordmaster"))
 	player.prepare(saved.get("seq", []), int(saved.seed), log_)
 	if bool(saved.get("intro", true)):
 		await player.run_intro()

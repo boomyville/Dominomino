@@ -136,6 +136,10 @@ const WEAPONS := [
 		"adds": [{"t": "Slash", "n": 3, "when": "battle", "pos": "stack"},
 				{"t": "Quick Strike", "n": 2, "when": "battle", "pos": "stack"}],
 		"text": "Adds 3 Slash and 2 Quick Strike to your stack at the start of every battle."},
+	{"n": "Wooden Bow", "r": "c", "weapon": true, "starter": true, "wtype": "bow",
+		"adds": [{"t": "Wooden Arrow", "n": 3, "when": "battle", "pos": "stack"},
+				{"t": "Shoot", "n": 2, "when": "battle", "pos": "stack"}],
+		"text": "Adds 3 Wooden Arrow and 2 Shoot to your stack at the start of every battle."},
 	{"n": "Long Sword", "r": "u", "weapon": true,
 		"adds": [{"t": "Heavy Blade", "n": 2, "when": "battle", "pos": "bottom"}],
 		"text": "Adds 2 Heavy Blade to the BOTTOM of your stack at the start of every battle."},
@@ -247,8 +251,9 @@ static func roll(owned_ids: Array, n: int, rng: RandomNumberGenerator = null) ->
 
 
 ## The same for weapons.
-static func roll_weapons(owned_ids: Array, n: int, rng: RandomNumberGenerator = null) -> Array:
-	return _roll_from(build_weapons(), owned_ids, n, rng)
+static func roll_weapons(owned_ids: Array, n: int, rng: RandomNumberGenerator = null, wtype: String = "") -> Array:
+	var all: Array = build_weapons().filter(func(w): return wtype == "" or w.wtype == wtype)
+	return _roll_from(all, owned_ids, n, rng)
 
 
 static func _roll_from(all: Array, owned_ids: Array, n: int, rng: RandomNumberGenerator) -> Array:

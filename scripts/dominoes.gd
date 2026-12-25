@@ -1542,7 +1542,7 @@ static func can_offer(categories: Array, owned: Array, source: String = "reward"
 		return false
 	if categories.has("event") and source != "event":
 		return false
-	for c in DominoSchema.CLASS_CATEGORIES:
+	for c in DominoSchema.CLASS_CATEGORIES + DominoSchema.CLASS_ONLY:
 		if categories.has(c) and not owned.has(c):
 			return false
 	return true

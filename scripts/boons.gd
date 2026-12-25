@@ -15,7 +15,7 @@ const LIST := [
 	{"id": "rare3", "name": "A rare domino", "text": "A reward screen with 3 rare dominoes. You may skip it.",
 		"slot": {"k": "domino", "n": 1, "of": 3, "rarity": "r"}},
 	{"id": "weapon2", "name": "A common weapon", "text": "A reward screen with 2 common weapons (not the one you have). The one you pick is equipped.",
-		"slot": {"k": "equip", "n": 1, "of": 2, "rarity": "c", "wtype": "sword",
+		"slot": {"k": "equip", "n": 1, "of": 2, "rarity": "c",
 			"sub": "Choose a weapon. It replaces your equipped one, which goes to your inventory."}},
 	{"id": "artifact2", "name": "A common artifact", "text": "A reward screen with 2 common artifacts.",
 		"slot": {"k": "relic", "n": 1, "of": 2, "rarity": "c"}},
@@ -29,8 +29,9 @@ const LIST := [
 
 
 ## n different random boons.
-static func pick(rng: RandomNumberGenerator, n: int) -> Array:
-	var pool := LIST.duplicate()
+## With a game, a weapon boon is left out when the class has no such weapon to find.
+static func pick(rng: RandomNumberGenerator, n: int, g = null) -> Array:
+	var pool := LIST.filter(func(b): return g == null or b.slot.k != "equip" or not Rewards._relic_pool(g, true, str(b.slot.get("rarity", "")), "").is_empty())
 	var out := []
 	for i in n:
 		if pool.is_empty():

@@ -17,6 +17,7 @@ signal ok_pressed
 signal cancel_pressed
 signal new_game_pressed
 signal title_new_game_pressed
+signal character_chosen(id: String, seed_value: int)
 signal title_load_game_pressed
 signal quit_pressed
 signal menu_pressed
@@ -72,6 +73,9 @@ const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
 @onready var inventory_b = %InventoryButton
 @onready var log_window = %BattleLogWindow
 @onready var title_screen = %TitleScreen
+const CharacterSelect = preload("res://scripts/character_select.gd")
+var character_select
+var _select_seed := -1
 @onready var library_window = %LibraryWindow
 @onready var sim_window = %SimWindow
 @onready var upgrade_window = %UpgradeWindow
@@ -177,6 +181,9 @@ func _ready() -> void:
 		menu_pressed.emit())
 	log_window.closed.connect(_sync_modal)
 	title_screen.new_game_pressed.connect(func(): title_new_game_pressed.emit())
+	character_select = CharacterSelect.new()
+	title_screen.get_parent().add_child(character_select)
+	character_select.chosen.connect(func(id: String): character_chosen.emit(id, _select_seed))
 	title_screen.load_game_pressed.connect(func(): title_load_game_pressed.emit())
 	title_screen.quit_pressed.connect(func(): quit_pressed.emit())
 	title_screen.settings_pressed.connect(open_settings)
@@ -716,6 +723,13 @@ func show_title(has_save: bool) -> void:
 
 
 ## The seed typed on the title screen (-1: none, pick a random one).
+## "New game": pick a class first. seed_value goes with the pick.
+func open_character_select(seed_value: int) -> void:
+	_select_seed = seed_value
+	character_select.get_parent().move_child(character_select, -1)      # over the title and game over screens
+	character_select.open()
+
+
 func title_seed() -> int:
 	return title_screen.chosen_seed()
 
@@ -952,7 +966,7 @@ func _sync_hand_numbers(now: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if _game != null and not title_screen.visible and not game_over.visible:
+	if _game != null and not title_screen.visible and not game_over.visible and not character_select.visible:
 		_game.play_time += delta
 	var now := Time.get_ticks_msec()
 	_sync_hand_numbers(now)
