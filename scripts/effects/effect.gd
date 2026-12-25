@@ -296,6 +296,12 @@ func _discard_chosen(game, chosen: Array) -> int:
 	return done
 
 
+## Called before the domino's animation starts, for its first effect only: ask the player now what apply needs, so the
+## choice is not made in the middle of the swing. Keep the answer in game.play_vars.
+func choose_first(_game, _domino) -> void:
+	pass
+
+
 ## Do the effect. It may wait (await game.ui.pause) or ask the player (await game.ui.choose, see options.gd).
 ## Keep anything that comes after an await simple: call a helper on game instead of doing
 ## arithmetic inline (Godot 4.1 to 4.4 read stale values there).

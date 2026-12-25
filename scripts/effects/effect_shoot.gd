@@ -62,6 +62,23 @@ func output_now(_game, _domino, _sim = null) -> int:
 	return -1
 
 
+## The arrows are picked before the animation (see Game.run_fx).
+func choose_first(game, domino) -> void:
+	game.play_vars["arrows"] = await targets(game, domino)
+
+
+func apply(game, domino, s: int) -> void:
+	if not game.play_vars.has("arrows"):      # a shot that is not the first effect picks at its own turn
+		await super.apply(game, domino, s)
+		return
+	var arrows: Array = game.play_vars["arrows"]
+	game.play_vars.erase("arrows")
+	if arrows.is_empty():
+		produce(game, 0)
+		return
+	await do_all(game, arrows, s)
+
+
 func do_all(game, arrows: Array, s: int) -> void:
 	var extra := []
 	for d in arrows:                      # read before they leave the hand

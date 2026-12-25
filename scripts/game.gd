@@ -2122,6 +2122,9 @@ func run_fx(d) -> void:
 	play_vars = {"last": 0}
 	if d.data.has_attack():
 		pl.fury_spent = pl.value("fury")
+	if not d.data.effects.is_empty():
+		var first = d.data.effects[0]
+		await first.choose_first(self, d)
 	await ui.choreograph(d, FxCursor.new(self, d))
 	if d.data.has_attack():
 		DamageCmd.finish_attack(self, pl)     # Fury / Impair tick down, Boost is used up (Power stays until the battle ends)

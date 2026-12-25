@@ -6,6 +6,18 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 const Events = preload("res://scripts/events.gd")
 
 
+class OrderUi extends "res://scripts/null_ui.gd":
+	var order: Array
+
+	func choose(_spec: Dictionary) -> Array:
+		order.append("choose")
+		return [0]
+
+	func choreograph(_d, cursor) -> void:
+		order.append("animate")
+		await cursor.run_rest()
+
+
 func _init() -> void:
 	super._init()
 	var g = Game.new()
@@ -69,6 +81,18 @@ func _init() -> void:
 	g.hand = [g.make_named("Wooden Arrow")]
 	await multi.data.effects[0].apply(g, multi, 8)
 	expect(g.foe.hp < 500 and g.hand.is_empty(), "with one arrow Multi Shot shoots it")
+
+	# the arrows are asked for before the animation starts
+	var order := []
+	var ui = OrderUi.new()
+	ui.order = order
+	var real_ui = g.ui
+	g.ui = ui
+	g.foe.hp = 500
+	g.hand = [g.make_named("Wooden Arrow"), g.make_named("Phantom Arrow")]
+	await g.run_fx(g.make_named("Shoot"))
+	expect(order == ["choose", "animate"] and g.foe.hp < 500 and g.hand.size() == 1, "Shoot asks first, then animates %s" % [order])
+	g.ui = real_ui
 
 	var sac = g.make_named("Sacrifice")
 	expect(sac.pips_text() == "?|?" and sac.total() == 0, "Sacrifice is ?|?")
