@@ -126,8 +126,9 @@ func _initialize() -> void:
 	expect(main._cell_info(cell) == "Draw tile: Draw 1 domino", "an effect tile says what it does")
 	main.game.specials.erase(cell)
 	main.game.tiles[cell] = "skill"
-	var rule: String = "Green tile: skills only, +%d Fortitude" % main.game.condition_n(cell)
-	expect(main._cell_info(cell) == rule, "a conditional tile says its rule and its bonus")
+	var rule: String = main.game.condition_text(cell)
+	expect(main._cell_info(cell) == rule, "a conditional tile says its rule")
+	expect(rule.begins_with("Green tile: skills only"), "and which tile it is")
 	expect(main._info_under({"x": 6, "y": 7, "rot": 0}) == rule, "and so does a domino dragged over it")
 	main.game.tiles.erase(cell)
 	expect(main._cell_info(cell) == "", "a plain square says nothing")

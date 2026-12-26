@@ -16,10 +16,17 @@ const KINDS := {
 }
 const ORDER := ["heal", "fury", "impair", "hurt", "draw", "discard", "enhance"]
 
-## The conditional tiles (Game.tiles) give the domino put on them a bonus, a number of its own per tile in this range:
-## Boost on a pink (attack) tile, Fortitude for that one skill on a green (skill) tile.
+## Some conditional tiles (Game.tiles) also give the domino put on them a bonus, a number of its own in this range:
+## Boost on a pink (attack) tile, Fortitude for that one skill on a green (skill) tile. The others only restrict.
 const BONUS_LO := 2
 const BONUS_HI := 5
+const BONUS_CHANCE := 20       # percent of the conditional tiles that have a bonus
+## What rises from a tile with a bonus, by the tile's type: the name TileFx draws it by (art with that name replaces the
+## dots) and the colour of the dots.
+const BONUS_FX := {
+	"attack": {"kind": "boost", "color": Color(1.0, 0.3, 0.4)},
+	"skill": {"kind": "fortitude", "color": Color(0.55, 1.0, 0.45)},
+}
 
 const START_MIN := 2          # effect tiles at the start of a battle: START_MIN to START_MAX
 const START_MAX := 5
@@ -33,8 +40,9 @@ static func valid(kind: String) -> bool:
 
 
 ## A number from lo to hi that belongs to one square of one battle. It is worked out, not stored, so it survives saving.
-static func roll(lo: int, hi: int, battle_seed: int, battle: int, cell: Vector2) -> int:
-	return lo + posmod(hash("tile_n:%d:%d:%d:%d" % [battle_seed, battle, int(cell.x), int(cell.y)]), hi - lo + 1)
+## salt: for a second number of the same square that does not follow the first.
+static func roll(lo: int, hi: int, battle_seed: int, battle: int, cell: Vector2, salt: String = "tile_n") -> int:
+	return lo + posmod(hash("%s:%d:%d:%d:%d" % [salt, battle_seed, battle, int(cell.x), int(cell.y)]), hi - lo + 1)
 
 
 ## "Heal tile: heals 5 HP" for the tooltip. n: the number of this tile.

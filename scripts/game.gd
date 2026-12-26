@@ -1431,8 +1431,10 @@ func special_n(cell: Vector2, kind: String) -> int:
 	return Special.roll(k.lo, k.hi, _tile_seed(), battle_no, cell)
 
 
-## The Boost (pink tile) or Fortitude (green tile) of the conditional tile on this square.
+## The Boost (pink tile) or Fortitude (green tile) of the conditional tile on this square, 0 if it has no bonus.
 func condition_n(cell: Vector2) -> int:
+	if Special.roll(0, 99, _tile_seed(), battle_no, cell, "tile_bonus") >= Special.BONUS_CHANCE:
+		return 0
 	return Special.roll(Special.BONUS_LO, Special.BONUS_HI, _tile_seed(), battle_no, cell)
 
 
@@ -1451,11 +1453,14 @@ func tile_bonus(m: Dictionary) -> Dictionary:
 	return out
 
 
-## "Pink tile: attacks only, +3 Boost" for the tooltip.
+## "Pink tile: attacks only" for the tooltip, with ", +3 Boost" when the tile has a bonus.
 func condition_text(cell: Vector2) -> String:
 	if not tiles.has(cell):
 		return ""
-	return "%s, +%d %s" % [TILE_NAMES[tiles[cell]], condition_n(cell), "Boost" if tiles[cell] == "attack" else "Fortitude"]
+	var n := condition_n(cell)
+	if n == 0:
+		return TILE_NAMES[tiles[cell]]
+	return "%s, +%d %s" % [TILE_NAMES[tiles[cell]], n, "Boost" if tiles[cell] == "attack" else "Fortitude"]
 
 
 ## Put the effect of every effect tile under a domino that was just played by the player; the tile is used up.

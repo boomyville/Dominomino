@@ -1023,11 +1023,19 @@ func _set_tile_info(text: String) -> void:
 	hud.set_tile_info(text)
 
 
-## An effect tile (special_tiles.gd): its animation, or rising dots. Drawn in turn in draw_order(), so that dominoes in
-## front cover it.
+## An effect tile (special_tiles.gd) or the bonus of a conditional tile: its animation, or rising dots. Drawn in turn in
+## draw_order(), so that dominoes in front cover it.
 func _draw_special(cell: Vector2, alpha: float = 1.0) -> void:
-	var kind: String = game.specials[cell]
-	TileFx.draw(self, kind, _P(cell.x + 0.5, cell.y + 0.5), Special.KINDS[kind].color,
+	var kind := ""
+	var color := Color.WHITE
+	if game.specials.has(cell):
+		kind = game.specials[cell]
+		color = Special.KINDS[kind].color
+	else:
+		var fx: Dictionary = Special.BONUS_FX[game.tiles[cell]]
+		kind = fx.kind
+		color = fx.color
+	TileFx.draw(self, kind, _P(cell.x + 0.5, cell.y + 0.5), color,
 			Time.get_ticks_msec() / 1000.0, int(cell.x) * 31 + int(cell.y), alpha)
 
 
@@ -1202,11 +1210,6 @@ func _draw_condition(cell: Vector2, alpha: float = 1.0) -> void:
 	draw_colored_polygon(tp, tc)
 	tp.append(tp[0])
 	draw_polyline(tp, Color(tc.darkened(0.4), tc.a), 1.0)
-	var number := str(game.condition_n(cell))      # its Boost or Fortitude
-	var width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	var at := (_P(cell.x + 0.5, cell.y + 0.5) + Vector2(-width / 2.0, -5.0)).round()
-	draw_string_outline(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color(0, 0, 0, alpha))
-	draw_string(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(1, 1, 1, alpha))
 
 
 func _draw_edge(alpha: float = 1.0) -> void:
@@ -1233,6 +1236,8 @@ func _draw_reveal(t: float) -> void:
 	if shown > 0.0:
 		for cell in game.tiles:
 			_draw_condition(cell, shown)
+		for cell in _bonus_cells():
+			_draw_special(cell, shown)
 	_draw_edge(clampf((t - BoardReveal.GROW_SEC * 0.7) / (BoardReveal.GROW_SEC * 0.3), 0.0, 1.0))
 	for cell in game.specials:
 		var w: float = reveal.wave(cell, t)
@@ -1375,10 +1380,15 @@ func _label_box(center: Vector2, txt: String, ok: bool) -> void:
 # domino: also when one lunges across the board to attack and passes over them. Dominoes are sorted among themselves, and
 # the two battlers by where they are on the screen now (the one that is further back first).
 
+## The conditional tiles with a bonus that no domino lies on yet: particles rise from these.
+func _bonus_cells() -> Array:
+	return game.tiles.keys().filter(func(c): return not game.occ.has(c) and game.condition_n(c) > 0)
+
+
 ## Everything on the board in the order it is drawn: placed dominoes, then the battlers ({"ch": "c"} and {"ch": "p"}).
 func draw_order() -> Array:
 	var tiles: Array = []
-	for cell in game.specials:
+	for cell in game.specials.keys() + _bonus_cells():
 		tiles.append({"tile": cell})
 	var out: Array = depth_sorted(game.placed + _hint_items() + tiles)
 	var who: Array = ["c", "p"]

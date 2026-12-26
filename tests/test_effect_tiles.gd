@@ -41,6 +41,14 @@ func over(x: int, y: int) -> Dictionary:
 	return {"x": x, "y": y, "rot": 0, "a": 1, "b": 2}
 
 
+## Give the board numbers under which these squares have (or have not) a bonus, if they are conditional tiles.
+func pick_seed(g: Game, cells: Array, bonus: bool = true) -> void:
+	for s in 100000:
+		g.tile_seed_override = s
+		if cells.all(func(c): return (g.condition_n(c) > 0) == bonus):
+			return
+
+
 ## Real plays onto tiles, next to your own base.
 func test_played_bonus() -> void:
 	var cell: Vector2 = Game.CH["p"] + Vector2(-2, 0)      # a flat domino here touches your base with its second half
@@ -56,6 +64,7 @@ func test_played_bonus() -> void:
 		var n: int = 0
 		if with_tile == 1:
 			g.tiles[cell] = "attack"
+			pick_seed(g, [cell])
 			n = g.condition_n(cell)
 			expect(g.preview_player_attack(0, move).hp == g.preview_player_attack(0).hp + n, "the damage preview counts the pink tile")
 		await g.play_domino(move)
@@ -73,6 +82,7 @@ func test_played_bonus() -> void:
 		g.hand = [g.make_domino(Dominoes.index_of("Guard"), 3, 3)]
 		if with_tile == 1:
 			g.tiles[cell] = "skill"
+			pick_seed(g, [cell])
 		await g.play_domino(move)
 		shields[with_tile] = g.pl.shield
 		if with_tile == 1:
@@ -162,6 +172,19 @@ func _initialize() -> void:
 	g = fresh()
 	g.tiles[Vector2(2, 2)] = "attack"
 	g.tiles[Vector2(3, 2)] = "attack"
+	var with_bonus := 0
+	for y in 40:
+		for x in 50:
+			var got: int = g.condition_n(Vector2(x, y))
+			if got != 0:
+				with_bonus += 1
+				if got < 2 or got > 5:
+					with_bonus += 100000
+	expect(with_bonus > 320 and with_bonus < 480, "about 1 conditional tile in 5 has a bonus of 2 to 5 (%d of 2000)" % with_bonus)
+	pick_seed(g, [Vector2(2, 2), Vector2(3, 2)], false)
+	expect(g.tile_bonus(over(2, 2)).boost == 0 and g.condition_text(Vector2(2, 2)) == Game.TILE_NAMES["attack"],
+			"the others only restrict")
+	pick_seed(g, [Vector2(2, 2), Vector2(3, 2)])
 	var n: int = g.condition_n(Vector2(2, 2)) + g.condition_n(Vector2(3, 2))
 	expect(n >= 4 and n <= 10 and g.tile_bonus(over(2, 2)) == {"boost": n, "fortitude": 0, "enhance": 0},
 			"each pink tile gives 2 to 5 Boost, both halves add up")
