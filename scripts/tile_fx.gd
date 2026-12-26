@@ -25,7 +25,7 @@ static func _art(kind: String):
 
 ## centre: the middle of the tile, in board pixels (a tile is 32 x 16). time: seconds. seed_n: differs per cell, so that
 ## tiles do not move in step.
-static func draw(ci: CanvasItem, kind: String, centre: Vector2, color: Color, time: float, seed_n: int) -> void:
+static func draw(ci: CanvasItem, kind: String, centre: Vector2, color: Color, time: float, seed_n: int, alpha: float = 1.0) -> void:
 	var art = _art(kind)
 	var foot := centre + Vector2(0, 6)       # a sprite stands with the middle of its bottom edge here
 	if art is SpriteFrames:
@@ -33,14 +33,14 @@ static func draw(ci: CanvasItem, kind: String, centre: Vector2, color: Color, ti
 		var count: int = art.get_frame_count(anim)
 		if count > 0:
 			var tex: Texture2D = art.get_frame_texture(anim, int(time * art.get_animation_speed(anim) + seed_n) % count)
-			ci.draw_texture(tex, (foot - Vector2(tex.get_width() / 2.0, tex.get_height())).round())
+			ci.draw_texture(tex, (foot - Vector2(tex.get_width() / 2.0, tex.get_height())).round(), Color(1, 1, 1, alpha))
 			return
 	elif art is Texture2D:
 		var side: int = art.get_height()
 		var count := maxi(1, art.get_width() / side)
 		var frame := int(time * PNG_FPS + seed_n) % count
 		var at := (foot - Vector2(side / 2.0, side)).round()
-		ci.draw_texture_rect_region(art, Rect2(at, Vector2(side, side)), Rect2(frame * side, 0, side, side))
+		ci.draw_texture_rect_region(art, Rect2(at, Vector2(side, side)), Rect2(frame * side, 0, side, side), Color(1, 1, 1, alpha))
 		return
 	var rng := RandomNumberGenerator.new()
 	for i in DOTS:
@@ -49,5 +49,5 @@ static func draw(ci: CanvasItem, kind: String, centre: Vector2, color: Color, ti
 		var speed := rng.randf_range(0.35, 0.8)      # rises per second
 		var rise := rng.randf_range(9.0, 16.0)
 		var t := fposmod(time * speed + rng.randf(), 1.0)
-		var alpha := minf(1.0, t * 5.0) * (1.0 - t)
-		ci.draw_circle(centre + start + Vector2(0, -rise * t), rng.randf_range(0.9, 1.6), Color(color, alpha))
+		var dot_alpha := minf(1.0, t * 5.0) * (1.0 - t) * alpha
+		ci.draw_circle(centre + start + Vector2(0, -rise * t), rng.randf_range(0.9, 1.6), Color(color, dot_alpha))

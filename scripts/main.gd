@@ -20,6 +20,7 @@ const SaveGame = preload("res://scripts/save_game.gd")
 const Library = preload("res://scripts/library.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
 const DeathLayer = preload("res://scripts/anim/death_layer.gd")
+const BoardReveal = preload("res://scripts/anim/board_reveal.gd")
 
 const VIEW := Vector2(960, 540)
 ## The board is drawn in its own coordinates (tiles 32 x 16) and this node is scaled by ZOOM, so every tile is 64 x 32 on
@@ -84,6 +85,9 @@ var tile_info := ""              # what the tile or marked domino under the poin
 var shown_special := Vector2(-1, -1)   # an effect tile that is dropping in right now (drawn bigger for a moment)
 var intro := false               # the opening of a battle is playing: the board is hidden
 var intro_floor := false         # ... the battlers have arrived, so their coloured squares show
+var reveal = null                # ... the board is growing out of those squares (board_reveal.gd)
+var _reveal_t0 := 0              # when it started (Time.get_ticks_msec)
+var _reveal_scale := 1.0
 var _focus_depth := 0            # actions inside actions (Dual Wield): only the outer one moves the camera
 
 
@@ -196,6 +200,14 @@ func battle_intro() -> void:
 	await pause(INTRO_MESSAGE_SEC)
 	intro_floor = true
 	await pause(INTRO_FLOOR_SEC)
+	if not intro:
+		return           # (left while it was playing)
+	hud.hide_banner()
+	reveal = BoardReveal.new(Game.N, Game.CH, Game.CHAR_SIZE, game.tiles.keys(), game.specials.keys(),
+			hash("reveal:%d:%d" % [game.seed_value, game.battle_no]))
+	_reveal_t0 = Time.get_ticks_msec()
+	_reveal_scale = scale_by
+	await pause(reveal.total)
 	_end_intro()
 
 
@@ -203,6 +215,7 @@ func battle_intro() -> void:
 func _end_intro() -> void:
 	intro = false
 	intro_floor = false
+	reveal = null
 	hud.intro = false
 	hud.hide_banner()
 	_refresh_ui()
@@ -1011,10 +1024,10 @@ func _set_tile_info(text: String) -> void:
 
 ## An effect tile (special_tiles.gd): its animation, or rising dots. Drawn in turn in draw_order(), so that dominoes in
 ## front cover it.
-func _draw_special(cell: Vector2) -> void:
+func _draw_special(cell: Vector2, alpha: float = 1.0) -> void:
 	var kind: String = game.specials[cell]
 	TileFx.draw(self, kind, _P(cell.x + 0.5, cell.y + 0.5), Special.KINDS[kind].color,
-			Time.get_ticks_msec() / 1000.0, int(cell.x) * 31 + int(cell.y))
+			Time.get_ticks_msec() / 1000.0, int(cell.x) * 31 + int(cell.y), alpha)
 
 
 func _to_grid(p: Vector2) -> Vector2:
@@ -1119,6 +1132,8 @@ func _draw() -> void:
 	if not game.in_battle:
 		return          # no battle: no board, no characters
 	if intro:           # the opening: only the battlers, and their squares once they have arrived
+		if reveal != null:
+			_draw_reveal((Time.get_ticks_msec() - _reveal_t0) / 1000.0 / _reveal_scale)
 		if intro_floor:
 			_draw_footprints()
 		for it in draw_order():
@@ -1128,19 +1143,10 @@ func _draw() -> void:
 	var n := Game.N
 	for j in n:
 		for i in n:
-			var p := _P(i, j)
-			if tile_tex:
-				draw_texture(tile_tex, p + Vector2(-HW, 0))
-			else:
-				var q := PackedVector2Array([p, _P(i + 1, j), _P(i + 1, j + 1), _P(i, j + 1), p])
-				draw_polyline(q, Color(0.8, 0.8, 0.8), 1.0)
-	for cell in game.tiles:       # conditional tiles: light green takes skills only, pink takes attacks only
-		var tc := Color(0.62, 0.92, 0.6, 0.75) if game.tiles[cell] == "skill" else Color(1.0, 0.65, 0.82, 0.75)
-		var tp := PackedVector2Array([_P(cell.x, cell.y), _P(cell.x + 1, cell.y), _P(cell.x + 1, cell.y + 1), _P(cell.x, cell.y + 1)])
-		draw_colored_polygon(tp, tc)
-		draw_polyline(PackedVector2Array([tp[0], tp[1], tp[2], tp[3], tp[0]]), tc.darkened(0.4), 1.0)
-	var edge := PackedVector2Array([_P(0, 0), _P(n, 0), _P(n, n), _P(0, n), _P(0, 0)])
-	draw_polyline(edge, Color.BLACK, 2.0)
+			_draw_cell(Vector2(i, j))
+	for cell in game.tiles:
+		_draw_condition(cell)
+	_draw_edge()
 
 	_draw_footprints()
 
@@ -1171,6 +1177,74 @@ func _draw() -> void:
 		var d := Game.dims(act.rot)
 		var c := _P(act.x + d.x / 2.0, act.y + d.y / 2.0, LIFT + THICK + 6)
 		_label_box(c + Vector2(0, -16), ("-%d" % res.cost) if res.ok else res.why, res.ok)
+
+
+func _cell_points(cell: Vector2) -> PackedVector2Array:
+	return PackedVector2Array([_P(cell.x, cell.y), _P(cell.x + 1, cell.y), _P(cell.x + 1, cell.y + 1), _P(cell.x, cell.y + 1)])
+
+
+## One square of the plain board.
+func _draw_cell(cell: Vector2, alpha: float = 1.0) -> void:
+	if tile_tex:
+		draw_texture(tile_tex, _P(cell.x, cell.y) + Vector2(-HW, 0), Color(1, 1, 1, alpha))
+	else:
+		var q := _cell_points(cell)
+		q.append(q[0])
+		draw_polyline(q, Color(0.8, 0.8, 0.8, alpha), 1.0)
+
+
+## A conditional tile: light green takes skills only, pink takes attacks only.
+func _draw_condition(cell: Vector2, alpha: float = 1.0) -> void:
+	var tc := Color(0.62, 0.92, 0.6, 0.75) if game.tiles[cell] == "skill" else Color(1.0, 0.65, 0.82, 0.75)
+	tc.a *= alpha
+	var tp := _cell_points(cell)
+	draw_colored_polygon(tp, tc)
+	tp.append(tp[0])
+	draw_polyline(tp, Color(tc.darkened(0.4), tc.a), 1.0)
+
+
+func _draw_edge(alpha: float = 1.0) -> void:
+	var n := Game.N
+	draw_polyline(PackedVector2Array([_P(0, 0), _P(n, 0), _P(n, n), _P(0, n), _P(0, 0)]), Color(0, 0, 0, alpha), 2.0)
+
+
+## The board appearing (the opening of a battle), t seconds in.
+func _draw_reveal(t: float) -> void:
+	for cell in reveal.born:
+		var a: float = reveal.cell_alpha(cell, t)
+		if a > 0.0:
+			_draw_cell(cell, a)
+		var g: float = reveal.glow(cell, t)
+		if g > 0.0:
+			var tint: Color = FOOTPRINT_COLORS[reveal.side[cell]].lightened(0.5)
+			draw_colored_polygon(_cell_points(cell), Color(tint, g * (0.6 if reveal.branch.has(cell) else 0.25)))
+			if reveal.branch.has(cell):
+				var half := Vector2(0.5, 0.5)
+				var from: Vector2 = reveal.parent[cell] + half
+				var to: Vector2 = cell + half
+				draw_line(_P(from.x, from.y), _P(to.x, to.y), Color(tint.lightened(0.4), g), 2.0)
+	var shown: float = reveal.tiles_alpha(t)
+	if shown > 0.0:
+		for cell in game.tiles:
+			_draw_condition(cell, shown)
+	_draw_edge(clampf((t - BoardReveal.GROW_SEC * 0.7) / (BoardReveal.GROW_SEC * 0.3), 0.0, 1.0))
+	for cell in game.specials:
+		var w: float = reveal.wave(cell, t)
+		if w <= 0.0:
+			continue
+		var color: Color = Special.KINDS[game.specials[cell]].color
+		if w < 1.0:           # two diamonds that spread from the square and die away
+			var middle := _P(cell.x + 0.5, cell.y + 0.5)
+			for lag in [0.0, 0.3]:
+				var k := clampf((w - lag) / (1.0 - lag), 0.0, 1.0)
+				if k <= 0.0:
+					continue
+				var r := 0.4 + 1.8 * k
+				var ring := PackedVector2Array([middle + Vector2(0, -HH * r), middle + Vector2(HW * r, 0),
+						middle + Vector2(0, HH * r), middle + Vector2(-HW * r, 0), middle + Vector2(0, -HH * r)])
+				draw_polyline(ring, Color(color.lightened(0.2), 1.0 - k), 2.0)
+			draw_colored_polygon(_cell_points(cell), Color(color.lightened(0.5), 0.7 * (1.0 - w)))
+		_draw_special(cell, minf(1.0, w * 2.0))
 
 
 ## The squares under the two battlers: blue for you, red for the enemy.
