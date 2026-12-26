@@ -154,9 +154,9 @@ func test_thorns() -> void:
 
 	g = fresh()
 	await g.run_fx(dom("Thorn Armour", 1, 1))
-	expect(g.pl.shield == 3 and g.pl.value("thorns") == 3, "Thorn Armour: 3 shield and 3 Thorns")
-	expect(level_values("Thorn Armour", 0).map(func(p): return p[1]) == [1, 3, 5, 8], "Thorn Armour shield 1 / 3 / 5 / 8")
-	expect(level_values("Thorn Armour", 1).map(func(p): return p[1]) == [1, 3, 5, 8], "Thorn Armour thorns 1 / 3 / 5 / 8")
+	expect(g.pl.shield == 6 and g.pl.value("thorns") == 2, "Thorn Armour: 6 shield and 2 Thorns")
+	expect(level_values("Thorn Armour", 0).map(func(p): return p[1]) == [4, 6, 8, 12], "Thorn Armour shield 4 / 6 / 8 / 12")
+	expect(level_values("Thorn Armour", 1).map(func(p): return p[1]) == [1, 2, 3, 4], "Thorn Armour thorns 1 / 2 / 3 / 4")
 	# Fury gained by an attack is not ticked away by that same attack
 	g = fresh()
 	g.hand = [dom("Razor Edge", 0, 2)]

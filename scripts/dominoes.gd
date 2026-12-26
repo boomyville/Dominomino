@@ -1282,12 +1282,12 @@ const CATALOGUE := [
 	{
 		"name": "Thorn Armour",
 		"rarity": "uncommon",
-		"pips": [1, 2],
+		"pips": [2, 4],
 		"condition": "always",
 		"categories": ["defensive", "thorn"],
 		"effects": [
-			{"type": "shield", "scaling": "fixed", "amount": [1, 3, 5, 8]},
-			{"type": "gain_thorns", "scaling": "fixed", "amount": [1, 3, 5, 8]},
+			{"type": "shield", "scaling": "fixed", "amount": [4, 6, 8, 12]},
+			{"type": "gain_thorns", "scaling": "fixed", "amount": [1, 2, 3, 4]},
 		],
 	},
 	{
@@ -1479,6 +1479,39 @@ const CATALOGUE := [
 			{"type": "damage", "scaling": "fixed", "amount": [13, 18, 23, 30]},
 		],
 	},
+	{
+		"name": "Lash Out",
+		"rarity": "common",
+		"pips": ["?", 4],
+		"condition": "always",
+		"categories": ["contact", "aggressive", "fury"],
+		"effects": [
+			{"type": "damage", "scaling": "fixed", "amount": [0, 1, 2, 3, 5], "per": [null, "fury", "fury", "fury", "fury"]},
+		],
+	},
+	{
+		"name": "Bulwark",
+		"rarity": "uncommon",
+		"pips": ["?", 6],
+		"condition": "always",
+		"categories": ["defensive"],
+		"effects": [
+			{"type": "shield", "scaling": "fixed", "amount": [4, 7, 10, 13]},
+			{"type": [null, "gain_fortitude", "gain_fortitude", "gain_fortitude"], "scaling": "fixed", "amount": [null, 1, 2, 3]},
+		],
+	},
+	{
+		"name": "Final Cut",
+		"rarity": "uncommon",
+		"pips": ["?", 1],
+		"condition": "always",
+		"categories": ["contact", "blade", "aggressive"],
+		"effects": [
+			{"type": "damage", "scaling": "fixed", "amount": [7, 11, 15, 19]},
+			{"type": "end_turn"},
+		],
+	},
+
 ]
 
 ## Index of Garbage: always at this position (saved games remember dominoes by position, so new dominoes go after it).
