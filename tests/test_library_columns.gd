@@ -113,6 +113,25 @@ func _initialize() -> void:
 	second.node.pressed.emit()
 	w.show_tab("artifact")
 	expect(w._pinned == null, "another tab starts with nothing selected")
+	# the dominoes weapons add are listed, under their weapon type
+	w.tab_buttons.domino.pressed.emit()
+	expect(w.shown_names().has("Slash") and w.shown_names().has("Death Blow"), "weapon dominoes are in the list")
+	w.show_class("swordmaster")
+	var slash: Dictionary = w._rows.filter(func(r): return r.name == "Slash")[0]
+	expect(slash.open and slash.section == "Sword", "Slash is under Sword: %s" % slash.section)
+	w.show_class("ranger")
+	expect(not w.shown_names().has("Slash"), "a ranger has no sword dominoes")
+	w.show_class("")
+	w.rarity_b.select(w.RARITIES.find("Weapon"))
+	w._apply()
+	expect(w.shown_names().has("Slash") and not w.shown_names().has("Strike"), "the Weapon rarity filter")
+	var by_weapon := {}
+	for r in load("res://scripts/relics/relics.gd").build_weapons():
+		for add in r.adds:
+			by_weapon[add.t] = r.wtype
+	for d in w._game.data:
+		if d != null and d.rarity == "w" and not d.retired:
+			expect(by_weapon.has(d.title) and d.categories.has(by_weapon.get(d.title, "")), "%s has the type of the weapon that adds it" % d.title)
 	finish()
 
 

@@ -46,10 +46,12 @@ const WIDTH := 900
 const DEFAULT_COLUMNS := ["c:melee", "c:magic", "c:buff", "e:fury", "c:debuff", "e:damage", "e:shield", "e:draw", "e:discard",
 		"e:thorns", "t:ephemeral", "t:condition"]
 ## The headings of the domino list when a class is picked, in order.
-const SECTIONS := ["Starter", "Common", "Uncommon", "Rare", "Legendary"]
+const SECTIONS := ["Starter", "Sword", "Spear", "Axe", "Bow", "Common", "Uncommon", "Rare", "Legendary"]
 ## Columns that are neither a category nor an effect.
 const TRAITS := {"ephemeral": "Ephemeral", "condition": "Condition"}
-const RARITIES := ["All rarities", "Common", "Uncommon", "Rare", "Legendary"]
+const RARITIES := ["All rarities", "Common", "Uncommon", "Rare", "Legendary", "Weapon"]
+## The rarities of the dominoes listed: the player's own, and the ones weapons add.
+const LISTED := ["c", "u", "r", "l", "w"]
 
 var tab_buttons := {}
 var list: HFlowContainer       # cards side by side (one per line in the Tags tab)
@@ -373,6 +375,7 @@ func show_tab(which: String) -> void:
 	for s in (DOMINO_SORTS if dominoes else OTHER_SORTS):
 		sort_b.add_item(s)
 	type_b.visible = dominoes
+	rarity_b.set_item_disabled(RARITIES.find("Weapon"), not dominoes)
 	body.visible = which != "stats"
 	stats_view.visible = which == "stats"
 	sort_row.visible = which != "stats"
@@ -391,7 +394,7 @@ func show_tab(which: String) -> void:
 		"domino":
 			if class_id == "":
 				for base in _game.data:
-					if ["c", "u", "r", "l"].has(base.rarity):
+					if LISTED.has(base.rarity) and not (base.rarity == "w" and base.retired):
 						_add_domino(base)
 			else:
 				_add_class_rows()
@@ -442,7 +445,7 @@ func _set_open(info: Dictionary, open: bool) -> void:
 
 
 ## Every domino the class can start with or be offered, under its section, and (marked not open) all the others.
-## Weapon dominoes, tokens and junk are left out: equipment and other dominoes make them.
+## Weapon dominoes are under their weapon type. Tokens and junk are left out: other dominoes and enemies make them.
 func _add_class_rows() -> void:
 	var hero = Characters.hero(class_id)
 	var deck: Array = hero.deck_names()
@@ -453,16 +456,24 @@ func _add_class_rows() -> void:
 		list.add_child(h)
 		_headings[section] = h
 	for base in _game.data:
-		if not ["c", "u", "r", "l"].has(base.rarity) or base.retired:
+		if not LISTED.has(base.rarity) or base.retired:
 			continue
 		var starter: bool = base.categories.has("starter") or deck.has(base.title)
 		var open := false
-		if starter:
+		var weapon: bool = base.rarity == "w"
+		if weapon:
+			open = Dominoes.can_offer(base.categories, hero.categories, "battle")
+		elif starter:
 			open = deck.has(base.title) if not deck.is_empty() else Dominoes.can_offer(base.categories, hero.categories, "battle")
 		else:
 			open = Dominoes.can_offer(base.categories, hero.categories, "event" if base.categories.has("event") else "reward")
 		var info := _add_domino(base)
-		info["section"] = "Starter" if starter else str(SECTIONS[1 + ["c", "u", "r", "l"].find(base.rarity)])
+		var section: String = "Starter" if starter else str({"c": "Common", "u": "Uncommon", "r": "Rare", "l": "Legendary"}.get(base.rarity, ""))
+		if weapon:          # under the weapon type its categories name
+			for c in DominoSchema.GEAR_CATEGORIES:
+				if base.categories.has(c):
+					section = c.capitalize()
+		info["section"] = section
 		_set_open(info, open)
 
 
@@ -936,7 +947,12 @@ func _apply() -> void:
 		var ok := true
 		if type_f != "" and r.type != type_f:
 			ok = false
-		if rarity_f != "" and not r.rarity.to_lower().begins_with(rarity_f):
+		# ("Common weapon" is a weapon domino, not a common one)
+		var is_weapon: bool = kind == "domino" and r.rarity.ends_with("weapon")
+		if rarity_f == "weapon":
+			if not (is_weapon or kind == "weapon"):
+				ok = false
+		elif rarity_f != "" and (is_weapon or not r.rarity.to_lower().begins_with(rarity_f)):
 			ok = false
 		var hay: String = ("%s %s %s %s" % [r.name, r.type, r.rarity, r.text]).to_lower()
 		if category_f != "" and not Dominoes.in_category(r.categories, category_f):

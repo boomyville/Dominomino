@@ -992,7 +992,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [1, 1],
 		"condition": "played_0_or_fewer_this_turn",
-		"categories": ["contact", "melee"],
+		"categories": ["contact", "sword"],
 		"ephemeral": [true, true, true, false, false],
 		"short_text": "{0}{damage} {first}",
 		"long_text": "Deal {0} damage.",
@@ -1202,7 +1202,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [5, 6],
 		"condition": "always",
-		"categories": ["contact", "melee"],
+		"categories": ["contact", "sword"],
 		"effects": [
 			{"type": "damage_less_per_played", "scaling": "fixed", "amount": [11, 14, 17, 20, 25], "count": [5, 3, 2, 1, 1]},
 		],
@@ -1274,7 +1274,7 @@ const CATALOGUE := [
 		"weapon_tier": "uncommon",
 		"pips": [2, 5],
 		"condition": ["enemy_hp_below_yours", "enemy_hp_below_yours", "enemy_hp_below_your_max_hp", "enemy_hp_below_your_max_hp"],
-		"categories": [],
+		"categories": ["sword"],
 		"starts_on_bottom": [true, true, true, false],
 		"effects": [
 			{"type": "kill_enemy", "scaling": "fixed", "amount": [1, 99, 99, 99]},

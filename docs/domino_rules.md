@@ -27,6 +27,7 @@ No categories means every class can have it.
 
 `common`, `uncommon`, `rare` and `legendary` are the player's dominoes. A random reward rolls 60% common,
 30% uncommon, 10% rare. `weapon` (added by equipment), `token` (made by another domino) and `junk` are never rolled.
+A weapon domino lists the type of the weapon that adds it (Slash is `sword`), and the Library shows it under that type.
 
 ## Classes
 
