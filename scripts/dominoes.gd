@@ -1512,6 +1512,20 @@ const CATALOGUE := [
 			{"type": "end_turn"},
 		],
 	},
+	{
+		"name": "Stab",
+		"rarity": "weapon",
+		"weapon_tier": "common",
+		"pips": [1, 3],
+		"condition": "always",
+		"categories": ["contact", "spear"],
+		"ephemeral": true,
+		"starts_on_top": true,
+		"effects": [
+			{"type": "damage", "scaling": "fixed", "amount": [7, 9, 11, 14, 18]},
+			{"type": [null, null, null, "apply_vulnerable_enemy", "apply_vulnerable_enemy"], "scaling": "fixed", "amount": [0, 0, 0, 1, 2]},
+		],
+	},
 
 ]
 

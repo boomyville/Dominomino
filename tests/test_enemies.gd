@@ -24,11 +24,11 @@ func _initialize() -> void:
 	var chosen := Game.only_foe
 	Game.only_foe = ""
 	# --- the acts
-	expect(Enemies.for_act(1).size() == 3 and Enemies.for_act(2).size() == 4 and Enemies.for_act(3).size() == 3, "each act has its enemies")
+	expect(Enemies.for_act(1).size() == 4 and Enemies.for_act(2).size() == 5 and Enemies.for_act(3).size() == 4, "each act has its enemies")
 	expect(Enemies.for_act(9).is_empty(), "an act with none uses the plain Hare")
 	for id in Enemies.LIST:
 		for row in Enemies.LIST[id].pool:
-			expect(Enemies.DOMINOES.has(row[0]), "%s plays a domino that exists (%s)" % [id, row[0]])
+			expect(Enemies.DOMINOES.has(row[0]) or (Enemies.LIST[id].has("energy") and Dominoes.has_name(row[0])), "%s plays a domino that exists (%s)" % [id, row[0]])
 		expect(Enemies.LIST[id].hand >= Enemies.LIST[id].plays, "%s holds at least what it plays" % id)
 
 	# --- a battle with one
@@ -126,7 +126,7 @@ func _initialize() -> void:
 	expect(copy.id == g.foe.id and copy.hand.size() == g.foe.hand.size() and copy.stack.size() == g.foe.stack.size() and copy.discard.size() == g.foe.discard.size(), "the piles survive a save")
 	expect(copy.has_pool() and copy.gear.size() == g.foe.gear.size() and copy.title == g.foe.title, "and so do its name and gear")
 	# --- the one enemy of every battle, and its status domino goes through the shared effect
-	Game.only_foe = chosen
+	Game.only_foe = "duelist_hare"
 	g = battle(5)
 	expect(g.foe.id == "duelist_hare", "every battle is the chosen enemy")
 	g.foe.intent = [{"k": "poisonE", "v": 2}]
@@ -134,6 +134,29 @@ func _initialize() -> void:
 	var shield_before: int = g.foe.shield
 	await g._run_enemy_effect(g.foe.intent[0])
 	expect(g.pl.value("poison") == 2 and g.foe.value("poison") == 0 and g.foe.shield == shield_before, "its poison lands on you")
+	# --- the Zycorian Spearfighter: real dominoes, energy, a spear and armour
+	Game.only_foe = chosen
+	g = battle(5)
+	f = g.foe
+	expect(f.id == "zycorian_spearfighter" and f.shield == 8 and f.value("fidgety") == 1, "it starts armoured and Fidgety")
+	expect(f.hand.size() == 4, "2 opening and 2 drawn (%d)" % f.hand.size())
+	expect(f.hand.any(func(d): return d.name == "Stab"), "the Stab on top is drawn")
+	g.pl.hp = 500
+	g.pl.max_hp = 500
+	var both := 0
+	for turn in 20:
+		var names := []
+		var cost := 0
+		for it in f.intent:
+			names.append(it.name)
+			cost += 3 if it.name == "Block" else 4
+		expect(names.size() <= 2 and cost <= 8 and (names.size() < 2 or names[0] != names[1]), "a legal plan %s" % [names])
+		if names.has("Strike") and names.has("Stab"):
+			both += 1
+		g.played_this_turn = true
+		await g.end_turn()
+		expect(f.hand.size() <= 8 and f.discard.all(func(d): return d.name != "Stab"), "hand limit, and used Stabs vanish")
+	print("Strike + Stab turns: %d of 20" % both)
 	finish()
 
 

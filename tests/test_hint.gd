@@ -17,6 +17,7 @@ func _init() -> void:
 
 ## A battle where the hand, the enemy and the statuses are chosen.
 func fresh(cards: Array) -> Game:
+	Game.custom_foes = false       # a bare enemy: no shield or statuses to change the numbers
 	var g := Game.new()
 	g.new_game(4242)
 	g.relics.clear()

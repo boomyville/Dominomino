@@ -313,7 +313,7 @@ func reseed(tag: String, n: int = 0) -> void:
 ## Set to false to make every enemy the plain random Hare (the tests do, unless they are about the custom enemies).
 static var custom_foes := true
 ## Every battle is against this enemy of enemies.gd. Set to "" to pick one that fits the act again.
-static var only_foe := "duelist_hare"
+static var only_foe := "zycorian_spearfighter"
 
 
 ## The enemy of this battle: one of the custom enemies (enemies.gd) that can appear in this act, picked from the seed and
@@ -1247,6 +1247,8 @@ func _say_plan() -> void:
 	var parts := PackedStringArray()
 	for it in foe.intent:
 		parts.append(plan_text(it))
+		for extra in it.get("extra", []):
+			parts.append(plan_text(extra))
 	if not parts.is_empty():
 		say("c", "%s plans to %s." % [foe.title, " and ".join(parts)])
 
@@ -1674,6 +1676,11 @@ func check_p(m: Dictionary) -> Dictionary:
 	return check(m)
 
 
+## Fidgety: you already played a domino of this kind this turn.
+func _fidgets(d) -> bool:
+	return pl.value("fidgety") > 0 and history.count("domino_played", {"turn": history.turn, "title": d.data.title}) > 0
+
+
 ## Why the hand domino at index i cannot be played whatever the board looks like ("" if it can).
 func block_reason(i: int) -> String:
 	var d = hand[i]
@@ -1683,6 +1690,8 @@ func block_reason(i: int) -> String:
 		return "Stunned: no dominoes this turn"
 	if pl.value("berserk") > 0 and d.type() != "attack":
 		return "Berserk: attacks only"
+	if _fidgets(d):
+		return "Fidgety: already played this turn"
 	var c = d.data.condition
 	if c != null and not cond_ok(i):
 		return "Needs: " + c.text
@@ -1697,6 +1706,8 @@ func cond_ok(i: int) -> bool:
 		return false          # Berserk: only attack dominoes this turn
 	if pl.value("stun") > 0:
 		return false          # Stun: no dominoes this turn
+	if _fidgets(hand[i]):
+		return false
 	var c = hand[i].data.condition
 	if c != null and c.hand_size and relic_sum("ignore_hand") > 0:
 		return true           # Eye Patch: "you must hold N dominoes" does not matter
@@ -1928,6 +1939,11 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 			var fx = EffectFactory.make({"k": it.k})
 			var row: Dictionary = StatusEffect.KINDS[fx.kind]
 			PowerCmd.apply(null, sim_pl if row.get("enemy", false) else sim_foe, row.status, row.sign * int(it.v), true)
+		for part in it.get("extra", []):
+			text += ", " + intent_text(part)
+			if StatusEffect.knows(part.k):
+				var row2: Dictionary = StatusEffect.KINDS[part.k]
+				PowerCmd.apply(null, sim_pl if row2.get("enemy", false) else sim_foe, row2.status, row2.sign * int(part.v), true)
 		if it.has("name"):
 			text = "%s: %s" % [it.name, text]
 		out.entries.append({"k": it.k, "text": text})
@@ -1971,7 +1987,7 @@ func new_intent() -> void:
 	var r_in := RandomNumberGenerator.new()
 	r_in.seed = hash("intent:%d:%d:%d" % [seed_value, battle_no, history.turn])
 	if foe.has_pool():
-		foe.intent = foe.plan(r_in)
+		foe.intent = foe.plan(r_in, self)
 		return
 	var n := 1 if r_in.randf() < 0.5 else 2
 	var lv := battle_no - 1
@@ -2081,7 +2097,7 @@ func play_domino(m: Dictionary) -> void:
 	var bonus := tile_bonus(m)      # (before the effect tiles under it are used up)
 	_trigger_specials(m)
 	var played := history.add("domino_played", {"a": m.a, "b": m.b, "cost": ck.cost,
-			"attack": d.data.has_attack()})
+			"attack": d.data.has_attack(), "title": d.data.title})
 	var ctx := played.duplicate()
 	ctx["domino"] = d
 	ctx["tile_bonus"] = bonus       # given when this domino resolves, so a domino still ahead of it in the queue cannot take it
@@ -2317,12 +2333,14 @@ func _count_enemy_move(it: Dictionary) -> void:
 
 
 ## One planned enemy action. A normal function (no waiting) on purpose, see announce_new_card.
-## One enemy intent, done with the same effects your dominoes use, with the enemy as the user.
+## One enemy intent, done with the same effects your dominoes use, with the enemy as the user. A domino with more than
+## one effect carries the others in "extra".
 func _run_enemy_effect(it: Dictionary) -> void:
-	var e = EffectFactory.make({"k": Enemies.effect_kind(it.k)})
-	e.act(self, foe, pl, int(it.get("v", 0)))
-	if e.is_attack():
-		DamageCmd.finish_attack(self, foe)
+	for part in [it] + it.get("extra", []):
+		var e = EffectFactory.make({"k": Enemies.effect_kind(part.k)})
+		e.act(self, foe, pl, int(part.get("v", 0)))
+		if e.is_attack():
+			DamageCmd.finish_attack(self, foe)
 
 
 ## Start-of-turn bookkeeping, in a normal function for the same reason.
