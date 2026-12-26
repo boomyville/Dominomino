@@ -92,4 +92,34 @@ func _initialize() -> void:
 	expect(w.effect_b.visible and not w.header.visible, "the Dominoes tab: back to cards and filters")
 	w.columns_b.pressed.emit()
 	expect(w.header.visible and not w.tab_buttons.domino.button_pressed, "the Tags tab")
+	# a click selects: hovering another does not change the card until a click elsewhere
+	w.tab_buttons.domino.pressed.emit()
+	for i in 4:
+		await process_frame
+	var first: Dictionary = w._rows.filter(func(r): return r.name == w.shown_names()[0])[0]
+	var second: Dictionary = w._rows.filter(func(r): return r.name == w.shown_names()[1])[0]
+	w._hover(second)
+	expect(w._current == second, "with nothing selected the card follows the pointer")
+	first.node.pressed.emit()
+	w._hover(second)
+	expect(w._pinned == first and w._current == first, "a selected domino stays on the card")
+	_click(w, first.node.get_global_rect().get_center())
+	_click(w, w._side.get_global_rect().get_center())
+	expect(w._pinned == first, "clicks on a domino or on the card keep the selection")
+	_click(w, w.count_l.get_global_rect().get_center())
+	expect(w._pinned == null, "a click on anything else lets it go")
+	w._hover(second)
+	expect(w._current == second, "and hovering works again")
+	second.node.pressed.emit()
+	w.show_tab("artifact")
+	expect(w._pinned == null, "another tab starts with nothing selected")
 	finish()
+
+
+func _click(w, at: Vector2) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = at
+		w._input(e)

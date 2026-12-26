@@ -81,6 +81,10 @@ var level_buttons: Array = [] # one per level 0 .. 4
 var global_level := 1         # the level every domino shows unless it was clicked to another one
 var _levels := {}             # domino name -> the level a click picked for it
 var _current = null           # the row (of _rows) that is highlighted
+var _pinned = null            # the row a click selected: hovering others does not change the card until it is let go
+var _press = null             # where a press that may let the selection go began
+var _side: Control            # the card and what is under it (a click there keeps the selection)
+var _scroll: ScrollContainer  # the list
 var _selected := ""           # the name of the highlighted domino
 var kind := "domino"
 var descending := false
@@ -268,6 +272,7 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	left.add_child(scroll)
 	ScrollPager.attach(scroll)
+	_scroll = scroll
 	hbar = HScrollBar.new()
 	hbar.custom_minimum_size = Vector2(0, 14)
 	hbar.value_changed.connect(func(_v): _scroll_columns())
@@ -285,6 +290,7 @@ func _ready() -> void:
 	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(side)
 	ScrollPager.attach(side)
+	_side = side
 	var side_box := VBoxContainer.new()
 	side_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side_box.add_theme_constant_override("separation", 8)
@@ -359,6 +365,8 @@ func show_tab(which: String) -> void:
 		list.remove_child(c)
 		c.queue_free()
 	_rows.clear()
+	_pinned = null
+	_press = null
 	sort_b.clear()
 	_headings.clear()
 	var dominoes: bool = which == "domino"
@@ -609,7 +617,7 @@ func _size_cards() -> void:
 
 ## A tick box was clicked: ask before anything changes.
 func ask_edit(r: Dictionary, key: String) -> void:
-	_highlight(r)
+	_select(r)
 	var title := column_title(key)
 	var has := has_column(r, key)
 	if key.begins_with("t:"):
@@ -756,10 +764,10 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> Dictionary:
 		b.add_child(cells)
 		info["cells"] = cells
 	list.add_child(b)
-	b.pressed.connect(_highlight.bind(info))
+	b.pressed.connect(_select.bind(info))
 	if not DisplayServer.is_touchscreen_available():
-		b.mouse_entered.connect(_highlight.bind(info))
-	b.focus_entered.connect(_highlight.bind(info))
+		b.mouse_entered.connect(_hover.bind(info))
+	b.focus_entered.connect(_hover.bind(info))
 	info["node"] = b
 	info["item"] = item
 	info["which"] = which
@@ -772,10 +780,62 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> Dictionary:
 	return info
 
 
+## The pointer or the keyboard is on an entry: show it, unless one is selected.
+func _hover(r: Dictionary) -> void:
+	if _pinned == null:
+		_highlight(r)
+
+
+## A click or tap on an entry: its card stays until something that is not an entry is clicked.
+func _select(r: Dictionary) -> void:
+	_pinned = r
+	_highlight(r)
+
+
+func deselect() -> void:
+	_pinned = null
+	if _current != null:
+		_highlight(_current)
+
+
+## Is this point of the screen part of the selection (an entry, the card's side, a scroll control)?
+func _keeps_selection(at: Vector2) -> bool:
+	if _side.get_parent().get_global_rect().has_point(at):
+		return true
+	var pager: Control = _scroll.get_parent()
+	var bar := _scroll.get_v_scroll_bar()
+	if bar.is_visible_in_tree() and bar.get_global_rect().has_point(at):
+		return true
+	if hbar.is_visible_in_tree() and hbar.get_global_rect().has_point(at):
+		return true
+	if pager.strip.is_visible_in_tree() and pager.strip.get_global_rect().has_point(at):
+		return true
+	return _scroll.get_global_rect().has_point(at) and _rows.any(func(r):
+		return r.node.is_visible_in_tree() and r.node.get_global_rect().has_point(at))
+
+
+## A click or tap on anything else lets the selection go. It is taken on release, so dragging the list does not count.
+## (A tap on a touch screen arrives here as a mouse click too.)
+func _input(event: InputEvent) -> void:
+	if _pinned == null or not is_visible_in_tree() or not (event is InputEventMouseButton) or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if dialog.visible or DominoCreator.of(get_tree()).is_open():
+		_press = null
+		return
+	if event.pressed:
+		_press = event.position
+	elif _press != null:
+		if _press.distance_to(event.position) < 8 and not _keeps_selection(event.position):
+			deselect()
+		_press = null
+
+
 ## Show the info panel and the numbers of an entry (a row of _rows).
 func _highlight(r: Dictionary) -> void:
 	for x in _rows:
-		x.node.self_modulate = Color(1.25, 1.25, 1.4) if x == r else Color.WHITE
+		x.node.self_modulate = Color.WHITE
+		if x == r:
+			x.node.self_modulate = Color(1.7, 1.5, 0.8) if x == _pinned else Color(1.25, 1.25, 1.4)
 	panel.visible = true
 	panel.show_item(_game, r.item)
 	stats_l.text = stats_text(r.which, r.id)
@@ -921,6 +981,7 @@ func _apply() -> void:
 	count_l.text = "" if kind == "stats" else "%d shown" % keep.size()
 	_size_cards()
 	if keep.is_empty():
+		_pinned = null
 		panel.visible = false
 		stats_l.text = ""
 		_selected = ""
@@ -928,7 +989,9 @@ func _apply() -> void:
 		edit_b.visible = false
 		reset_b.visible = false
 	else:
-		_highlight(keep[0])
+		if _pinned != null and not keep.has(_pinned):
+			_pinned = null
+		_highlight(_pinned if _pinned != null else keep[0])
 
 
 ## The order of two rows for one sort (ties go by name).
