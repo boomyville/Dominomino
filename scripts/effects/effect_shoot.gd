@@ -47,7 +47,7 @@ func text(game, s: int) -> String:
 		what = "1 to %d arrows" % count
 	elif pick == "any":
 		what = "1 or more arrows"
-	return "Shoot %s from your hand (discard): %d damage + its bonus%s" % [what, attack_value(game, value(s)), "" if pick == "choose" else " each"]
+	return "Shoot %s from your hand (discard): %d damage + its Sharp%s" % [what, attack_value(game, value(s)), "" if pick == "choose" else " each"]
 
 
 func caption(game, s: int) -> String:

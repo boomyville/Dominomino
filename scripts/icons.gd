@@ -38,6 +38,7 @@ const CARD := [".######.", ".#....#.", ".#.##.#.", ".#.##.#.", ".#....#.", ".#..
 const TRASH := ["..####..", "########", ".#.##.#.", ".#.##.#.", ".#.##.#.", ".#.##.#.", ".######.", "........"]
 const LENS := ["..####..", ".##..##.", ".#....#.", ".#....#.", ".##..##.", "..####..", "......#.", ".......#"]
 const POWER := ["...##...", "..####..", ".##..##.", "........", "...##...", "..####..", ".##..##.", "........"]
+const ARROWHEAD := ["...##...", "..####..", ".######.", "########", "...##...", "...##...", "..####..", ".##..##."]
 const BOLT := ["....###.", "...###..", "..###...", ".######.", "...###..", "..##....", ".##.....", "#......."]
 const HEART := [".##..##.", "########", "########", "########", ".######.", "..####..", "...##...", "........"]
 const DIE := ["########", "#......#", "#.#..#.#", "#......#", "#......#", "#.#..#.#", "#......#", "########"]
@@ -61,7 +62,7 @@ const GEM_RARE := ["...##...", "..####..", ".######.", "########", ".######.", "
 ## icon name -> built-in bitmap (used when there is no PNG for that name)
 const PIXEL := {
 	"damage": SWORD, "multi_hit": SWORD, "shield": SHIELD, "max_shield": MAX_SHIELD, "draw": CARD,
-	"discard_random": TRASH, "discard": TRASH, "tutor": LENS, "power": POWER, "boost": BOLT, "heal": HEART,
+	"discard_random": TRASH, "discard": TRASH, "tutor": LENS, "power": POWER, "boost": BOLT, "sharp": ARROWHEAD, "heal": HEART,
 	"reroll_all": DIE, "reroll": DIE, "fury": FLAME, "impair": DOWN, "self_damage": DROP, "generate": PLUS,
 	"life": HEART_LINE, "lose_life": CRACKED, "energy": ENERGY, "uptick": UP, "end_turn": STOP, "first": FIRST,
 	# what a domino is (the glossary cards under it)
@@ -76,7 +77,7 @@ const PIXEL := {
 ## simply uses its own id as the name.
 const NAME := {
 	"dmg": "damage", "hit": "multi_hit", "shield": "shield", "maxs": "max_shield", "draw": "draw",
-	"discR": "discard_random", "discP": "discard", "tutor": "tutor", "power": "power", "boost": "boost",
+	"discR": "discard_random", "discP": "discard", "tutor": "tutor", "power": "power", "boost": "boost", "arrow": "sharp",
 	"heal": "heal", "rerollA": "reroll_all", "rerollP": "reroll", "fury": "fury", "impS": "impair",
 	"impE": "impair", "selfdmg": "self_damage", "gen": "generate", "life": "life", "paylife": "lose_life",
 	"atk": "attack", "lifeatk": "attack_life", "blk": "block", "discH": "discard", "junk": "garbage",

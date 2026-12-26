@@ -3,11 +3,11 @@ extends "res://scripts/effects/effect.gd"
 
 
 func icon() -> String:
-	return "boost"
+	return "sharp"
 
 
 func text(_game, s: int) -> String:
-	return "Arrow: +%d damage to shoot dominoes" % value(s)
+	return "Arrow: +%d Sharp" % value(s)
 
 
 func caption(_game, s: int) -> String:

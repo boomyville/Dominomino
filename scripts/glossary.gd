@@ -11,6 +11,8 @@ const ENTRIES := {
 		"text": "Adds its value to attack damage. Lasts the whole battle"},
 	"boost": {"name": "Boost", "icon": "boost",
 		"text": "Adds its value to the next attack only"},
+	"sharp": {"name": "Sharp", "icon": "sharp", "exact": true,
+		"text": "An arrow's Sharp is added to the damage of the shoot domino that uses it"},
 	"berserk": {"name": "Berserk", "icon": "fury",
 		"text": "User can only play attacks. Decays per turn"},
 	"stalwart": {"name": "Stalwart", "icon": "shield",
