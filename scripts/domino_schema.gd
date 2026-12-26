@@ -231,12 +231,12 @@ const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_fro
 ## Tokens (made by other dominoes) and weapon dominoes (made by equipment) are rarities, so they are never rolled.
 const SOURCE_CATEGORIES := ["starter", "event"]
 const CLASS_CATEGORIES := ["swordmaster", "ranger"]
-const GEAR_CATEGORIES := ["melee", "sword", "spear", "axe", "archer"]
+const GEAR_CATEGORIES := ["melee", "sword", "spear", "axe", "bow"]
 const THEME_CATEGORIES := ["magic", "fire", "ice", "lightning", "terrain", "light", "dark"]
 const TRAIT_CATEGORIES := ["contact", "non-contact", "arrow", "shoot", "buff", "debuff"]
 const SUB_CATEGORIES := {"melee": ["sword", "spear", "axe"], "magic": ["fire", "ice", "lightning", "terrain", "light", "dark"]}
 ## Every category, in the order the editor and the Library list them (and the order a row written by the editor has them).
-const CATEGORIES := ["contact", "non-contact", "swordmaster", "ranger", "melee", "sword", "spear", "axe", "archer", "arrow", "shoot", "magic", "fire", "ice", "lightning", "terrain", "light", "dark", "buff", "debuff", "starter", "event"]
+const CATEGORIES := ["contact", "non-contact", "swordmaster", "ranger", "melee", "sword", "spear", "axe", "bow", "arrow", "shoot", "magic", "fire", "ice", "lightning", "terrain", "light", "dark", "buff", "debuff", "starter", "event"]
 
 ## Conditions that ask for several things at once: they make a domino complexity 4 (any other condition makes it 3).
 const MULTI_CONDITIONS := ["different_pips"]
@@ -749,6 +749,10 @@ static func validate(r: Dictionary, partial: bool = false) -> Array:
 					errs.append("category \"%s\" is not one of %s" % [c, ", ".join(CATEGORIES)])
 			if r["categories"].has("contact") and r["categories"].has("non-contact"):
 				errs.append("a domino cannot be both \"contact\" and \"non-contact\"")
+			for parent in SUB_CATEGORIES:
+				for c in SUB_CATEGORIES[parent]:
+					if r["categories"].has(parent) and r["categories"].has(c):
+						errs.append("\"%s\" is already \"%s\": list only \"%s\"" % [c, parent, c])
 	for key in ["ephemeral", "contact", "retired", "starts_on_top", "starts_on_bottom"]:
 		if r.has(key) and typeof(r[key]) != TYPE_BOOL:
 			errs.append("\"%s\" must be true or false" % key)

@@ -17,6 +17,7 @@ extends RefCounted
 ## images/event_art/<splash>.png (960 x 540, an NPC bust is images/event_art/<npc>_bust.png). An event with follow-up choices adds a branch
 ## to _after. Numbers that must not change while you choose (percent of HP, gems) are rolled once, when the event is made.
 
+const Dominoes = preload("res://scripts/dominoes.gd")
 const Rewards = preload("res://scripts/rewards.gd")
 
 ## id -> the event.
@@ -272,9 +273,9 @@ static func _option(g, id: String, heal_pct: int, hurt_pct: int, ev: Dictionary 
 			name = "Sip a little"
 			text = "Lose 3 max HP for good, then heal 20 HP."
 		"water_purge":
-			slots = [{"k": "remove_pick", "n": 3, "skip": false, "title": "The waters take", "sub": "Choose a domino to lose for good."}, {"k": "give_domino", "what": "Overpower", "skip": false, "title": "The waters give", "sub": "Take it."}]
+			slots = [{"k": "remove_pick", "n": 3, "skip": false, "title": "The waters take", "sub": "Choose a domino to lose for good."}, _gift(g, "Overpower", "The waters give")]
 			name = "Give three away"
-			text = "Choose 3 dominoes to lose for good. Gain an Overpower."
+			text = "Choose 3 dominoes to lose for good. Gain %s." % ("an Overpower" if _can_use(g, "Overpower") else "a rare domino")
 			need = PURGE_NEEDS
 		# ---- Madness
 		"mad_one":
@@ -414,3 +415,16 @@ static func _plain(text: String) -> String:
 	var re := RegEx.new()
 	re.compile(":([a-z_]+):")
 	return re.sub(text, "$1", true)
+
+
+## Can this class use the domino an event names?
+static func _can_use(g, title: String) -> bool:
+	var d = g.data[Dominoes.index_of(title)]
+	return Dominoes.can_offer(d.categories, g.player_categories(), "event")
+
+
+## The reward slot of a named gift, or one random domino of its rarity for a class that cannot use it.
+static func _gift(g, title: String, heading: String) -> Dictionary:
+	if _can_use(g, title):
+		return {"k": "give_domino", "what": title, "skip": false, "title": heading, "sub": "Take it."}
+	return {"k": "domino", "n": 1, "of": 1, "rarity": g.data[Dominoes.index_of(title)].rarity, "skip": false, "title": heading, "sub": "Take it."}

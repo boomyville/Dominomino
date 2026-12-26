@@ -92,8 +92,8 @@ How the groups work: CATEGORIES in scripts/domino_schema.gd. Complexity is the a
 | Tactical Strike | uncommon | 2 | contact, melee | swordmaster |
 | Momentum Strike | common | 2 | contact, melee | swordmaster |
 | Scrap Shield | uncommon | 2 | - | swordmaster, ranger |
-| Piercing Strike | weapon | 1 | contact, spear | - |
-| Chop Chop | weapon | 2 | contact, axe | - |
+| Piercing Strike | weapon | 1 | contact, sword | - |
+| Chop Chop | weapon | 2 | contact, sword | - |
 | Swift Strike | weapon | 1 | contact, melee | - |
 | Beginner's Luck | legendary | 1 | event | - |
 | Self Improvement | uncommon | 1 | - | swordmaster, ranger |
@@ -109,11 +109,11 @@ How the groups work: CATEGORIES in scripts/domino_schema.gd. Complexity is the a
 | Razor Edge | common | 1 | contact, swordmaster, sword, buff, starter | - |
 | Strike | common | 1 | contact, swordmaster, sword, starter | - |
 | Advancing Strike | common | 1 | contact, swordmaster, sword, starter | - |
-| Shoot | common | 3 | non-contact, archer, shoot, starter | - |
-| Multi Shot | uncommon | 3 | non-contact, archer, shoot | ranger |
-| Wooden Arrow | common | 1 | archer, arrow, starter | - |
-| Phantom Arrow | token | 1 | archer, arrow | - |
-| Magic Quiver | uncommon | 1 | archer, buff | ranger |
+| Shoot | common | 3 | non-contact, bow, shoot, starter | - |
+| Multi Shot | uncommon | 3 | non-contact, bow, shoot | ranger |
+| Wooden Arrow | common | 1 | bow, arrow, starter | - |
+| Phantom Arrow | token | 1 | bow, arrow | - |
+| Magic Quiver | uncommon | 1 | bow, buff | ranger |
 | Sacrifice | rare | 1 | event | - |
 | Bloodthirsty | rare | 1 | contact, melee | swordmaster |
 | Multifaceted Strike | uncommon | 4 | contact | swordmaster, ranger |

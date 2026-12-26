@@ -49,7 +49,7 @@ func _initialize() -> void:
 
 	# the Class tab: the class's own dominoes by section, the others greyed out behind the toggle
 	w.show_class("ranger")
-	expect(w.class_bar.visible and not w.columns_b.visible and not w.header.visible, "the class tab has no columns")
+	expect(w.class_o.selected > 0 and w.kind == "domino", "a class is picked from the drop-down")
 	var class_names: Array = w.shown_names()
 	expect(class_names.has("Shoot") and class_names.has("Defend") and not class_names.has("Strike") and not class_names.has("Sharpen"), "a ranger has no sword dominoes")
 	var class_order: Array = class_names.map(func(n): return [w.SECTIONS.find(w._rows.filter(func(r): return r.name == n)[0].section), n])
@@ -62,10 +62,34 @@ func _initialize() -> void:
 	w.other_c.button_pressed = false
 	w.show_class("swordmaster")
 	expect(w.shown_names().has("Sharpen") and w.shown_names().has("Strike") and not w.shown_names().has("Shoot"), "a swordmaster has sword dominoes")
+	w._tab_pressed("weapon")
+	w.show_class("ranger")
+	expect(w.shown_names() == ["Wooden Bow"], "a ranger has only the bow: %s" % str(w.shown_names()))
+	w.other_c.button_pressed = true
+	expect(w.shown_names().has("Short Sword"), "locked weapons show greyed out")
+	w.other_c.button_pressed = false
+	# the Stats tab
+	w._tab_pressed("stats")
+	var stats = w.stats_view
+	expect(stats.visible and not w.body.visible, "stats instead of the list")
+	var total: int = 0
+	for n in stats.data["Complexity"].values():
+		total += n
+	var pip_total: int = 0
+	for n in stats.data["Pips (each half of a domino)"].values():
+		pip_total += n
+	expect(total > 0 and pip_total == 2 * total, "two halves for every domino (%d, %d)" % [total, pip_total])
+	expect(stats.problems.any(func(p): return p.contains("Ranger: only 1 common attack")), "thin pools are reported %s" % str(stats.problems))
+	w.show_class("")
+	w._tab_pressed("domino")
+	expect(w.body.visible and not stats.visible and not w.columns_mode(), "back to the cards")
+	w.set_columns_mode(true)
 	w.show_tab("artifact")
-	expect(not w.header.visible and not w.columns_b.visible and not w.effect_b.visible, "artifacts have no columns")
+	expect(not w.header.visible and not w.effect_b.visible and not w.columns_mode(), "artifacts have no columns")
 	w.show_tab("domino")
-	expect(w.header.visible, "columns mode is still on back on dominoes")
-	w.set_columns_mode(false)
-	expect(w.effect_b.visible and not w.header.visible, "back to filters")
+	expect(w.header.visible and w.columns_b.button_pressed, "the Tags tab is still there on back on dominoes")
+	w.tab_buttons.domino.pressed.emit()
+	expect(w.effect_b.visible and not w.header.visible, "the Dominoes tab: back to cards and filters")
+	w.columns_b.pressed.emit()
+	expect(w.header.visible and not w.tab_buttons.domino.button_pressed, "the Tags tab")
 	finish()

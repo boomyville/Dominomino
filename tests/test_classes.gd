@@ -21,7 +21,7 @@ func _initialize() -> void:
 		g.character = id
 		g.new_game(5, false)
 		var hero = g.hero()
-		expect(g.weapon != null and g.weapon.wtype == hero.wtype, "%s starts with a %s" % [id, hero.wtype])
+		expect(g.weapon != null and g.weapon.usable_by(id), "%s starts with a weapon it can use" % id)
 		var names: Array = g.collection.map(func(d): return d.data.title)
 		expect(names.size() == 12 and names.has("Shoot") == (id == "ranger") and names.has("Strike") == (id == "swordmaster"), "%s deck %s" % [id, names])
 		var wrong := []
@@ -39,11 +39,16 @@ func _initialize() -> void:
 	expect(Characters.hero("fighter").id == "swordmaster", "an old save is a swordmaster")
 	expect(Relics.roll_weapons([], 9, g.rng, "bow").is_empty(), "no bow to find besides the starting one")
 
-	# artifacts: all tagged, and a class lock is obeyed
+	# artifacts and weapons: the same categories as dominoes say who can find them
 	for r in Relics.build() + Relics.build_weapons():
-		expect(not r.cats.is_empty() and r.cats.all(func(c): return c in Relics.CATEGORIES), "%s has categories %s" % [r.title, r.cats])
-	var locked = Relics.make({"n": "Test Quiver", "r": "c", "cats": ["bow"], "only": ["ranger"], "text": ""})
+		expect(r.categories.all(func(c): return c in DominoSchema.CATEGORIES), "%s has known categories %s" % [r.title, r.categories])
+		if r.weapon:
+			expect(r.wtype in DominoSchema.GEAR_CATEGORIES and r.categories.has(r.wtype), "%s is locked to its weapon type" % r.title)
+			expect(r.usable_by("swordmaster") == (r.wtype == "sword") and r.usable_by("ranger") == (r.wtype == "bow"), "%s is for the right class" % r.title)
+	var locked = Relics.make({"n": "Test Quiver", "r": "c", "categories": ["ranger"], "text": ""})
 	expect(locked.usable_by("ranger") and not locked.usable_by("swordmaster"), "a class artifact is for that class only")
+	var anyone = Relics.make({"n": "Test Coin", "r": "c", "text": ""})
+	expect(anyone.usable_by("ranger") and anyone.usable_by("swordmaster"), "no categories: everyone")
 
 	# the simulator plays the class it is given
 	var wins := 0

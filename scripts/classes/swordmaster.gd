@@ -7,4 +7,3 @@ func _init() -> void:
 	blurb = "Sword and aggressive dominoes. Starts with a Short Sword."
 	categories = ["swordmaster", "sword"]
 	weapon = "short_sword"
-	wtype = "sword"

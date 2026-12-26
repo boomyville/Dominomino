@@ -22,6 +22,12 @@ static func change(categories: Array, category: String, on: bool, attack: bool) 
 		out.erase(other)
 		out.push_front(category if on else other)
 	elif on and not out.has(category):
+		for parent in DominoSchema.SUB_CATEGORIES:      # a sword domino is already melee: never both
+			if parent == category:
+				for c in DominoSchema.SUB_CATEGORIES[parent]:
+					out.erase(c)
+			elif DominoSchema.SUB_CATEGORIES[parent].has(category):
+				out.erase(parent)
 		out.append(category)
 	elif not on:
 		out.erase(category)

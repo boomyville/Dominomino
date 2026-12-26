@@ -1179,7 +1179,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [2, 3],
 		"condition": "always",
-		"categories": ["contact", "spear"],
+		"categories": ["contact", "sword"],
 		"effects": [
 			{"type": "break_shield", "scaling": ["fixed", "fixed", "fixed", "fixed", null], "amount": [5, 10, 20, 30, null]},
 			{"type": "damage", "scaling": "fixed", "amount": [3, 5, 7, 10, 15]},
@@ -1191,7 +1191,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [2, 2],
 		"condition": "always",
-		"categories": ["contact", "axe"],
+		"categories": ["contact", "sword"],
 		"effects": [
 			{"type": "multi_hit", "scaling": "fixed", "amount": [3, 3, 4, 6, 9], "hits": 2, "double_if_no_shield": [null, true, true, true, true]},
 		],
@@ -1394,7 +1394,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": ["?", 1],
 		"condition": "1_or_more_arrows_in_hand",
-		"categories": ["non-contact", "archer", "shoot", "starter"],
+		"categories": ["non-contact", "bow", "shoot", "starter"],
 		"effects": [
 			{"type": "shoot_arrows", "scaling": "fixed", "amount": [5, 7, 9, 12, 16], "pick": "choose", "count": 1},
 			{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "stack", "count": 1},
@@ -1405,7 +1405,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [3, 5],
 		"condition": "1_or_more_arrows_in_hand",
-		"categories": ["non-contact", "archer", "shoot"],
+		"categories": ["non-contact", "bow", "shoot"],
 		"effects": [
 			{"type": "shoot_arrows", "scaling": "fixed", "amount": [2, 4, 6, 9], "pick": ["up_to", "up_to", "any", "any"], "count": [2, 3, null, null]},
 		],
@@ -1415,7 +1415,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": ["X", "X"],
 		"condition": "always",
-		"categories": ["archer", "arrow", "starter"],
+		"categories": ["bow", "arrow", "starter"],
 		"effects": [
 			{"type": "arrow_bonus", "scaling": "fixed", "amount": [3, 5, 7, 10, 15]},
 		],
@@ -1427,7 +1427,7 @@ const CATALOGUE := [
 		"ephemeral": true,
 		"pips": ["X", "X"],
 		"condition": "always",
-		"categories": ["archer", "arrow"],
+		"categories": ["bow", "arrow"],
 		"effects": [
 			{"type": "arrow_bonus", "scaling": "fixed", "amount": [1, 3, 5, 9]},
 		],
@@ -1437,7 +1437,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 4],
 		"condition": "always",
-		"categories": ["archer", "buff"],
+		"categories": ["bow", "buff"],
 		"ephemeral": [true, false, false, false],
 		"starts_on_top": [false, false, true, true],
 		"effects": [

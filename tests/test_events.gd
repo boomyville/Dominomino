@@ -11,6 +11,7 @@ const RunMap = preload("res://scripts/run_map.gd")
 func _initialize() -> void:
 	test_offer()
 	test_seed()
+	test_gift()
 	test_available()
 	await test_options()
 	await test_node()
@@ -26,6 +27,15 @@ func _game() -> Game:
 ## An option of this kind (made for the game, whatever the event offered).
 func _opt(g, id: String) -> Dictionary:
 	return Events._option(g, id, 25, 15)
+
+
+## A named gift a class cannot use becomes a random domino of the same rarity.
+func test_gift() -> void:
+	var g := _game()
+	expect(Events._gift(g, "Overpower", "x").k == "give_domino", "a swordmaster gets the Overpower")
+	g.character = "ranger"
+	var slot: Dictionary = Events._gift(g, "Overpower", "x")
+	expect(slot.k == "domino" and slot.rarity == "r", "a ranger gets a rare domino instead")
 
 
 func test_offer() -> void:

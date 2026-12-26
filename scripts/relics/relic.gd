@@ -54,6 +54,8 @@ extends "res://scripts/model.gd"
 ## "once": true means it can fire at most once per turn (it asks the combat log, see combat_log.gd).
 ## Conditions that look at earlier turns also ask the combat log; relics keep no counters of their own.
 
+const Dominoes = preload("res://scripts/dominoes.gd")
+const Characters = preload("res://scripts/characters.gd")
 const CreatureCmd = preload("res://scripts/cmd/creature_cmd.gd")
 const DamageCmd = preload("res://scripts/cmd/damage_cmd.gd")
 const DominoData = preload("res://scripts/domino_data.gd")
@@ -70,8 +72,7 @@ var amount := 0
 var pip := -1
 var once := false
 var weapon := false
-var cats: Array = []        # what it is about (Relics.CATEGORIES)
-var only: Array = []        # class ids it is kept to ([] = every class)
+var categories: Array = [] # who can find it (DominoSchema.CATEGORIES), empty = everyone
 var starter := false      # you start the run with it: never offered as a reward or sold
 var event_only := false   # only an event gives it (events.gd): never offered as a reward or sold
 var adds := []
@@ -84,7 +85,7 @@ var counter_every := 0           # up counters: the number it counts up to befor
 var counter_event := "play"      # up counters: attack, skill or play
 var counter_reset := ""          # up counters: "turn" resets it at the start of every turn
 var counter_scales := false      # down counters: the amount is v times the counter
-var wtype := ""           # weapons only: sword, spear, axe, bow or wand (a row without "wtype" is a sword)
+var wtype := ""           # weapons only: sword, spear, axe or bow (a row without "wtype" is a sword)
 var level := 1            # weapons only: 1 is normal, 0 downgraded, up to 4 / 3 / 2 for common / uncommon / rare
 
 const RARITY_NAMES := {"c": "Common", "u": "Uncommon", "r": "Rare"}
@@ -101,8 +102,9 @@ func setup(row: Dictionary, icons) -> void:
 	once = bool(row.get("once", false))
 	weapon = bool(row.get("weapon", false))
 	wtype = str(row.get("wtype", "sword")) if weapon else ""
-	cats = row.get("cats", ["aggressive", wtype] if weapon else [])
-	only = row.get("only", [])
+	categories = row.get("categories", []).duplicate()
+	if weapon and not categories.has(wtype):
+		categories.append(wtype)
 	starter = bool(row.get("starter", false))
 	event_only = bool(row.get("event_only", false))
 	adds = row.get("adds", [])
@@ -124,7 +126,7 @@ func setup(row: Dictionary, icons) -> void:
 
 ## May this class find it (rewards, the shop, boons, events)?
 func usable_by(class_id: String) -> bool:
-	return only.is_empty() or only.has(class_id)
+	return Dominoes.can_offer(categories, Characters.categories(class_id))
 
 
 func rarity_name() -> String:
