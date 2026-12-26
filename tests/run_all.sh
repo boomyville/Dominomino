@@ -10,8 +10,8 @@ cd "$(dirname "$0")/.." || exit 1
 bad=0
 report=""
 # A script error inside a test stops it before finish(), and Godot then waits forever, so each test gets a time limit.
-# A script error that does not stop the test still skips the checks after it, so it also counts as a failure
-# (a parse error is left out: test_schema feeds in broken text on purpose).
+# A script error that does not stop the test still skips the checks after it, so it also counts as a failure.
+# (A test that causes one on purpose turns Engine.print_error_messages off around it.)
 LIMIT=${TEST_TIMEOUT:-120}
 WARN_ONLY=${WARN_ONLY:-"test_balance.gd"}
 
@@ -32,7 +32,7 @@ for f in tests/test_*.gd; do
 	code=$?
 	line=$(echo "$out" | grep "^CHECKS" | tail -1)
 	failed=$(echo "$out" | grep "^FAIL")
-	errors=$(echo "$out" | grep "SCRIPT ERROR" | grep -v "Parse Error")
+	errors=$(echo "$out" | grep "SCRIPT ERROR")
 	if [ "$code" -eq 124 ]; then line="TIMED OUT after ${LIMIT}s"; fi
 	printf "%-26s %s\n" "$name" "${line:-NO RESULT}"
 	[ -n "$failed" ] && echo "$failed" | sed 's/^/    /'

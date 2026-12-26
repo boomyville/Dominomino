@@ -193,7 +193,9 @@ func _hardening_tests() -> void:
 	f = FileAccess.open(tmp, FileAccess.WRITE)
 	f.store_string(broken)
 	f.close()
+	Engine.print_error_messages = false      # Godot's parse error for this text is expected, so keep it out of the log
 	var msg := DominoSchema.save_to_file(made, "", tmp)
+	Engine.print_error_messages = true
 	expect(msg.contains("break") and FileAccess.get_file_as_string(tmp) == broken, "text that would not load is refused and the file is left as it was")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 
