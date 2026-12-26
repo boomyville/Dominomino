@@ -6,6 +6,7 @@ const Characters = preload("res://scripts/characters.gd")
 const Boons = preload("res://scripts/boons.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
+const DominoSchema = preload("res://scripts/domino_schema.gd")
 const SimRun = preload("res://scripts/sim/sim_run.gd")
 const SimFiles = preload("res://scripts/sim/sim_files.gd")
 const CharacterSelect = preload("res://scripts/character_select.gd")
@@ -27,7 +28,7 @@ func _initialize() -> void:
 		for i in 300:
 			var d = g.new_domino()
 			for c in d.data.categories:
-				if c in ["melee", "blade", "aggressive", "archer"] and not hero.categories.has(c):
+				if c in DominoSchema.CLASS_CATEGORIES + DominoSchema.GEAR_CATEGORIES and not hero.categories.has(c):
 					wrong.append(d.data.title)
 		expect(wrong.is_empty(), "%s is only offered its own class's dominoes %s" % [id, wrong])
 		var weapon_boon := false

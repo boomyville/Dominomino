@@ -3,7 +3,8 @@ extends RefCounted
 ## Add a row for each new class: the character selection screen shows them in this order.
 
 const DEFAULT := "swordmaster"
-const DEFAULT_CATEGORIES := ["melee", "blade", "aggressive"]      # the default class's (swordmaster.gd)
+const DEFAULT_CATEGORIES := ["swordmaster", "melee", "blade",
+		"aggressive", "defensive", "gambler", "draw", "discard", "self-harm", "fury", "thorn", "debuff"]      # the default class's (swordmaster.gd)
 const LIST := {
 	"swordmaster": preload("res://scripts/classes/swordmaster.gd"),
 	"ranger": preload("res://scripts/classes/ranger.gd"),

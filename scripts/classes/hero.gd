@@ -5,7 +5,7 @@ extends RefCounted
 var id := ""
 var title := ""
 var blurb := ""
-var categories := []       # the class dominoes it can be offered (domino_schema.gd CLASS_CATEGORIES and CLASS_ONLY)
+var categories := []       # its class, gear and theme categories: what it can be offered (domino_schema.gd CATEGORIES)
 var weapon := ""           # the weapon a run starts with (relics.gd id)
 var wtype := ""            # the only weapon type it is offered (rewards, boons, shop)
 var starter_deck := []     # [[domino name, copies]]; empty = every "starter" domino the class can use, twice each

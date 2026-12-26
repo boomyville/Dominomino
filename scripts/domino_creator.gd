@@ -81,6 +81,7 @@ var cond_x: SpinBox             # the X of a condition with a number in its name
 var cond_y: SpinBox             # the pip Y of X_or_more_Y_pips_in_hand / no_Y_pips_in_hand
 var ephemeral_c: CheckBox
 var contact_c: CheckBox
+var complexity_o: OptionButton
 var category_c := {}            # category -> CheckBox (every category but contact / non-contact, see contact_c)
 var retired_c: CheckBox
 var _cats_mode := true          # the row has "categories" (a row written the old way has only "contact": false for a ranged attack)
@@ -372,6 +373,9 @@ func _build_form() -> void:
 	cond_row.add_child(cond_y)
 	fields_box.add_child(_labelled("Can be played", cond_row))
 	_cond_vis()
+	complexity_o = _plain_option(["automatic", "1", "2", "3", "4"], "automatic")
+	complexity_o.item_selected.connect(_on_any)
+	fields_box.add_child(_labelled("Complexity", complexity_o))
 	var flags := VBoxContainer.new()      # stacked: side by side they made the window wider than the screen
 	ephemeral_c = _check("Ephemeral (discarded at the end of the turn)")
 	top_c = _check("Starts on top of the stack")
@@ -532,6 +536,7 @@ func _reset_form() -> void:
 		category_c[c].set_pressed_no_signal(false)
 	retired_c.set_pressed_no_signal(false)
 	_cats_mode = true
+	complexity_o.select(0)
 	top_c.set_pressed_no_signal(false)
 	bottom_c.set_pressed_no_signal(false)
 	short_e.text = ""
@@ -569,6 +574,7 @@ func _load_row(r: Dictionary) -> void:
 		_pip_vis(i)
 	_set_condition(str(r.get("condition", "always")))
 	ephemeral_c.set_pressed_no_signal(r.get("ephemeral", false))
+	complexity_o.select(int(r.get("complexity", 0)))
 	_cats_mode = r.has("categories")
 	if _cats_mode:
 		contact_c.set_pressed_no_signal(r["categories"].has("contact"))
@@ -1071,6 +1077,8 @@ func read_form() -> Dictionary:
 			4: pips.append("X")
 			_: pips.append(lo)
 	r["pips"] = pips
+	if complexity_o.selected > 0:
+		r["complexity"] = complexity_o.selected
 	r["condition"] = _condition_name()
 	if short_e.text != "":
 		r["short_text"] = short_e.text

@@ -103,6 +103,7 @@ extends RefCounted
 ##   "categories": ["contact", "melee"]   what kind of domino it is and where it can turn up, see CATEGORIES in
 ##                           domino_schema.gd. An attack is "contact" (Thorns hurt the attacker) or "non-contact"; with
 ##                           neither, a row that has "categories" is non-contact, a row without them is contact.
+##   "complexity": 3         only to overrule the automatic level 1-4 (DominoSchema.complexity)
 ##   "retired": true         out of the game: never rolled, never in the starting deck (keep the row: saved games use the positions)
 ##   "ephemeral": true       discarded at the end of the turn if you do not play it
 ##   "starts_on_top": true   starts on top of the stack
@@ -805,7 +806,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 3],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "light", "chain"],
+		"categories": ["non-contact", "light", "chain"],
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {light} pip on the board: {0} now.",
 		"effects": [
@@ -817,7 +818,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 3],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "discard", "terrain", "chain"],
+		"categories": ["non-contact", "terrain", "chain"],
 		"effects": [
 			{"type": [null, null, null, null, "shuffle_into_draw_pile"], "pick": "any", "has_pip": 3},
 			{"type": ["discard", "discard", "discard", "discard", null], "pick": ["all", "any", "any", "any", null], "has_pip": 3},
@@ -829,7 +830,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 3],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "draw", "ice", "chain"],
+		"categories": ["non-contact", "ice", "chain"],
 		"effects": [
 			{"type": "draw_matching_pip", "count": [2, 3, 3, 3, 3], "pip_number": 3},
 			{"type": "damage", "scaling": "fixed", "amount": [3, 3, 5, 8, 12], "from": 0},
@@ -840,7 +841,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [4, 2],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "fire", "chain"],
+		"categories": ["non-contact", "fire", "chain"],
 		"starts_on_top": [false, false, false, false, true],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [1, 1, 2, 3, 3], "per": "pip_dominoes", "pip_number": 4, "where": ["hand", "stack", "stack", "stack", "stack"]},
@@ -851,7 +852,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [5, 3],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "lightning", "chain"],
+		"categories": ["non-contact", "lightning", "chain"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [5, 5, 7, 9, 12], "per": "pip_dominoes", "pip_number": 5, "where": "hand", "domino_type": ["attack", null, null, null, null]},
 		],
@@ -861,7 +862,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [6, 1],
 		"condition": "always",
-		"categories": ["non-contact", "aggressive", "discard", "dark", "chain"],
+		"categories": ["non-contact", "dark", "chain"],
 		"effects": [
 			{"type": [null, "discard", "discard", "discard", "discard"], "pick": [null, "choose", "up_to", "up_to", "up_to"], "count": [null, 1, 2, 3, 4]},
 			{"type": "damage", "scaling": "fixed", "amount": [6, 6, 6, 9, 12], "per": "pip_dominoes", "pip_number": 6, "where": "discard"},
@@ -1295,7 +1296,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 1],
 		"condition": "always",
-		"categories": ["blade", "defensive", "starter"],
+		"categories": ["defensive", "starter"],
 		"effects": [
 			{"type": "shield", "scaling": "linear", "per_pip": [1, 2, 3, 4, 6], "plus": 0, "pips_used": "highest"},
 		],
@@ -1305,7 +1306,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 3],
 		"condition": "always",
-		"categories": ["blade", "defensive", "starter"],
+		"categories": ["defensive", "starter"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [3, 5, 8, 11, 15]},
 		],
@@ -1315,7 +1316,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 5],
 		"condition": "always",
-		"categories": ["blade", "defensive", "draw", "chain", "starter"],
+		"categories": ["defensive", "draw", "chain", "starter"],
 		"effects": [
 			[   # level 0
 				{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
@@ -1343,7 +1344,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "blade", "aggressive", "fury", "starter"],
+		"categories": ["contact", "swordmaster", "melee", "blade", "aggressive", "fury", "starter"],
 		"effects": [
 			[   # level 0
 				{"type": "damage", "scaling": "fixed", "amount": 1},
@@ -1372,7 +1373,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 4],
 		"condition": "always",
-		"categories": ["contact", "melee", "blade", "aggressive", "starter"],
+		"categories": ["contact", "swordmaster", "melee", "blade", "aggressive", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [4, 6, 9, 12, 16]},
 		],
@@ -1382,7 +1383,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 6],
 		"condition": "always",
-		"categories": ["contact", "melee", "blade", "aggressive", "draw", "starter"],
+		"categories": ["contact", "swordmaster", "melee", "blade", "aggressive", "draw", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [5, 8, 12, 16, 22]},
 			{"type": [null, "draw_attacks", "draw_attacks", "draw_attacks", "draw_attacks"], "scaling": "fixed", "amount": 1},
@@ -1528,6 +1529,10 @@ const Characters = preload("res://scripts/characters.gd")
 static var TY: Array = DominoSchema.convert_all(CATALOGUE)
 
 
+## The automatic complexity of each row (every level of a domino has the same one).
+static var AUTO_COMPLEXITY: Array = CATALOGUE.map(func(r): return DominoSchema.complexity(r))
+
+
 ## Build the catalogue: one DominoData per row of TY (the Garbage entry is the last).
 static func build() -> Array:
 	var out := []
@@ -1544,6 +1549,7 @@ static func make_data(i: int, row: Dictionary):
 	d.title = row.n
 	d.rarity = row.r
 	d.tier = row.get("tier", row.r)
+	d.complexity = int(row["cx"]) if row.has("cx") else (AUTO_COMPLEXITY[i] if i < AUTO_COMPLEXITY.size() else 1)
 	d.top = row.get("top", false)
 	d.bottom = row.get("bot", false)
 	d.short = row.get("s", "")
@@ -1569,16 +1575,17 @@ static func make_data(i: int, row: Dictionary):
 
 
 ## Can a domino with these categories be handed out? source: "reward", "shop", "event", or "battle" (made during a fight,
-## only for that fight). owned: the character's categories.
+## only for that fight). owned: the character's categories. The groups are explained at CATEGORIES in domino_schema.gd.
 static func can_offer(categories: Array, owned: Array, source: String = "reward") -> bool:
 	if categories.has("starter") and source != "battle":
 		return false
 	if categories.has("event") and source != "event":
 		return false
-	for c in DominoSchema.CLASS_CATEGORIES + DominoSchema.CLASS_ONLY:
+	for c in DominoSchema.CLASS_CATEGORIES + DominoSchema.GEAR_CATEGORIES:
 		if categories.has(c) and not owned.has(c):
 			return false
-	return true
+	var themes := categories.filter(func(c): return DominoSchema.THEME_CATEGORIES.has(c))
+	return themes.is_empty() or themes.any(func(c): return owned.has(c))
 
 
 ## A random kind of domino (never Garbage or a weapon domino): 60% common, 30% uncommon, 10% rare.

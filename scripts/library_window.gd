@@ -480,7 +480,7 @@ func ask_edit(r: Dictionary, key: String) -> void:
 				% ["Remove" if has else "Add", title, "from" if has else "to", r.name]
 		if key.substr(2) in ["contact", "non-contact"]:
 			dialog.dialog_text += " An attack is always one of contact or non-contact."
-		elif key.substr(2) in ["starter", "event"] or DominoSchema.CLASS_CATEGORIES.has(key.substr(2)):
+		elif not DominoSchema.TRAIT_CATEGORIES.has(key.substr(2)):
 			dialog.dialog_text += " This category changes where the domino can turn up."
 		dialog.ok_button_text = "Yes"
 	dialog.popup_centered()
@@ -630,7 +630,8 @@ func _highlight(r: Dictionary) -> void:
 	panel.show_item(_game, r.item)
 	stats_l.text = stats_text(r.which, r.id)
 	if r.which == "domino":
-		stats_l.text = "Categories: %s\n%s" % [", ".join(PackedStringArray(r.categories)) if not r.categories.is_empty() else "none", stats_l.text]
+		var data = _game.data.filter(func(d): return d != null and d.title == r.name)[0]
+		stats_l.text = "Complexity: %d\nCategories: %s\n%s" % [data.complexity,", ".join(PackedStringArray(r.categories)) if not r.categories.is_empty() else "none", stats_l.text]
 	_current = r
 	_selected = r.name if r.which == "domino" else ""
 	edit_b.visible = _selected != ""

@@ -217,19 +217,74 @@ const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_fro
 		"discard_enemy", "end_turn", "return_on", "lose_all_shield", "lose_fury", "discard_draw_pile", "play_from_pile", "return_from_discard", "risky_draw",
 		"shuffle_hand_into_draw_pile", "shuffle_into_draw_pile", "draw_matching_pip"]
 
-## The categories a domino can have (the row key "categories"). They say what a domino is (the Library filters by them) and
-## where it can turn up (Dominoes.can_offer):
-##   contact / non-contact   every attack is one of the two. Only a contact attack triggers Thorns
-##   CLASS_CATEGORIES        only offered to a character who has that category (characters.gd)
-##   starter                 the starting stack: never a reward, in a shop or from an event
-##   event                   only an event gives it
-##   the rest                themes: no effect on where the domino turns up
-const CATEGORIES := ["contact", "non-contact", "melee", "blade", "lance", "axe", "archer", "arrow", "shoot", "aggressive", "defensive", "gambler", "draw",
-		"discard", "self-harm", "fury", "thorn", "debuff", "fire", "ice", "lightning", "terrain", "light", "dark", "chain",
-		"starter", "event"]
-## Theme categories that are also kept to the classes that have them (Dominoes.can_offer).
-const CLASS_ONLY := ["aggressive"]
-const CLASS_CATEGORIES := ["melee", "blade", "lance", "axe", "archer"]
+## The categories a domino can have (the row key "categories"). One list on the domino; the GROUP a category is in decides
+## what it does to where the domino turns up (Dominoes.can_offer). A character's own list is in scripts/classes/.
+##   SOURCE_CATEGORIES  "starter": the starting stack, never a reward. "event": only an event gives it
+##   CLASS_CATEGORIES   made for one character: the character must have it
+##   GEAR_CATEGORIES    how it is fought (a weapon or its reach): the character must have EVERY one the domino has
+##   THEME_CATEGORIES   the character must have AT LEAST ONE of the domino's themes (a domino with no theme passes)
+##   TRAIT_CATEGORIES   only say what the domino is, they never stop it being offered. Every attack is contact or
+##                      non-contact, and only a contact attack triggers Thorns
+## Tokens (made by other dominoes) and weapon dominoes (made by equipment) are rarities, so they are never rolled.
+const SOURCE_CATEGORIES := ["starter", "event"]
+const CLASS_CATEGORIES := ["swordmaster", "ranger"]
+const GEAR_CATEGORIES := ["melee", "blade", "lance", "axe", "archer"]
+const THEME_CATEGORIES := ["aggressive", "defensive", "gambler", "draw", "discard", "self-harm", "fury", "thorn", "debuff",
+		"fire", "ice", "lightning", "terrain", "light", "dark"]
+const TRAIT_CATEGORIES := ["contact", "non-contact", "arrow", "shoot", "chain"]
+## Every category, in the order the editor and the Library list them (and the order a row written by the editor has them).
+const CATEGORIES := ["contact", "non-contact", "swordmaster", "ranger", "melee", "blade", "lance", "axe", "archer", "arrow", "shoot",
+		"aggressive", "defensive", "gambler", "draw", "discard", "self-harm", "fury", "thorn", "debuff", "fire", "ice",
+		"lightning", "terrain", "light", "dark", "chain", "starter", "event"]
+
+## Conditions that ask for several things at once: they make a domino complexity 4 (any other condition makes it 3).
+const MULTI_CONDITIONS := ["different_pips"]
+## Effect keys that make an effect's result depend on the pips or on a count: complexity 2.
+const DEPENDENT_KEYS := ["per", "from", "has_pip", "hits_from", "double_if_doubles", "double_if_no_shield"]
+## Effect types that do the same by themselves.
+const DEPENDENT_TYPES := ["damage_double_vs_no_shield", "damage_from_played_pips"]
+
+
+## How hard a readable row is to understand, over all of its levels (the highest counts):
+##   1  plain effects (the pips added up count as plain)
+##   2  depends on highest / lowest / difference / product of the pips, or on a count (hand, shield, discarded...)
+##   3  has a play condition
+##   4  has a play condition with several parts
+## A row can say "complexity": 1-4 itself, which wins (DominoData.complexity).
+static func complexity(r: Dictionary) -> int:
+	var rows := [r]
+	rows.append_array(r.get("levels", {}).values())
+	var out := 1
+	for row in rows:
+		var conditions = row.get("condition", "always")
+		for c in (conditions if conditions is Array else [conditions]):
+			if c == null or c == "always" or c == "cannot_be_played":
+				continue
+			var multi: bool = MULTI_CONDITIONS.any(func(m): return str(c).contains(m))
+			out = maxi(out, 4 if multi else 3)
+		var effects: Array = row.get("effects", []).duplicate()
+		while not effects.is_empty():
+			var e = effects.pop_back()
+			if e is Array:                       # a whole list for each level
+				effects.append_array(e)
+			elif e is Dictionary and _is_dependent(e):
+				out = maxi(out, 2)
+	return out
+
+
+static func _is_dependent(e: Dictionary) -> bool:
+	for key in e:
+		for v in (e[key] if e[key] is Array else [e[key]]):
+			if v == null:
+				continue
+			if key == "pips_used" and str(v) != "sum":
+				return true
+			if key == "type" and DEPENDENT_TYPES.has(v):
+				return true
+			if DEPENDENT_KEYS.has(key) and not (v is bool and not v):
+				return true
+	return false
+
 
 ## How an effect's number follows the pips (s = the pips added up, 0 to 12).
 const SCALING := {
@@ -254,7 +309,7 @@ const EFFECT_KEYS := {
 
 ## Readable row key -> engine row key, for keys that are copied across as they are.
 const ROW_KEYS := {
-	"name": "n", "contact": "ct", "categories": "cat", "retired": "ret", "ephemeral": "e", "starts_on_top": "top", "starts_on_bottom": "bot", "short_text": "s", "long_text": "d",
+	"name": "n", "complexity": "cx", "contact": "ct", "categories": "cat", "retired": "ret", "ephemeral": "e", "starts_on_top": "top", "starts_on_bottom": "bot", "short_text": "s", "long_text": "d",
 	"animation": "anim", "animation_fast": "quick",
 }
 
@@ -676,10 +731,12 @@ static func validate(r: Dictionary, partial: bool = false) -> Array:
 		r = expand(r)
 	var errs := []
 	var allowed := ["name", "rarity", "weapon_tier", "pips", "condition", "ephemeral", "contact", "categories", "retired", "starts_on_top", "starts_on_bottom", "short_text",
-			"long_text", "effects", "animation", "animation_fast", "levels"]
+			"long_text", "effects", "animation", "animation_fast", "levels", "complexity"]
 	for key in r:
 		if not allowed.has(key):
 			errs.append("unknown key \"%s\"" % key)
+	if r.has("complexity") and not (r["complexity"] is int and r["complexity"] >= 1 and r["complexity"] <= 4):
+		errs.append("\"complexity\" must be 1, 2, 3 or 4")
 	if r.has("name") and not (r["name"] is String):
 		errs.append("\"name\" must be text")
 	if r.has("categories"):
@@ -821,6 +878,8 @@ static func from_row(row: Dictionary) -> Dictionary:
 		out["ephemeral"] = true
 	if row.get("ct", true) == false:
 		out["contact"] = false
+	if row.has("cx"):
+		out["complexity"] = row["cx"]
 	if row.has("cat"):
 		out["categories"] = row["cat"].duplicate()
 	if row.get("ret", false):

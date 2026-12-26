@@ -114,6 +114,28 @@ func test_categories() -> void:
 	expect(not Dominoes.can_offer(by.call("Block").categories, owned, "shop"), "a starter domino is never sold")
 	expect(not Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "reward") and Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "event"), "event only")
 	expect(not Dominoes.can_offer(by.call("Lunge").categories, owned) and Dominoes.can_offer(by.call("Lunge").categories, ["melee", "lance", "aggressive"]), "lance needs the lance category")
+	for c in DominoSchema.CATEGORIES:
+		var groups := [DominoSchema.SOURCE_CATEGORIES, DominoSchema.CLASS_CATEGORIES, DominoSchema.GEAR_CATEGORIES, DominoSchema.THEME_CATEGORIES, DominoSchema.TRAIT_CATEGORIES]
+		expect(groups.filter(func(x): return x.has(c)).size() == 1, c + " is in exactly one group")
+	# class and gear need all, themes need one, traits never matter
+	expect(not Dominoes.can_offer(["ranger", "draw"], ["swordmaster", "draw"]), "another class's domino")
+	expect(not Dominoes.can_offer(["lance", "aggressive"], ["melee", "aggressive"]), "a theme does not get round the gear")
+	expect(Dominoes.can_offer(["aggressive", "fire", "chain"], ["aggressive"]), "one theme of two is enough")
+	expect(not Dominoes.can_offer(["fire", "chain"], ["aggressive"]) and Dominoes.can_offer(["chain"], ["aggressive"]), "no theme in common / no theme at all")
+	for n in ["Fireball", "Landslide", "Snowball", "Ball Lightning", "Eclipse", "Shining Light"]:
+		expect(not Dominoes.can_offer(by.call(n).categories, owned), n + " waits for a class of its element")
+	# complexity
+	var fixed := {"type": "damage", "scaling": "fixed", "amount": 3}
+	var product := {"type": "damage", "scaling": "linear", "per_pip": 1, "pips_used": "product"}
+	expect(DominoSchema.complexity({"effects": [fixed]}) == 1, "plain: 1")
+	expect(DominoSchema.complexity({"effects": [fixed, product]}) == 2, "product of pips: 2")
+	expect(DominoSchema.complexity({"condition": "played_0_or_fewer_this_turn", "effects": [product]}) == 3, "a condition: 3")
+	expect(DominoSchema.complexity({"condition": ["always", "7_different_pips_from_0_in_hand"], "effects": []}) == 4, "a many-part condition on any level: 4")
+	var own := {"name": "T", "rarity": "common", "pips": [1, 1], "complexity": 3, "effects": [fixed]}
+	expect(DominoSchema.validate(own).is_empty() and Dominoes.make_data(999, DominoSchema.to_row(own)).complexity == 3, "a row's own complexity wins")
+	expect(DominoSchema.from_row(DominoSchema.to_row(own)).get("complexity") == 3, "and it survives the round trip")
+	own["complexity"] = 5
+	expect(not DominoSchema.validate(own).is_empty(), "complexity 5 is refused")
 	for i in 300:
 		var k: int = Dominoes.rand_type(every.rng, [], owned, "shop")
 		if not Dominoes.can_offer(every.data[k].categories, owned, "shop"):

@@ -9,6 +9,7 @@ var condition = null       # a Condition, or null when it can always be played
 var effects := []          # Effect objects, played in order
 var ephemeral := false     # if it is still in your hand when you end the turn, it goes to the discard pile
 var contact := true        # an attack that touches its target: Thorns hurt the attacker. Same as having the "contact" category
+var complexity := 1        # 1 to 4, how hard it is to understand (DominoSchema.complexity). For difficulty settings later
 var categories: Array = [] # what kind of domino it is besides attack / skill: "contact", "melee" (domino_schema.gd CATEGORIES)
 var retired := false       # out of the game: never rolled or in the starting deck (it stays in the list so saved games still load)
 var pips := []             # [PipSpec, PipSpec]: the core pips of each half (stable, unstable or volatile)
