@@ -2471,7 +2471,7 @@ func _visit(id: int, first: bool) -> bool:
 		reseed("eventrun", id)
 		await _run_event(id)
 		return false
-	_begin_battle(first)
+	await _begin_battle(first)
 	return true
 
 
@@ -2513,6 +2513,10 @@ func _begin_battle(first: bool = false) -> void:
 	pl = fresh_player()      # again: you may have changed your artifacts since the reward
 	foe = make_foe()
 	start_battle()
+	if ui.has_method("battle_intro"):       # the screen's opening: the battlers walk on, then the board appears
+		busy = 1                             # nothing can be played until it is over
+		await ui.battle_intro()
+		busy = 0
 	ui.refresh()
 
 

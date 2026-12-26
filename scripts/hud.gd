@@ -123,6 +123,8 @@ var _hint := ""                   # what the hint line says: what to do next
 var _info := ""                   # what the tile or marked domino under the pointer does (main.gd): said in place of the hint
 var flash_t0 := -100000
 var _game = null
+var intro := false                   # the opening of a battle is playing (main.gd battle_intro): the battle's parts are hidden
+var _banner: PanelContainer = null   # the message of that opening
 var _pending := false
 var _last_st := {}
 var _tray_drop := 0.0:                # how far (px) the tray is below its place right now
@@ -263,6 +265,8 @@ func refresh(game, st: Dictionary) -> void:
 		_hint = "Select a domino"
 	_set_hint_text(_shown_hint())
 	_sync_battle_visible(game)
+	if intro:
+		return                    # (dominoes drawn for the first hand wait, and fly in when the opening is over)
 	if st.drag_index < 0:
 		_left_hand = false
 	set_hand_lowered(game.in_battle and (st.drag_index >= 0 or st.get("keep_hand_low", false)))
@@ -283,7 +287,9 @@ func refresh(game, st: Dictionary) -> void:
 ## The parts of the screen that only make sense in a battle are hidden while none is going (title screen, boons, rewards,
 ## the shop, the screen between battles). Lives and the settings button stay.
 func _sync_battle_visible(game) -> void:
-	var on: bool = game.in_battle
+	var on: bool = game.in_battle and not intro
+	settings_b.visible = not intro
+	toast_stack.visible = not intro
 	for c in [hint_l, hint_b, energy_badge, end_b, tray, discard_b, stack_b, inventory_b, restart_b, enemy_tag, player_tag, foe_lives_view]:
 		c.visible = on
 	if not on:
@@ -292,6 +298,28 @@ func _sync_battle_visible(game) -> void:
 		recentre_b.visible = false
 		info_window.visible = false
 		ghost.visible = false
+
+
+## A message in a box across the lower part of the screen (the opening of a battle).
+func show_banner(text: String) -> void:
+	hide_banner()
+	_banner = PanelContainer.new()
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_banner.add_child(label)
+	add_child(_banner)
+	var vp := get_viewport_rect().size
+	_banner.size = Vector2(vp.x * 0.6, 56.0)
+	_banner.position = Vector2(vp.x * 0.2, vp.y - 96.0).round()
+
+
+func hide_banner() -> void:
+	if _banner != null:
+		_banner.queue_free()
+		_banner = null
 
 
 ## The info panel shows the domino the pointer is over, else the selected one.
@@ -970,7 +998,8 @@ func _process(delta: float) -> void:
 		_game.play_time += delta
 	var now := Time.get_ticks_msec()
 	_sync_hand_numbers(now)
-	_show_statuses(now)
+	if not intro:
+		_show_statuses(now)        # (popups queued at the start of the battle wait for the opening)
 	if _game != null:
 		var stuck: bool = _game.busy == 0 and not _game.ended and not _pending and not _game.playable_any()
 		end_b.modulate = Color(0.35, 0.35, 0.35) if (stuck and int(now / 350.0) % 2 == 0) else Color.WHITE

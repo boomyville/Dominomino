@@ -42,6 +42,13 @@ const FONT_SIZE := 14
 ## is played and pans back afterwards.
 const FOCUS_SCREEN := Vector2(480.0, 235.0)
 const FOCUS_SEC := 0.25
+## The opening of a battle (battle_intro), in seconds at medium speed.
+const INTRO_SLIDE_SEC := 0.9       # the battlers walk on
+const INTRO_MESSAGE_SEC := 1.0     # "... appeared!" on its own
+const INTRO_FLOOR_SEC := 0.45      # their coloured squares show before the rest of the board
+const INTRO_MARGIN := 48.0         # how far past the edge of the screen a battler starts (board pixels)
+## The squares a battler stands on (dominoes cannot go there).
+const FOOTPRINT_COLORS := {"p": Color(0.25, 0.5, 1.0), "c": Color(0.95, 0.25, 0.2)}
 const Recorder = preload("res://scripts/replay/recorder.gd")
 
 var game
@@ -75,6 +82,8 @@ var cell_outline := DominoOutline.new()
 var _tap = null                  # {pos, cell} of a press that may turn out to be a tap on a square
 var tile_info := ""              # what the tile or marked domino under the pointer (or clicked, or under the dragged domino) does: the hint line says it
 var shown_special := Vector2(-1, -1)   # an effect tile that is dropping in right now (drawn bigger for a moment)
+var intro := false               # the opening of a battle is playing: the board is hidden
+var intro_floor := false         # ... the battlers have arrived, so their coloured squares show
 var _focus_depth := 0            # actions inside actions (Dual Wield): only the outer one moves the camera
 
 
@@ -162,6 +171,41 @@ func _focus_to(who: String, t: float) -> void:
 	_focus_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_focus_tween.tween_method(_set_focus, _focus_t, t, sec)
 	await get_tree().create_timer(sec).timeout
+
+
+## The opening of a battle (called by the game): on an empty screen your battler walks in from the right and the enemy from
+## the left, a message names the enemy, their squares light up and then the board appears. Instant animation speed skips it.
+func battle_intro() -> void:
+	var scale_by := Settings.speed_scale() * time_scale
+	if scale_by <= 0.0:
+		return
+	recentre(false)
+	intro = true
+	intro_floor = false
+	hud.intro = true
+	_refresh_ui()
+	# from just past the right edge (you) and the left edge (the enemy) to where they stand
+	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	for who in Game.CH:
+		var at: float = to_global(char_center(who)).x
+		var from := (VIEW.x - at) / ZOOM + INTRO_MARGIN if who == "p" else -at / ZOOM - INTRO_MARGIN
+		chor.actors[who].offset = Vector2(from, 0.0)
+		tw.tween_property(chor.actors[who], "offset", Vector2.ZERO, INTRO_SLIDE_SEC * scale_by)
+	await tw.finished
+	hud.show_banner("%s appeared!" % game.foe.title)
+	await pause(INTRO_MESSAGE_SEC)
+	intro_floor = true
+	await pause(INTRO_FLOOR_SEC)
+	_end_intro()
+
+
+## The board and the rest of the screen come back.
+func _end_intro() -> void:
+	intro = false
+	intro_floor = false
+	hud.intro = false
+	hud.hide_banner()
+	_refresh_ui()
 
 
 ## The point the camera pans to: the middle of a character, or of a square.
@@ -765,6 +809,8 @@ func _clear_input() -> void:
 	pdrag = null
 	chor.reset()
 	death_layer.clear()
+	if intro:
+		_end_intro()
 	hud.set_ghost(false, null, Vector2.ZERO)
 
 
@@ -1072,6 +1118,13 @@ func _char_height(who: String) -> float:
 func _draw() -> void:
 	if not game.in_battle:
 		return          # no battle: no board, no characters
+	if intro:           # the opening: only the battlers, and their squares once they have arrived
+		if intro_floor:
+			_draw_footprints()
+		for it in draw_order():
+			if it.has("ch"):
+				_draw_char(it.ch)
+		return
 	var n := Game.N
 	for j in n:
 		for i in n:
@@ -1089,12 +1142,7 @@ func _draw() -> void:
 	var edge := PackedVector2Array([_P(0, 0), _P(n, 0), _P(n, n), _P(0, n), _P(0, 0)])
 	draw_polyline(edge, Color.BLACK, 2.0)
 
-	for who in Game.CH:
-		var o: Vector2 = Game.CH[who]
-		var cs := float(Game.CHAR_SIZE)
-		var fp := PackedVector2Array([_P(o.x, o.y), _P(o.x + cs, o.y), _P(o.x + cs, o.y + cs), _P(o.x, o.y + cs)])
-		draw_colored_polygon(fp, Color(0, 0, 0, 0.1))
-		draw_polyline(PackedVector2Array([fp[0], fp[1], fp[2], fp[3], fp[0]]), Color.BLACK, 1.0)
+	_draw_footprints()
 
 	var act = null
 	if drag != null and drag.on:
@@ -1123,6 +1171,17 @@ func _draw() -> void:
 		var d := Game.dims(act.rot)
 		var c := _P(act.x + d.x / 2.0, act.y + d.y / 2.0, LIFT + THICK + 6)
 		_label_box(c + Vector2(0, -16), ("-%d" % res.cost) if res.ok else res.why, res.ok)
+
+
+## The squares under the two battlers: blue for you, red for the enemy.
+func _draw_footprints() -> void:
+	var cs := float(Game.CHAR_SIZE)
+	for who in Game.CH:
+		var o: Vector2 = Game.CH[who]
+		var fp := PackedVector2Array([_P(o.x, o.y), _P(o.x + cs, o.y), _P(o.x + cs, o.y + cs), _P(o.x, o.y + cs)])
+		var c: Color = FOOTPRINT_COLORS[who]
+		draw_colored_polygon(fp, Color(c, 0.55))
+		draw_polyline(PackedVector2Array([fp[0], fp[1], fp[2], fp[3], fp[0]]), c.darkened(0.45), 1.0)
 
 
 func _draw_highlight(m: Dictionary, ok: bool) -> void:

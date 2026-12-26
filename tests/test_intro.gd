@@ -1,0 +1,38 @@
+extends "res://tests/harness.gd"
+## The opening of a battle (main.gd battle_intro). Run:
+##   godot --headless -s tests/test_intro.gd
+
+const Settings = preload("res://scripts/settings.gd")
+
+
+func _initialize() -> void:
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var g = main.game
+	var hud = main.hud
+	var old_speed: String = Settings.anim_speed
+	Settings.anim_speed = "medium"
+	hud.hide_title()
+
+	g._begin_battle(true)          # not awaited: the opening is looked at while it plays
+	expect(main.intro and not main.intro_floor and g.busy == 1, "a battle opens with the board hidden and nothing playable")
+	expect(main.chor.actors.p.offset.x > 0.0 and main.chor.actors.c.offset.x < 0.0, "you start to the right, the enemy to the left")
+	expect(not hud.tray.visible and not hud.enemy_tag.visible and not hud.settings_b.visible, "the battle's parts of the screen are hidden")
+	var limit := Time.get_ticks_msec() + 10000
+	while not main.intro_floor and Time.get_ticks_msec() < limit:
+		await process_frame
+	expect(main.chor.actors.p.offset == Vector2.ZERO and main.chor.actors.c.offset == Vector2.ZERO, "their squares show once both have arrived")
+	expect(hud._banner != null and hud._banner.get_child(0).text == "%s appeared!" % g.foe.title, "the enemy is named")
+	while main.intro and Time.get_ticks_msec() < limit:
+		await process_frame
+	await process_frame
+	expect(not main.intro and g.busy == 0 and hud._banner == null, "then the board is there and you can play")
+	expect(hud.tray.visible and hud.enemy_tag.visible and hud.settings_b.visible, "and so is the rest of the screen")
+
+	Settings.anim_speed = "instant"
+	g._begin_battle()
+	expect(not main.intro and g.busy == 0, "instant speed has no opening")
+	Settings.anim_speed = old_speed
+	finish()
