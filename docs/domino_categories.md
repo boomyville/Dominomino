@@ -12,10 +12,10 @@ How the groups work: CATEGORIES in scripts/domino_schema.gd. Complexity is the a
 | Brace | common | 2 | melee | swordmaster |
 | Surveillance | common | 1 | - | swordmaster, ranger |
 | Reckless Strike | common | 1 | contact, melee | swordmaster |
-| Gambit | uncommon | 2 | buff | swordmaster, ranger |
+| Gambit | uncommon | 3 | buff | swordmaster, ranger |
 | War Cry | uncommon | 1 | buff | swordmaster, ranger |
 | Sharpen | common | 1 | sword, buff | swordmaster |
-| Chaotic Force | uncommon | 2 | - | swordmaster, ranger |
+| Chaotic Force | uncommon | 3 | - | swordmaster, ranger |
 | Reroll | common | 1 | - | swordmaster, ranger |
 | Regenerate | rare | 1 | - | swordmaster, ranger |
 | Battle Trance | uncommon | 1 | - | swordmaster, ranger |
@@ -76,15 +76,15 @@ How the groups work: CATEGORIES in scripts/domino_schema.gd. Complexity is the a
 | Indignation | uncommon | 1 | buff | swordmaster, ranger |
 | Quick Draw | uncommon | 3 | - | swordmaster, ranger |
 | Overpower | rare | 1 | contact, melee | swordmaster |
-| Quick Strike | weapon | 3 | contact, melee | - |
+| Quick Strike | weapon | 3 | contact, sword | - |
 | Heavy Blade | weapon | 1 | contact, sword | - |
 | Rip and Shred | weapon | 2 | contact, sword | - |
 | Cutting Edge | weapon | 1 | contact, sword | - |
 | Uptick | common | 2 | - | swordmaster, ranger |
-| Wild Swing | common | 1 | contact, melee | swordmaster |
+| Wild Swing | common | 2 | contact, melee | swordmaster |
 | Risky Manoeuvre | uncommon | 1 | - | swordmaster, ranger |
-| Unstable Shields | uncommon | 2 | - | swordmaster, ranger |
-| Product Smash | uncommon | 2 | contact, melee | swordmaster |
+| Unstable Shields | uncommon | 3 | - | swordmaster, ranger |
+| Product Smash | uncommon | 3 | contact, melee | swordmaster |
 | Throwing Knife | token | 1 | non-contact, sword | - |
 | Hidden Blades | uncommon | 1 | sword | swordmaster |
 | Dual Wield | uncommon | 1 | - | swordmaster, ranger |
@@ -94,14 +94,14 @@ How the groups work: CATEGORIES in scripts/domino_schema.gd. Complexity is the a
 | Scrap Shield | uncommon | 2 | - | swordmaster, ranger |
 | Piercing Strike | weapon | 1 | contact, sword | - |
 | Chop Chop | weapon | 2 | contact, sword | - |
-| Swift Strike | weapon | 1 | contact, melee | - |
+| Swift Strike | weapon | 1 | contact, sword | - |
 | Beginner's Luck | legendary | 1 | event | - |
 | Self Improvement | uncommon | 1 | - | swordmaster, ranger |
 | Garbage | junk | 1 | - | - |
 | Ascendency | uncommon | 1 | - | swordmaster, ranger |
 | Sabotage | uncommon | 3 | debuff | swordmaster, ranger |
 | Sudden Raid | rare | 1 | - | swordmaster, ranger |
-| Death Blow | weapon | 3 | - | - |
+| Death Blow | weapon | 3 | sword | - |
 | Thorn Armour | uncommon | 1 | buff | swordmaster, ranger |
 | Defend | common | 2 | starter | - |
 | Block | common | 1 | starter | - |

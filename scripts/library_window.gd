@@ -46,12 +46,15 @@ const WIDTH := 900
 const DEFAULT_COLUMNS := ["c:melee", "c:magic", "c:buff", "e:fury", "c:debuff", "e:damage", "e:shield", "e:draw", "e:discard",
 		"e:thorns", "t:ephemeral", "t:condition"]
 ## The headings of the domino list when a class is picked, in order.
-const SECTIONS := ["Starter", "Sword", "Spear", "Axe", "Bow", "Common", "Uncommon", "Rare", "Legendary"]
+const GROUPS := ["Starter", "Sword", "Spear", "Axe", "Bow", "Common", "Uncommon", "Rare", "Legendary", "Token"]
+## Each group is split: only this class, shared with another class, and (with "Show locked") not for this class.
+const SPLIT := ["exclusive", "non-exclusive", "locked"]
+const EXCLUSIVE_COLOR := Color(0.55, 1.0, 0.65)     # the name of what only the picked class can have
 ## Columns that are neither a category nor an effect.
 const TRAITS := {"ephemeral": "Ephemeral", "condition": "Condition"}
-const RARITIES := ["All rarities", "Common", "Uncommon", "Rare", "Legendary", "Weapon"]
-## The rarities of the dominoes listed: the player's own, and the ones weapons add.
-const LISTED := ["c", "u", "r", "l", "w"]
+const RARITIES := ["All rarities", "Common", "Uncommon", "Rare", "Legendary", "Weapon", "Token"]
+## The rarities of the dominoes listed: the player's own, the ones weapons add and tokens.
+const LISTED := ["c", "u", "r", "l", "w", "x"]
 
 var tab_buttons := {}
 var list: HFlowContainer       # cards side by side (one per line in the Tags tab)
@@ -376,6 +379,7 @@ func show_tab(which: String) -> void:
 		sort_b.add_item(s)
 	type_b.visible = dominoes
 	rarity_b.set_item_disabled(RARITIES.find("Weapon"), not dominoes)
+	rarity_b.set_item_disabled(RARITIES.find("Token"), not dominoes)
 	body.visible = which != "stats"
 	stats_view.visible = which == "stats"
 	sort_row.visible = which != "stats"
@@ -436,45 +440,61 @@ func _press_tab() -> void:
 
 func _add_relic(r, which: String) -> void:
 	var info := _add_row(r, which, r.id, {"name": r.title, "type": which, "rarity": r.rarity_name(), "text": r.plain_text()})
-	_set_open(info, class_id == "" or r.usable_by(class_id))
+	_set_open(info, class_id == "" or r.usable_by(class_id), _exclusive(func(id): return r.usable_by(id)))
 
 
-func _set_open(info: Dictionary, open: bool) -> void:
+## Can this class start with, be given or make this domino?
+func _domino_open(base, id: String) -> bool:
+	var hero = Characters.hero(id)
+	var deck: Array = hero.deck_names()
+	if base.rarity == "w" or base.rarity == "x":
+		return Dominoes.can_offer(base.categories, hero.categories, "battle")
+	if base.categories.has("starter") or deck.has(base.title):
+		return deck.has(base.title) if not deck.is_empty() else Dominoes.can_offer(base.categories, hero.categories, "battle")
+	return Dominoes.can_offer(base.categories, hero.categories, "event" if base.categories.has("event") else "reward")
+
+
+## Only the picked class can have it.
+func _exclusive(can: Callable) -> bool:
+	return class_id != "" and can.call(class_id) and not Characters.LIST.keys().any(func(id): return id != class_id and can.call(id))
+
+
+func _set_open(info: Dictionary, open: bool, exclusive: bool) -> void:
 	info["open"] = open
+	info["exclusive"] = exclusive
+	if exclusive:
+		info.label.add_theme_color_override("font_color", EXCLUSIVE_COLOR)
 	info.node.modulate = Color.WHITE if open else Color(1, 1, 1, 0.4)
 
 
 ## Every domino the class can start with or be offered, under its section, and (marked not open) all the others.
-## Weapon dominoes are under their weapon type. Tokens and junk are left out: other dominoes and enemies make them.
+## Weapon dominoes are under their weapon type. Tokens (made by other dominoes) are last. Junk is left out: enemies make it.
 func _add_class_rows() -> void:
 	var hero = Characters.hero(class_id)
 	var deck: Array = hero.deck_names()
-	for section in SECTIONS:
-		var h := Label.new()
-		h.text = section.to_upper()
-		h.theme_type_variation = &"HeadingText"
-		list.add_child(h)
-		_headings[section] = h
+	for group in GROUPS:
+		for split in SPLIT:
+			var section := "%s (%s)" % [group, split]
+			var h := Label.new()
+			h.text = section.to_upper()
+			h.theme_type_variation = &"HeadingText"
+			list.add_child(h)
+			_headings[section] = h
 	for base in _game.data:
 		if not LISTED.has(base.rarity) or base.retired:
 			continue
-		var starter: bool = base.categories.has("starter") or deck.has(base.title)
-		var open := false
-		var weapon: bool = base.rarity == "w"
-		if weapon:
-			open = Dominoes.can_offer(base.categories, hero.categories, "battle")
-		elif starter:
-			open = deck.has(base.title) if not deck.is_empty() else Dominoes.can_offer(base.categories, hero.categories, "battle")
-		else:
-			open = Dominoes.can_offer(base.categories, hero.categories, "event" if base.categories.has("event") else "reward")
-		var info := _add_domino(base)
-		var section: String = "Starter" if starter else str({"c": "Common", "u": "Uncommon", "r": "Rare", "l": "Legendary"}.get(base.rarity, ""))
-		if weapon:          # under the weapon type its categories name
+		var group: String = {"c": "Common", "u": "Uncommon", "r": "Rare", "l": "Legendary", "x": "Token"}.get(base.rarity, "")
+		if base.rarity == "w":          # under the weapon type its categories name
 			for c in DominoSchema.GEAR_CATEGORIES:
 				if base.categories.has(c):
-					section = c.capitalize()
-		info["section"] = section
-		_set_open(info, open)
+					group = c.capitalize()
+		elif base.rarity != "x" and (base.categories.has("starter") or deck.has(base.title)):
+			group = "Starter"
+		var open := _domino_open(base, class_id)
+		var exclusive := _exclusive(func(id): return _domino_open(base, id))
+		var info := _add_domino(base)
+		info["section"] = "%s (%s)" % [group, "locked" if not open else ("exclusive" if exclusive else "non-exclusive")]
+		_set_open(info, open, exclusive)
 
 
 func _add_domino(base) -> Dictionary:
@@ -978,7 +998,7 @@ func _apply() -> void:
 	if not _headings.is_empty():
 		var at := 0
 		var grouped := []
-		for section in SECTIONS:
+		for section in _headings:
 			var mine := keep.filter(func(r): return r.section == section)
 			_headings[section].visible = not mine.is_empty()
 			list.move_child(_headings[section], at)

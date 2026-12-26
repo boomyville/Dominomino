@@ -138,6 +138,10 @@ func test_categories() -> void:
 	expect(DominoSchema.from_row(DominoSchema.to_row(own)).get("complexity") == 3, "and it survives the round trip")
 	own["complexity"] = 5
 	expect(not DominoSchema.validate(own).is_empty(), "complexity 5 is refused")
+	var moving := [{"unstable": [1, 5]}, 2]
+	expect(DominoSchema.complexity({"pips": moving, "effects": [fixed]}) == 2, "unstable pips: one more")
+	expect(DominoSchema.complexity({"pips": [[1, 1], [{"volatile": [0, 6]}, 1]], "effects": [product]}) == 3, "volatile on any level: one more")
+	expect(DominoSchema.complexity({"pips": moving, "condition": "7_different_pips_from_0_in_hand", "effects": []}) == 4, "4 is the most")
 	for i in 300:
 		var k: int = Dominoes.rand_type(every.rng, [], owned, "shop")
 		if not Dominoes.can_offer(every.data[k].categories, owned, "shop"):

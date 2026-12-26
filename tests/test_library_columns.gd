@@ -52,7 +52,7 @@ func _initialize() -> void:
 	expect(w.class_o.selected > 0 and w.kind == "domino", "a class is picked from the drop-down")
 	var class_names: Array = w.shown_names()
 	expect(class_names.has("Shoot") and class_names.has("Defend") and not class_names.has("Strike") and not class_names.has("Sharpen"), "a ranger has no sword dominoes")
-	var class_order: Array = class_names.map(func(n): return [w.SECTIONS.find(w._rows.filter(func(r): return r.name == n)[0].section), n])
+	var class_order: Array = class_names.map(func(n): return [w._headings.keys().find(w._rows.filter(func(r): return r.name == n)[0].section), n])
 	var class_sorted: Array = class_order.duplicate()
 	class_sorted.sort()
 	expect(class_order == class_sorted, "by section, then by name")
@@ -118,7 +118,7 @@ func _initialize() -> void:
 	expect(w.shown_names().has("Slash") and w.shown_names().has("Death Blow"), "weapon dominoes are in the list")
 	w.show_class("swordmaster")
 	var slash: Dictionary = w._rows.filter(func(r): return r.name == "Slash")[0]
-	expect(slash.open and slash.section == "Sword", "Slash is under Sword: %s" % slash.section)
+	expect(slash.open and slash.section == "Sword (exclusive)", "Slash is under Sword: %s" % slash.section)
 	w.show_class("ranger")
 	expect(not w.shown_names().has("Slash"), "a ranger has no sword dominoes")
 	w.show_class("")
@@ -132,6 +132,24 @@ func _initialize() -> void:
 	for d in w._game.data:
 		if d != null and d.rarity == "w" and not d.retired:
 			expect(by_weapon.has(d.title) and d.categories.has(by_weapon.get(d.title, "")), "%s has the type of the weapon that adds it" % d.title)
+	# tokens are listed too, under their own heading
+	w.rarity_b.select(w.RARITIES.find("Token"))
+	w._apply()
+	expect(w.shown_names() == ["Phantom Arrow", "Throwing Knife"], "the Token filter %s" % str(w.shown_names()))
+	w.rarity_b.select(0)
+	w.show_class("ranger")
+	var arrow: Dictionary = w._rows.filter(func(r): return r.name == "Phantom Arrow")[0]
+	expect(arrow.open and arrow.section == "Token (exclusive)" and not w.shown_names().has("Throwing Knife"), "a ranger's token is the arrow")
+	w.show_class("")
+	w.show_class("ranger")
+	var rows := {}
+	for r in w._rows:
+		rows[r.name] = r
+	expect(rows["Shoot"].section == "Starter (exclusive)" and rows["Defend"].section == "Starter (non-exclusive)", "starters split")
+	expect(rows["Shoot"].label.has_theme_color_override("font_color") and not rows["Defend"].label.has_theme_color_override("font_color"), "only exclusive names are coloured")
+	expect(rows["Slash"].section == "Sword (locked)" and not rows["Slash"].exclusive, "another class's domino is locked")
+	w.show_class("")
+	expect(w._rows.all(func(r): return not r.label.has_theme_color_override("font_color")), "all classes: nothing coloured")
 	finish()
 
 

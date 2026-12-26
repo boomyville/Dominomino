@@ -251,6 +251,7 @@ const DEPENDENT_TYPES := ["damage_double_vs_no_shield", "damage_from_played_pips
 ##   2  depends on highest / lowest / difference / product of the pips, or on a count (hand, shield, discarded...)
 ##   3  has a play condition
 ##   4  has a play condition with several parts
+## Unstable or volatile pips add 1 (4 is the most).
 ## A row can say "complexity": 1-4 itself, which wins (DominoData.complexity).
 static func complexity(r: Dictionary) -> int:
 	var rows := [r]
@@ -270,7 +271,16 @@ static func complexity(r: Dictionary) -> int:
 				effects.append_array(e)
 			elif e is Dictionary and _is_dependent(e):
 				out = maxi(out, 2)
+	if rows.any(func(row): return _moving_pips(row.get("pips"))):
+		out = mini(out + 1, 4)
 	return out
+
+
+## Is any pip of these (one pair, or a pair per level) unstable or volatile?
+static func _moving_pips(pips) -> bool:
+	if pips is Dictionary:
+		return pips.has("unstable") or pips.has("volatile")
+	return pips is Array and pips.any(func(p): return _moving_pips(p))
 
 
 static func _is_dependent(e: Dictionary) -> bool:

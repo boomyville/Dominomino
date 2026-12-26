@@ -172,7 +172,7 @@ func test_reports() -> void:
 func attack_names(g: Game) -> Array:
 	var out := []
 	for base in g.data:
-		if ["c", "u", "r", "l", "w"].has(base.rarity) and g.make_domino(base.id).type() == "attack":
+		if ["c", "u", "r", "l", "w", "x"].has(base.rarity) and g.make_domino(base.id).type() == "attack":
 			out.append(base.title)
 	return out
 
@@ -217,7 +217,7 @@ func test_library_tools() -> void:
 	for n in found:
 		for base in g.data:
 			if base.title == n:
-				rare_ok = rare_ok and (base.rarity == "r" or (base.rarity == "w" and base.tier == "r")) and attacks.has(n)
+				rare_ok = rare_ok and (base.rarity == "r" or (base.rarity in ["w", "x"] and base.tier == "r")) and attacks.has(n)
 	expect(rare_ok, "every word must match: 'rare attack' shows the rare attacks (%d)" % found.size())
 	lib.search_e.text = ""
 	lib.search_e.text_changed.emit("")

@@ -502,7 +502,7 @@ func test_title_ui() -> void:
 	var lib = hud.library_window
 	var kinds := 0
 	for base in g.data:
-		if ["c", "u", "r", "l", "w"].has(base.rarity):
+		if ["c", "u", "r", "l", "w", "x"].has(base.rarity):
 			kinds += 1
 	expect(lib.visible and lib.kind == "domino" and lib.entries() == kinds, "the Library opens on the dominoes tab with every domino (%d)" % lib.entries())
 	lib.tab_buttons["artifact"].pressed.emit()

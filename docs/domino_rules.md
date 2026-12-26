@@ -28,6 +28,7 @@ No categories means every class can have it.
 `common`, `uncommon`, `rare` and `legendary` are the player's dominoes. A random reward rolls 60% common,
 30% uncommon, 10% rare. `weapon` (added by equipment), `token` (made by another domino) and `junk` are never rolled.
 A weapon domino lists the type of the weapon that adds it (Slash is `sword`), and the Library shows it under that type.
+Tokens are not a category: the rarity already says it. The Library lists them under their own heading.
 
 ## Classes
 
@@ -50,8 +51,9 @@ Worked out from all levels of a domino; the highest counts. A row can set `"comp
 | 3 | has a play condition |
 | 4 | has a play condition with several parts |
 
-## Asked for, not built yet
+Unstable or volatile pips add 1, up to 4. A row's own `"complexity"` is used as it is.
 
-- A volatile or unstable domino gets +1 complexity.
-- With a class picked in the Library, its exclusive dominoes have a different font colour.
-- The Library's domino sections split into exclusive and non-exclusive, e.g. "Common (exclusive)".
+## Exclusive (Library)
+
+With a class picked, a domino, artifact or weapon that no other class can have is **exclusive**: its name is green.
+Domino sections are split into exclusive, non-exclusive and (with "Show locked") locked. This is worked out, not tagged.
