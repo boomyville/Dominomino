@@ -516,7 +516,8 @@ func update_tags(game, st: Dictionary = {}) -> void:
 	var foe_loss := 0
 	var foe_note := ""
 	if picking:
-		var pv: Dictionary = game.preview_player_attack(idx)
+		var move: Dictionary = st.get("move", {})
+		var pv: Dictionary = game.preview_player_attack(idx, move if idx == st.get("pending_index", -1) else {})
 		foe_loss = pv.hp
 		if pv.attack and pv.hp == 0:
 			foe_note = "(blocked)" if pv.absorbed > 0 else "(no damage)"

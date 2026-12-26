@@ -25,6 +25,7 @@ func load_from(g, look := false) -> void:
 	foresight = look
 	data = g.data
 	seed_value = g.seed_value
+	tile_seed_override = g._tile_seed()
 	battle_no = g.battle_no
 	max_hp_bonus = g.max_hp_bonus
 	in_battle = true

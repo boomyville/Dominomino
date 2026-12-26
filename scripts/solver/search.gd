@@ -412,6 +412,21 @@ static func placements(g, i: int, n: int, cache: Dictionary = {}) -> Array:
 	var out := [found[0]]
 	if n >= 3 and found.back().cost > found[0].cost:
 		out.append(found.back())
+	# and the place where the tiles give the domino the most, if any does
+	var best_tiles = null
+	var most := 0
+	for m in found:
+		var bonus: Dictionary = g.tile_bonus(m)
+		var sum: int = bonus.boost + bonus.fortitude + bonus.enhance * 3
+		if sum > most:
+			var move: Dictionary = m.duplicate()
+			move["i"] = i
+			if g.check_p(move).ok:       # (a pink tile refuses a skill, a green one an attack)
+				best_tiles = m
+				most = sum
+	if best_tiles != null and not out.has(best_tiles):
+		out.append(best_tiles)
+		n += 1
 	for m in found:
 		if out.size() >= n:
 			break

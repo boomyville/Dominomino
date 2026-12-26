@@ -599,6 +599,7 @@ func _refresh_ui() -> void:
 		"drag_index": drag.i if drag != null else -1,
 		"pending_index": pending.i if pending != null else -1,
 		"keep_hand_low": _pending_behind_hand(),
+		"move": pending if pending != null else {},
 	})
 	if game.ended:
 		hud.show_game_over(_stats_rows())
@@ -994,8 +995,8 @@ func _cell_info(cell: Vector2) -> String:
 		var pm: Dictionary = game.placed_mark(int(game.occ[cell].id))
 		return Marks.tooltip(pm.k, pm.n)
 	if game.specials.has(cell):
-		return Special.tooltip(game.specials[cell])
-	return Game.TILE_NAMES.get(game.tiles.get(cell, ""), "")
+		return Special.tooltip(game.specials[cell], game.special_n(cell, game.specials[cell]))
+	return game.condition_text(cell)
 
 
 ## The same for the square under a screen position.
@@ -1201,6 +1202,11 @@ func _draw_condition(cell: Vector2, alpha: float = 1.0) -> void:
 	draw_colored_polygon(tp, tc)
 	tp.append(tp[0])
 	draw_polyline(tp, Color(tc.darkened(0.4), tc.a), 1.0)
+	var number := str(game.condition_n(cell))      # its Boost or Fortitude
+	var width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var at := (_P(cell.x + 0.5, cell.y + 0.5) + Vector2(-width / 2.0, -5.0)).round()
+	draw_string_outline(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, 4, Color(0, 0, 0, alpha))
+	draw_string(font, at, number, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color(1, 1, 1, alpha))
 
 
 func _draw_edge(alpha: float = 1.0) -> void:

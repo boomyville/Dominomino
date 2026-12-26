@@ -41,6 +41,45 @@ func over(x: int, y: int) -> Dictionary:
 	return {"x": x, "y": y, "rot": 0, "a": 1, "b": 2}
 
 
+## Real plays onto tiles, next to your own base.
+func test_played_bonus() -> void:
+	var cell: Vector2 = Game.CH["p"] + Vector2(-2, 0)      # a flat domino here touches your base with its second half
+	var move := {"x": int(cell.x), "y": int(cell.y), "rot": 0, "a": 3, "b": 3, "i": 0}
+	var hp := [0, 0]
+	for with_tile in [0, 1]:
+		var g := fresh()
+		for who in Game.CH:
+			for i in Game.CHAR_SIZE:
+				for j in Game.CHAR_SIZE:
+					g.chars[Game.CH[who] + Vector2(i, j)] = who
+		g.hand = [g.make_domino(Dominoes.index_of("Slash"), 3, 3)]
+		var n: int = 0
+		if with_tile == 1:
+			g.tiles[cell] = "attack"
+			n = g.condition_n(cell)
+			expect(g.preview_player_attack(0, move).hp == g.preview_player_attack(0).hp + n, "the damage preview counts the pink tile")
+		await g.play_domino(move)
+		hp[with_tile] = 500 - g.foe.hp
+		if with_tile == 1:
+			expect(hp[1] == hp[0] + n and g.pl.value("boost") == 0, "an attack on a pink tile is boosted, once")
+	var shields := [0, 0]
+	for with_tile in [0, 1]:
+		var g := fresh()
+		for who in Game.CH:
+			for i in Game.CHAR_SIZE:
+				for j in Game.CHAR_SIZE:
+					g.chars[Game.CH[who] + Vector2(i, j)] = who
+		g.pl.max_shield = 99
+		g.hand = [g.make_domino(Dominoes.index_of("Guard"), 3, 3)]
+		if with_tile == 1:
+			g.tiles[cell] = "skill"
+		await g.play_domino(move)
+		shields[with_tile] = g.pl.shield
+		if with_tile == 1:
+			expect(shields[1] == shields[0] + g.condition_n(cell) and g.pl.value("fortitude") == 0,
+					"a skill on a green tile gets its Fortitude, and only that skill (%s)" % str(shields))
+
+
 func _initialize() -> void:
 	Game.board_tiles = true
 	# --- the start of a battle
@@ -79,19 +118,23 @@ func _initialize() -> void:
 	g = fresh()
 	g.specials[Vector2(2, 2)] = "fury"
 	g._trigger_specials(over(2, 2))
-	expect(g.pl.value("fury") == 1, "a Fury tile gives 1 Fury")
+	var gain: int = g.special_n(Vector2(2, 2), "fury")
+	expect((gain == 2 or gain == 3) and g.pl.value("fury") == gain, "a Fury tile gives 2 or 3 Fury")
 	g.specials[Vector2(2, 2)] = "impair"
 	g._trigger_specials(over(2, 2))
-	expect(g.pl.value("fury") == 0, "an Impair tile takes it away again")
-	g.specials[Vector2(2, 2)] = "impair"
-	g._trigger_specials(over(2, 2))
+	expect(g.pl.value("fury") == gain - 1, "an Impair tile takes 1 away")
+	for i in gain:
+		g.specials[Vector2(2, 2)] = "impair"
+		g._trigger_specials(over(2, 2))
 	expect(g.pl.value("fury") == -1, "Impair goes below 0")
 
 	g = fresh()
 	g.pl.shield = 1
 	g.specials[Vector2(2, 2)] = "hurt"
 	g._trigger_specials(over(2, 2))
-	expect(g.pl.hp == 27 and g.pl.shield == 0, "a Spike tile deals 4 damage, shield first")
+	var pct: int = g.special_n(Vector2(2, 2), "hurt")
+	expect(pct >= 5 and pct <= 10 and g.pl.hp == 30 - (roundi(50 * pct / 100.0) - 1) and g.pl.shield == 0,
+			"a Spike tile deals 5 to 10 percent of max HP, shield first")
 
 	g = fresh()
 	var a = g.make_domino(Dominoes.index_of("Slash"), 1, 1)
@@ -114,6 +157,24 @@ func _initialize() -> void:
 	g.specials[Vector2(3, 2)] = "heal"
 	g._trigger_specials(over(2, 2))
 	expect(g.pl.hp == 40 and g.specials.is_empty(), "both halves on a tile: both tiles go off")
+
+	# --- what the tiles give the domino put on them
+	g = fresh()
+	g.tiles[Vector2(2, 2)] = "attack"
+	g.tiles[Vector2(3, 2)] = "attack"
+	var n: int = g.condition_n(Vector2(2, 2)) + g.condition_n(Vector2(3, 2))
+	expect(n >= 4 and n <= 10 and g.tile_bonus(over(2, 2)) == {"boost": n, "fortitude": 0, "enhance": 0},
+			"each pink tile gives 2 to 5 Boost, both halves add up")
+	g.tiles = {Vector2(2, 2): "skill"}
+	expect(g.tile_bonus(over(2, 2)).fortitude == g.condition_n(Vector2(2, 2)), "a green tile gives Fortitude")
+	g.tiles.clear()
+	g.specials = {Vector2(2, 2): "enhance", Vector2(3, 2): "enhance"}
+	expect(g.tile_bonus(over(2, 2)).enhance == 1, "two Enhance tiles under one domino give 1 Enhance")
+	var sim_seed = load("res://scripts/solver/sim_game.gd").new()
+	sim_seed.load_from(g)
+	sim_seed.deal_sample(3)
+	expect(sim_seed.condition_n(Vector2(4, 4)) == g.condition_n(Vector2(4, 4)), "the hint's simulation sees the same numbers")
+	await test_played_bonus()
 
 	# --- new tiles during a battle
 	g = fresh()

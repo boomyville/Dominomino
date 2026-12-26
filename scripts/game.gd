@@ -83,6 +83,7 @@ var data: Array = Dominoes.build()    # the catalogue: one DominoData per kind o
 var occ := {}          # Vector2 cell -> {id, owner, pip}
 var tiles := {}        # Vector2 cell -> "skill" | "attack": the conditional tiles of this battle (see TILES_EACH)
 var specials := {}     # Vector2 cell -> kind of special_tiles.gd: the effect tiles lying on the board right now
+var tile_seed_override = null   # set in the hint's simulation, which changes seed_value but plays on the same tiles
 var chars := {}        # Vector2 cell -> "p" | "c"
 var placed := []       # every domino on the board: {x, y, rot, a, b, owner}
 # dominoes. Played dominoes stay on the board and discarded ones stay in the discard pile:
@@ -1422,6 +1423,41 @@ func _maybe_spawn_special() -> void:
 	ui.refresh()
 
 
+## The number of the effect tile of this kind on this square.
+func special_n(cell: Vector2, kind: String) -> int:
+	var k: Dictionary = Special.KINDS[kind]
+	if k.has("n"):
+		return int(k.n)
+	return Special.roll(k.lo, k.hi, _tile_seed(), battle_no, cell)
+
+
+## The Boost (pink tile) or Fortitude (green tile) of the conditional tile on this square.
+func condition_n(cell: Vector2) -> int:
+	return Special.roll(Special.BONUS_LO, Special.BONUS_HI, _tile_seed(), battle_no, cell)
+
+
+func _tile_seed() -> int:
+	return seed_value if tile_seed_override == null else int(tile_seed_override)
+
+
+## What the tiles under a move give the domino itself. Boost and Fortitude add up over both halves; Enhance is 1 at most.
+func tile_bonus(m: Dictionary) -> Dictionary:
+	var out := {"boost": 0, "fortitude": 0, "enhance": 0}
+	for c in cells_of(m):
+		if tiles.has(c):
+			out["boost" if tiles[c] == "attack" else "fortitude"] += condition_n(c)
+		if specials.get(c, "") == "enhance":
+			out.enhance = 1
+	return out
+
+
+## "Pink tile: attacks only, +3 Boost" for the tooltip.
+func condition_text(cell: Vector2) -> String:
+	if not tiles.has(cell):
+		return ""
+	return "%s, +%d %s" % [TILE_NAMES[tiles[cell]], condition_n(cell), "Boost" if tiles[cell] == "attack" else "Fortitude"]
+
+
 ## Put the effect of every effect tile under a domino that was just played by the player; the tile is used up.
 ## (A normal function on purpose, see announce_new_card.)
 func _trigger_specials(m: Dictionary) -> void:
@@ -1431,7 +1467,7 @@ func _trigger_specials(m: Dictionary) -> void:
 		var kind: String = specials[c]
 		specials.erase(c)
 		var k: Dictionary = Special.KINDS[kind]
-		var n := int(k.n)
+		var n := special_n(c, kind)
 		say("p", "Player steps on a %s." % k.name.to_lower())
 		match kind:
 			"heal":
@@ -1442,7 +1478,7 @@ func _trigger_specials(m: Dictionary) -> void:
 				load("res://scripts/effects/effect_status.gd").give(self, "impS", n)
 			"hurt":
 				ui.float_text("p", "Spike tile")
-				DamageCmd.deal(self, pl, pl, n, false, "tile")
+				DamageCmd.deal(self, pl, pl, maxi(1, roundi(pl.max_hp * n / 100.0)), false, "tile")
 			"draw":
 				if draw_one():
 					announce_new_card()
@@ -1814,7 +1850,8 @@ func intent_text(it: Dictionary) -> String:
 ## What the hand domino at index i would do to the enemy's HP if you played it now:
 ## {attack, hp (HP the enemy would lose), absorbed (damage its shield would soak)}. Statuses that
 ## the domino gives itself first (Fury before a hit ...) are counted, relics are not.
-func preview_player_attack(i: int) -> Dictionary:
+## m: where it is waiting to be placed ({} if nowhere yet), so that the tiles under it count.
+func preview_player_attack(i: int, m: Dictionary = {}) -> Dictionary:
 	var out := {"attack": false, "hp": 0, "absorbed": 0}
 	if i < 0 or i >= hand.size():
 		return out
@@ -1822,7 +1859,17 @@ func preview_player_attack(i: int) -> Dictionary:
 	if not d.data.has_attack() or not cond_ok(i):
 		return out
 	var sim := {"pl": pl.snapshot(), "foe": foe.snapshot()}
-	with_enhance(next_enhance(), func():
+	var enhance := next_enhance()
+	if not m.is_empty():
+		var bonus := tile_bonus(m)
+		var status_effect = load("res://scripts/effects/effect_status.gd")
+		if bonus.boost > 0:
+			status_effect.give_to_copies(sim, "boost", bonus.boost)
+		for c in cells_of(m):
+			if specials.get(c, "") in ["fury", "impair"]:
+				status_effect.give_to_copies(sim, "fury" if specials[c] == "fury" else "impS", special_n(c, specials[c]))
+		enhance += bonus.enhance
+	with_enhance(enhance, func():
 		for e in d.data.effects:
 			e.preview_linked(self, d, sim))
 	out.attack = true
@@ -2010,11 +2057,13 @@ func play_domino(m: Dictionary) -> void:
 	d.played_first = history.count("domino_played", {"turn": history.turn}) == 0       # the first domino of the turn?
 	say("p", "Player plays %s (%s|%s) for %d energy (%d left)." % [d.display_name(), PipSpec.symbol(m.a), PipSpec.symbol(m.b), ck.cost, energy])
 	_note_use(d)
+	var bonus := tile_bonus(m)      # (before the effect tiles under it are used up)
 	_trigger_specials(m)
 	var played := history.add("domino_played", {"a": m.a, "b": m.b, "cost": ck.cost,
 			"attack": d.data.has_attack()})
 	var ctx := played.duplicate()
 	ctx["domino"] = d
+	ctx["tile_bonus"] = bonus       # given when this domino resolves, so a domino still ahead of it in the queue cannot take it
 	busy = 2
 	_cache.clear()
 	play_queue.append({"d": d, "ctx": ctx})
@@ -2064,6 +2113,11 @@ func _resolve_play(job: Dictionary) -> void:
 	var d = job.d
 	var ctx: Dictionary = job.ctx
 	await ui.pause(0.25)
+	var bonus: Dictionary = ctx.get("tile_bonus", {})
+	var status_effect = load("res://scripts/effects/effect_status.gd")
+	for kind in ["boost", "fortitude", "enhance"]:
+		if bonus.get(kind, 0) > 0:
+			status_effect.give(self, kind, bonus[kind])
 	dispatch("on_domino_played", ctx)
 	job["started"] = true          # it has taken its Enhance: previews no longer count on it
 	var effect_script = load("res://scripts/effects/effect.gd")       # (load, not preload: effect.gd uses cmd scripts that use Game)
@@ -2078,6 +2132,8 @@ func _resolve_play(job: Dictionary) -> void:
 		await run_fx(d)
 	effect_script.enhance = 0
 	contact_attack = true
+	if bonus.get("fortitude", 0) > 0:        # the Fortitude of a green tile is for this skill only
+		pl.add("fortitude", -bonus.fortitude)
 
 
 func _pop_play() -> void:
