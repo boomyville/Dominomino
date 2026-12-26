@@ -47,6 +47,21 @@ func _initialize() -> void:
 	w._set_global_level(0)
 	expect(w.shown() == all, "level change keeps all")
 
+	# the Class tab: the class's own dominoes by section, the others greyed out behind the toggle
+	w.show_class("ranger")
+	expect(w.class_bar.visible and not w.columns_b.visible and not w.header.visible, "the class tab has no columns")
+	var class_names: Array = w.shown_names()
+	expect(class_names.has("Shoot") and class_names.has("Defend") and not class_names.has("Strike") and not class_names.has("Sharpen"), "a ranger has no sword dominoes")
+	var class_order: Array = class_names.map(func(n): return [w.SECTIONS.find(w._rows.filter(func(r): return r.name == n)[0].section), n])
+	var class_sorted: Array = class_order.duplicate()
+	class_sorted.sort()
+	expect(class_order == class_sorted, "by section, then by name")
+	w.other_c.button_pressed = true
+	var sharpen: Dictionary = w._rows.filter(func(r): return r.name == "Sharpen")[0]
+	expect(w.shown_names().has("Sharpen") and not sharpen.open and sharpen.node.modulate.a < 1.0, "the others show greyed out")
+	w.other_c.button_pressed = false
+	w.show_class("swordmaster")
+	expect(w.shown_names().has("Sharpen") and w.shown_names().has("Strike") and not w.shown_names().has("Shoot"), "a swordmaster has sword dominoes")
 	w.show_tab("artifact")
 	expect(not w.header.visible and not w.columns_b.visible and not w.effect_b.visible, "artifacts have no columns")
 	w.show_tab("domino")

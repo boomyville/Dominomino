@@ -31,6 +31,8 @@ const DominoSchema = preload("res://scripts/domino_schema.gd")
 const DominoCreator = preload("res://scripts/domino_creator.gd")
 const EffectTags = preload("res://scripts/effect_tags.gd")
 const Cells = preload("res://scripts/library_cells.gd")
+const Characters = preload("res://scripts/characters.gd")
+const Dominoes = preload("res://scripts/dominoes.gd")
 const CategoryEdit = preload("res://scripts/category_edit.gd")
 
 const DOMINO_SORTS := ["Name", "Type", "Energy cost", "Highest pip", "Lowest pip"]
@@ -39,8 +41,10 @@ const COLUMN := 84          # width of a tick box column
 const LEAD := 250           # columns mode: the room for the picture and the name, left of the columns
 const WIDTH := 900
 ## The columns shown the first time ("c:" a category, "e:" an effect), a category next to the effect that goes with it.
-const DEFAULT_COLUMNS := ["c:aggressive", "e:damage", "c:defensive", "e:shield", "c:draw", "e:draw", "e:energy_gain", "c:fury", "e:fury",
-		"e:enhance", "t:ephemeral", "t:condition"]
+const DEFAULT_COLUMNS := ["c:melee", "c:magic", "c:buff", "e:fury", "c:debuff", "e:damage", "e:shield", "e:draw", "e:discard",
+		"e:thorns", "t:ephemeral", "t:condition"]
+## The headings of the Class tab, in order.
+const SECTIONS := ["Starter", "Common", "Uncommon", "Rare", "Legendary"]
 ## Columns that are neither a category nor an effect.
 const TRAITS := {"ephemeral": "Ephemeral", "condition": "Condition"}
 const RARITIES := ["All rarities", "Common", "Uncommon", "Rare", "Legendary"]
@@ -80,6 +84,11 @@ var kind := "domino"
 var descending := false
 var _game = null
 var _rows: Array = []        # [{node, name, type, rarity, text, cost, high, low}]
+var class_bar: HBoxContainer # the Class tab: whose dominoes, and whether to show the ones it cannot have
+var class_buttons := {}
+var other_c: CheckButton
+var class_id := ""
+var _headings := {}           # section name -> its Label in the list
 
 
 func _ready() -> void:
@@ -126,7 +135,7 @@ func _ready() -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
 	var group := ButtonGroup.new()
-	for k in [["domino", "Dominoes"], ["artifact", "Artifacts"], ["weapon", "Weapons"]]:
+	for k in [["domino", "Dominoes"], ["artifact", "Artifacts"], ["weapon", "Weapons"], ["class", "Class"]]:
 		var b := Button.new()
 		b.text = k[1]
 		b.toggle_mode = true
@@ -135,13 +144,36 @@ func _ready() -> void:
 		b.pressed.connect(show_tab.bind(k[0]))
 		tabs.add_child(b)
 		tab_buttons[k[0]] = b
+	class_bar = HBoxContainer.new()
+	class_bar.add_theme_constant_override("separation", 6)
+	box.add_child(class_bar)
+	var class_group := ButtonGroup.new()
+	var ids := Characters.LIST.keys()
+	ids.sort_custom(func(x, y): return Characters.hero(x).title < Characters.hero(y).title)
+	for id in ids:
+		var cb := Button.new()
+		cb.text = Characters.hero(id).title
+		cb.toggle_mode = true
+		cb.button_group = class_group
+		cb.custom_minimum_size = Vector2(130, 30)
+		cb.pressed.connect(show_class.bind(id))
+		class_bar.add_child(cb)
+		class_buttons[id] = cb
+	other_c = CheckButton.new()
+	other_c.text = "Show inaccessible"
+	other_c.toggled.connect(func(_on): _apply())
+	class_bar.add_child(other_c)
+	# two rows of tools: in one row they are wider than the screen
+	var sorting := HBoxContainer.new()
+	sorting.add_theme_constant_override("separation", 6)
+	box.add_child(sorting)
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 6)
 	box.add_child(tools)
-	tools.add_child(_label("Sort"))
+	sorting.add_child(_label("Sort"))
 	sort_b = OptionButton.new()
 	sort_b.item_selected.connect(func(_i): _apply())
-	tools.add_child(sort_b)
+	sorting.add_child(sort_b)
 	dir_b = Button.new()
 	dir_b.text = "Ascending"
 	dir_b.custom_minimum_size = Vector2(96, 0)
@@ -149,7 +181,7 @@ func _ready() -> void:
 		descending = not descending
 		dir_b.text = "Descending" if descending else "Ascending"
 		_apply())
-	tools.add_child(dir_b)
+	sorting.add_child(dir_b)
 	tools.add_child(_label("Type"))
 	type_b = OptionButton.new()
 	for t in ["All types", "Attack", "Skill"]:
@@ -164,7 +196,10 @@ func _ready() -> void:
 	category_b = OptionButton.new()
 	category_b.add_item("All categories")
 	for c in DominoSchema.CATEGORIES:
-		category_b.add_item(c.capitalize() if not c.contains("-") else c.left(1).to_upper() + c.substr(1))
+		var label: String = c.left(1).to_upper() + c.substr(1)
+		if DominoSchema.SUB_CATEGORIES.values().any(func(subs): return subs.has(c)):
+			label = "- " + label
+		category_b.add_item(label)
 	category_b.item_selected.connect(func(_i): _apply())
 	tools.add_child(category_b)
 	effect_b = OptionButton.new()
@@ -189,7 +224,7 @@ func _ready() -> void:
 	search_e.clear_button_enabled = true
 	search_e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	search_e.text_changed.connect(func(_t): _apply())
-	tools.add_child(search_e)
+	sorting.add_child(search_e)
 	# the entries by name on the left, the info panel of the highlighted one (and how it has gone for you) on the right
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -293,16 +328,20 @@ func close() -> void:
 ## Show one tab. The sort, filters and search start again.
 func show_tab(which: String) -> void:
 	kind = which
-	tab_buttons[which].set_pressed_no_signal(true)
+	for k in tab_buttons:          # (set_pressed_no_signal does not let go of the others in a button group)
+		tab_buttons[k].set_pressed_no_signal(k == which)
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
 	_rows.clear()
 	sort_b.clear()
-	for s in (DOMINO_SORTS if which == "domino" else OTHER_SORTS):
+	_headings.clear()
+	var dominoes: bool = which == "domino" or which == "class"
+	class_bar.visible = which == "class"
+	for s in (DOMINO_SORTS if dominoes else OTHER_SORTS):
 		sort_b.add_item(s)
-	type_b.visible = which == "domino"
-	level_box.visible = which == "domino"
+	type_b.visible = dominoes
+	level_box.visible = dominoes
 	columns_b.visible = which == "domino"
 	category_b.select(0)
 	effect_b.select(0)
@@ -317,23 +356,65 @@ func show_tab(which: String) -> void:
 		"domino":
 			for base in _game.data:
 				if ["c", "u", "r", "l"].has(base.rarity):
-					var uid_was: int = _game.uid          # a picture for the list must not use up an id of the run
-					var d = _game.make_domino(base.id)
-					_game.uid = uid_was
-					var span: Vector2i = d.total_span()
-					_add_row(d, "domino", base.title, {
-						"name": base.title, "type": d.type(), "rarity": base.rarity_name(),
-						"text": "ephemeral" if base.ephemeral else "", "categories": base.categories,
-						"cost": (span.x + span.y) / 2.0,
-						"high": maxi(d.specs[0].hi, d.specs[1].hi), "low": mini(d.specs[0].lo, d.specs[1].lo)})
+					_add_domino(base)
 		"artifact":
 			for r in Relics.build():
 				_add_row(r, "artifact", r.id, {"name": r.title, "type": "artifact", "rarity": r.rarity_name(), "text": r.plain_text()})
 		"weapon":
 			for r in Relics.build_weapons():
 				_add_row(r, "weapon", r.id, {"name": r.title, "type": "weapon", "rarity": r.rarity_name(), "text": r.plain_text()})
+		"class":
+			if class_id == "":
+				class_id = _game.character if Characters.LIST.has(_game.character) else Characters.DEFAULT
+			for id in class_buttons:
+				class_buttons[id].set_pressed_no_signal(id == class_id)
+			_add_class_rows()
 	_layout_columns()
 	_apply()
+
+
+## The Class tab for one character.
+func show_class(id: String) -> void:
+	class_id = id
+	show_tab("class")
+
+
+## Every domino a character can start with or be offered, under its section, and (marked not open) all the others.
+## Weapon dominoes, tokens and junk are left out: equipment and other dominoes make them.
+func _add_class_rows() -> void:
+	var hero = Characters.hero(class_id)
+	var deck: Array = hero.deck_names()
+	for section in SECTIONS:
+		var h := Label.new()
+		h.text = section.to_upper()
+		h.theme_type_variation = &"HeadingText"
+		list.add_child(h)
+		_headings[section] = h
+	for base in _game.data:
+		if not ["c", "u", "r", "l"].has(base.rarity) or base.retired:
+			continue
+		var starter: bool = base.categories.has("starter") or deck.has(base.title)
+		var open := false
+		if starter:
+			open = deck.has(base.title) if not deck.is_empty() else Dominoes.can_offer(base.categories, hero.categories, "battle")
+		else:
+			open = Dominoes.can_offer(base.categories, hero.categories, "event" if base.categories.has("event") else "reward")
+		var info := _add_domino(base)
+		info["section"] = "Starter" if starter else str(SECTIONS[1 + ["c", "u", "r", "l"].find(base.rarity)])
+		info["open"] = open
+		info.node.modulate = Color.WHITE if open else Color(1, 1, 1, 0.4)
+
+
+func _add_domino(base) -> Dictionary:
+	var uid_was: int = _game.uid          # a picture for the list must not use up an id of the run
+	var d = _game.make_domino(base.id)
+	_game.uid = uid_was
+	var span: Vector2i = d.total_span()
+	return _add_row(d, "domino", base.title, {
+		"name": base.title, "type": d.type(), "rarity": base.rarity_name(),
+		"text": "ephemeral" if base.ephemeral else "", "categories": base.categories,
+		"cost": (span.x + span.y) / 2.0,
+		"high": maxi(d.specs[0].hi, d.specs[1].hi), "low": mini(d.specs[0].lo, d.specs[1].lo)})
 
 
 func columns_mode() -> bool:
@@ -427,8 +508,8 @@ func _picked(index: int) -> void:
 ## Headings, tick boxes and window width for the mode and the columns picked.
 func _layout_columns() -> void:
 	var on := columns_mode()
-	category_b.visible = kind == "domino" and not on
-	effect_b.visible = kind == "domino" and not on
+	category_b.visible = (kind == "domino" and not on) or kind == "class"
+	effect_b.visible = category_b.visible
 	picker_b.visible = on
 	header.visible = on
 	hbar.visible = on
@@ -569,7 +650,7 @@ func shown_names() -> Array:
 	return order
 
 
-func _add_row(item, which: String, id: String, info: Dictionary) -> void:
+func _add_row(item, which: String, id: String, info: Dictionary) -> Dictionary:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 44)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -620,6 +701,7 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> void:
 	if which == "domino":
 		_show_level(info)
 	_rows.append(info)
+	return info
 
 
 ## Show the info panel and the numbers of an entry (a row of _rows).
@@ -716,11 +798,11 @@ func _edit_pressed() -> void:
 ## Filter, search and sort the rows (they are built once per tab; this shows and orders them).
 func _apply() -> void:
 	var words := search_e.text.to_lower().strip_edges().split(" ", false)
-	var type_f: String = ["", "attack", "skill"][type_b.selected] if kind == "domino" else ""
+	var type_f: String = ["", "attack", "skill"][type_b.selected] if kind == "domino" or kind == "class" else ""
 	var rarity_f: String = "" if rarity_b.selected == 0 else RARITIES[rarity_b.selected].to_lower()
 	# (the category list is in the order of CATEGORIES; a search word that names a category must be one of the domino's)
-	var category_f: String = DominoSchema.CATEGORIES[category_b.selected - 1] if kind == "domino" and category_b.selected > 0 else ""
-	var effect_f: String = EffectTags.TAGS[effect_b.selected - 1][0] if kind == "domino" and effect_b.selected > 0 else ""
+	var category_f: String = DominoSchema.CATEGORIES[category_b.selected - 1] if category_b.visible and category_b.selected > 0 else ""
+	var effect_f: String = EffectTags.TAGS[effect_b.selected - 1][0] if effect_b.visible and effect_b.selected > 0 else ""
 	var keep := []
 	for r in _rows:
 		var ok := true
@@ -729,14 +811,16 @@ func _apply() -> void:
 		if rarity_f != "" and not r.rarity.to_lower().begins_with(rarity_f):
 			ok = false
 		var hay: String = ("%s %s %s %s" % [r.name, r.type, r.rarity, r.text]).to_lower()
-		if category_f != "" and not r.categories.has(category_f):
+		if category_f != "" and not Dominoes.in_category(r.categories, category_f):
 			ok = false
 		if effect_f != "" and not r.tags.has(effect_f):
 			ok = false
 		for w in words:
-			var is_category: bool = kind == "domino" and DominoSchema.CATEGORIES.has(w)
-			if not (r.categories.has(w) if is_category else hay.contains(w)):
+			var is_category: bool = (kind == "domino" or kind == "class") and DominoSchema.CATEGORIES.has(w)
+			if not (Dominoes.in_category(r.categories, w) if is_category else hay.contains(w)):
 				ok = false
+		if kind == "class" and not r.open and not other_c.button_pressed:
+			ok = false
 		r.node.visible = ok
 		if ok:
 			keep.append(r)
@@ -747,8 +831,22 @@ func _apply() -> void:
 	if column_sort != "" and columns_mode():
 		# (split, not sorted, so each half keeps the order of the Sort box)
 		keep = keep.filter(func(r): return has_column(r, column_sort)) + keep.filter(func(r): return not has_column(r, column_sort))
-	for i in keep.size():
-		list.move_child(keep[i].node, i)
+	if kind == "class":
+		var at := 0
+		var grouped := []
+		for section in SECTIONS:
+			var mine := keep.filter(func(r): return r.section == section)
+			_headings[section].visible = not mine.is_empty()
+			list.move_child(_headings[section], at)
+			at += 1
+			for r in mine:
+				list.move_child(r.node, at)
+				at += 1
+			grouped.append_array(mine)
+		keep = grouped
+	else:
+		for i in keep.size():
+			list.move_child(keep[i].node, i)
 	count_l.text = "%d shown" % keep.size()
 	if keep.is_empty():
 		panel.visible = false

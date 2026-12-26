@@ -28,7 +28,7 @@ func _initialize() -> void:
 		for i in 300:
 			var d = g.new_domino()
 			for c in d.data.categories:
-				if c in DominoSchema.CLASS_CATEGORIES + DominoSchema.GEAR_CATEGORIES and not hero.categories.has(c):
+				if c in DominoSchema.CLASS_CATEGORIES + DominoSchema.GEAR_CATEGORIES and not Dominoes.in_category(hero.categories, c):
 					wrong.append(d.data.title)
 		expect(wrong.is_empty(), "%s is only offered its own class's dominoes %s" % [id, wrong])
 		var weapon_boon := false

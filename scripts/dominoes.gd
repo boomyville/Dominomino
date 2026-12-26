@@ -139,7 +139,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "blade", "aggressive"],
+		"categories": ["contact", "sword"],
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {0} damage.",
 		"effects": [
@@ -153,7 +153,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "multi_hit", "scaling": "fixed", "amount": [1, 3, 5, 8, 12], "hits": 2},
 		],
@@ -163,7 +163,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [3, 3],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "multi_hit", "scaling": "fixed", "amount": [2, 3, 4, 6], "hits": 3},
 		],
@@ -173,7 +173,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 3],
 		"condition": "always",
-		"categories": ["defensive"],
+		"categories": [],
 		"effects": [
 			{"type": "shield", "scaling": "linear", "per_pip": [1, 2, 3, 4, 6], "plus": 0},
 		],
@@ -183,7 +183,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [4, 2],
 		"condition": "always",
-		"categories": ["defensive"],
+		"categories": [],
 		"effects": [
 			{"type": "max_shield", "scaling": "fixed", "amount": [3, 6, 8, 10]},
 			{"type": "shield", "scaling": "fixed", "amount": [2, 5, 8, 12]},
@@ -194,7 +194,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 2],
 		"condition": "always",
-		"categories": ["melee", "defensive", "discard", "chain"],
+		"categories": ["melee"],
 		"effects": [
 			{"type": "discard", "pick": ["up_to", "up_to", "up_to", "any", "any"], "count": [2, 3, 4, null, null]},
 			{"type": "shield", "scaling": "fixed", "amount": [3, 4, 5, 6, 8], "from": 0},
@@ -205,7 +205,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["draw"],
+		"categories": [],
 		"effects": [
 			{"type": "draw", "scaling": "fixed", "amount": [1, 2, 3, 4, 5]},
 		],
@@ -215,7 +215,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 6],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "discard"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [10, 15, 19, 20, 26]},
 			{"type": "discard", "pick": ["random", "random", "random", "choose", "choose"], "count": 1},
@@ -226,7 +226,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [{"volatile": [1, 6]}, {"volatile": [1, 6]}],
 		"condition": "always",
-		"categories": ["gambler", "draw", "self-harm", "fury"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "draw", "scaling": "fixed", "amount": 1},
 			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", "highest", null, null]},
@@ -238,7 +238,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [5, 6],
 		"condition": "always",
-		"categories": ["aggressive"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "power", "scaling": "fixed", "amount": [2, 3, 4, 6]},
 		],
@@ -248,7 +248,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 5],
 		"condition": "always",
-		"categories": ["melee", "blade", "aggressive"],
+		"categories": ["sword", "buff"],
 		"effects": [
 			{"type": "boost_next_attack", "scaling": "fixed", "amount": [3, 6, 8, 11, 16]},
 		],
@@ -258,7 +258,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [{"volatile": [1, 6]}, {"volatile": [1, 6]}],
 		"condition": "always",
-		"categories": ["gambler"],
+		"categories": [],
 		"effects": [
 			{"type": "uptick", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["highest", "lowest", "lowest", "lowest"], "pick": ["all", "all", "all", "random"], "count": 1},
 			{"type": "gain_energy", "scaling": "linear", "per_pip": [1, 1, 2, 2], "plus": 0, "pips_used": "highest"},
@@ -269,7 +269,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 1],
 		"condition": "always",
-		"categories": ["gambler"],
+		"categories": [],
 		"effects": [
 			{"type": "reroll", "pick": ["random", "choose", "up_to", "any", "any"], "count": [1, 1, 2, null, null]},
 			{"type": [null, null, null, null, "add_to_hand"], "scaling": "fixed", "amount": 1, "domino": "Reroll", "level": 4, "temporary_ephemeral": true},
@@ -280,7 +280,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["defensive"],
+		"categories": [],
 		"effects": [
 			{"type": "heal", "scaling": "fixed", "amount": [2, 4, 7]},
 		],
@@ -290,7 +290,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [3, 2],
 		"condition": "always",
-		"categories": ["draw"],
+		"categories": [],
 		"effects": [
 			{"type": "draw_attacks", "scaling": "fixed", "amount": [1, 2, 3, 5]},
 		],
@@ -300,7 +300,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 4],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "chain"],
+		"categories": ["contact", "melee", "debuff"],
 		"effects": [
 			[   # level 0
 				{"type": "damage", "scaling": "fixed", "amount": 1, "per": "shield"},
@@ -328,7 +328,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 4],
 		"condition": "always",
-		"categories": ["aggressive", "fury"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "fury", "scaling": "fixed", "amount": [1, 3, 4, 5, 7]},
 		],
@@ -348,7 +348,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 6],
 		"condition": "always",
-		"categories": ["melee", "defensive"],
+		"categories": ["melee"],
 		"effects": [
 			{"type": "shield", "scaling": "linear", "per_pip": [1, 2, 2, 3, 5], "plus": 0, "pips_used": ["highest", "highest", null, null, null]},
 		],
@@ -358,7 +358,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 4],
 		"condition": "always",
-		"categories": ["melee", "aggressive", "fury", "chain"],
+		"categories": ["melee", "buff"],
 		"effects": [
 			{"type": "fury", "scaling": "fixed", "amount": [1, 1, 1, 2, 3], "per": ["hp_lost_turn", "hp_lost", "attacked_or_lost", "attacked_or_lost", "attacked_or_lost"]},
 		],
@@ -368,7 +368,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 3],
 		"condition": "always",
-		"categories": ["melee", "defensive"],
+		"categories": ["melee"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [3, 5, 7, 10, 15]},
 			{"type": "shield_if_first_play", "scaling": "fixed", "amount": [3, 5, 7, 10, 15]},
@@ -379,7 +379,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 3],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage_less_per_hand", "scaling": "fixed", "amount": [9, 13, 16, 19, 25]},
 		],
@@ -389,7 +389,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [4, 2],
 		"condition": "always",
-		"categories": ["melee", "defensive"],
+		"categories": ["melee"],
 		"effects": [
 			{"type": "gain_shield_percent", "scaling": "fixed", "amount": [50, 100, 150, 200]},
 		],
@@ -399,7 +399,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 1],
 		"condition": "always",
-		"categories": ["draw"],
+		"categories": [],
 		"effects": [
 			{"type": "draw_until", "scaling": "fixed", "amount": [3, 5, 7, 9, 5]},
 			{"type": [null, null, null, null, "heal"], "scaling": "fixed", "amount": 1},
@@ -412,7 +412,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 1],
 		"condition": "always",
-		"categories": ["draw", "discard", "chain"],
+		"categories": [],
 		"effects": [
 			{"type": "discard", "pick": "any"},
 			{"type": [null, "draw", "draw", "draw"], "scaling": "fixed", "amount": 1, "from": 0},
@@ -424,7 +424,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [5, 6],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "self-harm"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [20, 40, 46, 53]},
 			{"type": "damage_unless_fatal_lose_lives", "scaling": "fixed", "amount": [99, 99, 4, 2]},
@@ -435,7 +435,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 6],
 		"condition": "always",
-		"categories": ["melee", "defensive", "debuff"],
+		"categories": ["melee", "debuff"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [2, 4, 6, 7, 11]},
 			{"type": "impair_enemy", "scaling": "fixed", "amount": [2, 3, 4, 5, 6]},
@@ -446,7 +446,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [3, 5],
 		"condition": "always",
-		"categories": ["aggressive", "fury", "light"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "fury", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", "lowest", "highest", "highest"]},
 			{"type": "gain_energy", "scaling": "linear", "per_pip": [1, 1, 1, 2], "plus": 0, "pips_used": ["lowest", "highest", "highest", "highest"]},
@@ -457,7 +457,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 1],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "self-harm"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [11, 11, 12, 14, 19]},
 			{"type": "impair_self", "scaling": "fixed", "amount": [5, 3, 2, 1, 1]},
@@ -468,7 +468,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 2],
 		"condition": "always",
-		"categories": ["draw"],
+		"categories": [],
 		"effects": [
 			{"type": "look_pick", "scaling": "fixed", "amount": [4, 3, 5, 5, 3], "count": [2, 2, 3, 3, 2], "pick": ["choose", "choose", "choose", "any", "choose"]},
 			{"type": [null, null, null, null, "max_shield"], "scaling": "fixed", "amount": 1},
@@ -481,7 +481,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [4, 4],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "defensive"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "shield", "scaling": ["linear", "fixed", "fixed", "fixed", "fixed"], "per_pip": [1, null, null, null, null], "plus": [0, null, null, null, null], "pips_used": ["lowest", null, null, null, null], "amount": [null, 10, 13, 18, 24]},
 			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", "lowest", "highest", "highest", "highest"]},
@@ -492,7 +492,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 1],
 		"condition": "always",
-		"categories": ["draw", "chain"],
+		"categories": [],
 		"effects": [
 			{"type": "shuffle_hand_into_draw_pile", "where": [null, null, null, "hand+discard"]},
 			{"type": "draw", "scaling": "fixed", "amount": 1, "from": 0},
@@ -505,7 +505,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [3, 2],
 		"condition": "always",
-		"categories": ["aggressive", "draw", "fury"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": [null, "draw", "draw", "draw"], "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": [null, "lowest", "highest", "highest"]},
 			{"type": "fury", "scaling": "linear", "per_pip": [1, 1, 1, 2], "plus": 0, "pips_used": "highest"},
@@ -516,7 +516,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 1],
 		"condition": "always",
-		"categories": ["aggressive", "debuff"],
+		"categories": ["buff", "debuff"],
 		"effects": [
 			[   # level 0
 				{"type": "gain_doubled", "scaling": "fixed", "amount": 1},
@@ -544,7 +544,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 3],
 		"condition": "always",
-		"categories": ["contact", "aggressive"],
+		"categories": ["contact"],
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": [1, 1, 2, 3], "plus": 0, "pips_used": ["lowest", null, null, null]},
 			{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": ["stack", "hand", "hand", "hand"], "count": [1, 1, 1, 2]},
@@ -555,7 +555,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee", "buff"],
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["lowest", null, "product", "product"]},
 			{"type": [null, null, null, "fury"], "scaling": "fixed", "amount": 2},
@@ -577,7 +577,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 4],
 		"condition": "always",
-		"categories": ["defensive"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "gain_fortitude", "scaling": "fixed", "amount": [1, 2, 3, 5]},
 		],
@@ -587,7 +587,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 6],
 		"condition": "always",
-		"categories": ["aggressive", "self-harm", "fury"],
+		"categories": ["buff"],
 		"ephemeral": [true, false, false, false],
 		"effects": [
 			{"type": "fury", "scaling": "fixed", "amount": [5, 7, 9, 13]},
@@ -599,7 +599,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [3, 3],
 		"condition": "always",
-		"categories": ["defensive", "fury", "chain"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": ["lose_fury", "lose_fury", null, null], "pick": ["lose_impair", "lose", null, null]},
 			{"type": "max_shield", "scaling": "fixed", "amount": 1, "from": [0, 0, null, null], "per": [null, null, "fury", "fury"]},
@@ -611,7 +611,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 1],
 		"condition": "always",
-		"categories": ["defensive"],
+		"categories": [],
 		"effects": [
 			{"type": "generate_dominoes", "scaling": "rounded", "per_pip": 0, "plus": 1},
 			{"type": "shield", "scaling": "rounded", "per_pip": 1, "plus": [3, 3, 5, 7]},
@@ -624,7 +624,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["draw"],
+		"categories": [],
 		"ephemeral": [true, true, false, false],
 		"starts_on_top": true,
 		"effects": [
@@ -638,7 +638,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [5, 3],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "discard"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "multi_hit", "scaling": "fixed", "amount": [1, 3, 3, 6], "hits": [4, 4, 5, 6]},
 			{"type": "discard", "pick": "all"},
@@ -649,7 +649,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [4, 3],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage_grows_while_held", "scaling": "fixed", "amount": 3, "times": [1, 2, 3, 5]},
 		],
@@ -659,7 +659,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [6, 2],
 		"condition": "always",
-		"categories": ["defensive"],
+		"categories": [],
 		"effects": [
 			{"type": "gain_lives", "scaling": "rounded", "per_pip": 0, "plus": 2},
 			{"type": "generate_dominoes", "scaling": "rounded", "per_pip": 0, "plus": 2},
@@ -672,7 +672,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [4, 5],
 		"condition": "always",
-		"categories": ["contact", "aggressive", "discard"],
+		"categories": ["contact"],
 		"effects": [
 			{"type": "damage_percent_of_enemy_hp", "scaling": "fixed", "amount": [20, 25, 30]},
 			{"type": ["discard_draw_pile", "discard_draw_pile", null], "pick": "same"},
@@ -683,7 +683,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 6],
 		"condition": "always",
-		"categories": ["defensive", "chain"],
+		"categories": [],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [1, 2, 3, 5], "per": "turn"},
 		],
@@ -693,7 +693,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [5, 4],
 		"condition": "always",
-		"categories": ["fire", "chain"],
+		"categories": ["fire"],
 		"effects": [
 			{"type": "gain_energy", "scaling": "fixed", "amount": [1, 1, 2], "per": ["discard_pair", "discard_pile", "discard_pile"]},
 		],
@@ -703,7 +703,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [1, 6],
 		"condition": "always",
-		"categories": ["gambler"],
+		"categories": [],
 		"effects": [
 			{"type": "gain_energy", "scaling": "fixed", "amount": [7, 10, 14]},
 			{"type": "reroll", "pick": "all"},
@@ -726,7 +726,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [3, 4],
 		"condition": "always",
-		"categories": ["discard", "fury", "chain"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "discard", "pick": "all", "domino_type": ["attack", null, null]},
 			{"type": "fury", "scaling": "fixed", "amount": [1, 1, 2], "from": 0},
@@ -737,7 +737,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [2, 3],
 		"condition": "always",
-		"categories": ["defensive", "draw"],
+		"categories": [],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [12, 12, 17]},
 			{"type": "draw", "scaling": "fixed", "amount": [1, 2, 3]},
@@ -749,7 +749,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [3, 4],
 		"condition": "always",
-		"categories": ["contact", "aggressive", "discard", "chain"],
+		"categories": ["contact"],
 		"effects": [
 			{"type": "discard_draw_pile", "pick": "all"},
 			{"type": "damage", "scaling": "fixed", "amount": [1, 2, 3], "from": 0},
@@ -760,7 +760,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [6, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee"],
 		"ephemeral": true,
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [16, 20, 25, 32]},
@@ -782,7 +782,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [4, 1],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "chain"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [2, 4, 6, 6], "per": "energy"},
 			{"type": ["lose_energy", "lose_energy", "lose_energy", null], "scaling": "fixed", "amount": 99},
@@ -793,7 +793,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [5, 4],
 		"condition": "always",
-		"categories": ["debuff"],
+		"categories": ["buff", "debuff"],
 		"effects": [
 			{"type": "impair_enemy", "scaling": "fixed", "amount": [2, 3, 5]},
 			{"type": "apply_vulnerable_enemy", "scaling": "fixed", "amount": [1, 2, 3]},
@@ -806,7 +806,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 3],
 		"condition": "always",
-		"categories": ["non-contact", "light", "chain"],
+		"categories": ["non-contact", "light"],
 		"short_text": "{0}{damage}",
 		"long_text": "Deal {v0} damage for each {light} pip on the board: {0} now.",
 		"effects": [
@@ -818,7 +818,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [2, 3],
 		"condition": "always",
-		"categories": ["non-contact", "terrain", "chain"],
+		"categories": ["non-contact", "terrain"],
 		"effects": [
 			{"type": [null, null, null, null, "shuffle_into_draw_pile"], "pick": "any", "has_pip": 3},
 			{"type": ["discard", "discard", "discard", "discard", null], "pick": ["all", "any", "any", "any", null], "has_pip": 3},
@@ -830,7 +830,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 3],
 		"condition": "always",
-		"categories": ["non-contact", "ice", "chain"],
+		"categories": ["non-contact", "ice"],
 		"effects": [
 			{"type": "draw_matching_pip", "count": [2, 3, 3, 3, 3], "pip_number": 3},
 			{"type": "damage", "scaling": "fixed", "amount": [3, 3, 5, 8, 12], "from": 0},
@@ -841,7 +841,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [4, 2],
 		"condition": "always",
-		"categories": ["non-contact", "fire", "chain"],
+		"categories": ["non-contact", "fire"],
 		"starts_on_top": [false, false, false, false, true],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [1, 1, 2, 3, 3], "per": "pip_dominoes", "pip_number": 4, "where": ["hand", "stack", "stack", "stack", "stack"]},
@@ -852,7 +852,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [5, 3],
 		"condition": "always",
-		"categories": ["non-contact", "lightning", "chain"],
+		"categories": ["non-contact", "lightning"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [5, 5, 7, 9, 12], "per": "pip_dominoes", "pip_number": 5, "where": "hand", "domino_type": ["attack", null, null, null, null]},
 		],
@@ -862,7 +862,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [6, 1],
 		"condition": "always",
-		"categories": ["non-contact", "dark", "chain"],
+		"categories": ["non-contact", "dark"],
 		"effects": [
 			{"type": [null, "discard", "discard", "discard", "discard"], "pick": [null, "choose", "up_to", "up_to", "up_to"], "count": [null, 1, 2, 3, 4]},
 			{"type": "damage", "scaling": "fixed", "amount": [6, 6, 6, 9, 12], "per": "pip_dominoes", "pip_number": 6, "where": "discard"},
@@ -873,7 +873,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["draw", "discard"],
+		"categories": [],
 		"effects": [
 			[   # level 0
 				{"type": "discard", "pick": "choose", "count": 2},
@@ -909,7 +909,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["draw"],
+		"categories": [],
 		"effects": [
 			{"type": "gain_energy", "scaling": "fixed", "amount": [3, 6, 10]},
 			{"type": "find_in_stack", "pick": ["top", "hand", "hand"], "count": [1, 1, 2]},
@@ -920,7 +920,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [5, 5],
 		"condition": "always",
-		"categories": ["contact", "melee", "blade", "aggressive", "light"],
+		"categories": ["contact", "sword", "buff"],
 		"effects": [
 			{"type": [null, null, "fury"], "scaling": "fixed", "amount": 3},
 			{"type": "multi_hit", "scaling": "fixed", "amount": [3, 5, 5], "hits": 5},
@@ -933,7 +933,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [5, 4],
 		"condition": "always",
-		"categories": ["contact", "melee", "lance", "aggressive", "self-harm"],
+		"categories": ["contact", "spear"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [11, 14, 19, 25, 30]},
 			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": [2, 1, 1, 1, 1]},
@@ -944,7 +944,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [3, 3],
 		"condition": ["played_0_or_fewer_this_turn", "played_0_or_fewer_this_turn", "played_0_or_fewer_this_turn", "played_0_or_fewer_this_turn", "played_1_or_fewer_this_turn"],
-		"categories": ["defensive"],
+		"categories": [],
 		"ephemeral": [true, true, true, false, false],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [5, 10, 14, 17, 20]},
@@ -955,7 +955,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [5, 3],
 		"condition": "always",
-		"categories": ["aggressive", "self-harm", "fury"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "fury", "scaling": "fixed", "amount": [5, 7, 9, 14]},
 			{"type": "apply_vulnerable_self", "scaling": "fixed", "amount": [3, 2, 1, 1]},
@@ -966,7 +966,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 3],
 		"condition": "played_0_or_fewer_this_turn",
-		"categories": ["draw"],
+		"categories": [],
 		"ephemeral": [true, true, false, false],
 		"starts_on_top": [false, false, false, true],
 		"effects": [
@@ -978,7 +978,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [6, 6],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "discard"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [40, 60, 90]},
 			{"type": "discard_draw_pile", "pick": "top", "count": [9, 7, 5]},
@@ -992,7 +992,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [1, 1],
 		"condition": "played_0_or_fewer_this_turn",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee"],
 		"ephemeral": [true, true, true, false, false],
 		"short_text": "{0}{damage} {first}",
 		"long_text": "Deal {0} damage.",
@@ -1006,7 +1006,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [4, 5],
 		"condition": "always",
-		"categories": ["contact", "melee", "blade", "aggressive"],
+		"categories": ["contact", "sword"],
 		"starts_on_bottom": [true, true, true, true, false],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [15, 18, 21, 25, 30]},
@@ -1018,7 +1018,7 @@ const CATALOGUE := [
 		"weapon_tier": "uncommon",
 		"pips": [3, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "blade", "aggressive"],
+		"categories": ["contact", "sword"],
 		"ephemeral": [true, false, false, false],
 		"effects": [
 			{"type": "damage_from_played_pips", "scaling": "fixed", "amount": 1},
@@ -1032,7 +1032,7 @@ const CATALOGUE := [
 		"weapon_tier": "rare",
 		"pips": [2, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "blade", "aggressive", "gambler"],
+		"categories": ["contact", "sword"],
 		"effects": [
 			{"type": "draw_gamble", "scaling": "fixed", "amount": [13, 18, 18], "else_damage": [6, 9, 9], "else_vulnerable": [1, 2, 2], "equal_damage": [null, null, 60]},
 		],
@@ -1053,7 +1053,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": ["?", {"unstable": [1, 5]}],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "gambler"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": [1, 2, 2, 3, 4], "plus": 0},
 			{"type": "reroll", "pick": ["random", "random", "choose", "choose", "choose"], "count": 1},
@@ -1066,7 +1066,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 1],
 		"condition": "always",
-		"categories": ["gambler", "draw"],
+		"categories": [],
 		"effects": [
 			{"type": "risky_draw", "pick": ["highest", "lowest", "lowest", "lowest"], "count": [1, 1, 2, 3]},
 		],
@@ -1076,7 +1076,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [{"volatile": [1, 6]}, {"volatile": [1, 6]}],
 		"condition": "always",
-		"categories": ["defensive", "gambler"],
+		"categories": [],
 		"effects": [
 			{"type": "max_shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["difference", "difference", "difference", null]},
 			{"type": "shield", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": ["highest", null, "product", "product"]},
@@ -1087,7 +1087,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [[{"volatile": [1, 6]}, {"volatile": [1, 6]}], [{"volatile": [4, 6]}, {"volatile": [3, 6]}], [{"volatile": [4, 6]}, {"volatile": [5, 6]}], [{"volatile": [5, 6]}, {"volatile": [5, 6]}]],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "gambler"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0, "pips_used": "product", "double_if_doubles": [null, null, null, true]},
 		],
@@ -1100,7 +1100,7 @@ const CATALOGUE := [
 		"weapon_tier": "uncommon",
 		"pips": [1, 1],
 		"condition": "always",
-		"categories": ["non-contact", "blade", "aggressive"],
+		"categories": ["non-contact", "sword"],
 		"ephemeral": true,
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [2, 4, 7, 11]},
@@ -1111,7 +1111,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 1],
 		"condition": "always",
-		"categories": ["blade"],
+		"categories": ["sword"],
 		"effects": [
 			{"type": "add_to_hand", "scaling": "fixed", "amount": [1, 2, 2, 3], "domino": "Throwing Knife", "where": ["stack", "stack", "hand", "hand"], "level": [null, null, 2, 3]},
 		],
@@ -1121,7 +1121,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["gambler"],
+		"categories": [],
 		"effects": [
 			{"type": "replay_from_hand", "pick": ["random", "random", "choose", "choose"], "count": 1, "times": [1, 2, 2, 2], "upgrade_first": [null, null, null, true]},
 		],
@@ -1131,7 +1131,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [6, 3],
 		"condition": "always",
-		"categories": ["aggressive", "fury"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "berserk", "scaling": "fixed", "amount": [3, 2, 2, 2]},
 			{"type": "fury", "scaling": "fixed", "amount": [4, 6, 8, 12]},
@@ -1142,7 +1142,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "chain"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [3, 4, 5, 7], "per": "hand_skill"},
 		],
@@ -1152,7 +1152,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [1, 3],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive", "chain"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [2, 3, 4, 5, 6], "per": "played_attack"},
 			{"type": [null, null, null, "heal", "heal"], "scaling": "fixed", "amount": 1},
@@ -1164,7 +1164,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 2],
 		"condition": "always",
-		"categories": ["defensive", "discard", "chain"],
+		"categories": [],
 		"effects": [
 			{"type": "discard", "domino_type": "attack", "pick": "type"},
 			{"type": "shield", "scaling": "fixed", "amount": [5, 7, 9, 12], "from": 0},
@@ -1179,7 +1179,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [2, 3],
 		"condition": "always",
-		"categories": ["contact", "melee", "lance", "aggressive"],
+		"categories": ["contact", "spear"],
 		"effects": [
 			{"type": "break_shield", "scaling": ["fixed", "fixed", "fixed", "fixed", null], "amount": [5, 10, 20, 30, null]},
 			{"type": "damage", "scaling": "fixed", "amount": [3, 5, 7, 10, 15]},
@@ -1191,7 +1191,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [2, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "axe", "aggressive"],
+		"categories": ["contact", "axe"],
 		"effects": [
 			{"type": "multi_hit", "scaling": "fixed", "amount": [3, 3, 4, 6, 9], "hits": 2, "double_if_no_shield": [null, true, true, true, true]},
 		],
@@ -1202,7 +1202,7 @@ const CATALOGUE := [
 		"weapon_tier": "common",
 		"pips": [5, 6],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage_less_per_played", "scaling": "fixed", "amount": [11, 14, 17, 20, 25], "count": [5, 3, 2, 1, 1]},
 		],
@@ -1212,7 +1212,7 @@ const CATALOGUE := [
 		"rarity": "legendary",
 		"pips": [0, 0],
 		"condition": "always",
-		"categories": ["gambler", "event"],
+		"categories": ["event"],
 		"ephemeral": true,
 		"effects": [
 			{"type": "gain_energy", "scaling": "fixed", "amount": [3, 6]},
@@ -1263,7 +1263,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [6, 6],
 		"condition": "always",
-		"categories": ["draw"],
+		"categories": [],
 		"effects": [
 			{"type": "draw_attacks_downtick", "scaling": "fixed", "amount": [2, 3, 4], "count": [2, 3, 4]},
 		],
@@ -1274,7 +1274,7 @@ const CATALOGUE := [
 		"weapon_tier": "uncommon",
 		"pips": [2, 5],
 		"condition": ["enemy_hp_below_yours", "enemy_hp_below_yours", "enemy_hp_below_your_max_hp", "enemy_hp_below_your_max_hp"],
-		"categories": ["aggressive"],
+		"categories": [],
 		"starts_on_bottom": [true, true, true, false],
 		"effects": [
 			{"type": "kill_enemy", "scaling": "fixed", "amount": [1, 99, 99, 99]},
@@ -1285,7 +1285,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 4],
 		"condition": "always",
-		"categories": ["defensive", "thorn"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [4, 6, 8, 12]},
 			{"type": "gain_thorns", "scaling": "fixed", "amount": [1, 2, 3, 4]},
@@ -1296,7 +1296,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 1],
 		"condition": "always",
-		"categories": ["defensive", "starter"],
+		"categories": ["starter"],
 		"effects": [
 			{"type": "shield", "scaling": "linear", "per_pip": [1, 2, 3, 4, 6], "plus": 0, "pips_used": "highest"},
 		],
@@ -1306,7 +1306,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 3],
 		"condition": "always",
-		"categories": ["defensive", "starter"],
+		"categories": ["starter"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [3, 5, 8, 11, 15]},
 		],
@@ -1316,7 +1316,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 5],
 		"condition": "always",
-		"categories": ["defensive", "draw", "chain", "starter"],
+		"categories": ["starter"],
 		"effects": [
 			[   # level 0
 				{"type": "shield", "scaling": "fixed", "amount": 1, "per": "hand"},
@@ -1344,7 +1344,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 2],
 		"condition": "always",
-		"categories": ["contact", "swordmaster", "melee", "blade", "aggressive", "fury", "starter"],
+		"categories": ["contact", "swordmaster", "sword", "buff", "starter"],
 		"effects": [
 			[   # level 0
 				{"type": "damage", "scaling": "fixed", "amount": 1},
@@ -1373,7 +1373,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 4],
 		"condition": "always",
-		"categories": ["contact", "swordmaster", "melee", "blade", "aggressive", "starter"],
+		"categories": ["contact", "swordmaster", "sword", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [4, 6, 9, 12, 16]},
 		],
@@ -1383,7 +1383,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": [0, 6],
 		"condition": "always",
-		"categories": ["contact", "swordmaster", "melee", "blade", "aggressive", "draw", "starter"],
+		"categories": ["contact", "swordmaster", "sword", "starter"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [5, 8, 12, 16, 22]},
 			{"type": [null, "draw_attacks", "draw_attacks", "draw_attacks", "draw_attacks"], "scaling": "fixed", "amount": 1},
@@ -1437,7 +1437,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [2, 4],
 		"condition": "always",
-		"categories": ["archer"],
+		"categories": ["archer", "buff"],
 		"ephemeral": [true, false, false, false],
 		"starts_on_top": [false, false, true, true],
 		"effects": [
@@ -1450,7 +1450,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": ["?", "?"],
 		"condition": "always",
-		"categories": ["draw", "self-harm", "event"],
+		"categories": ["event"],
 		"effects": [
 			{"type": "self_damage", "scaling": "fixed", "amount": [4, 3, 2]},
 			{"type": "draw", "scaling": "fixed", "amount": [2, 3, 4]},
@@ -1463,7 +1463,7 @@ const CATALOGUE := [
 		"rarity": "rare",
 		"pips": [1, 2],
 		"condition": "always",
-		"categories": ["contact", "melee", "aggressive"],
+		"categories": ["contact", "melee"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [5, 9, 15]},
 			{"type": "copy_self", "scaling": "fixed", "amount": 0, "pick": "discard", "count": 1},
@@ -1475,7 +1475,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": [1, 6],
 		"condition": ["7_different_pips_from_0_in_hand", "6_different_pips_from_1_in_hand", "6_different_pips_from_1_in_hand", "6_different_pips_from_1_in_hand"],
-		"categories": ["contact", "aggressive"],
+		"categories": ["contact"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [13, 18, 23, 30]},
 		],
@@ -1485,7 +1485,7 @@ const CATALOGUE := [
 		"rarity": "common",
 		"pips": ["?", 4],
 		"condition": "always",
-		"categories": ["contact", "aggressive", "fury"],
+		"categories": ["contact", "buff"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [0, 1, 2, 3, 5], "per": [null, "fury", "fury", "fury", "fury"]},
 		],
@@ -1495,7 +1495,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": ["?", 6],
 		"condition": "always",
-		"categories": ["defensive"],
+		"categories": ["buff"],
 		"effects": [
 			{"type": "shield", "scaling": "fixed", "amount": [4, 7, 10, 13]},
 			{"type": [null, "gain_fortitude", "gain_fortitude", "gain_fortitude"], "scaling": "fixed", "amount": [null, 1, 2, 3]},
@@ -1506,7 +1506,7 @@ const CATALOGUE := [
 		"rarity": "uncommon",
 		"pips": ["?", 1],
 		"condition": "always",
-		"categories": ["contact", "blade", "aggressive"],
+		"categories": ["contact", "sword"],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [7, 11, 15, 19]},
 			{"type": "end_turn"},
@@ -1574,6 +1574,11 @@ static func make_data(i: int, row: Dictionary):
 	return d
 
 
+## Does a list of categories hold this one, itself or as one of its sub-categories? A sword domino is a melee domino.
+static func in_category(categories: Array, c: String) -> bool:
+	return categories.has(c) or DominoSchema.SUB_CATEGORIES.get(c, []).any(func(s): return categories.has(s))
+
+
 ## Can a domino with these categories be handed out? source: "reward", "shop", "event", or "battle" (made during a fight,
 ## only for that fight). owned: the character's categories. The groups are explained at CATEGORIES in domino_schema.gd.
 static func can_offer(categories: Array, owned: Array, source: String = "reward") -> bool:
@@ -1582,10 +1587,10 @@ static func can_offer(categories: Array, owned: Array, source: String = "reward"
 	if categories.has("event") and source != "event":
 		return false
 	for c in DominoSchema.CLASS_CATEGORIES + DominoSchema.GEAR_CATEGORIES:
-		if categories.has(c) and not owned.has(c):
+		if categories.has(c) and not in_category(owned, c):
 			return false
 	var themes := categories.filter(func(c): return DominoSchema.THEME_CATEGORIES.has(c))
-	return themes.is_empty() or themes.any(func(c): return owned.has(c))
+	return themes.is_empty() or themes.any(func(c): return in_category(owned, c))
 
 
 ## A random kind of domino (never Garbage or a weapon domino): 60% common, 30% uncommon, 10% rare.

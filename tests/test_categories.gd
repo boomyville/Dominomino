@@ -99,10 +99,10 @@ func _nums(g: Game, i: int) -> Array:
 func test_categories() -> void:
 	var g := Game.new()
 	var by := func(n): return g.make_named(n).data
-	expect(by.call("Slash").categories == ["contact", "melee", "blade", "aggressive"] and by.call("Slash").contact, "Slash: contact")
-	expect(by.call("Twin Strike").categories == ["contact", "melee", "aggressive"], "Twin Strike: contact, melee, aggressive")
+	expect(by.call("Slash").categories == ["contact", "sword"] and by.call("Slash").contact, "Slash: contact")
+	expect(by.call("Twin Strike").categories == ["contact", "melee"], "Twin Strike: contact, melee")
 	expect(by.call("Brace").categories.has("melee") and not by.call("Brace").contact, "Brace: a skill, so not contact")
-	expect(by.call("Guard").categories == ["defensive"], "Guard: a skill is neither contact nor non-contact")
+	expect(by.call("Guard").categories.is_empty(), "Guard: a skill is neither contact nor non-contact")
 	expect(by.call("Reckless Strike").has_category("melee") and by.call("Reckless Strike").contact, "Reckless Strike: melee and contact")
 	# a row written the old way: an attack is contact unless it says contact: false
 	expect(by.call("Annihilate").has_category("contact") and by.call("Annihilate").contact, "Annihilate: contact")
@@ -113,15 +113,17 @@ func test_categories() -> void:
 	var owned: Array = every.player_categories()
 	expect(not Dominoes.can_offer(by.call("Block").categories, owned, "shop"), "a starter domino is never sold")
 	expect(not Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "reward") and Dominoes.can_offer(by.call("Beginner's Luck").categories, owned, "event"), "event only")
-	expect(not Dominoes.can_offer(by.call("Lunge").categories, owned) and Dominoes.can_offer(by.call("Lunge").categories, ["melee", "lance", "aggressive"]), "lance needs the lance category")
+	expect(not Dominoes.can_offer(by.call("Lunge").categories, owned) and Dominoes.can_offer(by.call("Lunge").categories, ["spear"]), "a spear domino needs spear")
 	for c in DominoSchema.CATEGORIES:
 		var groups := [DominoSchema.SOURCE_CATEGORIES, DominoSchema.CLASS_CATEGORIES, DominoSchema.GEAR_CATEGORIES, DominoSchema.THEME_CATEGORIES, DominoSchema.TRAIT_CATEGORIES]
 		expect(groups.filter(func(x): return x.has(c)).size() == 1, c + " is in exactly one group")
 	# class and gear need all, themes need one, traits never matter
-	expect(not Dominoes.can_offer(["ranger", "draw"], ["swordmaster", "draw"]), "another class's domino")
-	expect(not Dominoes.can_offer(["lance", "aggressive"], ["melee", "aggressive"]), "a theme does not get round the gear")
-	expect(Dominoes.can_offer(["aggressive", "fire", "chain"], ["aggressive"]), "one theme of two is enough")
-	expect(not Dominoes.can_offer(["fire", "chain"], ["aggressive"]) and Dominoes.can_offer(["chain"], ["aggressive"]), "no theme in common / no theme at all")
+	expect(not Dominoes.can_offer(["ranger"], ["swordmaster"]), "another class's domino")
+	expect(Dominoes.can_offer(["melee"], ["sword"]) and Dominoes.can_offer(["melee"], ["axe"]), "a sword or axe user gets melee dominoes")
+	expect(not Dominoes.can_offer(["sword"], ["melee"]) and not Dominoes.can_offer(["sword"], ["axe"]), "a sword domino needs a sword")
+	expect(Dominoes.can_offer(["magic"], ["fire"]) and not Dominoes.can_offer(["fire"], ["ice"]), "magic for any element, an element only for its own")
+	expect(Dominoes.can_offer(["buff", "debuff"], []), "buff and debuff never block")
+	expect(Dominoes.in_category(["sword"], "melee") and not Dominoes.in_category(["sword"], "magic"), "a sword domino is a melee domino")
 	for n in ["Fireball", "Landslide", "Snowball", "Ball Lightning", "Eclipse", "Shining Light"]:
 		expect(not Dominoes.can_offer(by.call(n).categories, owned), n + " waits for a class of its element")
 	# complexity

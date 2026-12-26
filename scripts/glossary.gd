@@ -1,4 +1,5 @@
 extends RefCounted
+const DominoSchema = preload("res://scripts/domino_schema.gd")
 ## What each status (and shield, lives) means, for the "status effect information" cards that can be
 ## shown under a domino's info. Add an entry here and map the effect kinds that use it in BY_KIND.
 
@@ -230,7 +231,7 @@ static func for_domino(d, kw: Array = []) -> Array:
 	var out := kw.duplicate()
 	if d.mark != "":
 		out.append(d.mark)
-	for c in d.data.categories:                  # what kind of domino it is
+	for c in _with_parents(d.data.categories):   # what kind of domino it is
 		if ENTRIES.has(c) and not out.has(c):
 			out.append(c)
 	if d.uptick_total > 0:                       # what events did to this one domino
@@ -260,4 +261,13 @@ static func for_domino(d, kw: Array = []) -> Array:
 		out.append("ephemeral")
 	if d.origin == "equipment" or d.origin == "created":
 		out.append("temporary")
+	return out
+
+
+## The categories and the ones they are part of (a sword domino shows the Melee card too).
+static func _with_parents(categories: Array) -> Array:
+	var out := categories.duplicate()
+	for parent in DominoSchema.SUB_CATEGORIES:
+		if not out.has(parent) and DominoSchema.SUB_CATEGORIES[parent].any(func(c): return out.has(c)):
+			out.append(parent)
 	return out

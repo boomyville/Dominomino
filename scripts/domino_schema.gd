@@ -225,17 +225,18 @@ const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_fro
 ##   THEME_CATEGORIES   the character must have AT LEAST ONE of the domino's themes (a domino with no theme passes)
 ##   TRAIT_CATEGORIES   only say what the domino is, they never stop it being offered. Every attack is contact or
 ##                      non-contact, and only a contact attack triggers Thorns
+## SUB_CATEGORIES: a sword, spear or axe domino is also a melee one, and a character with "sword" can be offered "melee"
+## dominoes. Give a domino (and a character) only the sub-category, never both.
+## What a domino DOES (Fury, Thorns, draw, discard...) is not a category: see effect_tags.gd.
 ## Tokens (made by other dominoes) and weapon dominoes (made by equipment) are rarities, so they are never rolled.
 const SOURCE_CATEGORIES := ["starter", "event"]
 const CLASS_CATEGORIES := ["swordmaster", "ranger"]
-const GEAR_CATEGORIES := ["melee", "blade", "lance", "axe", "archer"]
-const THEME_CATEGORIES := ["aggressive", "defensive", "gambler", "draw", "discard", "self-harm", "fury", "thorn", "debuff",
-		"fire", "ice", "lightning", "terrain", "light", "dark"]
-const TRAIT_CATEGORIES := ["contact", "non-contact", "arrow", "shoot", "chain"]
+const GEAR_CATEGORIES := ["melee", "sword", "spear", "axe", "archer"]
+const THEME_CATEGORIES := ["magic", "fire", "ice", "lightning", "terrain", "light", "dark"]
+const TRAIT_CATEGORIES := ["contact", "non-contact", "arrow", "shoot", "buff", "debuff"]
+const SUB_CATEGORIES := {"melee": ["sword", "spear", "axe"], "magic": ["fire", "ice", "lightning", "terrain", "light", "dark"]}
 ## Every category, in the order the editor and the Library list them (and the order a row written by the editor has them).
-const CATEGORIES := ["contact", "non-contact", "swordmaster", "ranger", "melee", "blade", "lance", "axe", "archer", "arrow", "shoot",
-		"aggressive", "defensive", "gambler", "draw", "discard", "self-harm", "fury", "thorn", "debuff", "fire", "ice",
-		"lightning", "terrain", "light", "dark", "chain", "starter", "event"]
+const CATEGORIES := ["contact", "non-contact", "swordmaster", "ranger", "melee", "sword", "spear", "axe", "archer", "arrow", "shoot", "magic", "fire", "ice", "lightning", "terrain", "light", "dark", "buff", "debuff", "starter", "event"]
 
 ## Conditions that ask for several things at once: they make a domino complexity 4 (any other condition makes it 3).
 const MULTI_CONDITIONS := ["different_pips"]
