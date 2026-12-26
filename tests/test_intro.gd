@@ -52,7 +52,17 @@ func _initialize() -> void:
 	expect(not main.intro and g.busy == 0 and hud._banner == null, "then the board is there and you can play")
 	expect(hud.tray.visible and hud.enemy_tag.visible and hud.settings_b.visible, "and so is the rest of the screen")
 
+	main._on_restart_battle()      # not awaited either
+	expect(main.intro and g.busy == 1 and main.chor.actors.p.offset.x > 0.0, "restarting the battle plays the opening again")
+	limit = Time.get_ticks_msec() + 10000
+	while main.intro and Time.get_ticks_msec() < limit:
+		await process_frame
+	await process_frame
+	expect(not main.intro and g.busy == 0 and hud.tray.visible, "and then you can play")
+
 	Settings.anim_speed = "instant"
+	main._on_restart_battle()
+	expect(not main.intro and g.busy == 0, "instant speed restarts at once")
 	g._begin_battle()
 	expect(not main.intro and g.busy == 0, "instant speed has no opening")
 	Settings.anim_speed = old_speed

@@ -835,8 +835,15 @@ func _on_restart_battle() -> void:
 			game.recorder.pop()
 	else:
 		_clear_input()
+		# the battle opens again, as it did the first time: the hand flies back in once the board is there
+		var restarted = game
+		for d in restarted.hand:
+			hud.queue_entry(d, "stack")
+		restarted.busy = 1             # nothing can be played until the opening is over
+		await battle_intro()
+		restarted.busy = 0
 		_refresh_ui()
-		game.stuck_check()
+		restarted.stuck_check()
 
 
 func _on_rewind_turn() -> void:
