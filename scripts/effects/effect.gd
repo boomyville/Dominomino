@@ -302,6 +302,12 @@ func choose_first(_game, _domino) -> void:
 	pass
 
 
+## Do the effect with any fighter as the one doing it: user acts, target is the other side, n is the finished number.
+## Enemy dominoes go through this. An effect that an enemy may use overrides it, and its apply() calls it.
+func act(_game, _user, _target, _n: int) -> void:
+	push_error("Effect '%s' cannot be used by an enemy yet: give it an act()" % kind)
+
+
 ## Do the effect. It may wait (await game.ui.pause) or ask the player (await game.ui.choose, see options.gd).
 ## Keep anything that comes after an await simple: call a helper on game instead of doing
 ## arithmetic inline (Godot 4.1 to 4.4 read stale values there).

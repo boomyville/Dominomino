@@ -7,7 +7,7 @@ extends RefCounted
 ## each going to its discard pile. If a planned domino has left its hand (you made it discard it) it does nothing.
 ## An act with no enemy listed here uses the plain random Hare (foe.gd).
 
-## The enemy's dominoes: k is the kind of action (atk, blk, lifeatk, discH, mill, junk, see Game._enemy_act), v its number,
+## The enemy's dominoes: k is the kind of action (atk, blk, lifeatk, discH, mill, junk, see Game._run_enemy_effect), v its number,
 ## up the number each upgrade level adds.
 const DOMINOES := {
 	"Jab": {"k": "atk", "v": 3, "up": 1},
@@ -17,11 +17,17 @@ const DOMINOES := {
 	"Trip": {"k": "discH", "v": 0, "up": 0},
 	"Clutter": {"k": "mill", "v": 0, "up": 0},
 	"Rubbish Heap": {"k": "junk", "v": 0, "up": 0},
+	"Venom Dart": {"k": "poisonE", "v": 2, "up": 1},
 }
 
 ## "acts": [first, last] act it can appear in. "hand": dominoes it holds, "plays": how many it plays per turn.
 ## "pool": [domino name, upgrade level, copies]. "gear": [{name, atk, blk}] added to the numbers of its attacks and blocks.
 const LIST := {
+	"duelist_hare": {
+		"name": "Duelist Hare", "acts": [1, 3], "hp": 70, "hand": 3, "plays": 2, "death": "dust",
+		"pool": [["Jab", 0, 3], ["Brace", 0, 2], ["Slam", 0, 1], ["Venom Dart", 0, 1]],
+		"gear": [{"name": "Iron Claw", "atk": 1, "blk": 0}],
+	},
 	"brawler_hare": {
 		"name": "Brawler Hare", "acts": [1, 2], "hp": 64, "hand": 3, "plays": 1, "death": "dust",
 		"pool": [["Slam", 0, 3], ["Jab", 0, 2], ["Brace", 0, 1]],
@@ -42,6 +48,15 @@ const LIST := {
 
 static func by_id(id: String) -> Dictionary:
 	return LIST.get(id, {})
+
+
+## Intent kinds whose effect (effect_factory.gd) has another name. Any other kind, e.g. a status such as "poisonE",
+## is the effect of that name. "E" means the other side, so for an enemy it lands on you.
+const EFFECTS := {"atk": "dmg", "blk": "shield", "lifeatk": "lifedmg"}
+
+
+static func effect_kind(k: String) -> String:
+	return str(EFFECTS.get(k, k))
 
 
 ## The ids of the enemies that can appear in this act.

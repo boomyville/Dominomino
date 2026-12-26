@@ -431,7 +431,7 @@ func foe_act(it: Dictionary, act: Callable) -> void:
 	var zoom: bool = Settings.pan_on_action and _focus_depth == 0
 	if zoom:
 		_focus_depth += 1
-		await _focus_to("p" if str(it.k) in ["atk", "lifeatk"] else "c", 1.0)     # its attack: on you; its skill: on itself
+		await _focus_to("p" if str(it.k) in ["atk", "lifeatk"] or (str(it.k).ends_with("E")) else "c", 1.0)     # its attack: on you; its skill: on itself
 	await chor.play_foe(it, act)
 	if zoom:
 		_focus_depth -= 1          # (before the wait: a value read after an await can be stale, see docs/architecture.md)

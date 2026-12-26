@@ -66,6 +66,12 @@ static func give_to_copies(sim: Dictionary, kind: String, n: int) -> void:
 	PowerCmd.apply(null, sim.foe if row.get("enemy", false) else sim.pl, row.status, row.sign * n, true)
 
 
+## "enemy" in the table means the other side from whoever uses it.
+func act(game, user, target, n: int) -> void:
+	var row: Dictionary = KINDS[kind]
+	PowerCmd.apply(game, target if row.get("enemy", false) else user, row.status, row.sign * n)
+
+
 func text(_game, s: int) -> String:
 	return KINDS[kind].text % value(s)
 

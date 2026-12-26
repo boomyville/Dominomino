@@ -7,4 +7,8 @@ func text(_game, s: int) -> String:
 
 
 func apply(game, _domino, s: int) -> void:
-	CreatureCmd.gain_shield(game, game.pl, value(s))
+	act(game, game.pl, game.foe, value(s))
+
+
+func act(game, user, _target, n: int) -> void:
+	CreatureCmd.gain_shield(game, user, n)

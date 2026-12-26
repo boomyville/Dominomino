@@ -19,6 +19,9 @@ const PipSpec = preload("res://scripts/pip_spec.gd")
 const Combatant = preload("res://scripts/combatant.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Enemies = preload("res://scripts/enemies.gd")
+const PowerCmd = preload("res://scripts/cmd/power_cmd.gd")
+const StatusEffect = preload("res://scripts/effects/effect_status.gd")
+const EffectFactory = preload("res://scripts/effects/effect_factory.gd")
 const NullUI = preload("res://scripts/null_ui.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Library = preload("res://scripts/library.gd")
@@ -309,12 +312,16 @@ func reseed(tag: String, n: int = 0) -> void:
 
 ## Set to false to make every enemy the plain random Hare (the tests do, unless they are about the custom enemies).
 static var custom_foes := true
+## Every battle is against this enemy of enemies.gd. Set to "" to pick one that fits the act again.
+static var only_foe := "duelist_hare"
 
 
 ## The enemy of this battle: one of the custom enemies (enemies.gd) that can appear in this act, picked from the seed and
 ## the battle, with its stack of dominoes shuffled the same way every time; the plain Hare when none fits.
 func make_foe():
 	var ids: Array = Enemies.for_act(map.act if map != null else 1) if custom_foes else []
+	if custom_foes and only_foe != "":
+		ids = [only_foe]
 	if ids.is_empty():
 		return Foe.new(battle_no)
 	var r := RandomNumberGenerator.new()
@@ -1229,6 +1236,10 @@ func plan_text(it: Dictionary) -> String:
 			return "put Garbage on your stack"
 		"junk":
 			return "shuffle 3 Garbage into your stack"
+	if StatusEffect.knows(it.k):
+		var row: Dictionary = StatusEffect.KINDS[it.k]
+		var label: String = DamageCmd.status_name(row.status, row.sign)
+		return ("put %s %d on you" if row.get("enemy", false) else "gain %s %d") % [label, int(it.v)]
 	return str(it.k)
 
 
@@ -1912,6 +1923,11 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 				text += ": blocked"
 			else:
 				text += ": no damage"
+		elif StatusEffect.knows(it.k):
+			# (a status changes the numbers of the attacks planned after it)
+			var fx = EffectFactory.make({"k": it.k})
+			var row: Dictionary = StatusEffect.KINDS[fx.kind]
+			PowerCmd.apply(null, sim_pl if row.get("enemy", false) else sim_foe, row.status, row.sign * int(it.v), true)
 		if it.has("name"):
 			text = "%s: %s" % [it.name, text]
 		out.entries.append({"k": it.k, "text": text})
@@ -2255,7 +2271,7 @@ func end_turn() -> void:
 			foe.discard_uid(int(it.uid))          # played: it goes to the discard pile
 		_count_enemy_move(it)
 		cpu_play()
-		await ui.foe_act(it, _enemy_act.bind(it))
+		await ui.foe_act(it, _run_enemy_effect.bind(it))
 		_cache.clear()
 		ui.refresh()
 		var down := _death_reason()
@@ -2301,31 +2317,12 @@ func _count_enemy_move(it: Dictionary) -> void:
 
 
 ## One planned enemy action. A normal function (no waiting) on purpose, see announce_new_card.
-func _enemy_act(it: Dictionary) -> void:
-	match it.k:
-		"atk", "lifeatk":
-			var taken: int = DamageCmd.attack(self, foe, pl, it.v).taken
-			DamageCmd.finish_attack(self, foe)
-			if it.k == "lifeatk" and taken > 0:
-				lose_life()
-		"blk":
-			CreatureCmd.gain_shield(self, foe, it.v)
-		"discH":
-			if discard_random_from_hand():
-				ui.float_text("p", "Domino discarded")
-				say("c", "%s makes Player discard a domino at random." % foe.title)
-		"mill":
-			if stack.size() > 0:
-				discard.append(stack.pop_back())
-			stack.append(garbage())
-			ui.float_text("p", "Garbage on your stack")
-			say("c", "%s puts Garbage on Player's stack." % foe.title)
-		"junk":
-			for i in 3:
-				stack.append(garbage())
-			rshuffle(stack)
-			ui.float_text("p", "3 Garbage shuffled in")
-			say("c", "%s shuffles 3 Garbage into Player's stack." % foe.title)
+## One enemy intent, done with the same effects your dominoes use, with the enemy as the user.
+func _run_enemy_effect(it: Dictionary) -> void:
+	var e = EffectFactory.make({"k": Enemies.effect_kind(it.k)})
+	e.act(self, foe, pl, int(it.get("v", 0)))
+	if e.is_attack():
+		DamageCmd.finish_attack(self, foe)
 
 
 ## Start-of-turn bookkeeping, in a normal function for the same reason.

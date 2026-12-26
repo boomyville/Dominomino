@@ -38,7 +38,11 @@ func caption_for(game, domino, s: int) -> String:
 
 
 func apply(game, domino, s: int) -> void:
-	attack(game, value(s) * _doubled(domino))
+	act(game, game.pl, game.foe, value(s) * _doubled(domino))
+
+
+func act(game, user, target, n: int) -> void:
+	DamageCmd.attack(game, user, target, n)
 
 
 func preview(game, domino, s: int, sim: Dictionary) -> void:

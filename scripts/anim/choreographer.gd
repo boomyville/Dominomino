@@ -79,7 +79,7 @@ func play_domino(d, cursor) -> void:
 	await perform("p", steps, cursor)
 
 
-## One of the enemy's actions: act is the Callable that does it (game.gd _enemy_act).
+## One of the enemy's actions: act is the Callable that does it (game.gd _run_enemy_effect).
 func play_foe(intent: Dictionary, act: Callable) -> void:
 	var cursor = ActCursor.new(act)
 	if scale_now() <= 0.0:

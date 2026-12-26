@@ -21,8 +21,10 @@ func total(f) -> int:
 
 
 func _initialize() -> void:
+	var chosen := Game.only_foe
+	Game.only_foe = ""
 	# --- the acts
-	expect(Enemies.for_act(1).size() == 2 and Enemies.for_act(2).size() == 3 and Enemies.for_act(3).size() == 2, "each act has its enemies")
+	expect(Enemies.for_act(1).size() == 3 and Enemies.for_act(2).size() == 4 and Enemies.for_act(3).size() == 3, "each act has its enemies")
 	expect(Enemies.for_act(9).is_empty(), "an act with none uses the plain Hare")
 	for id in Enemies.LIST:
 		for row in Enemies.LIST[id].pool:
@@ -123,6 +125,15 @@ func _initialize() -> void:
 	copy.set_state(JSON.parse_string(JSON.stringify(st)))
 	expect(copy.id == g.foe.id and copy.hand.size() == g.foe.hand.size() and copy.stack.size() == g.foe.stack.size() and copy.discard.size() == g.foe.discard.size(), "the piles survive a save")
 	expect(copy.has_pool() and copy.gear.size() == g.foe.gear.size() and copy.title == g.foe.title, "and so do its name and gear")
+	# --- the one enemy of every battle, and its status domino goes through the shared effect
+	Game.only_foe = chosen
+	g = battle(5)
+	expect(g.foe.id == "duelist_hare", "every battle is the chosen enemy")
+	g.foe.intent = [{"k": "poisonE", "v": 2}]
+	g.played_this_turn = true
+	var shield_before: int = g.foe.shield
+	await g._run_enemy_effect(g.foe.intent[0])
+	expect(g.pl.value("poison") == 2 and g.foe.value("poison") == 0 and g.foe.shield == shield_before, "its poison lands on you")
 	finish()
 
 

@@ -4,6 +4,10 @@ extends RefCounted
 const StatusEffect = preload("res://scripts/effects/effect_status.gd")      # every status kind: the table is in that file
 
 const KINDS := {
+	"lifedmg": preload("res://scripts/effects/effect_life_attack.gd"),
+	"discH": preload("res://scripts/effects/effect_hamper.gd"),
+	"mill": preload("res://scripts/effects/effect_hamper.gd"),
+	"junk": preload("res://scripts/effects/effect_hamper.gd"),
 	"dmg": preload("res://scripts/effects/effect_damage.gd"),
 	"hit": preload("res://scripts/effects/effect_multi_hit.gd"),
 	"shield": preload("res://scripts/effects/effect_shield.gd"),
