@@ -46,7 +46,8 @@ const FOCUS_SEC := 0.25
 ## The opening of a battle (battle_intro), in seconds at medium speed.
 const INTRO_SLIDE_SEC := 0.9       # the battlers walk on
 const INTRO_MESSAGE_SEC := 1.0     # "... appeared!" on its own
-const INTRO_FLOOR_SEC := 0.45      # their coloured squares show before the rest of the board
+const INTRO_FLOOR_SEC := 0.85      # their coloured squares flash in, before the rest of the board
+const INTRO_HIT := 0.3             # how far into that the closing outline lands and the square flashes
 const INTRO_MARGIN := 48.0         # how far past the edge of the screen a battler starts (board pixels)
 ## The squares a battler stands on (dominoes cannot go there).
 const FOOTPRINT_COLORS := {"p": Color(0.25, 0.5, 1.0), "c": Color(0.95, 0.25, 0.2)}
@@ -85,6 +86,7 @@ var tile_info := ""              # what the tile or marked domino under the poin
 var shown_special := Vector2(-1, -1)   # an effect tile that is dropping in right now (drawn bigger for a moment)
 var intro := false               # the opening of a battle is playing: the board is hidden
 var intro_floor := false         # ... the battlers have arrived, so their coloured squares show
+var _floor_t0 := 0               # when they started to (Time.get_ticks_msec)
 var reveal = null                # ... the board is growing out of those squares (board_reveal.gd)
 var _reveal_t0 := 0              # when it started (Time.get_ticks_msec)
 var _reveal_scale := 1.0
@@ -199,6 +201,8 @@ func battle_intro() -> void:
 	hud.show_banner("%s appeared!" % game.foe.title)
 	await pause(INTRO_MESSAGE_SEC)
 	intro_floor = true
+	_floor_t0 = Time.get_ticks_msec()
+	_reveal_scale = scale_by
 	await pause(INTRO_FLOOR_SEC)
 	if not intro:
 		return           # (left while it was playing)
@@ -206,7 +210,6 @@ func battle_intro() -> void:
 	reveal = BoardReveal.new(Game.N, Game.CH, Game.CHAR_SIZE, game.tiles.keys(), game.specials.keys(),
 			hash("reveal:%d:%d" % [game.seed_value, game.battle_no]))
 	_reveal_t0 = Time.get_ticks_msec()
-	_reveal_scale = scale_by
 	await pause(reveal.total)
 	_end_intro()
 
@@ -1151,7 +1154,7 @@ func _draw() -> void:
 		if reveal != null:
 			_draw_reveal((Time.get_ticks_msec() - _reveal_t0) / 1000.0 / _reveal_scale)
 		if intro_floor:
-			_draw_footprints()
+			_draw_footprints(clampf((Time.get_ticks_msec() - _floor_t0) / 1000.0 / _reveal_scale / INTRO_FLOOR_SEC, 0.0, 1.0))
 		for it in draw_order():
 			if it.has("ch"):
 				_draw_char(it.ch)
@@ -1265,15 +1268,45 @@ func _draw_reveal(t: float) -> void:
 		_draw_special(cell, minf(1.0, w * 2.0))
 
 
-## The squares under the two battlers: blue for you, red for the enemy.
-func _draw_footprints() -> void:
+## The squares under the two battlers: blue for you, red for the enemy. p: how far their entrance is (1 = there, as they
+## stay). An outline closes in from outside and lands (INTRO_HIT), the square flashes white and cools to its colour while
+## shockwaves spread and a column of light dies away above it.
+func _draw_footprints(p: float = 1.0) -> void:
 	var cs := float(Game.CHAR_SIZE)
 	for who in Game.CH:
 		var o: Vector2 = Game.CH[who]
 		var fp := PackedVector2Array([_P(o.x, o.y), _P(o.x + cs, o.y), _P(o.x + cs, o.y + cs), _P(o.x, o.y + cs)])
 		var c: Color = FOOTPRINT_COLORS[who]
-		draw_colored_polygon(fp, Color(c, 0.55))
-		draw_polyline(PackedVector2Array([fp[0], fp[1], fp[2], fp[3], fp[0]]), c.darkened(0.45), 1.0)
+		if p < INTRO_HIT:        # closing in
+			var k := p / INTRO_HIT
+			draw_colored_polygon(fp, Color(c, 0.35 * k))
+			_draw_diamond(fp, lerpf(3.5, 1.0, k * k), Color(c.lightened(0.4), k), 2.0)
+			continue
+		var after := (p - INTRO_HIT) / (1.0 - INTRO_HIT)     # 0 as it lands, 1 when settled
+		var hot := pow(1.0 - after, 2.0)
+		if hot > 0.0:            # the column of light (fp: top, right, bottom, left corner)
+			var up := Vector2(0.0, -110.0 * (0.4 + 0.6 * after))
+			var clear := Color(c, 0.0)
+			var glow := Color(c.lightened(0.4), 0.85 * hot)
+			draw_polygon(PackedVector2Array([fp[3], fp[2], fp[1], fp[1] + up, fp[2] + up, fp[3] + up]),
+					PackedColorArray([glow, glow, glow, clear, clear, clear]))
+		draw_colored_polygon(fp, Color(c.lerp(Color.WHITE, hot), lerpf(0.55, 0.95, hot)))
+		draw_polyline(PackedVector2Array([fp[0], fp[1], fp[2], fp[3], fp[0]]), c.darkened(0.45).lerp(Color.WHITE, hot), 1.0)
+		if after < 1.0:          # two shockwaves, one after the other
+			for lag in [0.0, 0.25]:
+				var k := clampf((after - lag) / (1.0 - lag), 0.0, 1.0)
+				if k > 0.0:
+					_draw_diamond(fp, 1.0 + 2.6 * (1.0 - pow(1.0 - k, 2.0)), Color(c.lightened(0.3), 1.0 - k), 2.0)
+
+
+## The outline of a footprint (its four corners), grown about its middle.
+func _draw_diamond(corners: PackedVector2Array, grow: float, color: Color, width: float) -> void:
+	var middle := (corners[0] + corners[2]) / 2.0
+	var out := PackedVector2Array()
+	for corner in corners:
+		out.append(middle + (corner - middle) * grow)
+	out.append(out[0])
+	draw_polyline(out, color, width)
 
 
 func _draw_highlight(m: Dictionary, ok: bool) -> void:
