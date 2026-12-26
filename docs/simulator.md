@@ -132,3 +132,11 @@ q < 0.10 and both estimators to agree.
 ## Toward a learned player
 `sim_battles.csv` is a table of (deck, battle number, enemy) -> outcome. `SimPolicy.scores` (title -> value) is where a learned
 value function plugs in; `greedy` already uses the regression betas. `SimBot` could replace `Search.score` with a learned model.
+
+## You against the AI: three comparisons (`replay/versus.gd`)
+After each of your turns the window shows:
+- **this turn**: the AI plays your turn from exactly your start of turn.
+- **since the battle started**: the AI plays the battle alone from the first turn, but from YOUR HP and lives at the start of that battle.
+- **the entire run** (`replay/ai_run.gd`): the AI plays the whole gauntlet on its own in the background, with its own deck, its own HP carried from
+  battle to battle and its own lives. The window shows where it was at the same battle and turn: HP, lives, enemy HP, gems, deck size,
+  battles won, turns played. Its deck choices use the "explore" policy (random) unless the cfg of `versus_requested` has a `policy`.

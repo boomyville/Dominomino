@@ -7,13 +7,17 @@ const PipSpec = preload("res://scripts/pip_spec.gd")
 ## Two comparisons, both in private copies of the battle (solver/sim_game.gd with foresight, so the dice are the game's own):
 ##   this turn     the AI starts from exactly your start of turn. It plans without seeing the draw pile, like you, and its moves
 ##                 are then played out with the real luck.
-##   whole battle  the AI plays the battle on its own from the first turn, next to yours.
+##   whole battle  the AI plays the battle on its own from the first turn, next to yours (it starts from YOUR HP at the start of the battle).
+## And a third one, in a run of its own:
+##   entire run    the AI plays the whole gauntlet alone from the start (ai_run.gd), in the background: its own deck, its own HP that carries from
+##                 battle to battle, its own lives. After each of your turns the window says where it was at the same battle and turn.
 
 const SimRun = preload("res://scripts/sim/sim_run.gd")
 const SimBot = preload("res://scripts/sim/sim_bot.gd")
 const SimGame = preload("res://scripts/solver/sim_game.gd")
 const Search = preload("res://scripts/solver/search.gd")
 const Recorder = preload("res://scripts/replay/recorder.gd")
+const AiRun = preload("res://scripts/replay/ai_run.gd")
 const CompareWindow = preload("res://scripts/replay/compare_window.gd")
 const Library = preload("res://scripts/library.gd")
 
@@ -36,6 +40,7 @@ var _battle_base: Dictionary = {}
 var _wins := {"you": 0, "ai": 0, "even": 0}
 var _pending := false              # a turn has started and is not compared yet
 var _slice_t0 := 0
+var ai_run = null                  # the AI playing the whole gauntlet on its own (ai_run.gd)
 var _old_game = null
 var _old_active := false
 var _library_was := true
@@ -78,6 +83,8 @@ func start(main_node, cfg: Dictionary) -> void:
 	run.prepare(cfg.seq, int(cfg.seed), null)
 	rec.seed_value = run.seed_value
 	main._refresh_ui()
+	ai_run = AiRun.new()
+	ai_run.start(get_tree(), cfg)         # (plays on its own in the background)
 	_begin(rec.intro)
 
 
@@ -100,6 +107,9 @@ func close() -> void:
 		run.recorder.save()
 	run.turn_hook = null
 	run.abort = true
+	if ai_run != null:
+		ai_run.stop()
+		ai_run = null
 	bot.host = null
 	main.hud.cancel_animations()
 	main.game = _old_game
@@ -159,13 +169,30 @@ func turn_over(g) -> void:
 		if _line.ended or _line.foe.hp <= 0:
 			_line_over = turn
 	var line := _numbers(_line, _line_base)
+	var entire := await _entire_run(g, turn)
 	if run == null:
 		return
 	var diff: float = yours.score - ai.score
 	_wins["even" if absf(diff) < 0.5 else ("you" if diff > 0.0 else "ai")] += 1
 	last = {"turn": turn, "you": yours, "ai": ai, "you_moves": your_moves, "ai_moves": ai_moves, "line_moves": line_moves, "you_battle": your_battle,
-			"ai_battle": line, "ai_battle_over": _line_over, "wins": _wins.duplicate()}
+			"ai_battle": line, "ai_battle_over": _line_over, "wins": _wins.duplicate(), "entire": entire}
 	await window.show_turn(last)
+
+
+## Where the AI's own run was at this battle and turn, next to where yours is: {you: {...}, ai: at() of ai_run.gd, ai_turns, ai_won}.
+## It waits (with the window saying so) when the AI has not got that far yet.
+func _entire_run(g, turn: int) -> Dictionary:
+	if ai_run == null:
+		return {}
+	if not ai_run.covers(g.battle_no, turn):
+		window.thinking("The AI is playing its own run, up to battle %d, turn %d ..." % [g.battle_no, turn])
+		while run != null and ai_run != null and not ai_run.covers(g.battle_no, turn):
+			await get_tree().process_frame
+		if run == null or ai_run == null:
+			return {}
+	var you := {"battle": g.battle_no, "turn": turn, "hp": maxi(0, g.pl.hp), "max_hp": g.pl.max_hp, "foe_hp": maxi(0, Search.foe_health(g)),
+			"lives": g.lives, "gems": g.gems, "deck": g.collection.size(), "turns": int(g.stats.turn), "battles_won": int(g.stats.battles) + (1 if g.foe.hp <= 0 else 0)}
+	return {"you": you, "ai": ai_run.at(g.battle_no, turn), "ai_over": ai_run.finished}
 
 
 ## The last node of the gauntlet is done.

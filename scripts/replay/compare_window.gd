@@ -48,8 +48,8 @@ func _ready() -> void:
 		panel.theme_type_variation = &"WindowPanel"
 
 
-func thinking() -> void:
-	text.text = "\n\n[center]The AI is playing your turn ...[/center]"
+func thinking(msg: String = "The AI is playing your turn ...") -> void:
+	text.text = "\n\n[center]%s[/center]" % msg
 	ok_b.disabled = true
 	visible = true
 
@@ -125,5 +125,42 @@ static func describe(d: Dictionary) -> String:
 			["Lives (start %d)" % yb.start_lives, str(yb.lives), str(ab.lives)],
 			["[b]Battle score[/b]", "[b]%.1f[/b]" % yb.score, "[b]%.1f[/b]" % ab.score]]
 	out += _rows(rows) + "\n[b]%s[/b]   (turns won this battle: you %d, AI %d, even %d)\n" % [_verdict(yb.score - ab.score), d.wins.you, d.wins.ai, d.wins.even]
+	if d.has("entire") and not d.entire.is_empty():
+		out += "\n" + entire_run(d.entire)
 	out += "\n[i]Score: damage - 1.5 x HP lost - 30 x life lost + 1.5 x heal + 0.2 x shield + set up - enemy block and tricks, +50 win, -100 death.[/i]"
+	return out
+
+
+## "THE ENTIRE RUN": you and the AI playing the whole gauntlet each on your own. {you, ai: {state, line}, ai_over} from versus.gd.
+static func entire_run(e: Dictionary) -> String:
+	var you: Dictionary = e.you
+	var a: Dictionary = e.ai
+	var line: Dictionary = a.line
+	var out := "[b]THE ENTIRE RUN[/b] (the AI plays the whole gauntlet on its own: its own deck, its own HP from battle to battle)\n"
+	if line.is_empty():
+		return out + "The AI has not played a turn of its own run yet.\n"
+	var where := "battle %d, turn %d" % [line.battle, line.turn]
+	match str(a.state):
+		"battle_over":
+			where = "battle %d won on turn %d" % [line.battle, line.turn]
+		"won_now":
+			where = "battle %d won on this turn" % line.battle
+		"dead":
+			where = "[color=#e08080]lost in battle %d, turn %d[/color]" % [line.battle, line.turn]
+		"not_reached":
+			where = "its run ended before (battle %d)" % line.battle
+		"cleared":
+			where = "[color=#7fd67f]gauntlet cleared[/color] (last battle %d)" % line.battle
+	var rows := [["", "[b]You[/b]", "[b]AI, own run[/b]"],
+			["Where", "battle %d, turn %d" % [you.battle, you.turn], where],
+			["HP", "%d / %d" % [you.hp, you.max_hp], "%d / %d" % [line.hp, line.max_hp]],
+			["Lives", str(you.lives), str(line.lives)],
+			["Enemy HP", str(you.foe_hp), str(line.foe_hp)],
+			["Gems", str(you.gems), str(line.gems)],
+			["Dominoes in the deck", str(you.deck), str(line.deck)],
+			["Battles won", str(you.battles_won), str(line.battles_won)],
+			["Turns played in the run", str(you.turns), str(line.turns)]]
+	out += _rows(rows) + "\n"
+	if str(a.state) == "dead" or (str(a.state) == "not_reached" and bool(e.get("ai_over", false))):
+		out += "[i]The AI's own run is over; the numbers are the last it had.[/i]\n"
 	return out
