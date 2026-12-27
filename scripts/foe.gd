@@ -14,6 +14,8 @@ const DEFAULT_DEATH := "fade"
 const Enemies = preload("res://scripts/enemies.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const PipSpec = preload("res://scripts/pip_spec.gd")
+const Relics = preload("res://scripts/relics/relics.gd")
+const StatusEffect = preload("res://scripts/effects/effect_status.gd")
 ## Every enemy's HP is multiplied by this (the starter dominoes are weak on purpose). 1.0 = the full numbers.
 const HP_SCALE := 0.5
 
@@ -29,6 +31,7 @@ var hand := []
 var discard := []
 var gear := []
 var next_uid := 1
+var player_lives := false    # lives are lost one by one like yours, not extra HP bars
 var opened := false     # (real dominoes) the opening hand has been drawn
 var death := ""
 
@@ -47,6 +50,11 @@ func _init(level: int = 1, enemy_id: String = "") -> void:
 		title = str(def.name)
 		death = str(def.get("death", ""))
 		gear = def.get("gear", []).duplicate(true)
+		if def.has("max_hp"):      # exact numbers: not scaled by HP_SCALE or the battle number
+			max_hp = int(def.max_hp)
+			hp = int(def.hp)
+			lives = int(def.get("lives", 1))
+			player_lives = true
 
 
 func has_pool() -> bool:
@@ -70,10 +78,26 @@ func build_pool(r: RandomNumberGenerator) -> void:
 		for i in int(row[2]):
 			stack.append(make_domino(str(row[0]), int(row[1])))
 	_shuffle(stack, r)
-	for g in gear:
-		shield += int(g.get("shield", 0))
-		if g.has("status"):
-			add(str(g.status), 1)
+	for relic in _relics():
+		if relic.hook == "battle":
+			_gear_action(relic.act, relic.amount)
+			if relic.also_act != "":
+				_gear_action(relic.also_act, relic.also_amount)
+
+
+func _relics() -> Array:
+	return Enemies.by_id(id).get("relics", []).map(func(rid): return Relics.by_id(rid))
+
+
+## What an artifact does for an enemy when the battle starts (shield and statuses so far).
+func _gear_action(act: String, n: int) -> void:
+	if act == "shield":
+		shield += n
+	elif StatusEffect.knows(act):
+		var row: Dictionary = StatusEffect.KINDS[act]
+		add(str(row.status), int(row.sign) * n)
+	else:
+		push_error("An enemy cannot use the artifact action '%s' yet" % act)
 
 
 func make_domino(dname: String, level: int) -> Dictionary:
@@ -152,11 +176,12 @@ func _plan_real(r: RandomNumberGenerator, game, def: Dictionary) -> Array:
 	if not opened:
 		opened = true
 		_draw(r, int(def.opening), int(def.hand))
-	for g in gear:
-		if g.has("top") and not stack.any(func(d): return d.get("temp", false)):
-			var extra := make_domino(str(g.top.t), int(g.top.lv))
-			extra["temp"] = true
-			stack.append(extra)
+	for relic in _relics():
+		for add_row in relic.adds:
+			if add_row.when == "turn" and not stack.any(func(d): return d.get("temp", false)):
+				var extra := make_domino(str(add_row.t), relic.level)
+				extra["temp"] = true
+				stack.append(extra)
 	_draw(r, int(def.draw), int(def.hand))
 
 	var options := []
@@ -169,24 +194,39 @@ func _plan_real(r: RandomNumberGenerator, game, def: Dictionary) -> Array:
 			var v: int = e.value(e.size_for(real))
 			if v > 0:
 				parts.append({"k": Enemies.intent_kind(e.kind), "v": v})
-		var defensive: bool = not real.data.has_attack() and parts.any(func(p): return p.k == "blk")
-		options.append({"d": d, "parts": parts, "cost": PipSpec.value(real.a) + PipSpec.value(real.b),
-				"rank": (0 if defensive else (1 if real.data.ephemeral else 2)) * 100 + i})
+		if parts.is_empty():
+			continue
+		var attack: bool = real.data.has_attack()
+		var defensive: bool = not attack and parts.any(func(p): return p.k == "blk")
+		var group := 0 if defensive else (1 if real.data.ephemeral else (3 if attack else 2))
+		options.append({"d": d, "parts": parts, "attack": attack, "pips": [real.a, real.b],
+				"order": 0 if defensive else (2 if attack else 1), "rank": group * 100 + i})
 	options.sort_custom(func(x, y): return x.rank < y.rank)
 
-	var out := []
+	var chosen := []
 	var used := {}
-	var left := int(def.energy)
+	var attacks := 0
 	for o in options:
-		if out.size() >= int(def.plays):
+		if chosen.size() >= int(def.plays):
 			break
-		if o.parts.is_empty() or o.cost > left or (value("fidgety") > 0 and used.has(o.d.name)):
+		if value("fidgety") > 0 and used.has(o.d.name):
 			continue
-		left -= o.cost
+		if o.attack and value("restraint") > 0 and attacks >= value("restraint"):
+			continue
+		var trial := chosen + [o]
+		trial.sort_custom(func(x, y): return x.order * 1000 + x.rank < y.order * 1000 + y.rank)
+		if game.foe_cost(trial.map(func(t): return t.pips)) > int(def.energy):
+			continue
+		chosen = trial
 		used[o.d.name] = true
+		attacks += 1 if o.attack else 0
+
+	var out := []
+	for o in chosen:
 		var it: Dictionary = o.parts[0].duplicate()
 		it["name"] = o.d.name
 		it["uid"] = o.d.uid
+		it["pips"] = o.pips
 		if o.parts.size() > 1:
 			it["extra"] = o.parts.slice(1)
 		out.append(it)
@@ -226,6 +266,7 @@ func get_state() -> Dictionary:
 	st["gear"] = gear.duplicate(true)
 	st["next_uid"] = next_uid
 	st["opened"] = opened
+	st["player_lives"] = player_lives
 	st["death"] = death
 	return st
 
@@ -242,4 +283,5 @@ func set_state(s: Dictionary) -> void:
 	gear = s.get("gear", []).duplicate(true)
 	next_uid = int(s.get("next_uid", 1))
 	opened = bool(s.get("opened", false))
+	player_lives = bool(s.get("player_lives", false))
 	death = str(s.get("death", ""))

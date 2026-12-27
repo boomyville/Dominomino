@@ -134,29 +134,63 @@ func _initialize() -> void:
 	var shield_before: int = g.foe.shield
 	await g._run_enemy_effect(g.foe.intent[0])
 	expect(g.pl.value("poison") == 2 and g.foe.value("poison") == 0 and g.foe.shield == shield_before, "its poison lands on you")
-	# --- the Zycorian Spearfighter: real dominoes, energy, a spear and armour
+	# --- the Injured Zycorian Spearfighter
 	Game.only_foe = chosen
 	g = battle(5)
 	f = g.foe
-	expect(f.id == "zycorian_spearfighter" and f.shield == 8 and f.value("fidgety") == 1, "it starts armoured and Fidgety")
-	expect(f.hand.size() == 4, "2 opening and 2 drawn (%d)" % f.hand.size())
-	expect(f.hand.any(func(d): return d.name == "Stab"), "the Stab on top is drawn")
+	expect(f.id == "injured_zycorian_spearfighter" and f.hp == 40 and f.max_hp == 80 and f.lives == 5, "40 of 80 HP and 5 lives")
+	expect(f.shield == 8 and f.value("fidgety") == 1 and f.value("restraint") == 1, "armour and shackles")
 	g.pl.hp = 500
 	g.pl.max_hp = 500
-	var both := 0
-	for turn in 20:
+	var count := {}
+	var cheap := 0
+	for turn in 30:
+		var attacks := 0
 		var names := []
-		var cost := 0
+		var pips := []
 		for it in f.intent:
 			names.append(it.name)
-			cost += 3 if it.name == "Block" else 4
-		expect(names.size() <= 2 and cost <= 8 and (names.size() < 2 or names[0] != names[1]), "a legal plan %s" % [names])
-		if names.has("Strike") and names.has("Stab"):
-			both += 1
+			pips.append(it.pips)
+			attacks += 1 if it.k == "atk" else 0
+			count[it.name] = int(count.get(it.name, 0)) + 1
+		var cost: int = g.foe_cost(pips)
+		expect(names.size() <= 2 and attacks <= 1 and cost <= 8, "a legal plan %s (%d)" % [names, cost])
+		var tiles: int = g.placed.filter(func(p): return p.owner == "c").size()
 		g.played_this_turn = true
+		g.pl.hp = 500
 		await g.end_turn()
-		expect(f.hand.size() <= 8 and f.discard.all(func(d): return d.name != "Stab"), "hand limit, and used Stabs vanish")
-	print("Strike + Stab turns: %d of 20" % both)
+		if g.ended or f.hp <= 0:
+			break
+		cheap += 1 if g.placed.filter(func(p): return p.owner == "c").size() > tiles else 0
+	print("played in 30 turns: %s, turns with a tile: %d" % [count, cheap])
+	g = battle(5)
+	g.foe.intent = []
+	g.played_this_turn = true
+	g.pl.hp = 500
+	await g.end_turn()
+	expect(g.foe.lives == 4, "playing nothing costs it a life")
+	g.foe.lives = 3
+	g.foe.hp = 1
+	preload("res://scripts/cmd/damage_cmd.gd").lose_hp(g, g.foe, 1)
+	expect(g.foe.hp == 0, "0 HP kills it, whatever its lives")
+
+	# --- you with the spear and the shackles
+	Game.custom_foes = false
+	g = Game.new()
+	g.new_game(11)
+	g.weapon = preload("res://scripts/relics/relics.gd").by_id("wooden_spear")
+	g.start_battle()
+	var stabs := func(): return (g.hand + g.stack + g.discard).filter(func(d): return d.data.title == "Stab").size()
+	expect(g.hand.any(func(d): return d.data.title == "Stab"), "your first hand has the Stab")
+	for turn in 4:
+		g.played_this_turn = true
+		g.pl.hp = 500
+		await g.end_turn()
+		expect(g.hand.any(func(d): return d.data.title == "Stab") and stabs.call() == 1, "one Stab, drawn every turn")
+	g.pl.add("restraint", 1)
+	g.history.add("domino_played", {"attack": true, "title": "Strike"})
+	var at: int = g.hand.map(func(d): return d.data.title).find("Stab")
+	expect(not g.cond_ok(at), "Restraint stops a second attack")
 	finish()
 
 

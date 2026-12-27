@@ -7,12 +7,11 @@ extends RefCounted
 ## each going to its discard pile. If a planned domino has left its hand (you made it discard it) it does nothing.
 ## An act with no enemy listed here uses the plain random Hare (foe.gd).
 ##
-## An enemy with "energy" plays real dominoes (dominoes.gd) instead of the simple ones below: "opening" are drawn when the
-## battle starts, "draw" more every turn (up to "hand"), and it plans at most "plays" of them that fit in its energy (the
-## full pips, it has no board to match). Defensive dominoes are picked first, then ephemeral ones, then the oldest.
-## Its gear: "top": a temporary domino put on top of its stack every turn, "shield": shield when the battle starts,
-## "status": a permanent status it starts with.
-
+## An enemy with "energy" plays real dominoes (dominoes.gd): "opening" are drawn when the battle starts, "draw" more every
+## turn (up to "hand"), and it plans at most "plays" of them that fit in its energy, matching the board like you do.
+## It picks defensive dominoes first, then ephemeral ones, then buffs, then the rest; it plays defence, buffs, attacks.
+## "relics": artifact and weapon ids of relics/relics.gd. "hp" and "max_hp" are used exactly as written. Its "lives" work
+## like yours: a turn in which it plays nothing costs one, and at 0 HP or 0 lives it is dead.
 ## The enemy's dominoes: k is the kind of action (atk, blk, lifeatk, discH, mill, junk, see Game._run_enemy_effect), v its number,
 ## up the number each upgrade level adds.
 const DOMINOES := {
@@ -29,12 +28,11 @@ const DOMINOES := {
 ## "acts": [first, last] act it can appear in. "hand": dominoes it holds, "plays": how many it plays per turn.
 ## "pool": [domino name, upgrade level, copies]. "gear": [{name, atk, blk}] added to the numbers of its attacks and blocks.
 const LIST := {
-	"zycorian_spearfighter": {
-		"name": "Zycorian Spearfighter", "acts": [1, 3], "hp": 80, "death": "dust",
+	"injured_zycorian_spearfighter": {
+		"name": "Injured Zycorian Spearfighter", "acts": [1, 3], "hp": 40, "max_hp": 80, "lives": 5, "death": "dust",
 		"energy": 8, "plays": 2, "opening": 2, "draw": 2, "hand": 8,
-		"pool": [["Strike", 1, 6], ["Block", 1, 6]],
-		"gear": [{"name": "Wooden Spear", "top": {"t": "Stab", "lv": 1}},
-				{"name": "Unique Armour", "shield": 8, "status": "fidgety"}],
+		"pool": [["Strike", 1, 6], ["Block", 1, 6], ["Enrage", 0, 4]],
+		"relics": ["wooden_spear", "unique_armour", "iron_shackles"],
 	},
 	"duelist_hare": {
 		"name": "Duelist Hare", "acts": [1, 3], "hp": 70, "hand": 3, "plays": 2, "death": "dust",

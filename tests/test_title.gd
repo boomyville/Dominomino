@@ -412,7 +412,7 @@ func test_new_dominoes() -> void:
 	var by := {}
 	for w in all:
 		by[w.rarity] = by.get(w.rarity, []) + [w.id]
-	expect(by.c.size() == 5 and by.u.size() == 3 and by.r.size() == 1, "weapons: 5 common (Short Sword, Wooden Bow, Rapier, Machete, Swift Sword), 3 uncommon, 1 rare")
+	expect(by.c.size() == 6 and by.u.size() == 3 and by.r.size() == 1, "weapons: 6 common (Short Sword, Wooden Bow, Wooden Spear, Rapier, Machete, Swift Sword), 3 uncommon, 1 rare")
 	expect(by.c.has("rapier") and by.c.has("machete") and by.c.has("swift_sword") and by.u.has("killing_edge"), "the old uncommon Rapier is now the Killing Edge")
 	# Piercing Strike (the Rapier's domino)
 	var g := fresh()

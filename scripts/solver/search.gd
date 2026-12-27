@@ -58,7 +58,7 @@ func begin(game_sim, start: Dictionary, known: Dictionary) -> void:
 
 
 static func foe_health(g) -> int:
-	return maxi(0, g.foe.lives - 1) * g.foe.max_hp + g.foe.hp
+	return (0 if g.foe.player_lives else maxi(0, g.foe.lives - 1) * g.foe.max_hp) + g.foe.hp
 
 
 static func measure_base(g) -> Dictionary:

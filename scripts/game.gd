@@ -313,7 +313,7 @@ func reseed(tag: String, n: int = 0) -> void:
 ## Set to false to make every enemy the plain random Hare (the tests do, unless they are about the custom enemies).
 static var custom_foes := true
 ## Every battle is against this enemy of enemies.gd. Set to "" to pick one that fits the act again.
-static var only_foe := "zycorian_spearfighter"
+static var only_foe := "injured_zycorian_spearfighter"
 
 
 ## The enemy of this battle: one of the custom enemies (enemies.gd) that can appear in this act, picked from the seed and
@@ -414,6 +414,7 @@ func start_battle() -> void:
 	battle_deck = stack.duplicate()
 	discard.clear()
 	hand.clear()
+	_weapon_top()
 	draw(START_HAND)
 	new_intent()
 	say("", "Battle %d begins: %s (%d HP)." % [battle_no, foe.title, foe.max_hp])
@@ -554,12 +555,27 @@ func _roll_volatile_pips() -> void:
 ## The weapon's start-of-turn dominoes go straight into your hand (if there is room).
 func _weapon_turn() -> void:
 	for w in _weapon_dominoes("turn"):
+		if w.pos == "top":
+			continue                     # (see _weapon_top)
 		if hand.size() >= MAXH:
 			ui.hand_full()
 			continue
 		_enter_hand(w.d, "top")
 		battle_deck.append(w.d)
 		announce_new_card()
+
+
+## The weapon's temporary dominoes that go on top of the stack, before you draw. Used or discarded ones are gone for good.
+func _weapon_top() -> void:
+	for w in _weapon_dominoes("turn"):
+		if w.pos != "top":
+			continue
+		var title: String = w.d.data.title
+		var same := func(d): return d.origin == "equipment" and d.data.title == title
+		discard = discard.filter(func(d): return not same.call(d))
+		if not stack.any(same):
+			stack.append(w.d)
+			battle_deck.append(w.d)
 
 
 ## Ephemeral dominoes still in your hand when the turn ends go to the discard pile.
@@ -1681,6 +1697,12 @@ func _fidgets(d) -> bool:
 	return pl.value("fidgety") > 0 and history.count("domino_played", {"turn": history.turn, "title": d.data.title}) > 0
 
 
+## Restraint: you already played all the attacks it allows this turn.
+func _restrained(d) -> bool:
+	return pl.value("restraint") > 0 and d.type() == "attack" \
+			and history.count("domino_played", {"turn": history.turn, "attack": true}) >= pl.value("restraint")
+
+
 ## Why the hand domino at index i cannot be played whatever the board looks like ("" if it can).
 func block_reason(i: int) -> String:
 	var d = hand[i]
@@ -1692,6 +1714,8 @@ func block_reason(i: int) -> String:
 		return "Berserk: attacks only"
 	if _fidgets(d):
 		return "Fidgety: already played this turn"
+	if _restrained(d):
+		return "Restraint: no more attacks this turn"
 	var c = d.data.condition
 	if c != null and not cond_ok(i):
 		return "Needs: " + c.text
@@ -1706,7 +1730,7 @@ func cond_ok(i: int) -> bool:
 		return false          # Berserk: only attack dominoes this turn
 	if pl.value("stun") > 0:
 		return false          # Stun: no dominoes this turn
-	if _fidgets(hand[i]):
+	if _fidgets(hand[i]) or _restrained(hand[i]):
 		return false
 	var c = hand[i].data.condition
 	if c != null and c.hand_size and relic_sum("ignore_hand") > 0:
@@ -2060,6 +2084,66 @@ func cpu_play() -> bool:
 	return false
 
 
+## The cheapest place on the board for an enemy domino with these pips: {m, cost}, or {} if it fits nowhere. Among equally
+## cheap places the one touching the most dominoes wins, then the first found.
+func foe_spot(pips: Array) -> Dictionary:
+	var near := {}
+	for cell in occ.keys() + chars.keys().filter(func(c): return chars[c] == "c"):
+		for d in DIRS:
+			near[cell + d] = true
+	var best := {}
+	for cell in near:
+		for rot in 4:
+			# either half may be the one next to the cell
+			for back in 2:
+				var m := {"x": int(cell.x), "y": int(cell.y), "rot": rot, "a": pips[0], "b": pips[1]}
+				if back == 1:
+					var other: Vector2 = cells_of(m)[0] * 2 - cells_of(m)[1]
+					m.x = int(other.x)
+					m.y = int(other.y)
+				var fitted := m.duplicate()
+				clamp_m(fitted)
+				if fitted.x != m.x or fitted.y != m.y:
+					continue
+				var ck := check(m, true, "c")
+				if not ck.ok:
+					continue
+				var touches: int = ck.touches.size()
+				if best.is_empty() or ck.cost < best.cost or (ck.cost == best.cost and touches > best.touches):
+					best = {"m": m, "cost": ck.cost, "touches": touches}
+	return best
+
+
+## The energy the enemy needs for these dominoes, placed one after another. The board is left as it was. A domino that
+## fits nowhere costs all its pips.
+func foe_cost(list: Array) -> int:
+	var total := 0
+	var added := []
+	for pips in list:
+		var spot := foe_spot(pips)
+		if spot.is_empty():
+			total += PipSpec.value(pips[0]) + PipSpec.value(pips[1])
+			continue
+		total += spot.cost
+		var cs := cells_of(spot.m)
+		for k in 2:
+			occ[cs[k]] = {"id": -1 - added.size(), "owner": "c", "pip": [spot.m.a, spot.m.b][k]}
+			added.append(cs[k])
+	for cell in added:
+		occ.erase(cell)
+	return total
+
+
+## Put the enemy's domino on the board (nothing is placed if there is no room; its effect still happens).
+func foe_place(pips: Array) -> void:
+	var spot := foe_spot(pips)
+	if spot.is_empty():
+		return
+	place(spot.m, "c")
+	stats.cpu += 1
+	ui.swing("c")
+
+
 # ---- playing a domino -----------------------------------------------------
 
 ## Plays the pending domino m (m.i is its index in hand): place it, pay the energy and put it in the play queue. Dominoes
@@ -2276,6 +2360,7 @@ func end_turn() -> void:
 		ui.float_text("c", "Stunned")
 		say("c", "%s is stunned and skips its action." % foe.title)
 		await ui.pause(0.6)
+	var foe_played := 0
 	for it in foe.intent.duplicate():
 		if foe_stunned:
 			break
@@ -2285,8 +2370,12 @@ func end_turn() -> void:
 				say("c", "%s has lost its %s and does nothing." % [foe.title, it.name])
 				continue
 			foe.discard_uid(int(it.uid))          # played: it goes to the discard pile
+		foe_played += 1
 		_count_enemy_move(it)
-		cpu_play()
+		if it.has("pips"):
+			foe_place(it.pips)
+		else:
+			cpu_play()
 		await ui.foe_act(it, _run_enemy_effect.bind(it))
 		_cache.clear()
 		ui.refresh()
@@ -2297,6 +2386,15 @@ func end_turn() -> void:
 	for st in foe.statuses.values():              # the enemy's Enfeeble, Vulnerable and Stun wear off once it has acted
 		if st.has_method("foe_turn_end"):
 			st.foe_turn_end()
+	if foe.player_lives and foe_played == 0 and not foe_stunned:
+		foe.lives -= 1          # the same rule as yours: a turn without a domino costs a life
+		ui.float_text("c", "Lost a life")
+		say("c", "%s played no domino and loses a life (%d left)." % [foe.title, foe.lives])
+		if foe.lives <= 0:
+			foe.hp = 0
+	if foe.player_lives and foe.hp <= 0:
+		await battle_won()
+		return
 	await _next_turn()
 
 
@@ -2353,6 +2451,7 @@ func _new_turn_state() -> void:
 	energy = energy_cap()
 	played_this_turn = false
 	_weapon_turn()
+	_weapon_top()
 	emit("turn_started", "on_turn_start")        # before the excess shield is cut, so relics can look at it
 	if pl.shield > pl.max_shield:
 		pl.shield = pl.max_shield

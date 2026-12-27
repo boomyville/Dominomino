@@ -135,10 +135,10 @@ func _tests() -> void:
 	for r in all:
 		rc[r.rarity] += 1
 		ids[r.id] = true
-	expect(all.size() == 52 and ids.size() == 52, "52 artifacts (Mysterious Box + 43 + 5 new + 2 for boons + 1 only an event gives + the Equaliser and the Dynamo - Phial of Renewal and Tally Stick) with unique ids")
-	expect(rc == {"c": 18, "u": 21, "r": 13}, "artifact rarities 18 common / 21 uncommon / 13 rare (one of them only an event gives) %s" % rc)
+	expect(all.size() == 54 and ids.size() == 54, "54 artifacts (Mysterious Box + 43 + 5 new + 2 for boons + 1 only an event gives + the Equaliser and the Dynamo - Phial of Renewal and Tally Stick) with unique ids")
+	expect(rc == {"c": 18, "u": 23, "r": 13}, "artifact rarities 18 common / 23 uncommon / 13 rare (one of them only an event gives) %s" % rc)
 	expect(Relics.by_id("talisman") != null and Relics.by_id("talisman").title == "Talisman", "ids drop apostrophes and spaces")
-	var owned := ids.keys().slice(2)
+	var owned := ids.keys().filter(func(k): return not Relics.by_id(k).event_only).slice(2) + ids.keys().filter(func(k): return Relics.by_id(k).event_only)
 	var left := Relics.roll(owned, 3)
 	expect(left.size() == 2 and not owned.has(left[0].id) and not owned.has(left[1].id), "an offer never includes relics you own (and shrinks when few are left)")
 	var distinct := true
@@ -510,7 +510,7 @@ func _tests() -> void:
 	await next_turn(g)
 	expect(g.energy == 11, "once equipped it works (11 energy)")
 	expect(g.relic_ids().size() == 9, "relic_ids lists equipped and unequipped")
-	expect(Relics.roll(g.relic_ids(), 80).size() == Relics.build().size() - 9 - 1 - 1, "an offer never repeats any relic you own, equipped or not, nor the starter Piece of Time, nor the one only an event gives")
+	expect(Relics.roll(g.relic_ids(), 80).size() == Relics.build().size() - 9 - 1 - 3, "an offer never repeats any relic you own, equipped or not, nor the starter Piece of Time, nor the one only an event gives")
 
 	# ---------- rewards: domino, or 20% a choice of domino / artifact ----------
 	expect(Game.RELIC_CHANCE == 0.2, "20% chance of the artifact choice")
@@ -774,7 +774,7 @@ func _tests() -> void:
 	expect(qs[0].total() == 2 and qs[0].data.ephemeral, "Quick Strike has small pips (2 energy) and is ephemeral")
 	g = fresh()
 	g.add_relic(Relics.by_id("piece_of_time"))
-	expect(Relics.by_id("short_sword").weapon and Relics.build_weapons().size() == 9, "9 weapons")
+	expect(Relics.by_id("short_sword").weapon and Relics.build_weapons().size() == 10, "10 weapons")
 	var cases := [["long_sword", "Heavy Blade", 2, "bottom"], ["shining_blade", "Cutting Edge", 1, "top"], ["sawtooth_blade", "Rip and Shred", 2, "any"]]
 	for c in cases:
 		g = Game.new()

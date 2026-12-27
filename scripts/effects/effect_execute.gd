@@ -23,5 +23,8 @@ func caption(_game, s: int) -> String:
 func apply(game, _domino, s: int) -> void:
 	if game.foe.hp <= 0:
 		return
+	if game.foe.player_lives and value(s) < 99 and game.foe.lives > value(s):
+		DamageCmd.remove_lives(game, game.foe, value(s))
+		return
 	DamageCmd.take_lives(game.foe, value(s))
 	DamageCmd.lose_hp(game, game.foe, game.foe.hp)

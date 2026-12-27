@@ -95,7 +95,7 @@ static func deal(game, source, target, amount: int, silent: bool = false, kind: 
 ## An enemy with more than one life that is brought to 0 HP loses a life instead of being defeated: it comes back at full
 ## HP with no shield (its statuses stay). Only its last life counts. (You lose the run in Game, not here.)
 static func _revive_if_down(game, target, side: String) -> void:
-	if side != "c" or target.hp > 0 or target.lives <= 1:
+	if side != "c" or target.hp > 0 or target.lives <= 1 or target.player_lives:
 		return
 	target.lives -= 1
 	target.hp = target.max_hp
@@ -109,6 +109,13 @@ static func _revive_if_down(game, target, side: String) -> void:
 ## last of them.
 static func take_lives(target, n: int) -> void:
 	target.lives = 1 if n >= 99 else maxi(1, target.lives - (n - 1))
+
+
+## Take lives from an enemy whose lives work like yours (one at a time, no new HP bar).
+static func remove_lives(game, target, n: int) -> void:
+	target.lives -= n
+	game.ui.float_text("c", "Lost a life")
+	game.say("c", "%s loses a life (%d left)." % [target.title, target.lives])
 
 
 ## Lose HP that ignores shield (it is not an attack, no modifiers).

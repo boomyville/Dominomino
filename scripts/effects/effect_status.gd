@@ -12,6 +12,8 @@ extends "res://scripts/effects/effect.gd"
 ## the artifacts ("do": <kind>) find the kind in this table. A kind may not share its name with another effect or artifact action.
 
 const KINDS := {
+	"fidgety": {"status": "fidgety", "sign": 1, "icon": "reroll", "text": "Become Fidgety %d (no domino twice in a turn)"},
+	"restraint": {"status": "restraint", "sign": 1, "icon": "end_turn", "text": "Gain %d Restraint (attacks you may play each turn)"},
 	"quiver": {"status": "quiver", "sign": 1, "icon": "draw", "text": "Gain %d Magic Quiver (a Phantom Arrow at the start of every turn)"},
 	"fury": {"status": "fury", "sign": 1, "text": "Gain %d Fury"},
 	"power": {"status": "power", "sign": 1, "text": "Gain %d Power"},

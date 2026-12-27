@@ -130,11 +130,19 @@ const TABLE := [
 		"text": "Every 3 attack dominoes you play, gain 3 :shield:. The counter starts again at 0 every turn."},
 	{"n": "Enchanted Quill", "r": "u", "on": "play", "do": "draw", "v": 1, "count": {"mode": "up", "every": 3, "event": "skill", "reset": "turn"},
 		"text": "Every 3 skill dominoes you play, draw 1 domino. The counter starts again at 0 every turn."},
+	# ---- enemy gear (only an event could give these to you)
+	{"n": "Unique Armour", "r": "u", "on": "battle", "do": "shield", "v": 8, "also": {"do": "fidgety", "v": 1}, "event_only": true,
+		"text": "Gain 8 :shield: at the start of every battle. Fidgety: you cannot play the same domino twice in a turn."},
+	{"n": "Iron Shackles", "r": "u", "on": "battle", "do": "restraint", "v": 1, "event_only": true,
+		"text": "Restraint 1: you can only play 1 attack each turn."},
 ]
 
 ## The weapons. You own as many as you find but only ONE is equipped: it adds its dominoes to the
 ## stack or your hand (see relic.gd). They are never unequipped, only replaced by another weapon.
 const WEAPONS := [
+	{"n": "Wooden Spear", "r": "c", "weapon": true, "wtype": "spear",
+		"adds": [{"t": "Stab", "n": 1, "when": "turn", "pos": "top"}],
+		"text": "Puts a temporary Stab on top of your stack at the start of every turn."},
 	{"n": "Short Sword", "r": "c", "weapon": true, "starter": true,
 		"adds": [{"t": "Slash", "n": 3, "when": "battle", "pos": "stack"},
 				{"t": "Quick Strike", "n": 2, "when": "battle", "pos": "stack"}],

@@ -249,7 +249,7 @@ static func adaptive_mode(g, lines: Array) -> String:
 	var threat := float(lines[0].m.taken) / max_hp
 	if hp < 0.35 or hp - threat < 0.2:
 		return "defend"
-	var foe_max := float(maxi(1, g.foe.max_hp * maxi(1, g.foe.lives)))
+	var foe_max := float(maxi(1, g.foe.max_hp * (1 if g.foe.player_lives else maxi(1, g.foe.lives))))
 	if float(Search.foe_health(g)) / foe_max < 0.3 or hp > 0.8:
 		return "attack"
 	return "balanced"
