@@ -1,0 +1,350 @@
+extends Control
+## Animation studio (dev tool). Open scenes/anim_studio.tscn in the editor and press F6.
+## Pick a domino, build its steps (see anim/actions.gd), Play, then Save: only the domino's "animation" line
+## in dominoes.gd is changed.
+
+const Actions = preload("res://scripts/anim/actions.gd")
+const Choreographer = preload("res://scripts/anim/choreographer.gd")
+const Dominoes = preload("res://scripts/dominoes.gd")
+const DominoSchema = preload("res://scripts/domino_schema.gd")
+const EffectFactory = preload("res://scripts/effects/effect_factory.gd")
+const Settings = preload("res://scripts/settings.gd")
+
+const FX_DIR := "res://scenes/fx/"
+const WHO := ["(default)", "user", "target"]
+## steps that take a number, with the one a new step starts with
+const NUMBERED := {"move_to_enemy": 24, "advance": 24, "jump": 20, "push": 12, "lift": 20, "hold": 10}
+
+
+## The two characters and their effects, drawn at 2x. Also the "host" the Choreographer asks for positions.
+class Stage extends Node2D:
+	const SPOTS := {"p": Vector2(55, 220), "c": Vector2(180, 140)}
+	var chor
+	var time_scale := 1.0
+	var hit_t := 0
+
+	func char_center(who: String) -> Vector2:
+		return SPOTS[who]
+
+	func pause(sec: float) -> void:
+		await get_tree().create_timer(sec * time_scale).timeout
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		for who in ["c", "p"]:
+			var at: Vector2 = SPOTS[who]
+			draw_polyline(PackedVector2Array([at + Vector2(-32, 0), at + Vector2(0, -16), at + Vector2(32, 0),
+					at + Vector2(0, 16), at + Vector2(-32, 0)]), Color.GRAY, 1.0)
+			var other: Vector2 = SPOTS["c" if who == "p" else "p"]
+			chor.actors[who].draw(self, at - Vector2(0, 4), (other - at).normalized(), 1.0)
+		chor.draw_fx(self)
+		if Time.get_ticks_msec() - hit_t < 400:
+			draw_string(ThemeDB.fallback_font, chor.actors.c.last_feet - Vector2(12, 70), "HIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.RED)
+
+
+## Stands in for the effect runner: a damage step only shows the hit, no game is running.
+class FakeCursor:
+	var stage
+	func run_attack() -> void:
+		stage.hit_t = Time.get_ticks_msec()
+		stage.chor.react("c", "damage")
+	func run_rest() -> void:
+		pass
+
+
+var path := "res://scripts/dominoes.gd"
+var steps: Array = []
+var saved := {}                # name -> steps saved this session (the preloaded catalogue is stale after a save)
+var playing := false
+var stage := Stage.new()
+var domino_o := OptionButton.new()
+var list := ItemList.new()
+var step_o := OptionButton.new()
+var num := SpinBox.new()
+var fx_o := OptionButton.new()
+var who_o := OptionButton.new()
+var size_s := SpinBox.new()
+var wait_s := SpinBox.new()
+var tint_e := LineEdit.new()
+var loop_c := CheckBox.new()
+var slow_c := CheckBox.new()
+var status := Label.new()
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	Settings.anim_speed = "medium"           # not saved: Instant would play nothing here
+	var bg := ColorRect.new()
+	bg.color = Color(0.18, 0.18, 0.2)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	stage.scale = Vector2(2, 2)
+	var chor = Choreographer.new()
+	chor.host = stage
+	stage.chor = chor
+	stage.add_child(chor)
+	chor.setup(load("res://images/battler_sprites/player_still.png"), load("res://images/battler_sprites/enemy_still.png"))
+	add_child(stage)
+
+	var box := VBoxContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	box.offset_left = -460
+	box.offset_right = -10
+	add_child(box)
+
+	for r in Dominoes.CATALOGUE:
+		domino_o.add_item(str(r.name))
+	domino_o.item_selected.connect(func(_i): load_domino())
+	_row(box, "Domino", domino_o)
+	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list.item_selected.connect(_show_step)
+	box.add_child(list)
+
+	for s in ["move_to_enemy", "advance", "jump", "return_to_base", "slash", "stab", "lunge", "cast", "summon", "defend",
+			"evade", "damage", "fall", "rise", "fx", "damage_enemy", "effects", "push", "lift", "target_to_base", "hold"]:
+		step_o.add_item(s)
+	fx_o.add_item("(none, tint only)")
+	for f in ResourceLoader.list_directory(FX_DIR):
+		if f.ends_with(".tres"):
+			fx_o.add_item(f.get_basename())
+	for w in WHO:
+		who_o.add_item(w)
+	num.min_value = -300
+	num.max_value = 300
+	num.value = NUMBERED.move_to_enemy
+	step_o.item_selected.connect(func(i): num.value = NUMBERED.get(step_o.get_item_text(i), 0))
+	size_s.min_value = 0.25
+	size_s.max_value = 6
+	size_s.step = 0.25
+	size_s.value = 1
+	wait_s.min_value = -1
+	wait_s.max_value = 600
+	wait_s.value = -1
+	tint_e.placeholder_text = "#ff9090"
+	_row(box, "Step", step_o)
+	_row(box, "Pixels / frames", num)
+	_row(box, "Effect", fx_o)
+	_row(box, "On", who_o)
+	_row(box, "Effect size", size_s)
+	_row(box, "Wait frames (-1 = all)", wait_s)
+	_row(box, "Tint", tint_e)
+	_buttons(box, {"Add": add_step, "Replace": replace_step, "Delete": delete_step,
+			"Up": move_step.bind(-1), "Down": move_step.bind(1)})
+	_buttons(box, {"Play": play, "Save": save, "Use default": use_default})
+	loop_c.text = "Loop"
+	slow_c.text = "Half speed"
+	slow_c.toggled.connect(func(on): stage.time_scale = 2.0 if on else 1.0)
+	var checks := HBoxContainer.new()
+	checks.add_child(loop_c)
+	checks.add_child(slow_c)
+	box.add_child(checks)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(status)
+	load_domino()
+
+
+func _row(box: Control, text: String, c: Control) -> void:
+	var h := HBoxContainer.new()
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size.x = 170
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(l)
+	h.add_child(c)
+	box.add_child(h)
+
+
+func _buttons(box: Control, actions: Dictionary) -> void:
+	var h := HBoxContainer.new()
+	for text in actions:
+		var b := Button.new()
+		b.text = text
+		b.pressed.connect(actions[text])
+		h.add_child(b)
+	box.add_child(h)
+
+
+func domino_name() -> String:
+	return domino_o.get_item_text(domino_o.selected)
+
+
+func _default_steps(row: Dictionary) -> Array:
+	var summons := false
+	for fx in DominoSchema.to_row(row).get("fx", []):
+		if EffectFactory.make(fx).is_attack():
+			return Actions.ATTACK
+		summons = summons or Actions.SUMMONERS.has(str(fx.get("k", "")))
+	return Actions.SUMMON if summons else Actions.SKILL
+
+
+func load_domino() -> void:
+	var row: Dictionary = Dominoes.CATALOGUE[domino_o.selected]
+	var own: Array = saved.get(domino_name(), row.get("animation", []))
+	steps = (own if not own.is_empty() else _default_steps(row)).duplicate(true)
+	status.text = "Its own animation." if not own.is_empty() else "Default animation (nothing saved for it)."
+	_fill(-1)
+
+
+func _fill(select: int) -> void:
+	list.clear()
+	for s in steps:
+		list.add_item(DominoSchema.literal(s))
+	if select >= 0 and select < steps.size():
+		list.select(select)
+
+
+func _show_step(i: int) -> void:
+	var s = steps[i]
+	var o := Actions.step_opts(s)
+	var sname := Actions.step_name(s)
+	_select(step_o, sname)
+	var arg = Actions.step_arg(s)
+	num.value = float(arg) if NUMBERED.has(sname) and arg != null else float(NUMBERED.get(sname, 0))
+	_select(fx_o, str(arg) if sname == "fx" else "")
+	_select(who_o, str(o.get("on", "")))
+	size_s.value = float(o.get("scale", 1.0))
+	var w = o.get("wait", true)
+	wait_s.value = -1.0 if w is bool else float(w)
+	tint_e.text = str(o.get("tint", ""))
+
+
+func _select(o: OptionButton, text: String) -> void:
+	o.select(0)
+	for i in o.item_count:
+		if o.get_item_text(i) == text:
+			o.select(i)
+
+
+## The step the fields describe. Options the fields do not cover (offset, speed ...) are kept from `old`.
+func _make_step(old = null):
+	var sname := step_o.get_item_text(step_o.selected)
+	var o: Dictionary = {}
+	if old != null and Actions.step_name(old) == sname:
+		o = Actions.step_opts(old).duplicate(true)
+	if who_o.selected > 0:
+		o["on"] = WHO[who_o.selected]
+	else:
+		o.erase("on")
+	if sname == "fx":
+		if size_s.value != 1.0:
+			o["scale"] = size_s.value
+		else:
+			o.erase("scale")
+		if wait_s.value >= 0:
+			o["wait"] = int(wait_s.value)
+		elif not o.get("wait", true) is bool:
+			o.erase("wait")
+		if tint_e.text.strip_edges() != "":
+			o["tint"] = tint_e.text.strip_edges()
+		else:
+			o.erase("tint")
+	var step: Array = [sname]
+	if sname == "fx":
+		step.append("" if fx_o.selected == 0 else fx_o.get_item_text(fx_o.selected))
+	elif NUMBERED.has(sname):
+		step.append(int(num.value))
+	if not o.is_empty():
+		step.append(o)
+	return step[0] if step.size() == 1 else step
+
+
+func _picked() -> int:
+	var s := list.get_selected_items()
+	return -1 if s.is_empty() else s[0]
+
+
+func add_step() -> void:
+	var i := _picked()
+	var at := steps.size() if i < 0 else i + 1
+	steps.insert(at, _make_step())
+	_fill(at)
+
+
+func replace_step() -> void:
+	var i := _picked()
+	if i >= 0:
+		steps[i] = _make_step(steps[i])
+		_fill(i)
+
+
+func delete_step() -> void:
+	var i := _picked()
+	if i >= 0:
+		steps.remove_at(i)
+		_fill(mini(i, steps.size() - 1))
+
+
+func move_step(by: int) -> void:
+	var i := _picked()
+	if i >= 0 and i + by >= 0 and i + by < steps.size():
+		var s = steps[i]
+		steps[i] = steps[i + by]
+		steps[i + by] = s
+		_fill(i + by)
+
+
+func play() -> void:
+	if playing:
+		return
+	playing = true
+	while true:
+		stage.chor.reset()
+		var cursor := FakeCursor.new()
+		cursor.stage = stage
+		await stage.chor.perform("p", steps.duplicate(true), cursor)
+		await stage.pause(0.6)
+		if not loop_c.button_pressed:
+			break
+	playing = false
+
+
+func save() -> void:
+	if steps.is_empty():
+		status.text = "No steps. Use default removes the animation."
+		return
+	_write(steps.duplicate(true))
+
+
+func use_default() -> void:
+	if _write([]):
+		load_domino()
+
+
+## Put (or with no steps, take out) the "animation" line of this domino's entry.
+func _write(new_steps: Array) -> bool:
+	if not OS.has_feature("editor"):
+		status.text = "Saving only works when run from the Godot editor."
+		return false
+	var source := FileAccess.get_file_as_string(path)
+	var head := "\t{\n\t\t\"name\": %s,\n" % DominoSchema.literal(domino_name())
+	var at := source.find(head)
+	var end := source.find("\n\t},", at) if at >= 0 else -1
+	if end < 0:
+		status.text = "Could not find this domino's entry, nothing written."
+		return false
+	var lines := Array(source.substr(at, end - at).split("\n"))
+	var where := 2                                  # after "{" and "name"
+	for i in lines.size():
+		if lines[i].begins_with("\t\t\"animation\":"):
+			if not lines[i].strip_edges().ends_with("],"):
+				status.text = "Its animation is written over several lines: edit dominoes.gd by hand."
+				return false
+			lines.remove_at(i)
+			where = i
+			break
+	if not new_steps.is_empty():
+		lines.insert(where, "\t\t\"animation\": %s," % DominoSchema.literal(new_steps))
+	var out := source.substr(0, at) + "\n".join(PackedStringArray(lines)) + source.substr(end)
+	var check := GDScript.new()
+	check.source_code = out
+	var f := FileAccess.open(path, FileAccess.WRITE) if check.reload() == OK else null
+	if f == null:
+		status.text = "Nothing written (the file would not load, or cannot be opened)."
+		return false
+	f.store_string(out)
+	f.close()
+	saved[domino_name()] = new_steps
+	status.text = "Saved. Check git diff."
+	return true
