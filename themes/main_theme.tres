@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=12 format=3 uid="uid://doodhwlx2jpbo"]
+[gd_resource type="Theme" format=3 uid="uid://doodhwlx2jpbo"]
 
 [ext_resource type="FontFile" uid="uid://dbyg0d4wmvtcf" path="res://fonts/MicroWhite.fnt" id="font_body"]
 [ext_resource type="FontFile" uid="uid://c1tj7k1eqi6tj" path="res://fonts/White.fnt" id="font_display"]

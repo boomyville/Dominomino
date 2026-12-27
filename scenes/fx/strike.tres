@@ -1,4 +1,4 @@
-[gd_resource type="SpriteFrames" load_steps=9 format=3 uid="uid://cek8i5d5wxm1s"]
+[gd_resource type="SpriteFrames" format=3 uid="uid://cek8i5d5wxm1s"]
 
 [ext_resource type="Texture2D" uid="uid://dstkm8yjka4sp" path="res://images/effect_animations/Strike1.png" id="1_jg8it"]
 
@@ -54,7 +54,7 @@ animations = [{
 "duration": 1.0,
 "texture": SubResource("AtlasTexture_ndr67")
 }],
-"loop": false,
+"loop": 0,
 "name": &"play",
 "speed": 15.0
 }]

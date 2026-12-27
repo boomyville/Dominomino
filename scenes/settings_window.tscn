@@ -1,107 +1,106 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://ccnr1yyegihy6"]
 
-[ext_resource type="Script" path="res://scripts/settings_window.gd" id="1"]
+[ext_resource type="Script" uid="uid://cbx60elsv50jg" path="res://scripts/settings_window.gd" id="1"]
 
-[node name="SettingsWindow" type="PanelContainer"]
-theme_type_variation = &"WindowPanel"
+[node name="SettingsWindow" type="PanelContainer" unique_id=1464675305]
 custom_minimum_size = Vector2(520, 0)
-layout_mode = 2
+theme_type_variation = &"WindowPanel"
 script = ExtResource("1")
 
-[node name="Margin" type="MarginContainer" parent="."]
+[node name="Margin" type="MarginContainer" parent="." unique_id=35329846]
 layout_mode = 2
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 14
 theme_override_constants/margin_bottom = 10
 
-[node name="Box" type="VBoxContainer" parent="Margin"]
+[node name="Box" type="VBoxContainer" parent="Margin" unique_id=1008323593]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Title" type="Label" parent="Margin/Box"]
+[node name="Title" type="Label" parent="Margin/Box" unique_id=1013021030]
 layout_mode = 2
 theme_type_variation = &"HeadingText"
-horizontal_alignment = 1
 text = "SETTINGS"
+horizontal_alignment = 1
 
-[node name="Tabs" type="HBoxContainer" parent="Margin/Box"]
+[node name="Tabs" type="HBoxContainer" parent="Margin/Box" unique_id=29063557]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = -2
 
-[node name="Body" type="PanelContainer" parent="Margin/Box"]
+[node name="Body" type="PanelContainer" parent="Margin/Box" unique_id=939044449]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 268)
 layout_mode = 2
 
-[node name="BodyMargin" type="MarginContainer" parent="Margin/Box/Body"]
+[node name="BodyMargin" type="MarginContainer" parent="Margin/Box/Body" unique_id=348430865]
 layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 8
 
-[node name="Pages" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin"]
+[node name="Pages" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin" unique_id=148050456]
 layout_mode = 2
 
-[node name="General" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+[node name="General" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages" unique_id=1164529127]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Game" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+[node name="Game" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages" unique_id=904373587]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Options" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages/Game"]
+[node name="Options" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages/Game" unique_id=653290820]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="Graphics" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+[node name="Graphics" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages" unique_id=599039120]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Run" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+[node name="Run" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages" unique_id=1695434451]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="RunNote" type="Label" parent="Margin/Box/Body/BodyMargin/Pages/Run"]
+[node name="RunNote" type="Label" parent="Margin/Box/Body/BodyMargin/Pages/Run" unique_id=600751516]
 unique_name_in_owner = true
 layout_mode = 2
 text = "No run is going on. Start one from the menu."
 
-[node name="SeedRow" type="HBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages/Run"]
+[node name="SeedRow" type="HBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages/Run" unique_id=180367591]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="SeedLabel" type="Label" parent="Margin/Box/Body/BodyMargin/Pages/Run/SeedRow"]
+[node name="SeedLabel" type="Label" parent="Margin/Box/Body/BodyMargin/Pages/Run/SeedRow" unique_id=1457898019]
 layout_mode = 2
 text = "Seed (this run, cannot be changed):"
 
-[node name="Seed" type="LineEdit" parent="Margin/Box/Body/BodyMargin/Pages/Run/SeedRow"]
+[node name="Seed" type="LineEdit" parent="Margin/Box/Body/BodyMargin/Pages/Run/SeedRow" unique_id=38032674]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 editable = false
 
-[node name="Debug" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages"]
+[node name="Debug" type="VBoxContainer" parent="Margin/Box/Body/BodyMargin/Pages" unique_id=1136375335]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Close" type="Button" parent="Margin/Box"]
+[node name="Close" type="Button" parent="Margin/Box" unique_id=985025125]
 unique_name_in_owner = true
-layout_mode = 2
 custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
 size_flags_horizontal = 4
 text = "Close"
