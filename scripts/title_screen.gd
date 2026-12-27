@@ -1,5 +1,6 @@
 extends Control
-## The title screen: New game, Load game, Achievements (later), Library, Settings, Quit game. It covers the whole screen
+## The title screen: New game, Load game, Achievements (later), Library, Developer, Settings, Quit game
+## (Developer swaps the list for the dev tools and a Back button). It covers the whole screen
 ## (the HUD shows it with show_title) and only says which button was pressed.
 
 signal new_game_pressed
@@ -9,6 +10,7 @@ signal library_pressed
 signal simulator_pressed
 signal settings_pressed
 signal create_domino_pressed
+signal anim_studio_pressed
 signal quit_pressed
 
 const UiThemes = preload("res://scripts/ui_themes.gd")
@@ -17,6 +19,8 @@ var load_b: Button
 var seed_edit: LineEdit
 var achievements_b: Button
 var bg: ColorRect
+var main_box: VBoxContainer
+var dev_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -44,6 +48,15 @@ func _ready() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)
 	box.add_child(gap)
+	main_box = _column(box)
+	dev_box = _column(box)
+	dev_box.visible = false
+	_button(dev_box, "Simulator", simulator_pressed)
+	_button(dev_box, "Animation studio", anim_studio_pressed)
+	_button(dev_box, "Create a domino", create_domino_pressed)
+	_plain_button(dev_box, "Back").pressed.connect(show_developer.bind(false))
+	visibility_changed.connect(func(): if not visible: show_developer(false))
+	box = main_box
 	_button(box, "New game", new_game_pressed)
 	seed_edit = LineEdit.new()
 	seed_edit.placeholder_text = "Seed (optional)"
@@ -58,9 +71,8 @@ func _ready() -> void:
 	achievements_b.disabled = true
 	achievements_b.tooltip_text = "Coming soon"
 	_button(box, "Library", library_pressed)
-	_button(box, "Simulator (dev)", simulator_pressed)
+	_plain_button(box, "Developer").pressed.connect(show_developer.bind(true))
 	_button(box, "Settings", settings_pressed)
-	_button(box, "Create a domino (dev)", create_domino_pressed)
 	var quit_b := _button(box, "Quit game", quit_pressed)
 	quit_b.visible = not OS.has_feature("web")       # a web page cannot close itself
 
@@ -75,11 +87,29 @@ func chosen_seed() -> int:
 	return absi(hash(s)) % 1000000000
 
 
+## The developer tools in place of the main list, or back.
+func show_developer(on: bool) -> void:
+	main_box.visible = not on
+	dev_box.visible = on
+
+
+func _column(parent: Control) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	parent.add_child(v)
+	return v
+
+
 func _button(parent: Control, text: String, sig: Signal) -> Button:
+	var b := _plain_button(parent, text)
+	b.pressed.connect(func(): sig.emit())
+	return b
+
+
+func _plain_button(parent: Control, text: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(240, 38)
-	b.pressed.connect(func(): sig.emit())
 	parent.add_child(b)
 	return b
 

@@ -498,6 +498,19 @@ func test_title_ui() -> void:
 	hud.title_screen.settings_pressed.emit()
 	expect(hud.settings_window.visible, "Settings opens from the title screen")
 	hud.settings_window.close_b.pressed.emit()
+	hud.title_screen.show_developer(true)
+	expect(hud.title_screen.dev_box.visible and not hud.title_screen.main_box.visible, "Developer swaps in the dev tools")
+	hud.title_screen.show_developer(false)
+	expect(hud.title_screen.main_box.visible, "Back brings the main list back")
+	var settings = load("res://scripts/settings.gd")
+	var speed: String = settings.anim_speed
+	var studio = load("res://scripts/anim_studio.gd").open_over(main.get_tree())
+	await main.get_tree().process_frame
+	studio.play()
+	studio.close()
+	await main.get_tree().process_frame
+	await main.get_tree().process_frame
+	expect(not is_instance_valid(studio) and settings.anim_speed == speed, "the animation studio opens, closes and puts the speed back")
 	hud.title_screen.library_pressed.emit()
 	var lib = hud.library_window
 	var kinds := 0

@@ -1,5 +1,5 @@
 extends Control
-## Animation studio (dev tool). Open scenes/anim_studio.tscn in the editor and press F6.
+## Animation studio (dev tool). Title screen > Developer > Animation studio, or open scenes/anim_studio.tscn and press F6.
 ## Pick a domino, build its steps (see anim/actions.gd), Play, then Save: only the domino's "animation" line
 ## in dominoes.gd is changed.
 
@@ -9,6 +9,7 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 const DominoSchema = preload("res://scripts/domino_schema.gd")
 const EffectFactory = preload("res://scripts/effects/effect_factory.gd")
 const Settings = preload("res://scripts/settings.gd")
+const UiThemes = preload("res://scripts/ui_themes.gd")
 
 const FX_DIR := "res://scenes/fx/"
 const WHO := ["(default)", "user", "target"]
@@ -56,7 +57,8 @@ class FakeCursor:
 
 var path := "res://scripts/dominoes.gd"
 var steps: Array = []
-var saved := {}                # name -> steps saved this session (the preloaded catalogue is stale after a save)
+static var saved := {}         # name -> steps saved since the game started (the preloaded catalogue is stale after a save)
+var old_speed := ""
 var playing := false
 var stage := Stage.new()
 var domino_o := OptionButton.new()
@@ -73,11 +75,40 @@ var slow_c := CheckBox.new()
 var status := Label.new()
 
 
+## Over the running game, on a layer of its own. Close (or Esc) removes it.
+static func open_over(tree: SceneTree) -> Control:
+	var layer := CanvasLayer.new()
+	layer.layer = 121
+	var studio: Control = load("res://scripts/anim_studio.gd").new()
+	layer.add_child(studio)
+	tree.root.add_child(layer)
+	return studio
+
+
+func close() -> void:
+	if get_tree().current_scene == self:     # run on its own with F6
+		get_tree().quit()
+	else:
+		get_parent().queue_free()
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+func _exit_tree() -> void:
+	Settings.anim_speed = old_speed
+
+
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	theme = UiThemes.build()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	old_speed = Settings.anim_speed
 	Settings.anim_speed = "medium"           # not saved: Instant would play nothing here
 	var bg := ColorRect.new()
-	bg.color = Color(0.18, 0.18, 0.2)
+	bg.color = UiThemes.pal().clear
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	stage.scale = Vector2(2, 2)
@@ -132,7 +163,7 @@ func _ready() -> void:
 	_row(box, "Tint", tint_e)
 	_buttons(box, {"Add": add_step, "Replace": replace_step, "Delete": delete_step,
 			"Up": move_step.bind(-1), "Down": move_step.bind(1)})
-	_buttons(box, {"Play": play, "Save": save, "Use default": use_default})
+	_buttons(box, {"Play": play, "Save": save, "Use default": use_default, "Close": close})
 	loop_c.text = "Loop"
 	slow_c.text = "Half speed"
 	slow_c.toggled.connect(func(on): stage.time_scale = 2.0 if on else 1.0)
