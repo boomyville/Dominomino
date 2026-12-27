@@ -81,6 +81,7 @@ const NAME := {
 	"heal": "heal", "rerollA": "reroll_all", "rerollP": "reroll", "fury": "fury", "impS": "impair",
 	"impE": "impair", "selfdmg": "self_damage", "gen": "generate", "life": "life", "paylife": "lose_life",
 	"atk": "attack", "lifeatk": "attack_life", "blk": "block", "discH": "discard", "junk": "garbage",
+	"drawattack": "draw", "drawUntil": "draw", "lookPick": "draw", "gain": "energy",
 }
 
 static var _cache := {}

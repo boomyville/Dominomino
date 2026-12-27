@@ -6,6 +6,14 @@ func text(_game, s: int) -> String:
 	return "Draw %d" % value(s)
 
 
+func draws_or_picks() -> bool:
+	return true
+
+
+func act(game, user, _target, n: int) -> void:
+	user.fetch_top(game, n)
+
+
 func apply(game, _domino, s: int) -> void:
 	for i in value(s):
 		if game.draw_one():

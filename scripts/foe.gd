@@ -36,6 +36,8 @@ var next_uid := 1
 var player_lives := false    # lives are lost one by one like yours, not extra HP bars
 var played_last: Array = []  # names of the dominoes it played in its last turn
 var opened := false     # (real dominoes) the opening hand has been drawn
+var choice_seed := 0    # for the choices its dominoes make while they are played: the same after a load or a rewind
+var choices := 0
 var death := ""
 
 
@@ -139,11 +141,12 @@ func _draw(r: RandomNumberGenerator, n: int, max_hand: int) -> void:
 func plan(r: RandomNumberGenerator, game) -> Array:
 	var def: Dictionary = Enemies.by_id(id)
 	# last turn's unplayed ephemeral dominoes go; temporary ones are gone for good
+	choice_seed = r.randi()
+	choices = 0
 	for d in hand.duplicate():
-		var kind = Dominoes.index_of(str(d.name))
-		var probe = game.make_domino(kind)
-		probe.set_level(int(d.lv))
-		if probe.data.ephemeral:
+		if d.get("fetched", false):
+			d.erase("fetched")          # drawn by a domino last turn: this is its first turn in the hand
+		elif game.foe_domino(str(d.name), int(d.lv)).data.ephemeral:
 			discard_uid(int(d.uid))
 	if not opened:
 		opened = true
@@ -152,7 +155,7 @@ func plan(r: RandomNumberGenerator, game) -> Array:
 		for add_row in relic.adds:
 			if add_row.get("unless_played", false) and played_last.has(str(add_row.t)):
 				continue
-			if add_row.when == "turn" and not stack.any(func(d): return d.get("temp", false)):
+			if add_row.when == "turn" and not (stack + hand).any(func(d): return d.get("temp", false)):
 				var extra := make_domino(str(add_row.t), relic.level)
 				extra["temp"] = true
 				stack.append(extra)
@@ -161,24 +164,11 @@ func plan(r: RandomNumberGenerator, game) -> Array:
 	var options := []
 	for i in hand.size():
 		var d: Dictionary = hand[i]
-		var real = game.make_domino(Dominoes.index_of(str(d.name)))
-		real.set_level(int(d.lv))
-		var parts := []
-		for e in real.data.effects:
-			var v: int = e.value(e.size_for(real))
-			if v > 0:
-				parts.append({"k": Enemies.intent_kind(e.kind), "v": v})
-		if parts.is_empty():
+		var o := _weigh(game, d)
+		if o.parts.is_empty():
 			continue
-		var attack: bool = real.data.has_attack()
-		var defensive: bool = not attack and parts.any(func(p): return p.k == "blk")
-		var kind := "defence" if defensive else ("attack" if attack else "buff")
-		var debuff: bool = parts.any(func(p): return p.k in ["discH", "mill", "junk"] \
-				or (StatusEffect.knows(p.k) and StatusEffect.KINDS[p.k].get("enemy", false)))
-		var group: int = Behaviours.rank(def, self, {"kind": kind, "debuff": debuff,
-				"top": real.data.top or d.get("temp", false), "ephemeral": real.data.ephemeral})
-		options.append({"d": d, "parts": parts, "attack": attack, "pips": [real.a, real.b],
-				"order": 0 if defensive else (2 if attack else 1), "rank": group * 100000 + r.randi_range(0, 999) * 100 + i})
+		o["rank"] = o.group * 100000 + r.randi_range(0, 999) * 100 + i
+		options.append(o)
 	options.sort_custom(func(x, y): return x.rank < y.rank)
 
 	var chosen := []
@@ -193,7 +183,12 @@ func plan(r: RandomNumberGenerator, game) -> Array:
 			continue
 		var trial := chosen + [o]
 		trial.sort_custom(func(x, y): return x.order * 1000 + x.rank < y.order * 1000 + y.rank)
-		if game.foe_cost(trial.map(func(t): return t.pips)) > int(def.energy):
+		var energy := int(def.energy)
+		for t in trial:
+			for p in t.parts:
+				if p.k == "gain":
+					energy += int(p.v)
+		if game.foe_cost(trial.map(func(t): return t.pips)) > energy:
 			continue
 		chosen = trial
 		used[o.d.name] = true
@@ -205,10 +200,109 @@ func plan(r: RandomNumberGenerator, game) -> Array:
 		it["name"] = o.d.name
 		it["uid"] = o.d.uid
 		it["pips"] = o.pips
+		it["lv"] = int(o.d.lv)
 		if o.parts.size() > 1:
 			it["extra"] = o.parts.slice(1)
 		out.append(it)
 	return out
+
+
+## What a domino would do and how much this enemy wants it: {d, parts, attack, pips, order, group}.
+## order: defence 0, buffs 1, attacks 2, then whatever draws or picks dominoes.
+func _weigh(game, d: Dictionary) -> Dictionary:
+	var real = game.foe_domino(str(d.name), int(d.lv))
+	var parts := []
+	var picks := false
+	for i in real.data.effects.size():
+		var e = real.data.effects[i]
+		var v: int = e.enemy_number(e.size_for(real))
+		if v > 0:
+			parts.append({"k": Enemies.intent_kind(e.kind), "v": v, "e": i})
+			picks = picks or e.draws_or_picks()
+	var attack: bool = real.data.has_attack()
+	var defensive: bool = not attack and parts.any(func(p): return p.k == "blk")
+	var kind := "defence" if defensive else ("attack" if attack else "buff")
+	var debuff: bool = parts.any(func(p): return p.k in ["discH", "mill", "junk"] \
+			or (StatusEffect.knows(p.k) and StatusEffect.KINDS[p.k].get("enemy", false)))
+	var group: int = Behaviours.rank(Enemies.by_id(id), self, {"kind": kind, "debuff": debuff,
+			"top": real.data.top or d.get("temp", false), "ephemeral": real.data.ephemeral})
+	var order := 0 if defensive else (2 if attack else (3 if picks else 1))
+	return {"d": d, "parts": parts, "attack": attack, "pips": [real.a, real.b], "order": order, "group": group}
+
+
+## ---- drawing and picking while its dominoes are played. What it gets is for its next turn. ----
+
+func _choice_rng() -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([choice_seed, choices])
+	choices += 1
+	return r
+
+
+func _room() -> int:
+	return maxi(0, int(Enemies.by_id(id).hand) - hand.size())
+
+
+## The n dominoes of the list it likes best: by its behaviours, then at random.
+func _best(game, list: Array, n: int) -> Array:
+	var r := _choice_rng()
+	var ranked := list.map(func(d): return [_weigh(game, d).group * 1000 + r.randi_range(0, 999), d])
+	ranked.sort_custom(func(x, y): return x[0] < y[0])
+	return ranked.slice(0, maxi(0, n)).map(func(x): return x[1])
+
+
+func _take(d: Dictionary) -> void:
+	stack.erase(d)
+	d["fetched"] = true
+	hand.append(d)
+
+
+func _told(game, what: String) -> void:
+	game.ui.float_text("c", what)
+	game.say("c", "%s: %s." % [title, what])
+
+
+func fetch_top(game, n: int) -> void:
+	var before := hand.size()
+	_draw(_choice_rng(), n, int(Enemies.by_id(id).hand))
+	for d in hand.slice(before):
+		d["fetched"] = true
+	_told(game, "Draws %d" % (hand.size() - before))
+
+
+func fetch_attacks(game, n: int) -> void:
+	var attacks := stack.filter(func(d): return _weigh(game, d).attack)
+	var r := _choice_rng()
+	var got := 0
+	while got < n and _room() > 0 and not attacks.is_empty():
+		_take(attacks.pop_at(r.randi_range(0, attacks.size() - 1)))
+		got += 1
+	_told(game, "Draws %d attacks" % got)
+
+
+func find_in_stack(game, n: int, to_top: bool) -> void:
+	var found := _best(game, stack, n if to_top else mini(n, _room()))
+	for d in found:
+		if to_top:
+			stack.erase(d)
+			stack.append(d)          # (the top of the stack is its end)
+		else:
+			_take(d)
+	_told(game, "Searches its stack")
+
+
+## Look at the top "look" dominoes, take the best ones and discard the others.
+func look_and_pick(game, look: int, count: int, any: bool) -> void:
+	var seen := stack.slice(maxi(0, stack.size() - look))
+	var got := _best(game, seen, mini(seen.size() if any else count, _room()))
+	for d in got:
+		_take(d)
+	for d in seen:
+		if not got.has(d):
+			stack.erase(d)
+			if not d.get("temp", false):
+				discard.append(d)
+	_told(game, "Draws %d of the top %d" % [got.size(), seen.size()])
 
 
 func in_hand(uid: int) -> bool:
@@ -243,6 +337,8 @@ func get_state() -> Dictionary:
 	st["discard"] = discard.duplicate(true)
 	st["next_uid"] = next_uid
 	st["opened"] = opened
+	st["choice_seed"] = choice_seed
+	st["choices"] = choices
 	st["played_last"] = played_last.duplicate()
 	st["player_lives"] = player_lives
 	st["death"] = death
@@ -262,6 +358,8 @@ func set_state(s: Dictionary) -> void:
 	discard = s.get("discard", []).duplicate(true)
 	next_uid = int(s.get("next_uid", 1))
 	opened = bool(s.get("opened", false))
+	choice_seed = int(s.get("choice_seed", 0))
+	choices = int(s.get("choices", 0))
 	played_last = s.get("played_last", []).duplicate()
 	player_lives = bool(s.get("player_lives", false))
 	death = str(s.get("death", ""))

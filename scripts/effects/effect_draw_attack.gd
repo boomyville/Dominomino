@@ -10,6 +10,14 @@ func icon() -> String:
 	return "draw"
 
 
+func draws_or_picks() -> bool:
+	return true
+
+
+func act(game, user, _target, n: int) -> void:
+	user.fetch_attacks(game, n)
+
+
 func apply(game, _domino, s: int) -> void:
 	for i in value(s):
 		if game.draw_matching("attack"):

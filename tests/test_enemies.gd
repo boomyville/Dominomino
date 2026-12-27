@@ -182,6 +182,47 @@ func _initialize() -> void:
 	view.queue_free()
 	DirAccess.remove_absolute(Lib.path)
 
+	# --- drawing and picking: an enemy does them itself, for its next turn
+	Game.custom_foes = true
+	g = battle(5)
+	f = g.foe
+	g.pl.hp = 500
+	f.hand.clear()
+	f.intent.clear()
+	var held_uid := 900
+	var give := func(dname: String, lv: int): return {"uid": held_uid, "name": dname, "lv": lv}
+	var seek: Dictionary = give.call("Seek", 2)
+	var weighed: Dictionary = f._weigh(g, seek)
+	expect(weighed.order == 3 and weighed.parts.map(func(p): return p.k) == ["gain", "tutor"], "Seek is read, and played last %s" % [weighed.parts])
+	var it: Dictionary = weighed.parts[0].duplicate()
+	it.merge({"name": "Seek", "lv": 2, "extra": weighed.parts.slice(1)})
+	expect("Search its stack" in g.intent_text(weighed.parts[1]), "its plan says so")
+	var stack_was: int = f.stack.size()
+	var uid_was: int = g.uid
+	await g._run_enemy_effect(it)
+	expect(f.hand.size() == 2 and f.stack.size() == stack_was - 2 and g.uid == uid_was, "Seek+ takes 2 from its stack")
+	var attacks: int = f.hand.filter(func(d): return d.name in ["Strike", "Stab"]).size()
+	expect(attacks >= 1, "it chooses by its behaviour: an attack first %s" % [f.hand.map(func(d): return d.name)])
+	f.hand.clear()
+	f.look_and_pick(g, 4, 2, false)
+	expect(f.hand.size() == 2, "Rummage draws 2 of the top 4")
+	f.hand.clear()
+	f.fetch_top(g, 20)
+	expect(f.hand.size() == 8, "never past its hand size")
+	f.hand = [{"uid": 901, "name": "Stab", "lv": 1, "temp": true, "fetched": true}]
+	f.stack = f.stack.filter(func(d): return d.name != "Stab")
+	f.intent = f.plan(RandomNumberGenerator.new(), g)
+	expect(f.intent.any(func(x): return x.name == "Stab"), "a fetched ephemeral domino is there on its next turn")
+	expect((f.stack + f.hand).filter(func(d): return d.name == "Stab").size() == 1, "and the spear does not add a second one")
+	for dname in ["Seek", "Rummage"]:
+		for n in 3:
+			g = battle(20 + n)
+			g.pl.hp = 500
+			g.foe.hand.append({"uid": 950, "name": dname, "lv": 1})
+			g.foe.intent = g.foe.plan(RandomNumberGenerator.new(), g)
+			g.played_this_turn = true
+			await g.end_turn()
+
 	# --- you with the spear and the shackles
 	Game.custom_foes = false
 	g = Game.new()

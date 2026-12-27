@@ -24,6 +24,14 @@ func icon() -> String:
 	return "draw"
 
 
+func draws_or_picks() -> bool:
+	return true
+
+
+func act(game, user, _target, n: int) -> void:
+	user.look_and_pick(game, n, count, pick == "any")
+
+
 func apply(game, _domino, s: int) -> void:
 	var look: Array = []
 	for k in mini(value(s), game.stack.size()):

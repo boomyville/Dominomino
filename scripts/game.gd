@@ -1243,6 +1243,8 @@ func who_name(side: String) -> String:
 
 ## What an enemy plan does, as a sentence for the battle log ("attack for 10").
 func plan_text(it: Dictionary) -> String:
+	if it.k in ["draw", "drawattack", "drawUntil", "tutor", "lookPick", "gain", "maxs", "heal"]:
+		return intent_text(it)
 	match it.k:
 		"atk":
 			return "attack for %d" % it.v
@@ -1899,6 +1901,11 @@ func intent_text(it: Dictionary) -> String:
 			return "Discard a domino from your hand"
 		"mill":
 			return "Discard your top stack domino, add Garbage"
+	var more: String = {"draw": "Draw %d", "drawattack": "Draw %d attacks", "drawUntil": "Draw up to %d",
+			"tutor": "Search its stack for %d", "lookPick": "Look at its top %d and draw", "gain": "Gain %d energy",
+			"maxs": "Max shield +%d", "heal": "Heal %d"}.get(it.k, "")
+	if more != "":
+		return more % int(it.v)
 	return "Shuffle 3 Garbage into your stack"
 
 
@@ -2439,11 +2446,22 @@ func _count_enemy_move(it: Dictionary) -> void:
 
 
 ## One planned enemy action. A normal function (no waiting) on purpose, see announce_new_card.
+## An enemy's domino as a real one, to read its effects. It takes no domino number from yours.
+func foe_domino(dname: String, level: int):
+	var keep := uid
+	var d = make_domino(Dominoes.index_of(dname))
+	uid = keep
+	d.set_level(level)
+	return d
+
+
 ## One enemy intent, done with the same effects your dominoes use, with the enemy as the user. A domino with more than
 ## one effect carries the others in "extra".
 func _run_enemy_effect(it: Dictionary) -> void:
 	for part in [it] + it.get("extra", []):
-		var e = EffectFactory.make({"k": Enemies.effect_kind(part.k)})
+		# the effect of its real domino, with everything that effect was set up with
+		var e = foe_domino(str(it.name), int(it.lv)).data.effects[int(part.e)] if part.has("e") \
+				else EffectFactory.make({"k": Enemies.effect_kind(part.k)})
 		e.act(self, foe, pl, int(part.get("v", 0)))
 		if e.is_attack():
 			DamageCmd.finish_attack(self, foe)

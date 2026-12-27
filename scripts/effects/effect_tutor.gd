@@ -22,6 +22,18 @@ func text(_game, _s: int) -> String:
 	return "Find %s in your stack and add %s to your hand" % [one, "it" if count == 1 else "them"]
 
 
+func draws_or_picks() -> bool:
+	return true
+
+
+func enemy_number(_s: int) -> int:
+	return count
+
+
+func act(game, user, _target, n: int) -> void:
+	user.find_in_stack(game, n, to_top)
+
+
 func apply(game, _domino, _s: int) -> void:
 	for i in count:
 		if game.stack.is_empty():
