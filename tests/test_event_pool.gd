@@ -105,12 +105,12 @@ func test_domino_changes() -> void:
 	var st: Dictionary = d.get_state()
 	var e = g.make_named("Guard")
 	e.set_state(st)
-	expect(e.pin == "top" and e.pin_tag() == "T", "the pin is saved and restored (tag T)")
+	expect(e.pin == "top", "the pin is saved and restored")
 	st.pin = "sideways"
 	e.set_state(st)
 	expect(e.pin == "", "a pin that is not top or bottom is ignored")
 	d.pin = "bottom"
-	expect(d.pin_tag() == "B", "bottom is B")
+	expect(d.pin == "bottom", "and the bottom")
 	# uptick for good: each pip +2, never past 6
 	var a = g.make_domino(Dominoes_index("Guard"), 3, 6)
 	a.uptick_core(2)

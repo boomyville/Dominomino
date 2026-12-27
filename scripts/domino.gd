@@ -271,11 +271,6 @@ func uptick_core(n: int) -> void:
 	reset_to_core()
 
 
-## The small mark for the pin: "T" (top of the stack) or "B" (bottom), "" for none.
-func pin_tag() -> String:
-	return "T" if pin == "top" else ("B" if pin == "bottom" else "")
-
-
 ## A reroll effect: a stable half becomes any pip (0 to 6), a half with a range stays in its range.
 ## Temporary: it only changes the current pips.
 func reroll(rng: RandomNumberGenerator) -> void:

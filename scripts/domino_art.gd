@@ -45,14 +45,6 @@ static func pip_color(kind: String, on_dark: bool) -> Color:
 	return Color.WHITE if on_dark else Color.BLACK
 
 
-## The sand-timer mark of a domino that only exists for this battle: the second cue besides colour. c is its centre.
-static func draw_hourglass(ci: CanvasItem, c: Vector2, s: float, col: Color = TEMP) -> void:
-	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s, -s * 1.4), c + Vector2(s, -s * 1.4), c]), col)
-	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s, s * 1.4), c + Vector2(s, s * 1.4), c]), col)
-	ci.draw_rect(Rect2(c + Vector2(-s - 1, -s * 1.4 - 1), Vector2(2 * s + 2, 1)), col)
-	ci.draw_rect(Rect2(c + Vector2(-s - 1, s * 1.4), Vector2(2 * s + 2, 1)), col)
-
-
 ## The outline of a domino shows its rarity: black for common, royal blue for uncommon, gold for rare (and legendary).
 const BORDER_UNCOMMON := Color(0.16, 0.32, 0.88)
 const BORDER_RARE := Color(0.92, 0.72, 0.1)
@@ -73,8 +65,6 @@ static func border_of(d) -> Color:
 ##          written instead of pips. "" when the half shows pips.
 ##   mark   "u" for an unstable half (a small square in its corner) and "v" for a volatile half (a small
 ##          lightning bolt), "" for a stable half.
-##   tag    the upgrade level above the top-right corner: "+", "++", "+++" (upgraded) or "-" (downgraded), then "T" for a domino
-##          that always starts on top of the stack or "B" for the bottom (an event did that for good)
 ##   border the colour of the outline (border_of: the rarity)
 static func sides(d) -> Dictionary:
 	var out := []
@@ -87,8 +77,7 @@ static func sides(d) -> Dictionary:
 			if d.unsettled():
 				label = spec.text()
 		out.append({"label": label, "mark": mark, "kind": d.pip_kind(i)})
-	return {"halves": out, "tag": d.level_tag() + d.pin_tag(), "border": border_of(d), "mark": d.mark, "mark_n": d.mark_n,
-			"tag_kind": d.level_kind(), "temp": d.is_temporary()}
+	return {"halves": out, "border": border_of(d), "mark": d.mark, "mark_n": d.mark_n, "temp": d.is_temporary()}
 
 
 ## The number in a circle that shows a mark (see marks.gd): centred on c, in the colour of the mark.
@@ -214,43 +203,13 @@ static func draw_flat(ci: CanvasItem, c: Vector2, ang: float, a: int, b: int, in
 	_decorate(ci, c, box, look, zoom)
 
 
-## The mark badge, the sand timer and the level tag around a domino whose picture reaches `box` each way from c.
+## The mark badge of a domino whose picture reaches `box` each way from c.
 static func _decorate(ci: CanvasItem, c: Vector2, box: Vector2, look: Dictionary, zoom: float) -> void:
 	var mark: String = look.get("mark", "")
-	var edge: Color = look.get("border", Color.BLACK)
 	if Marks.valid(mark):
 		var hw := box
 		var r := maxf(6.0, 5.0 * zoom)
 		draw_badge(ci, c - hw + Vector2(r * 0.4, r * 0.4), mark, int(look.get("mark_n", 0)), r)
-	var tag: String = look.get("tag", "")
-	var tag_kind: String = look.get("tag_kind", "")
-	if look.get("temp", false):
-		var hh := box
-		if zoom > 1.0:
-			var bc := c + Vector2(-hh.x + 8.0 * zoom, hh.y - 5.0 * zoom)
-			ci.draw_circle(bc, 5.5 * zoom, Color.WHITE)
-			draw_hourglass(ci, bc, 2.0 * zoom)
-		else:
-			draw_hourglass(ci, c + Vector2(-hh.x + 5, -hh.y - 6), 2.0)
-	if tag != "" and zoom > 1.0:
-		# the big picture: a small white badge on the bottom-right corner (it needs no room above the domino)
-		var font: Font = ci.get_theme_font("font", "CounterText")
-		var fs := roundi(8 * zoom)
-		var w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 6.0 * zoom
-		var h := fs + 4.0 * zoom
-		var half := box
-		var r := Rect2(Vector2(c.x + half.x - w + 3.0 * zoom, c.y + half.y - h + 3.0 * zoom), Vector2(w, h))
-		ci.draw_rect(r, Color.WHITE)
-		ci.draw_rect(r, edge, false, 1.0)
-		ci.draw_string(font, Vector2(r.position.x + 3.0 * zoom, r.position.y + h - 3.0 * zoom), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
-				Color(0.7, 0.0, 0.0) if tag == "-" else pip_color(tag_kind, false))
-	elif tag != "":
-		var font: Font = ci.get_theme_font("font", "CounterText")
-		var half_size := box
-		var fs := roundi(11 * zoom)
-		var w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		ci.draw_string(font, Vector2(c.x + half_size.x - w, c.y - half_size.y - 5 * zoom), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
-				Color(0.7, 0.0, 0.0) if tag == "-" else pip_color(tag_kind, false))
 
 
 ## A domino of the hand drawn slanted, the way it lies on the board (32 x 16 tiles and a 3 pixel lip, times zoom).

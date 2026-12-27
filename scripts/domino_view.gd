@@ -7,6 +7,7 @@ extends Control
 ##   drag_released   the drag ended (global position)
 ##   rotate_requested  right-click while dragging
 ## While locked (the domino is still flying into the hand) it draws nothing and ignores the mouse.
+## The picture is drawn by a child (_art), so that an ephemeral domino can fade in and out while its name and icons stay.
 ## Godot keeps sending mouse events to this control until the button is released, so it can follow a
 ## drag all the way onto the board.
 
@@ -29,6 +30,9 @@ const DRAG_DISTANCE_TOUCH := 22.0
 const CAP_FONT_SIZE := 10
 const NAME_LINE_H := 11.0        # one line of the domino's name (Settings.show_domino_names)
 const NAME_LINES := 2
+## An ephemeral domino (gone at the end of the turn) pulses between full and FADE_LOW, once every FADE_SEC.
+const FADE_LOW := 0.6
+const FADE_SEC := 1.8
 ## Slanted hand: how far (px) outside its picture a domino still takes the pointer (for fingers).
 const HIT_MARGIN := 3.0
 
@@ -39,6 +43,8 @@ var playable := false          # glowing outline
 var free := false              # playable without paying energy: green instead of yellow
 var outline := DominoOutline.new()
 var chips: Array = []          # effect icons + numbers, from game.caps()
+var ephemeral := false         # fades in and out
+var _art := Control.new()      # draws the picture
 var locked := false            # a flying copy is on its way (or away): draw nothing, take no input
 var hidden_in_drag := false    # draws nothing while it is being dragged, but still gets the mouse events
 var dot_tex: Texture2D = null
@@ -113,6 +119,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	outline.visible = false
 	add_child(outline)
+	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_art.draw.connect(_draw_art)
+	add_child(_art)
+	set_process(false)
 
 
 func update_view(d, i: int, is_selected: bool, can_play: bool, new_chips: Array, hide_it: bool, is_locked: bool = false,
@@ -127,6 +137,9 @@ func update_view(d, i: int, is_selected: bool, can_play: bool, new_chips: Array,
 	hidden_in_drag = hide_it
 	_fit()                    # the name setting may have changed
 	tooltip_text = Marks.tooltip_of(d) if d != null else ""
+	ephemeral = d != null and (d.data.ephemeral or d.extra_ephemeral)
+	set_process(ephemeral)
+	_art.self_modulate.a = fade_alpha(Time.get_ticks_msec()) if ephemeral else 1.0
 	queue_redraw()
 
 
@@ -143,6 +156,17 @@ func set_locked(value: bool) -> void:
 	_pressing = false
 	_dragging = false
 	queue_redraw()
+
+
+## How solid an ephemeral domino is at this moment (all of them pulse together); with animations off it stays faded.
+static func fade_alpha(msec: int) -> float:
+	if Settings.speed_scale() <= 0.0:
+		return FADE_LOW
+	return lerpf(FADE_LOW, 1.0, 0.5 + 0.5 * cos(TAU * msec / (FADE_SEC * 1000.0)))
+
+
+func _process(_delta: float) -> void:
+	_art.self_modulate.a = fade_alpha(Time.get_ticks_msec())
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -184,6 +208,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
+	_art.queue_redraw()
 	if domino == null or hidden_in_drag or locked:
 		outline.show_outline(PackedVector2Array(), {})
 		return
@@ -191,20 +216,39 @@ func _draw() -> void:
 	var style: Dictionary = DominoOutline.SELECTED if selected else (DominoOutline.FREE if free else (DominoOutline.PLAYABLE if playable else {}))
 	if crowded and not style.is_empty() and style.glow > 2.0:
 		style = style.merged({"glow": 2.0}, true)
+	if ephemeral and not style.is_empty():
+		style = style.merged({"hollow": true}, true)      # or the outline's colour shows through the faded picture
 	outline.show_outline(DominoArt.outline_points(c, domino.ang, zoom, Settings.slant_hand), style)
-	if Settings.slant_hand:
-		DominoArt.draw_slant(self, c, domino.ang, domino.a, domino.b, selected, DominoArt.sides(domino), zoom)
-	else:
-		DominoArt.draw_flat(self, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom, true)
 	if Settings.show_domino_names:
 		_draw_name(c.y + 24.0 * zoom + 5.0)
 	_draw_caps(Vector2(c.x, c.y + 24.0 * zoom + 6.0 + Icons.SIZE / 2.0 + _name_height()))
 
 
+## The picture of the domino (the child _art draws it).
+func _draw_art() -> void:
+	if domino == null or hidden_in_drag or locked:
+		return
+	var c := domino_center()
+	if Settings.slant_hand:
+		DominoArt.draw_slant(_art, c, domino.ang, domino.a, domino.b, selected, DominoArt.sides(domino), zoom)
+	else:
+		DominoArt.draw_flat(_art, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom, true)
+
+
+## The colour of the name: the level's, so an upgrade or downgrade shows at a glance (red: downgraded, TEMP: raised for this battle,
+## PERM: upgraded for good), the normal text colour otherwise. Lighter shades on a dark tray.
+func name_color(normal: Color) -> Color:
+	var dark := (UiThemes.pal().panel as Color).get_luminance() < 0.5
+	if domino.level_tag() == "-":
+		return Color(1.0, 0.45, 0.4) if dark else Color(0.7, 0.0, 0.0)
+	var kind: String = domino.level_kind()
+	return normal if kind == "" else DominoArt.pip_color(kind, dark)
+
+
 ## The name under the domino, centred, on up to NAME_LINES lines.
 func _draw_name(top: float) -> void:
 	var font: Font = get_theme_font("font", "CounterText")
-	var color: Color = get_theme_color("font_color", "CounterText")
+	var color := name_color(get_theme_color("font_color", "CounterText"))
 	var base := top + font.get_ascent(CAP_FONT_SIZE)
 	var cx := domino_center().x
 	for line in name_lines(domino.display_name(), font, _room() - 2.0):
@@ -218,14 +262,29 @@ func _room() -> float:
 	return room_w if slot_w > 0.0 else size.x
 
 
-## Break a name into at most NAME_LINES lines no wider than width: between words where it can, inside a word that is too long
+## Break a name into at most NAME_LINES lines no wider than width. Two words or more always take two lines, broken where the
+## longer line is shortest. Otherwise between words where it can, inside a word that is too long
 ## for a line of its own. What does not fit ends in "..".
 static func name_lines(text: String, font: Font, width: float) -> Array:
 	var fits := func(t: String) -> bool:
 		return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE).x <= width
+	var words := text.split(" ", false)
+	var best: Array = []
+	var best_w := INF
+	for i in range(1, words.size()):
+		var pair := [" ".join(words.slice(0, i)), " ".join(words.slice(i))]
+		if fits.call(pair[0]) and fits.call(pair[1]):
+			var w := 0.0
+			for part in pair:
+				w = maxf(w, font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE).x)
+			if w < best_w:
+				best = pair
+				best_w = w
+	if not best.is_empty():
+		return best
 	var lines: Array = []
 	var line := ""
-	for word in text.split(" ", false):
+	for word in words:
 		var joined: String = word if line == "" else line + " " + word
 		if fits.call(joined):
 			line = joined

@@ -4,7 +4,7 @@
     python tools/import_mv_animations.py              asks you everything
     python tools/import_mv_animations.py <folder>     starts with that folder
 
-MV sheets are 192x192 cells, 5 across. Empty cells are left out, wherever they are.
+MV sheets are 192x192 cells, 5 across. Empty cells at the end are left out; empty ones in the middle stay (timing).
 Open the project in Godot after, so it imports the new pictures.
 Needs Pillow: pip install pillow
 """
@@ -22,17 +22,18 @@ COLS = 5
 
 
 def frame_cells(png):
-    """(cells with something in them, how many empty cells were left out)."""
+    """(cells up to the last one with anything in it, how many at the end were left out)."""
     with Image.open(png) as im:
         w, h = im.size
         if w != CELL * COLS or h % CELL:
             raise ValueError(f"{w}x{h} is not an MV sheet (want {CELL * COLS} wide, rows of {CELL})")
         alpha = im.convert("RGBA").getchannel("A")
     cells = [(x, y) for y in range(0, h, CELL) for x in range(0, w, CELL)]
-    used = [(x, y) for x, y in cells if alpha.crop((x, y, x + CELL, y + CELL)).getbbox()]
+    used = [i for i, (x, y) in enumerate(cells) if alpha.crop((x, y, x + CELL, y + CELL)).getbbox()]
     if not used:
         raise ValueError("sheet is fully see-through")
-    return used, len(cells) - len(used)
+    kept = cells[: used[-1] + 1]
+    return kept, len(cells) - len(kept)
 
 
 def tres(png_name, cells, fps):
@@ -103,7 +104,7 @@ def ask_fps():
 
 
 def import_sheet(src, fps):
-    """Make one effect. Returns (frames, empty cells left out)."""
+    """Make one effect. Returns (frames, empty end cells left out)."""
     name = src.stem
     if '"' in name or "\\" in name:
         raise ValueError("quote or backslash in file name")
@@ -149,7 +150,7 @@ def main():
 
     print("\n=== Report ===")
     if made:
-        print(f"{'Animation':32}{'Frames':>7}{'Empty skipped':>15}{'Seconds':>9}")
+        print(f"{'Animation':32}{'Frames':>7}{'End trimmed':>15}{'Seconds':>9}")
         for name, frames, empty in made:
             print(f"{name:32}{frames:7}{empty:15}{frames / fps:9.2f}")
     for name, why in failed:

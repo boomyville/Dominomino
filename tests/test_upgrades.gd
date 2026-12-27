@@ -193,16 +193,8 @@ func test_domino_api() -> void:
 	var rare = make(g, "Revelation")
 	rare.upgrade()
 	expect(rare.level() == 2 and not rare.can_upgrade() and rare.specs[0].text() == "4", "a rare domino stops at 2 and keeps its pips")
-	var up = DominoArt.sides(d).tag
-	expect(up == "", "level 1 has no tag in the picture")
 	d.upgrade()
-	expect(DominoArt.sides(d).tag == "+", "an upgraded domino gets a + tag in the picture")
-	d.upgrade()
-	expect(DominoArt.sides(d).tag == "++", "two upgrades: ++")
-	d.downgrade()
-	d.downgrade()
-	d.downgrade()
-	expect(DominoArt.sides(d).tag == "-", "a downgraded domino gets a - tag")
+	expect(not DominoArt.sides(d).has("tag"), "an upgraded domino gets no badge on its picture")
 	# upgraded dominoes fight at their level: the numbers show in the hand and apply in the battle
 	var g2 := fresh()
 	var s = make(g2, "Slash")

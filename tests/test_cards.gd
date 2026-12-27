@@ -57,7 +57,7 @@ func test_panel_text(g: Game) -> void:
 	rt.free()
 	var up = stable.copy()
 	up.upgrade()
-	expect(up.display_name() == "Slash+" and DominoArt.sides(up).tag == "+", "an upgraded domino is shown with + in its name and on its picture")
+	expect(up.display_name() == "Slash+" and not DominoArt.sides(up).has("tag"), "an upgraded domino is shown with + in its name, and no badge on its picture")
 
 
 func test_borders(g: Game) -> void:
