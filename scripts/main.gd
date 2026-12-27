@@ -182,6 +182,7 @@ func _focus_to(who: String, t: float) -> void:
 ## The opening of a battle (called by the game): on an empty screen your battler walks in from the right and the enemy from
 ## the left, a message names the enemy, their squares light up and then the board appears. Instant animation speed skips it.
 func battle_intro() -> void:
+	_drop_selection()          # nothing stays picked from before, also when the opening is skipped
 	var scale_by := Settings.speed_scale() * time_scale
 	if scale_by <= 0.0:
 		return
@@ -816,19 +817,27 @@ func _on_new_game() -> void:
 	hud.open_character_select(-1)      # (from the game over screen or Settings)
 
 
-## Forget any half-made move (selection, drag, placed-but-not-confirmed domino).
-func _clear_input() -> void:
-	hud.cancel_animations()
-	hint = null
+## Nothing is selected: no domino of the hand or on the board, and no picked square (with its hint line).
+func _drop_selection() -> void:
 	sel = -1
 	drag = null
 	pending = null
 	pdrag = null
+	picked_cell = null
+	_tap = null
+	_set_tile_info("")
+	hud.set_ghost(false, null, Vector2.ZERO)
+
+
+## Forget any half-made move (selection, drag, placed-but-not-confirmed domino).
+func _clear_input() -> void:
+	hud.cancel_animations()
+	hint = null
+	_drop_selection()
 	chor.reset()
 	death_layer.clear()
 	if intro:
 		_end_intro()
-	hud.set_ghost(false, null, Vector2.ZERO)
 
 
 func _on_restart_battle() -> void:
