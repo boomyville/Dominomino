@@ -33,7 +33,7 @@ func output_now(game, domino, _sim = null) -> int:
 	if count_type:
 		if game == null or not game.in_battle:
 			return -1
-		return pool(game, domino).filter(func(d): return d.type() == ty).size()
+		return pool(game, domino).filter(func(d): return d != domino and d.type() == ty).size()
 	return super.output_now(game, domino, _sim)
 
 

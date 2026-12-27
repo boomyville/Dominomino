@@ -45,7 +45,20 @@ func caption(game, s: int) -> String:
 
 
 func caption_for(game, domino, s: int) -> String:
-	return "%dx%d" % [attack_value(game, value(s)), hits_for(domino)]
+	var n := hits_for(domino)
+	if not dbl or game == null or not game.in_battle:
+		return "%dx%d" % [attack_value(game, value(s)), n]
+	# Double with no shield: play the hits on copies. If the shield breaks part way, the hits differ ("3+6").
+	var from: Dictionary = view if not view.is_empty() else {"pl": game.pl, "foe": game.foe}
+	var sim := {"pl": from.pl.snapshot(), "foe": from.foe.snapshot()}
+	var dealt: Array[int] = []
+	for i in n:
+		var base := value(s) * (2 if sim.foe.shield == 0 else 1)
+		dealt.append(DamageCmd.attack_value(game, sim.pl, sim.foe, base))
+		sim_attack(game, sim, base)
+	if dealt.count(dealt[0]) == n:
+		return "%dx%d" % [dealt[0], n]
+	return "+".join(dealt.map(func(x): return str(x)))
 
 
 func apply(game, domino, s: int) -> void:

@@ -155,7 +155,8 @@ func text_for(game, domino, s: int) -> String:
 func output_now(game, domino, _sim = null) -> int:
 	if game == null or not game.in_battle or not ["all", "type"].has(pick):
 		return -1
-	return pool(game, domino).size()
+	# (the domino being played has left the hand by the time this runs, so it never counts itself)
+	return pool(game, domino).filter(func(d): return d != domino).size()
 
 
 func output_phrase() -> String:

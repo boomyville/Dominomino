@@ -18,6 +18,9 @@ const Elements = preload("res://scripts/elements.gd")
 ## Enhance: while a domino's effects run, every number of theirs is this much higher (set by Game._resolve_play).
 ## The effects that hurt you (the drawbacks) are not raised.
 static var enhance := 0
+## The fighters as they will be when the effect being captioned goes off ({pl, foe} copies), after the effects before it on the
+## same domino (Fury gained first, Vulnerable applied first ...). Empty: use the fighters as they are now.
+static var view := {}
 ## Counts ("3 dominoes", "2 times", the number of hits) are numbers too: their getters use this.
 static func boosted(n: int) -> int:
 	return n + enhance if enhance > 0 else n
@@ -111,7 +114,10 @@ func shown_text(game, domino) -> String:
 		var span := size_span(domino)
 		t = merge_range(text_for(game, domino, span.x), text_for(game, domino, span.y))
 	else:
+		var before := view
+		view = _view_for(game, domino)
 		t = text_for(game, domino, size_for(domino))
+		view = before
 	link_n = keep
 	return t + link_suffix(game, domino) + PipMetric.note(src)
 
@@ -134,9 +140,25 @@ func shown_caption(game, domino) -> String:
 			var span := size_span(domino)
 			out = merge_range(caption_for(game, domino, span.x), caption_for(game, domino, span.y))
 		else:
+			var before := view
+			view = _view_for(game, domino)
 			out = caption_for(game, domino, size_for(domino))
+			view = before
 	link_n = keep
 	return out
+
+
+## Copies of the fighters with the earlier effects of this domino applied. Empty outside a battle and for the first effect.
+func _view_for(game, domino) -> Dictionary:
+	if game == null or not game.in_battle or not is_attack():
+		return {}
+	var at: int = domino.data.effects.find(self)
+	if at <= 0:
+		return {}
+	var sim := {"pl": game.pl.snapshot(), "foe": game.foe.snapshot()}
+	for i in at:
+		domino.data.effects[i].preview_linked(game, domino, sim)
+	return sim
 
 
 ## ---- chaining (link.gd) ----
@@ -263,6 +285,8 @@ func now_note(game, n: int) -> String:
 
 ## The damage an attack of this base size would deal right now (for text, captions, previews).
 func attack_value(game, base: int) -> int:
+	if not view.is_empty():
+		return DamageCmd.attack_value(game, view.pl, view.foe, base)
 	return DamageCmd.attack_value(game, game.pl, game.foe, base)
 
 

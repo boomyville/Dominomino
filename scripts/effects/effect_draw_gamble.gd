@@ -29,12 +29,12 @@ func _own(domino) -> String:
 	return str(domino.total()) if domino != null else "its pips"
 
 
-func text_for(_game, domino, s: int) -> String:
-	var t := "Draw a domino. If its pips add up to less than this domino's (%s), deal %d damage. Otherwise deal %d damage" % [_own(domino), value(s), else_damage]
+func text_for(game, domino, s: int) -> String:
+	var t := "Draw a domino. If its pips add up to less than this domino's (%s), deal %d damage. Otherwise deal %d damage" % [_own(domino), _shown(game, value(s)), _shown(game, else_damage)]
 	if else_vulnerable > 0:
 		t += " and apply %d Vulnerable" % else_vulnerable
 	if equal_damage > 0:
-		t += ". If they are equal, deal %d damage" % equal_damage
+		t += ". If they are equal, deal %d damage" % _shown(game, equal_damage)
 	return t
 
 
@@ -42,8 +42,13 @@ func text(game, s: int) -> String:
 	return text_for(game, null, s)
 
 
-func caption_for(_game, _domino, s: int) -> String:
-	return str(value(s))
+func caption_for(game, _domino, s: int) -> String:
+	return str(_shown(game, value(s)))
+
+
+## With Fury, Vulnerable and the rest in a battle; the plain number outside one.
+func _shown(game, base: int) -> int:
+	return attack_value(game, base) if game != null and game.in_battle else base
 
 
 func apply(game, domino, s: int) -> void:
