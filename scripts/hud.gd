@@ -55,6 +55,12 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const FLIGHT_SEC := 0.5        # one flight at medium speed (the setting scales it)
 const STAGGER_SEC := 0.08      # dominoes that arrive together leave this far apart
 const HAND_PEEK := 40.0        # how much of the tray stays on screen while it is lowered (let go there to put the domino back)
+# The slanted hand (_layout_hand): a domino is SLANT_W x zoom wide; neighbours stand a tile width apart while that fits,
+# else closer, with SLANT_GAP_MAX .. SLANT_GAP_MIN px (measured across) of table between them.
+const SLANT_W := 48.0
+const SLANT_GAP_MAX := 8.0
+const SLANT_GAP_MIN := 2.0
+const HAND_EDGE := 2.0         # kept free at each side of the screen
 const HAND_SLIDE_SEC := 0.15   # lowering / raising the tray at medium speed
 const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
 
@@ -345,15 +351,86 @@ func _unhover_view(v) -> void:
 
 
 ## How big the dominoes of the hand are drawn: as big as on the board (2), smaller when the hand is so long that they
-## would not fit in the width of the screen.
+## would not fit in the width of the screen. The slanted hand never shrinks: its dominoes move together instead (_layout_hand; the hand holds at most Game.MAXH).
 func hand_zoom(count: int) -> float:
+	if Settings.slant_hand:
+		return 2.0
 	var avail := get_viewport_rect().size.x - 48.0
 	return clampf((avail / maxf(count, 1.0) - 8.0) / 48.0, 1.0, 2.0)
 
 
 ## The centre of a hand tile's domino, on the screen.
 func _tile_center(v) -> Vector2:
-	return v.global_position + Vector2(v.size.x / 2.0, 24.0 * v.zoom + 4.0)
+	return v.global_position + v.domino_center()
+
+
+## How far apart (between their middles) two slanted dominoes must be so that they just touch: a has angle ang_a and
+## stands to the left of b.
+static func slant_touch(ang_a: float, ang_b: float, zoom: float) -> float:
+	var a := DominoArt.outline_points(Vector2.ZERO, ang_a, zoom, true)
+	var b := DominoArt.outline_points(Vector2.ZERO, ang_b, zoom, true)
+	var need := 0.0
+	for p in a + b:
+		var ra := _span_at(a, p.y)
+		var rb := _span_at(b, p.y)
+		if ra.x <= ra.y and rb.x <= rb.y:
+			need = maxf(need, ra.y - rb.x)
+	return need
+
+
+## The leftmost (x) and rightmost (y) point of a convex polygon at height y; x > y when it does not reach that height.
+static func _span_at(pts: PackedVector2Array, y: float) -> Vector2:
+	var span := Vector2(INF, -INF)
+	for i in pts.size():
+		var p := pts[i]
+		var q := pts[(i + 1) % pts.size()]
+		if y < minf(p.y, q.y) or y > maxf(p.y, q.y):
+			continue
+		var xs := [p.x, q.x] if is_equal_approx(p.y, q.y) else [lerpf(p.x, q.x, (y - p.y) / (q.y - p.y))]
+		for x in xs:
+			span = Vector2(minf(span.x, x), maxf(span.y, x))
+	return span
+
+
+## Park the slanted dominoes of the hand. While they all fit a whole tile apart nothing changes. A longer hand moves them
+## together, each pair by its own shape (a domino turned the other way needs more room), at full size. If even the smallest
+## gap does not fit (a full hand with several dominoes turned the other way) every pair gives up the same few pixels.
+func _layout_hand(game) -> void:
+	var n: int = game.hand.size()
+	if not Settings.slant_hand or n == 0:
+		for v in views:
+			v.set_slot(0.0, 0.0, 0.0, false)
+		return
+	var zoom: float = views[0].zoom
+	var tile := 48.0 * zoom + 8.0
+	var half := SLANT_W * zoom / 2.0
+	var avail := get_viewport_rect().size.x - HAND_EDGE * 2.0
+	var pitch: Array = []          # between the middles of domino i and i + 1
+	if half * 2.0 + (n - 1) * tile <= avail:
+		for i in n - 1:
+			pitch.append(tile)
+	else:
+		var need: Array = []
+		var total := half * 2.0
+		for i in n - 1:
+			need.append(slant_touch(game.hand[i].ang, game.hand[i + 1].ang, zoom))
+			total += need[i]
+		var gap := clampf((avail - total) / (n - 1), SLANT_GAP_MIN, SLANT_GAP_MAX)
+		var over := 0.0
+		for i in n - 1:
+			pitch.append(need[i] + gap)
+			total += gap
+		over = maxf(total - avail, 0.0)
+		for i in n - 1:
+			pitch[i] = floorf(pitch[i] - over / (n - 1))
+	for i in n:
+		var before: float = pitch[i - 1] if i > 0 else tile
+		var after: float = pitch[i] if i < n - 1 else tile
+		var left := before / 2.0 if i > 0 else half
+		var right := after / 2.0 if i < n - 1 else half
+		var room := minf(before, after) - 4.0
+		var is_crowded := minf(before, after) < tile
+		views[i].set_slot(left + right, left, minf(room, tile), is_crowded)
 
 
 func _sync_tray(game, st: Dictionary) -> void:
@@ -378,6 +455,7 @@ func _sync_tray(game, st: Dictionary) -> void:
 	_tray_zoom = zoom
 	for v in views:
 		v.zoom = zoom
+	_layout_hand(game)
 	for i in game.hand.size():
 		var locked: bool = _anim_locked.has(game.hand[i])
 		# worked out for flying dominoes too: they show nothing until they land, then the outline is already there

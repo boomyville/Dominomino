@@ -29,6 +29,8 @@ const DRAG_DISTANCE_TOUCH := 22.0
 const CAP_FONT_SIZE := 10
 const NAME_LINE_H := 11.0        # one line of the domino's name (Settings.show_domino_names)
 const NAME_LINES := 2
+## Slanted hand: how far (px) outside its picture a domino still takes the pointer (for fingers).
+const HIT_MARGIN := 3.0
 
 var domino = null              # the Domino shown
 var index := 0                 # its position in the hand
@@ -48,6 +50,15 @@ var zoom := 2.0:
 		_fit()
 		queue_redraw()
 
+## Slanted hand only, set by hud._layout_hand (0 = not set: the tile is as wide as its domino, the domino in its middle).
+## The tiles are narrower than the dominoes then, so that the dominoes park close together: slot_w is the tile's width,
+## slot_cx where the middle of the domino is in it, room_w how wide the name and icons under it may be, crowded
+## tells the outline to glow less, so that it stays off the neighbours.
+var slot_w := 0.0
+var slot_cx := 0.0
+var room_w := 0.0
+var crowded := false
+
 var _swallow_release := false
 var _pressing := false
 var _dragging := false
@@ -56,7 +67,40 @@ var _press_pos := Vector2.ZERO
 
 ## The tile: wide enough for the domino lying down, tall enough for it standing up (the icons stay in one place).
 func _fit() -> void:
-	custom_minimum_size = Vector2(48.0 * zoom + 8.0, 48.0 * zoom + 48.0 + _name_height())
+	custom_minimum_size = Vector2(slot_w if slot_w > 0.0 else 48.0 * zoom + 8.0, 48.0 * zoom + 48.0 + _name_height())
+
+
+## Give the tile its place in an overlapping (slanted) hand, or take it away again (all zero / false).
+func set_slot(w: float, cx: float, room: float, is_crowded: bool) -> void:
+	if w == slot_w and cx == slot_cx and room == room_w and is_crowded == crowded:
+		return
+	slot_w = w
+	slot_cx = cx
+	room_w = room
+	crowded = is_crowded
+	_fit()
+	queue_redraw()
+
+
+## The middle of the domino's picture, in the tile.
+func domino_center() -> Vector2:
+	return Vector2(slot_cx if slot_w > 0.0 else size.x / 2.0, 24.0 * zoom + 4.0)
+
+
+## In the slanted hand only the domino itself takes the mouse and the finger, not the square round it (the tiles overlap).
+## Flat hand: the whole tile, as ever. (A drag that started here keeps coming here wherever it goes.)
+func _has_point(point: Vector2) -> bool:
+	if not Settings.slant_hand:
+		return Rect2(Vector2.ZERO, size).has_point(point)
+	if domino == null or locked:
+		return false
+	var shape := DominoArt.outline_points(domino_center(), domino.ang, zoom, true)
+	if Geometry2D.is_point_in_polygon(point, shape):
+		return true
+	for grown in Geometry2D.offset_polygon(shape, HIT_MARGIN):
+		if Geometry2D.is_point_in_polygon(point, grown):
+			return true
+	return false
 
 
 ## The room kept for the name: always both lines, so the icons of every domino line up.
@@ -143,8 +187,10 @@ func _draw() -> void:
 	if domino == null or hidden_in_drag or locked:
 		outline.show_outline(PackedVector2Array(), {})
 		return
-	var c := Vector2(size.x / 2.0, 24.0 * zoom + 4.0)
+	var c := domino_center()
 	var style: Dictionary = DominoOutline.SELECTED if selected else (DominoOutline.FREE if free else (DominoOutline.PLAYABLE if playable else {}))
+	if crowded and not style.is_empty() and style.glow > 2.0:
+		style = style.merged({"glow": 2.0}, true)
 	outline.show_outline(DominoArt.outline_points(c, domino.ang, zoom, Settings.slant_hand), style)
 	if Settings.slant_hand:
 		DominoArt.draw_slant(self, c, domino.ang, domino.a, domino.b, selected, DominoArt.sides(domino), zoom)
@@ -160,10 +206,16 @@ func _draw_name(top: float) -> void:
 	var font: Font = get_theme_font("font", "CounterText")
 	var color: Color = get_theme_color("font_color", "CounterText")
 	var base := top + font.get_ascent(CAP_FONT_SIZE)
-	for line in name_lines(domino.display_name(), font, size.x - 2.0):
+	var cx := domino_center().x
+	for line in name_lines(domino.display_name(), font, _room() - 2.0):
 		var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE).x
-		draw_string(font, Vector2(round((size.x - w) / 2.0), round(base)), line, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE, color)
+		draw_string(font, Vector2(round(cx - w / 2.0), round(base)), line, HORIZONTAL_ALIGNMENT_LEFT, -1, CAP_FONT_SIZE, color)
 		base += NAME_LINE_H
+
+
+## How wide the text and icons under the domino may be.
+func _room() -> float:
+	return room_w if slot_w > 0.0 else size.x
 
 
 ## Break a name into at most NAME_LINES lines no wider than width: between words where it can, inside a word that is too long
@@ -225,7 +277,7 @@ func _draw_caps(top_center: Vector2) -> void:
 		# as many chips on this row as fit under the domino
 		var j := i
 		var rw := 0.0
-		while j < chips.size() and (j == i or rw + 4 + widths[j] <= size.x + 8):
+		while j < chips.size() and (j == i or rw + 4 + widths[j] <= (room_w - 6.0 if slot_w > 0.0 else size.x + 8)):
 			rw += widths[j] + (4 if j > i else 0)
 			j += 1
 		var x := top_center.x - rw / 2.0
