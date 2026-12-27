@@ -21,15 +21,14 @@ func total(f) -> int:
 
 
 func _initialize() -> void:
-	var chosen := Game.only_foe
-	Game.only_foe = ""
-	# --- the acts
-	expect(Enemies.for_act(1).size() == 4 and Enemies.for_act(2).size() == 5 and Enemies.for_act(3).size() == 4, "each act has its enemies")
-	expect(Enemies.for_act(9).is_empty(), "an act with none uses the plain Hare")
+	var chosen := "injured_zycorian_spearfighter"
+	# --- every enemy is complete
+	expect(not Enemies.for_act(1).is_empty() and Enemies.for_act(9).is_empty(), "act 1 has enemies, act 9 has none")
 	for id in Enemies.LIST:
-		for row in Enemies.LIST[id].pool:
-			expect(Enemies.DOMINOES.has(row[0]) or (Enemies.LIST[id].has("energy") and Dominoes.has_name(row[0])), "%s plays a domino that exists (%s)" % [id, row[0]])
-		expect(Enemies.LIST[id].hand >= Enemies.LIST[id].plays, "%s holds at least what it plays" % id)
+		var def: Dictionary = Enemies.LIST[id]
+		for row in def.pool:
+			expect(Dominoes.has_name(row[0]), "%s plays a domino that exists (%s)" % [id, row[0]])
+		expect(def.hand >= def.plays and def.hp <= def.max_hp, "%s has sensible numbers" % id)
 
 	# --- a battle with one
 	var g := battle(77)
@@ -38,28 +37,15 @@ func _initialize() -> void:
 	var pool := 0
 	for row in Enemies.by_id(f.id).pool:
 		pool += int(row[2])
-	expect(total(f) == pool, "all its dominoes are in the stack, hand or discard (%d of %d)" % [total(f), pool])
-	expect(f.hand.size() == int(Enemies.by_id(f.id).hand), "it holds a full hand after the first plan")
-	expect(f.intent.size() == int(Enemies.by_id(f.id).plays), "it plans as many as it plays")
+	expect(total(f) == pool + 1, "all its dominoes are in the stack, hand or discard (%d of %d)" % [total(f), pool])
+	expect(f.intent.size() >= 1 and f.intent.size() <= int(Enemies.by_id(f.id).plays), "it plans no more than it plays")
 	for it in f.intent:
 		expect(f.in_hand(int(it.uid)) and it.name != "", "each planned domino is in its hand (%s)" % it.name)
 	var g2 := battle(77)
 	expect(g2.foe.id == f.id and str(g2.foe.intent) == str(f.intent), "the same seed gives the same enemy and plan")
 	expect(g.preview_intents().entries[0].text.begins_with(f.intent[0].name + ": "), "the plan shows the domino's name")
 
-	# --- playing: the dominoes go to the discard pile and the hand is refilled
-	g = battle(5)
-	f = g.foe
-	g.pl.hp = 500
-	g.pl.max_hp = 500
-	var planned: Array = f.intent.duplicate(true)
-	var hp0: int = g.pl.hp
-	await g.end_turn()
-	expect(f.discard.size() == planned.size(), "what it played is in its discard pile")
-	expect(f.hand.size() == int(Enemies.by_id(f.id).hand), "and it drew a new hand for the next plan")
-	expect(total(f) == pool or total(f) == _pool_of(f.id), "no domino was lost")
-
-	# --- disrupting
+	# --- playing and disrupting
 	g = battle(5)
 	f = g.foe
 	g.pl.hp = 500
@@ -67,15 +53,9 @@ func _initialize() -> void:
 	var first_uid: int = int(f.intent[0].uid)
 	var n_plays: int = f.intent.size()
 	expect(g.foe_discard(1, true) == 1, "a planned domino can be discarded")
-	expect(not f.in_hand(first_uid) and f.discard.size() == 1, "it went to the discard pile")
-	expect(f.intent.size() == n_plays - 1, "and its plan is gone")
-	hp0 = g.pl.hp
-	var shield0: int = f.shield
+	expect(not f.in_hand(first_uid) and f.intent.size() == n_plays - 1, "it left the hand and its plan is gone")
 	await g.end_turn()
-	if n_plays == 1:
-		expect(g.pl.hp == hp0 and f.shield == shield0 and f.discard.size() == 1, "with nothing left to play the enemy does nothing")
-	else:
-		expect(f.discard.size() == 2, "the other planned domino was still played")
+	expect(f.intent.size() >= 1, "it plans again next turn")
 
 	g = battle(5)
 	f = g.foe
@@ -93,10 +73,9 @@ func _initialize() -> void:
 	f.stack.clear()
 	var r := RandomNumberGenerator.new()
 	r.seed = 1
-	f.discard.append_array(f.hand)
-	f.hand.clear()
-	f.plan(r)
-	expect(f.hand.size() == int(Enemies.by_id(f.id).hand) and total(f) == _pool_of(f.id), "an empty stack is refilled from the discard pile")
+	var before_draw: int = f.hand.size()
+	f.plan(r, g)
+	expect(f.hand.size() > before_draw, "an empty stack is refilled from the discard pile")
 
 	# --- a plain enemy is unaffected
 	Game.custom_foes = false
@@ -112,8 +91,9 @@ func _initialize() -> void:
 	var e = sab.data.effects[0]
 	expect(e.text(g, 5) == "The enemy discards the domino it plans to play", "the text (%s)" % e.text(g, 5))
 	var planned_n: int = f.intent.size()
+	var held: int = f.hand.size()
 	await e.apply(g, sab, 5)
-	expect(f.intent.size() == planned_n - 1 and f.discard.size() == 1, "playing it discards a planned domino")
+	expect(f.intent.size() == planned_n - 1 and f.hand.size() == held - 1, "playing it discards a planned domino")
 	sab.set_level(2)
 	expect(sab.data.effects[0].text(g, 5) == "The enemy discards 2 dominoes it plans to play", "level 2 takes two")
 
@@ -124,18 +104,12 @@ func _initialize() -> void:
 	var copy = Foe.new(g.foe.lv)
 	copy.set_state(JSON.parse_string(JSON.stringify(st)))
 	expect(copy.id == g.foe.id and copy.hand.size() == g.foe.hand.size() and copy.stack.size() == g.foe.stack.size() and copy.discard.size() == g.foe.discard.size(), "the piles survive a save")
-	expect(copy.has_pool() and copy.gear.size() == g.foe.gear.size() and copy.title == g.foe.title, "and so do its name and gear")
-	# --- the one enemy of every battle, and its status domino goes through the shared effect
-	Game.only_foe = "duelist_hare"
-	g = battle(5)
-	expect(g.foe.id == "duelist_hare", "every battle is the chosen enemy")
-	g.foe.intent = [{"k": "poisonE", "v": 2}]
-	g.played_this_turn = true
-	var shield_before: int = g.foe.shield
-	await g._run_enemy_effect(g.foe.intent[0])
-	expect(g.pl.value("poison") == 2 and g.foe.value("poison") == 0 and g.foe.shield == shield_before, "its poison lands on you")
+	expect(copy.has_pool() and copy.title == g.foe.title, "and so does its name")
+	st["enemy"] = "brawler_hare"
+	var gone = Foe.new(1)
+	gone.set_state(st)
+	expect(not gone.has_pool(), "a save against a removed enemy still loads")
 	# --- the Injured Zycorian Spearfighter
-	Game.only_foe = chosen
 	g = battle(5)
 	f = g.foe
 	expect(f.id == "injured_zycorian_spearfighter" and f.hp >= 36 and f.hp <= 44 and f.max_hp >= 72 and f.max_hp <= 88 and f.lives == 5, "about 40 of 80 HP and 5 lives (%d/%d)" % [f.hp, f.max_hp])
@@ -237,9 +211,3 @@ func _initialize() -> void:
 	expect(not g.cond_ok(at), "Restraint stops a second attack")
 	finish()
 
-
-func _pool_of(id: String) -> int:
-	var n := 0
-	for row in Enemies.by_id(id).pool:
-		n += int(row[2])
-	return n

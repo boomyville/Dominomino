@@ -312,8 +312,8 @@ func reseed(tag: String, n: int = 0) -> void:
 
 ## Set to false to make every enemy the plain random Hare (the tests do, unless they are about the custom enemies).
 static var custom_foes := true
-## Every battle is against this enemy of enemies.gd. Set to "" to pick one that fits the act again.
-static var only_foe := "injured_zycorian_spearfighter"
+## Set to an id of enemies.gd to make every battle that enemy (for testing one); "" picks one that fits the act.
+static var only_foe := ""
 
 
 ## The enemy of this battle: one of the custom enemies (enemies.gd) that can appear in this act, picked from the seed and

@@ -27,12 +27,11 @@ var title := ""
 var intent := []     # [{k: "atk" | "blk" | "lifeatk" | "discH" | "mill" | "junk", v}] (a custom enemy's also have name and uid)
 
 ## A custom enemy (enemies.gd) plays from dominoes of its own: a stack it draws from, a hand and a discard pile. Each
-## domino is {uid, name, k, lv}. A plain enemy has no id and no dominoes.
+## domino is {uid, name, lv}. A plain enemy has no id and no dominoes.
 var id := ""
 var stack := []
 var hand := []
 var discard := []
-var gear := []
 var next_uid := 1
 var player_lives := false    # lives are lost one by one like yours, not extra HP bars
 var played_last: Array = []  # names of the dominoes it played in its last turn
@@ -51,7 +50,6 @@ func _init(level: int = 1, enemy_id: String = "") -> void:
 		id = enemy_id
 		title = str(def.name)
 		death = str(def.get("death", ""))
-		gear = def.get("gear", []).duplicate(true)
 		max_hp = int(def.max_hp)
 		hp = int(def.hp)
 		lives = int(def.lives)
@@ -112,8 +110,7 @@ func _gear_action(act: String, n: int) -> void:
 func make_domino(dname: String, level: int) -> Dictionary:
 	var uid := next_uid
 	next_uid += 1
-	var k := str(Enemies.DOMINOES[dname].k) if Enemies.DOMINOES.has(dname) else ""
-	return {"uid": uid, "name": dname, "k": k, "lv": level}
+	return {"uid": uid, "name": dname, "lv": level}
 
 
 static func _shuffle(a: Array, r: RandomNumberGenerator) -> void:
@@ -122,37 +119,6 @@ static func _shuffle(a: Array, r: RandomNumberGenerator) -> void:
 		var t = a[i]
 		a[i] = a[j]
 		a[j] = t
-
-
-## The number of an enemy domino now: its level, the gear and how far into the run the fight is.
-func number_of(d: Dictionary) -> int:
-	var v := Enemies.value_of(str(d.name), int(d.lv))
-	match str(d.k):
-		"atk", "lifeatk":
-			v += lv - 1
-			for g in gear:
-				v += int(g.get("atk", 0))
-		"blk":
-			v += (lv - 1) / 2
-			for g in gear:
-				v += int(g.get("blk", 0))
-	return v
-
-
-## A new turn: draw up to the size of the hand (the discard pile is shuffled back in when the stack runs out), then plan to
-## play the first dominoes of the hand. No choices: the same hand always makes the same plan.
-func plan(r: RandomNumberGenerator, game = null) -> Array:
-	var def: Dictionary = Enemies.by_id(id)
-	if def.has("energy"):
-		return _plan_real(r, game, def)
-	if not opened:
-		opened = true
-		_draw(r, int(def.opening), int(def.hand))
-	_draw(r, int(def.draw), int(def.hand))
-	var out := []
-	for d in hand.slice(0, int(def.plays)):
-		out.append({"k": d.k, "v": number_of(d), "name": d.name, "uid": d.uid})
-	return out
 
 
 ## Take up to n dominoes from the stack (the discard pile is shuffled back in when it runs out).
@@ -169,8 +135,9 @@ func _draw(r: RandomNumberGenerator, n: int, max_hand: int) -> void:
 		hand.append(stack.pop_back())
 
 
-## A turn with real dominoes (see enemies.gd).
-func _plan_real(r: RandomNumberGenerator, game, def: Dictionary) -> Array:
+## A new turn of a custom enemy: draw, then plan which dominoes to play (see enemies.gd).
+func plan(r: RandomNumberGenerator, game) -> Array:
+	var def: Dictionary = Enemies.by_id(id)
 	# last turn's unplayed ephemeral dominoes go; temporary ones are gone for good
 	for d in hand.duplicate():
 		var kind = Dominoes.index_of(str(d.name))
@@ -274,7 +241,6 @@ func get_state() -> Dictionary:
 	st["stack"] = stack.duplicate(true)
 	st["hand"] = hand.duplicate(true)
 	st["discard"] = discard.duplicate(true)
-	st["gear"] = gear.duplicate(true)
 	st["next_uid"] = next_uid
 	st["opened"] = opened
 	st["played_last"] = played_last.duplicate()
@@ -289,10 +255,11 @@ func set_state(s: Dictionary) -> void:
 	title = str(s.get("title", title))
 	intent = s.get("intent", []).duplicate(true)
 	id = str(s.get("enemy", ""))
+	if not Enemies.LIST.has(id):
+		id = ""          # a save made against an enemy that has since been removed
 	stack = s.get("stack", []).duplicate(true)
 	hand = s.get("hand", []).duplicate(true)
 	discard = s.get("discard", []).duplicate(true)
-	gear = s.get("gear", []).duplicate(true)
 	next_uid = int(s.get("next_uid", 1))
 	opened = bool(s.get("opened", false))
 	played_last = s.get("played_last", []).duplicate()

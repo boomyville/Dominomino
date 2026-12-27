@@ -35,7 +35,7 @@ func plays_sabotage(enemy: String, intent: String, strategy: String) -> bool:
 	g.foe.build_pool(g.rng)
 	var d: Dictionary = g.foe.make_domino(intent, 1)
 	g.foe.hand = [d]
-	g.foe.intent = [{"k": d.k, "v": g.foe.number_of(d), "name": d.name, "uid": d.uid}]
+	g.foe.intent = [{"k": "blk" if intent == "Block" else "atk", "v": 5 if intent == "Block" else 6, "name": d.name, "uid": d.uid}]
 	g.hand = [g.make_domino(Dominoes.index_of("Sabotage"))]
 	for n in ["Slash", "Slash"]:
 		g.hand.append(g.make_domino(Dominoes.index_of(n)))
@@ -52,10 +52,10 @@ func plays_sabotage(enemy: String, intent: String, strategy: String) -> bool:
 func test_sabotage() -> void:
 	for strategy in ["balanced", "aggressive", "conservative", "tempo", "trained"]:
 		var missed := []
-		for c in [["brawler_hare", "Slam"], ["bulwark_hare", "Brace"], ["hexer_hare", "Trip"], ["hexer_hare", "Clutter"], ["hexer_hare", "Rubbish Heap"]]:
+		for c in [["injured_zycorian_spearfighter", "Strike"], ["injured_zycorian_spearfighter", "Block"]]:
 			if not await plays_sabotage(c[0], c[1], strategy):
 				missed.append(c[1])
-		expect(missed.is_empty(), "%s uses Sabotage on attacks, blocks and tricks (missed: %s)" % [strategy, str(missed)])
+		expect(missed.is_empty(), "%s uses Sabotage on attacks and blocks (missed: %s)" % [strategy, str(missed)])
 
 
 ## Learning on a made up fitness with a known best answer.

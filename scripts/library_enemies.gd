@@ -62,15 +62,11 @@ func show_enemy(id: String) -> void:
 
 static func describe(game, id: String) -> String:
 	var def: Dictionary = Enemies.by_id(id)
-	var real: bool = def.has("energy")
 	var out := PackedStringArray([str(def.name), "Acts %d to %d" % [def.acts[0], def.acts[1]], ""])
 	var spread := Foe.HP_SPREAD
 	out.append("HP: starts at %d, max %d (each fight up to %d%% more or less)" % [def.hp, def.max_hp, roundi(spread * 100)])
 	out.append("Lives: %d" % def.get("lives", 1))
-	if real:
-		out.append("Energy: %d    Plays per turn: %d" % [def.energy, def.plays])
-	else:
-		out.append("Plays per turn: %d" % def.plays)
+	out.append("Energy: %d    Plays per turn: %d" % [def.energy, def.plays])
 	out.append("Opening draw: %d    Draw per turn: %d    Hand size: %d" % [def.opening, def.draw, def.hand])
 	var record := Library.enemy_record(id)
 	out.append("")
@@ -84,39 +80,29 @@ static func describe(game, id: String) -> String:
 		out.append("%s: %s" % [r.title, r.plain_text()])
 		for row in r.adds:
 			added.append([row.t, r.level, 1, "from " + r.title])
-	for g in def.get("gear", []):
-		out.append("%s: +%d attack, +%d block" % [g.name, g.get("atk", 0), g.get("blk", 0)])
-	if not def.has("relics") and not def.has("gear"):
+	if not def.has("relics"):
 		out.append("None")
 
 	out.append("")
 	out.append("DOMINOES")
 	for row in def.pool + added:
 		var note: String = "  (%s)" % row[3] if row.size() > 3 else ""
-		out.append("%dx %s%s" % [row[2], _domino_line(game, str(row[0]), int(row[1]), real), note])
+		out.append("%dx %s%s" % [row[2], _domino_line(game, str(row[0]), int(row[1])), note])
 
 	out.append("")
 	out.append("BEHAVIOUR")
-	if real:
-		for pair in [["primary", "First"], ["secondary", "Then"]]:
-			if def.has(pair[0]):
-				var row: Dictionary = Behaviours.LIST[def[pair[0]]]
-				out.append("%s: %s (%s)" % [pair[1], row.text, row.name])
-		out.append("Otherwise: picks at random.")
-		out.append("Plays defence first, then buffs, then attacks. Matches the board to save energy.")
-	else:
-		out.append("Plays the first dominoes in its hand.")
+	for pair in [["primary", "First"], ["secondary", "Then"]]:
+		if def.has(pair[0]):
+			var row: Dictionary = Behaviours.LIST[def[pair[0]]]
+			out.append("%s: %s (%s)" % [pair[1], row.text, row.name])
+	out.append("Otherwise: picks at random.")
+	out.append("Plays defence first, then buffs, then attacks. Matches the board to save energy.")
 	if def.get("player_lives", false):
 		out.append("A turn in which it plays nothing costs it a life.")
 	return "\n".join(out)
 
 
-static func _domino_line(game, dname: String, level: int, real: bool) -> String:
-	if not real:
-		var what: String = {"atk": "attack", "blk": "block", "lifeatk": "life attack", "discH": "discards your domino",
-				"mill": "Garbage on your stack", "junk": "Garbage shuffled in", "poisonE": "Poison on you"}.get(Enemies.DOMINOES[dname].k, "")
-		var v := Enemies.value_of(dname, level)
-		return "%s: %s%s" % [dname, what, " %d" % v if v > 0 else ""]
+static func _domino_line(game, dname: String, level: int) -> String:
 	var uid_was: int = game.uid
 	var d = game.make_domino(Dominoes.index_of(dname))
 	game.uid = uid_was
