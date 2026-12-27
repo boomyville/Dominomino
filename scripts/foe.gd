@@ -12,12 +12,15 @@ const DEATH := {"Gruff Hare": "fade", "Bone Rabbit": "dust", "Iron Hare": "burn"
 const DEFAULT_DEATH := "fade"
 
 const Enemies = preload("res://scripts/enemies.gd")
+const Behaviours = preload("res://scripts/enemy_behaviours.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const PipSpec = preload("res://scripts/pip_spec.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const StatusEffect = preload("res://scripts/effects/effect_status.gd")
 ## Every enemy's HP is multiplied by this (the starter dominoes are weak on purpose). 1.0 = the full numbers.
 const HP_SCALE := 0.5
+## Each fight an enemy of enemies.gd has up to this much more or less HP (start and max alike).
+const HP_SPREAD := 0.1
 
 var lv := 1
 var title := ""
@@ -39,9 +42,7 @@ var death := ""
 
 func _init(level: int = 1, enemy_id: String = "") -> void:
 	var def: Dictionary = Enemies.by_id(enemy_id)
-	var hit_points := 70 + (level - 1) * 10 + (level - 1) * (level - 1) * 5
-	if not def.is_empty():
-		hit_points = int(def.hp) + (level - 1) * 6
+	var hit_points := 70 + (level - 1) * 10 + (level - 1) * (level - 1) * 5      # (the plain Hare)
 	super(roundi(hit_points * HP_SCALE))
 	lv = level
 	lives = int(LIVES_BY_LEVEL.get(level, 1))
@@ -51,11 +52,17 @@ func _init(level: int = 1, enemy_id: String = "") -> void:
 		title = str(def.name)
 		death = str(def.get("death", ""))
 		gear = def.get("gear", []).duplicate(true)
-		if def.has("max_hp"):      # exact numbers: not scaled by HP_SCALE or the battle number
-			max_hp = int(def.max_hp)
-			hp = int(def.hp)
-			lives = int(def.get("lives", 1))
-			player_lives = true
+		max_hp = int(def.max_hp)
+		hp = int(def.hp)
+		lives = int(def.lives)
+		player_lives = bool(def.get("player_lives", false))
+
+
+## This fight's HP: the defined numbers, up to HP_SPREAD more or less.
+func vary(r: RandomNumberGenerator) -> void:
+	var f := r.randf_range(1.0 - HP_SPREAD, 1.0 + HP_SPREAD)
+	max_hp = maxi(1, roundi(max_hp * f))
+	hp = clampi(roundi(hp * f), 1, max_hp)
 
 
 func has_pool() -> bool:
@@ -138,14 +145,10 @@ func plan(r: RandomNumberGenerator, game = null) -> Array:
 	var def: Dictionary = Enemies.by_id(id)
 	if def.has("energy"):
 		return _plan_real(r, game, def)
-	while hand.size() < int(def.hand):
-		if stack.is_empty():
-			if discard.is_empty():
-				break
-			stack = discard
-			discard = []
-			_shuffle(stack, r)
-		hand.append(stack.pop_back())
+	if not opened:
+		opened = true
+		_draw(r, int(def.opening), int(def.hand))
+	_draw(r, int(def.draw), int(def.hand))
 	var out := []
 	for d in hand.slice(0, int(def.plays)):
 		out.append({"k": d.k, "v": number_of(d), "name": d.name, "uid": d.uid})
@@ -202,9 +205,13 @@ func _plan_real(r: RandomNumberGenerator, game, def: Dictionary) -> Array:
 			continue
 		var attack: bool = real.data.has_attack()
 		var defensive: bool = not attack and parts.any(func(p): return p.k == "blk")
-		var group := 0 if defensive else (1 if real.data.ephemeral else (3 if attack else 2))
+		var kind := "defence" if defensive else ("attack" if attack else "buff")
+		var debuff: bool = parts.any(func(p): return p.k in ["discH", "mill", "junk"] \
+				or (StatusEffect.knows(p.k) and StatusEffect.KINDS[p.k].get("enemy", false)))
+		var group: int = Behaviours.rank(def, self, {"kind": kind, "debuff": debuff,
+				"top": real.data.top or d.get("temp", false), "ephemeral": real.data.ephemeral})
 		options.append({"d": d, "parts": parts, "attack": attack, "pips": [real.a, real.b],
-				"order": 0 if defensive else (2 if attack else 1), "rank": group * 100 + i})
+				"order": 0 if defensive else (2 if attack else 1), "rank": group * 100000 + r.randi_range(0, 999) * 100 + i})
 	options.sort_custom(func(x, y): return x.rank < y.rank)
 
 	var chosen := []

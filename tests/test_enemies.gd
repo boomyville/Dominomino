@@ -138,7 +138,7 @@ func _initialize() -> void:
 	Game.only_foe = chosen
 	g = battle(5)
 	f = g.foe
-	expect(f.id == "injured_zycorian_spearfighter" and f.hp == 40 and f.max_hp == 80 and f.lives == 5, "40 of 80 HP and 5 lives")
+	expect(f.id == "injured_zycorian_spearfighter" and f.hp >= 36 and f.hp <= 44 and f.max_hp >= 72 and f.max_hp <= 88 and f.lives == 5, "about 40 of 80 HP and 5 lives (%d/%d)" % [f.hp, f.max_hp])
 	expect(f.shield == 8 and f.value("fidgety") == 1 and f.value("restraint") == 1, "armour and shackles")
 	g.pl.hp = 500
 	g.pl.max_hp = 500
@@ -156,6 +156,10 @@ func _initialize() -> void:
 			attacks += 1 if it.k == "atk" else 0
 			count[it.name] = int(count.get(it.name, 0)) + 1
 		var cost: int = g.foe_cost(pips)
+		if f.hand.any(func(d): return d.name == "Stab"):
+			expect(names.has("Stab"), "holding a Stab it plays it %s" % [names])
+		elif f.hand.any(func(d): return d.name == "Strike"):
+			expect(names.has("Strike"), "else it attacks with Strike %s" % [names])
 		stabbed_twice += 1 if stabbed_before and names.has("Stab") else 0
 		stabbed_before = names.has("Stab")
 		expect(names.size() <= 2 and attacks <= 1 and cost <= 8, "a legal plan %s (%d)" % [names, cost])
@@ -178,6 +182,31 @@ func _initialize() -> void:
 	g.foe.hp = 1
 	preload("res://scripts/cmd/damage_cmd.gd").lose_hp(g, g.foe, 1)
 	expect(g.foe.hp == 0, "0 HP kills it, whatever its lives")
+
+	# --- the library's enemy page and your record
+	var Lib = preload("res://scripts/library.gd")
+	Lib.path = "user://test_enemy_library.dat"
+	Lib.reset_memory()
+	Game.custom_foes = true
+	g = battle(5)
+	await g.battle_won()
+	expect(Lib.enemy_record(chosen).killed == 1, "a win is counted")
+	g = battle(6)
+	g.finish("You were defeated")
+	expect(Lib.enemy_record(chosen).killed_by == 1, "a defeat is counted")
+	var page = preload("res://scripts/library_enemies.gd")
+	for id in Enemies.LIST:
+		var text: String = page.describe(g, id)
+		expect("BEHAVIOUR" in text and "DOMINOES" in text, "a page for %s" % id)
+	print(page.describe(g, chosen))
+	var view = preload("res://scripts/library_window.gd").new()
+	root.add_child(view)
+	await process_frame
+	view.open(g)
+	view.show_tab("enemy")
+	expect(view.enemy_view.visible and view.enemy_view.names.get_child_count() == Enemies.LIST.size(), "the Enemies tab lists them all")
+	view.queue_free()
+	DirAccess.remove_absolute(Lib.path)
 
 	# --- you with the spear and the shackles
 	Game.custom_foes = false

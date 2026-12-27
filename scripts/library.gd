@@ -85,6 +85,23 @@ static func use(title: String, waited: int) -> void:
 	_dirty = true
 
 
+## what: "killed" (you beat this enemy) or "killed_by" (it beat you).
+static func enemy_result(id: String, what: String) -> void:
+	if not recording:
+		return
+	ensure_loaded()
+	var k := key("enemy", id)
+	var e: Dictionary = stats.get(k, {"killed": 0, "killed_by": 0})
+	e[what] += 1
+	stats[k] = e
+	_dirty = true
+
+
+static func enemy_record(id: String) -> Dictionary:
+	ensure_loaded()
+	return stats.get(key("enemy", id), {"killed": 0, "killed_by": 0})
+
+
 ## The numbers of one item (all zero if it was never seen).
 static func get_stats(kind: String, id: String) -> Dictionary:
 	ensure_loaded()

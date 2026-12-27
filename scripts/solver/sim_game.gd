@@ -183,6 +183,10 @@ func advance_turn() -> void:
 
 
 # ---- what differs from the real game ----------------------------------------
+func _note_enemy(_what: String) -> void:     # thinking about a move is not fighting
+	pass
+
+
 
 func _next_turn() -> void:
 	turn_closed = true

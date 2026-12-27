@@ -328,6 +328,7 @@ func make_foe():
 	r.seed = hash("foe:%d:%d" % [seed_value, battle_no])
 	var f = Foe.new(battle_no, ids[r.randi() % ids.size()])
 	f.build_pool(r)
+	f.vary(r)
 	return f
 
 
@@ -2094,8 +2095,10 @@ func foe_spot(pips: Array) -> Dictionary:
 	for cell in occ.keys() + chars.keys().filter(func(c): return chars[c] == "c"):
 		for d in DIRS:
 			near[cell + d] = true
+	var cells := near.keys()
+	cells.sort()            # the same board gives the same spot, however it was built up (a load, a rewind, the hint)
 	var best := {}
-	for cell in near:
+	for cell in cells:
 		for rot in 4:
 			# either half may be the one next to the cell
 			for back in 2:
@@ -2525,6 +2528,7 @@ func battle_won() -> void:
 	_drop_plays()
 	busy = 3
 	say("p", "Victory! %s is defeated." % foe.title)
+	_note_enemy("killed")
 	if turn_hook != null:
 		await turn_hook.turn_over(self)
 	await _foe_death()       # its death plays first (a shader, see scripts/anim/death_fx.gd)
@@ -2539,6 +2543,13 @@ func battle_won() -> void:
 	await ui.intermission(self)
 	await travel()
 	await stuck_check()
+
+
+## Your record against the enemy, for the Library.
+func _note_enemy(what: String) -> void:
+	if foe.id != "":
+		Library.enemy_result(foe.id, what)
+		Library.flush()
 
 
 ## Dominoes made by equipment or by other dominoes belong to what made them: they never stay in your collection.
@@ -2702,6 +2713,8 @@ func _begin_battle(first: bool = false) -> void:
 
 func finish(r: String) -> void:
 	_drop_plays()
+	if in_battle and not ended and foe.hp > 0:
+		_note_enemy("killed_by")
 	say("", "The run ends: %s" % r)
 	reason = r
 	ended = true

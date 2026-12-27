@@ -35,6 +35,7 @@ const Characters = preload("res://scripts/characters.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const LibraryStats = preload("res://scripts/library_stats.gd")
 const CategoryEdit = preload("res://scripts/category_edit.gd")
+const LibraryEnemies = preload("res://scripts/library_enemies.gd")
 
 const DOMINO_SORTS := ["Name", "Type", "Energy cost", "Highest pip", "Lowest pip"]
 const OTHER_SORTS := ["Name", "Rarity"]
@@ -104,6 +105,7 @@ var filter_row: HBoxContainer
 var sort_row: HBoxContainer
 var body: HBoxContainer        # the list and the side panel (the card tabs)
 var stats_view: LibraryStats   # the Stats tab
+var enemy_view: LibraryEnemies # the Enemies tab
 var _tags := false             # the Tags tab: tick box columns
 var _headings := {}           # section name -> its Label in the list
 
@@ -151,7 +153,7 @@ func _ready() -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	box.add_child(tabs)
 	var group := ButtonGroup.new()
-	for k in [["domino", "Dominoes"], ["artifact", "Artifacts"], ["weapon", "Weapons"], ["stats", "Stats"]]:
+	for k in [["domino", "Dominoes"], ["artifact", "Artifacts"], ["weapon", "Weapons"], ["enemy", "Enemies"], ["stats", "Stats"]]:
 		var b := Button.new()
 		b.text = k[1]
 		b.toggle_mode = true
@@ -327,6 +329,9 @@ func _ready() -> void:
 	stats_view = LibraryStats.new()
 	stats_view.visible = false
 	box.add_child(stats_view)
+	enemy_view = LibraryEnemies.new()
+	enemy_view.visible = false
+	box.add_child(enemy_view)
 	dialog = ConfirmationDialog.new()
 	dialog.title = "Edit domino?"
 	dialog.dialog_autowrap = true
@@ -380,10 +385,14 @@ func show_tab(which: String) -> void:
 	type_b.visible = dominoes
 	rarity_b.set_item_disabled(RARITIES.find("Weapon"), not dominoes)
 	rarity_b.set_item_disabled(RARITIES.find("Token"), not dominoes)
-	body.visible = which != "stats"
+	var cards: bool = which != "stats" and which != "enemy"
+	body.visible = cards
 	stats_view.visible = which == "stats"
-	sort_row.visible = which != "stats"
-	filter_row.visible = which != "stats" and filters_b.button_pressed
+	enemy_view.visible = which == "enemy"
+	sort_row.visible = cards
+	filter_row.visible = cards and filters_b.button_pressed
+	class_o.visible = which != "enemy"
+	count_l.visible = which != "enemy"
 	level_box.visible = dominoes
 	category_b.select(0)
 	effect_b.select(0)
@@ -410,6 +419,8 @@ func show_tab(which: String) -> void:
 				_add_relic(r, "weapon")
 		"stats":
 			stats_view.show_stats(_game, class_id)
+		"enemy":
+			enemy_view.open(_game)
 	_layout_columns()
 	_apply()
 
