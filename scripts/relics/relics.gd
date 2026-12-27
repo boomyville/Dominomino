@@ -141,8 +141,8 @@ const TABLE := [
 ## stack or your hand (see relic.gd). They are never unequipped, only replaced by another weapon.
 const WEAPONS := [
 	{"n": "Wooden Spear", "r": "c", "weapon": true, "wtype": "spear",
-		"adds": [{"t": "Stab", "n": 1, "when": "turn", "pos": "top"}],
-		"text": "Puts a temporary Stab on top of your stack at the start of every turn."},
+		"adds": [{"t": "Stab", "n": 1, "when": "turn", "pos": "top", "unless_played": true}],
+		"text": "At the start of your turn, if you did not play Stab last turn, puts a temporary Stab on top of your stack."},
 	{"n": "Short Sword", "r": "c", "weapon": true, "starter": true,
 		"adds": [{"t": "Slash", "n": 3, "when": "battle", "pos": "stack"},
 				{"t": "Quick Strike", "n": 2, "when": "battle", "pos": "stack"}],

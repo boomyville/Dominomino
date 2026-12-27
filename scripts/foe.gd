@@ -32,6 +32,7 @@ var discard := []
 var gear := []
 var next_uid := 1
 var player_lives := false    # lives are lost one by one like yours, not extra HP bars
+var played_last: Array = []  # names of the dominoes it played in its last turn
 var opened := false     # (real dominoes) the opening hand has been drawn
 var death := ""
 
@@ -74,6 +75,7 @@ func build_pool(r: RandomNumberGenerator) -> void:
 	discard.clear()
 	intent = []
 	opened = false
+	played_last = []
 	for row in Enemies.by_id(id).pool:
 		for i in int(row[2]):
 			stack.append(make_domino(str(row[0]), int(row[1])))
@@ -178,6 +180,8 @@ func _plan_real(r: RandomNumberGenerator, game, def: Dictionary) -> Array:
 		_draw(r, int(def.opening), int(def.hand))
 	for relic in _relics():
 		for add_row in relic.adds:
+			if add_row.get("unless_played", false) and played_last.has(str(add_row.t)):
+				continue
 			if add_row.when == "turn" and not stack.any(func(d): return d.get("temp", false)):
 				var extra := make_domino(str(add_row.t), relic.level)
 				extra["temp"] = true
@@ -266,6 +270,7 @@ func get_state() -> Dictionary:
 	st["gear"] = gear.duplicate(true)
 	st["next_uid"] = next_uid
 	st["opened"] = opened
+	st["played_last"] = played_last.duplicate()
 	st["player_lives"] = player_lives
 	st["death"] = death
 	return st
@@ -283,5 +288,6 @@ func set_state(s: Dictionary) -> void:
 	gear = s.get("gear", []).duplicate(true)
 	next_uid = int(s.get("next_uid", 1))
 	opened = bool(s.get("opened", false))
+	played_last = s.get("played_last", []).duplicate()
 	player_lives = bool(s.get("player_lives", false))
 	death = str(s.get("death", ""))

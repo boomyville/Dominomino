@@ -143,6 +143,8 @@ func _initialize() -> void:
 	g.pl.hp = 500
 	g.pl.max_hp = 500
 	var count := {}
+	var stabbed_twice := 0
+	var stabbed_before := false
 	var cheap := 0
 	for turn in 30:
 		var attacks := 0
@@ -154,6 +156,8 @@ func _initialize() -> void:
 			attacks += 1 if it.k == "atk" else 0
 			count[it.name] = int(count.get(it.name, 0)) + 1
 		var cost: int = g.foe_cost(pips)
+		stabbed_twice += 1 if stabbed_before and names.has("Stab") else 0
+		stabbed_before = names.has("Stab")
 		expect(names.size() <= 2 and attacks <= 1 and cost <= 8, "a legal plan %s (%d)" % [names, cost])
 		var tiles: int = g.placed.filter(func(p): return p.owner == "c").size()
 		g.played_this_turn = true
@@ -163,6 +167,7 @@ func _initialize() -> void:
 			break
 		cheap += 1 if g.placed.filter(func(p): return p.owner == "c").size() > tiles else 0
 	print("played in 30 turns: %s, turns with a tile: %d" % [count, cheap])
+	expect(stabbed_twice == 0, "no Stab two turns running")
 	g = battle(5)
 	g.foe.intent = []
 	g.played_this_turn = true
@@ -186,7 +191,17 @@ func _initialize() -> void:
 		g.played_this_turn = true
 		g.pl.hp = 500
 		await g.end_turn()
-		expect(g.hand.any(func(d): return d.data.title == "Stab") and stabs.call() == 1, "one Stab, drawn every turn")
+		expect(g.hand.any(func(d): return d.data.title == "Stab") and stabs.call() == 1, "one Stab, drawn every turn you did not use it")
+	g.hand.clear()                   # (a full hand would draw nothing)
+	g.history.add("domino_played", {"attack": true, "title": "Stab"})
+	g.played_this_turn = true
+	g.pl.hp = 500
+	await g.end_turn()
+	expect(not g.hand.any(func(d): return d.data.title == "Stab"), "no new Stab after a turn you played it")
+	g.played_this_turn = true
+	g.pl.hp = 500
+	await g.end_turn()
+	expect(g.hand.any(func(d): return d.data.title == "Stab"), "it is back the turn after")
 	g.pl.add("restraint", 1)
 	g.history.add("domino_played", {"attack": true, "title": "Strike"})
 	var at: int = g.hand.map(func(d): return d.data.title).find("Stab")

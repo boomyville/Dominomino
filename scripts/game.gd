@@ -538,7 +538,7 @@ func _weapon_dominoes(when: String) -> Array:
 			d.origin = "equipment"          # it belongs to the weapon: gone when the battle is over
 			d.set_level(weapon.level)       # the weapon's level (as far as this domino goes)
 			d.roll_all(rng)
-			out.append({"d": d, "pos": "bottom" if d.data.bottom and add.pos == "stack" else add.pos})
+			out.append({"d": d, "pos": "bottom" if d.data.bottom and add.pos == "stack" else add.pos, "unless_played": add.get("unless_played", false)})
 	return out
 
 
@@ -571,6 +571,9 @@ func _weapon_top() -> void:
 		if w.pos != "top":
 			continue
 		var title: String = w.d.data.title
+		if w.unless_played and history.has_previous_turn() \
+				and history.has("domino_played", {"turn": history.prev(), "title": title}):
+			continue
 		var same := func(d): return d.origin == "equipment" and d.data.title == title
 		discard = discard.filter(func(d): return not same.call(d))
 		if not stack.any(same):
@@ -2361,6 +2364,7 @@ func end_turn() -> void:
 		say("c", "%s is stunned and skips its action." % foe.title)
 		await ui.pause(0.6)
 	var foe_played := 0
+	foe.played_last = []
 	for it in foe.intent.duplicate():
 		if foe_stunned:
 			break
@@ -2370,6 +2374,7 @@ func end_turn() -> void:
 				say("c", "%s has lost its %s and does nothing." % [foe.title, it.name])
 				continue
 			foe.discard_uid(int(it.uid))          # played: it goes to the discard pile
+			foe.played_last.append(str(it.name))
 		foe_played += 1
 		_count_enemy_move(it)
 		if it.has("pips"):
