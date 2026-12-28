@@ -97,6 +97,7 @@ func _entry(e: Dictionary) -> Button:
 	l.text = d.display_name() + ("  (top)" if d.pin == "top" else ("  (bottom)" if d.pin == "bottom" else ""))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	DominoArt.tint_name(l, d)
 	row.add_child(l)
 	b.pressed.connect(_show_info.bind(d))
 	if not DisplayServer.is_touchscreen_available():

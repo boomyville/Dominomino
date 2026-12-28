@@ -28,6 +28,17 @@ func _initialize() -> void:
 	d.pin = "top"
 	d.upgrade()
 	expect(d.display_name().ends_with("+") and not DominoArt.sides(d).has("tag"), "the name says +, the picture has no badge")
+	var cream := Color(1, 1, 1)
+	var seen := [DominoArt.name_color(d, cream)]
+	d.upgrade()
+	seen.append(DominoArt.name_color(d, cream))
+	d.upgrade()
+	seen.append(DominoArt.name_color(d, cream))
+	for k in ["+", "++", "+++"]:
+		expect(seen[["+", "++", "+++"].find(k)] == DominoArt.LEVEL_DARK[k] or d.max_level() < 4, "the name's colour goes by level: " + k)
+	d.set_level(1)
+	expect(DominoArt.name_color(d, cream) == cream, "level 1 keeps the normal colour")
+	d.upgrade()
 	d.extra_ephemeral = true
 	main._refresh_ui()
 	await process_frame

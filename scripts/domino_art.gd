@@ -49,6 +49,25 @@ static func pip_color(kind: String, on_dark: bool) -> Color:
 const BORDER_UNCOMMON := Color(0.16, 0.32, 0.88)
 const BORDER_RARE := Color(0.92, 0.72, 0.1)
 const Marks = preload("res://scripts/marks.gd")
+const UiThemes = preload("res://scripts/ui_themes.gd")
+
+## The colour of a domino's name by its level: grey "-", green "+", yellow "++", orange "+++" (level 1 keeps the normal colour).
+## Bright shades for a dark theme, deep ones for a light theme (deep green cannot be read on a dark tray).
+const LEVEL_DARK := {"-": Color(0.62, 0.62, 0.62), "+": Color(0.3, 0.95, 0.4), "++": Color(1.0, 0.9, 0.1), "+++": Color(1.0, 0.55, 0.1)}
+const LEVEL_LIGHT := {"-": Color(0.4, 0.4, 0.4), "+": Color(0.0, 0.42, 0.12), "++": Color(0.55, 0.43, 0.0), "+++": Color(0.75, 0.3, 0.0)}
+
+
+static func name_color(d, normal: Color) -> Color:
+	var shades: Dictionary = LEVEL_DARK if (UiThemes.pal().panel as Color).get_luminance() < 0.5 else LEVEL_LIGHT
+	return shades.get(d.level_tag(), normal)
+
+
+## Colour a Label that shows a domino's name (and give it back its own colour at level 1).
+static func tint_name(label: Control, d) -> void:
+	if d.level_tag() == "":
+		label.remove_theme_color_override("font_color")
+	else:
+		label.add_theme_color_override("font_color", name_color(d, Color.WHITE))
 
 
 static func border_of(d) -> Color:

@@ -786,6 +786,7 @@ func _add_row(item, which: String, id: String, info: Dictionary) -> Dictionary:
 		row.add_child(flat)
 		flat.set_domino(item.a, item.b, 0.0, false, DominoArt.sides(item))
 		l.text = item.display_name()
+		DominoArt.tint_name(l, item)
 	else:
 		var icon := TextureRect.new()
 		icon.texture = Icons.relic_texture(item)
@@ -904,6 +905,8 @@ func _show_level(r: Dictionary) -> void:
 	d.set_level(_level_of(r))
 	r.flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))
 	r.label.text = d.display_name()
+	if not r.get("exclusive", false):              # a class-only name keeps the colour that says so
+		DominoArt.tint_name(r.label, d)
 	r["tags"] = EffectTags.of(d.data)
 	_tick(r)
 

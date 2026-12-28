@@ -259,11 +259,12 @@ func test_compare(g: Game) -> void:
 	info.show_domino(g, up, -1, old, 4)
 	expect(info.title.has_theme_color_override("font_color") and info.cost_l.visible and info.cost_l.text == "Cost: 4 gems", "the new name is tinted and the cost line shows")
 	info.show_domino(g, up)
-	expect(not info.title.has_theme_color_override("font_color") and not info.cost_l.visible, "without a compare there is no tint and no cost")
+	expect(info.title.get_theme_color("font_color") == DominoArt.LEVEL_DARK["+"] and not info.cost_l.visible, "without a compare the name keeps its level colour, and there is no cost")
 	var down = up.copy()
 	down.downgrade()
+	down.downgrade()
 	info.show_domino(g, down, -1, up)
-	expect(info.title.get_theme_color("font_color") == DominoText.DOWN_TINT, "a downgrade is tinted red")
+	expect(info.title.get_theme_color("font_color") == DominoArt.LEVEL_DARK["-"], "a downgraded name is grey")
 	info.queue_free()
 
 

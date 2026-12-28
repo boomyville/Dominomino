@@ -146,10 +146,11 @@ func _initialize() -> void:
 	for r in w._rows:
 		rows[r.name] = r
 	expect(rows["Shoot"].section == "Starter (exclusive)" and rows["Defend"].section == "Starter (non-exclusive)", "starters split")
-	expect(rows["Shoot"].label.has_theme_color_override("font_color") and not rows["Defend"].label.has_theme_color_override("font_color"), "only exclusive names are coloured")
+	var mine := func(r): return r.label.has_theme_color_override("font_color") and r.label.get_theme_color("font_color") == w.EXCLUSIVE_COLOR
+	expect(mine.call(rows["Shoot"]) and not mine.call(rows["Defend"]), "only exclusive names get the exclusive colour")
 	expect(rows["Slash"].section == "Sword (locked)" and not rows["Slash"].exclusive, "another class's domino is locked")
 	w.show_class("")
-	expect(w._rows.all(func(r): return not r.label.has_theme_color_override("font_color")), "all classes: nothing coloured")
+	expect(w._rows.all(func(r): return not (r.label.has_theme_color_override("font_color") and r.label.get_theme_color("font_color") == w.EXCLUSIVE_COLOR)), "all classes: no exclusive colour")
 	finish()
 
 

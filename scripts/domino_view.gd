@@ -235,20 +235,10 @@ func _draw_art() -> void:
 		DominoArt.draw_flat(_art, c, domino.ang, domino.a, domino.b, selected, dot_tex, DominoArt.sides(domino), zoom, true)
 
 
-## The colour of the name: the level's, so an upgrade or downgrade shows at a glance (red: downgraded, TEMP: raised for this battle,
-## PERM: upgraded for good), the normal text colour otherwise. Lighter shades on a dark tray.
-func name_color(normal: Color) -> Color:
-	var dark := (UiThemes.pal().panel as Color).get_luminance() < 0.5
-	if domino.level_tag() == "-":
-		return Color(1.0, 0.45, 0.4) if dark else Color(0.7, 0.0, 0.0)
-	var kind: String = domino.level_kind()
-	return normal if kind == "" else DominoArt.pip_color(kind, dark)
-
-
 ## The name under the domino, centred, on up to NAME_LINES lines.
 func _draw_name(top: float) -> void:
 	var font: Font = get_theme_font("font", "CounterText")
-	var color := name_color(get_theme_color("font_color", "CounterText"))
+	var color := DominoArt.name_color(domino, get_theme_color("font_color", "CounterText"))
 	var base := top + font.get_ascent(CAP_FONT_SIZE)
 	var cx := domino_center().x
 	for line in name_lines(domino.display_name(), font, _room() - 2.0):

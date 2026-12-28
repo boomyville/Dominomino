@@ -91,9 +91,7 @@ func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> vo
 	text.custom_minimum_size.y = _domino_text_h
 	title.visible = true
 	title.text = d.display_name()
-	title.remove_theme_color_override("font_color")
-	if compare != null and compare.display_name() != d.display_name():
-		title.add_theme_color_override("font_color", DominoText.UP_TINT if d.level() >= compare.level() else DominoText.DOWN_TINT)
+	DominoArt.tint_name(title, d)
 	pic_box.visible = true
 	_border("attack" if d.type() == "attack" else ("skill" if not d.data.effects.is_empty() else "none"))
 	flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))

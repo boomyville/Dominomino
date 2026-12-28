@@ -223,6 +223,7 @@ func _row(i: int, item) -> Button:
 		row.add_child(flat)
 		flat.set_domino(item.a, item.b, 0.0, false, DominoArt.sides(item))
 		l.text = item.display_name()
+		DominoArt.tint_name(l, item)
 	elif not (item is Dictionary):
 		var icon := TextureRect.new()
 		icon.texture = Icons.relic_texture(item)

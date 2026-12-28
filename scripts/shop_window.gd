@@ -107,6 +107,8 @@ func _row(i: int, item, name: String, buy_text: String, can_buy: bool, faded: bo
 	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.text = name
+	if not (item is Dictionary) and "specs" in item:
+		DominoArt.tint_name(l, item)
 	row.add_child(l)
 	var p := Button.new()
 	p.custom_minimum_size = Vector2(120, 34)
