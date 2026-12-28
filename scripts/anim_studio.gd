@@ -1,18 +1,20 @@
 extends Control
 ## Animation studio (dev tool). Title screen > Developer > Animation studio, or open scenes/anim_studio.tscn and press F6.
 ## Pick a domino, build its steps (see anim/actions.gd), Play, then Save: only the domino's "animation" line
-## in dominoes.json is changed.
+## in dominoes.json is changed. "Browse" next to Effect shows every effect and who uses it (fx_gallery.gd).
 
 const Actions = preload("res://scripts/anim/actions.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
+const FxLibrary = preload("res://scripts/anim/fx_library.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
+const FxGallery = preload("res://scripts/fx_gallery.gd")
 const DominoSchema = preload("res://scripts/domino_schema.gd")
 const EffectFactory = preload("res://scripts/effects/effect_factory.gd")
 const Settings = preload("res://scripts/settings.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const PipMetric = preload("res://scripts/pip_metric.gd")
 
-const FX_DIR := "res://scenes/fx/"
+const SPOTS_AT := ["chest", "feet", "head"]
 const WHO := ["(default)", "user", "target"]
 const HIT_POSES := ["slash", "stab", "cast", "lunge"]
 ## steps that take a number, with the one a new step starts with
@@ -81,6 +83,12 @@ var tint_e := LineEdit.new()
 var then_e := LineEdit.new()
 var loop_c := CheckBox.new()
 var slow_c := CheckBox.new()
+var at_o := OptionButton.new()
+var off_x := SpinBox.new()
+var off_y := SpinBox.new()
+var flip_c := CheckBox.new()
+var used_l := Label.new()
+var gallery: Control
 var status := Label.new()
 
 
@@ -104,7 +112,10 @@ func close() -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		close()
+		if gallery.visible:
+			gallery.visible = false
+		else:
+			close()
 
 
 func _exit_tree() -> void:
@@ -130,7 +141,7 @@ func _ready() -> void:
 
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	box.offset_left = -460
+	box.offset_left = -500
 	box.offset_right = -10
 	add_child(box)
 
@@ -149,9 +160,9 @@ func _ready() -> void:
 			"evade", "damage", "fall", "rise", "fx", "damage_enemy", "effects", "push", "lift", "target_to_base", "hold"]:
 		step_o.add_item(s)
 	fx_o.add_item("(none, tint only)")
-	for f in ResourceLoader.list_directory(FX_DIR):
-		if f.ends_with(".tres"):
-			fx_o.add_item(f.get_basename())
+	for f in FxGallery.effects():
+		fx_o.add_item(f)
+	fx_o.item_selected.connect(func(_i): _show_usage())
 	for w in WHO:
 		who_o.add_item(w)
 	num.min_value = -300
@@ -168,8 +179,32 @@ func _ready() -> void:
 	tint_e.placeholder_text = "#ff9090"
 	_row(box, "Step", step_o)
 	_row(box, "Pixels / frames", num)
-	_row(box, "Effect", fx_o)
+	var pick := HBoxContainer.new()
+	fx_o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fx_o.clip_text = true
+	pick.add_child(fx_o)
+	var browse := Button.new()
+	browse.text = "Browse"
+	browse.pressed.connect(browse_effects)
+	pick.add_child(browse)
+	_row(box, "Effect", pick)
+	used_l.clip_text = true
+	used_l.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(used_l)
 	_row(box, "On", who_o)
+	for a in SPOTS_AT:
+		at_o.add_item(a)
+	var spot := HBoxContainer.new()
+	spot.add_child(at_o)
+	for s in [off_x, off_y]:
+		s.min_value = -200
+		s.max_value = 200
+		s.tooltip_text = "Offset from that spot in board pixels: x, then y (negative = up)"
+		s.get_line_edit().add_theme_constant_override("minimum_character_width", 3)
+		spot.add_child(s)
+	flip_c.text = "Flip"
+	spot.add_child(flip_c)
+	_row(box, "At, x, y", spot)
 	_row(box, "Effect size", size_s)
 	_row(box, "Wait frames (-1 = all)", wait_s)
 	_row(box, "Tint", tint_e)
@@ -177,14 +212,15 @@ func _ready() -> void:
 	_row(box, "Next hit poses", then_e)
 	_buttons(box, {"Add": add_step, "Replace": replace_step, "Delete": delete_step,
 			"Up": move_step.bind(-1), "Down": move_step.bind(1)})
-	_buttons(box, {"Play": play, "Save": save, "Use default": use_default, "Close": close})
+	var last := _buttons(box, {"Play": play, "Save": save, "Use default": use_default, "Close": close})
 	loop_c.text = "Loop"
 	slow_c.text = "Half speed"
 	slow_c.toggled.connect(func(on): stage.time_scale = 2.0 if on else 1.0)
-	var checks := HBoxContainer.new()
-	checks.add_child(loop_c)
-	checks.add_child(slow_c)
-	box.add_child(checks)
+	last.add_child(loop_c)
+	last.add_child(slow_c)
+	gallery = FxGallery.new()
+	add_child(gallery)
+	gallery.chosen.connect(use_effect)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(status)
 	load_domino()
@@ -201,7 +237,7 @@ func _row(box: Control, text: String, c: Control) -> void:
 	box.add_child(h)
 
 
-func _buttons(box: Control, actions: Dictionary) -> void:
+func _buttons(box: Control, actions: Dictionary) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	for text in actions:
 		var b := Button.new()
@@ -209,6 +245,56 @@ func _buttons(box: Control, actions: Dictionary) -> void:
 		b.pressed.connect(actions[text])
 		h.add_child(b)
 	box.add_child(h)
+	return h
+
+
+## Which dominoes play which effect: the file, plus what was saved since the game started.
+func usage() -> Dictionary:
+	var rows := DominoSchema.load_rows(path)
+	for row in rows:
+		if saved.has(str(row.name)):
+			row["animation"] = saved[str(row.name)]
+	return FxGallery.usage_of(rows)
+
+
+func _picked_effect() -> String:
+	return "" if fx_o.selected <= 0 else fx_o.get_item_text(fx_o.selected)
+
+
+func _show_usage() -> void:
+	var fx := _picked_effect()
+	used_l.text = "" if fx == "" else FxGallery.used_text(usage().get(fx, []))
+	used_l.tooltip_text = used_l.text
+
+
+func browse_effects() -> void:
+	gallery.open(usage(), _picked_effect())
+
+
+## An effect picked in the browser: it replaces the selected fx step, else becomes a new one (after the selected step, or with
+## none selected, before the damage), and plays.
+func use_effect(fx: String) -> void:
+	var i := _picked()
+	var is_fx: bool = i >= 0 and Actions.step_name(steps[i]) == "fx"
+	if is_fx:
+		_show_step(i)                 # its own settings stay
+	_select(step_o, "fx")
+	_select(fx_o, fx)
+	if is_fx:
+		replace_step()
+	else:
+		var at: int = i + 1
+		if i < 0:
+			at = steps.size()
+			for n in steps.size():
+				if Actions.step_name(steps[n]) in ["damage_enemy", "effects", "hit"]:
+					at = n
+					break
+		steps.insert(at, _make_step())
+		_fill(at)
+	_show_usage()
+	status.text = "Added %s. Save to keep it." % fx
+	play()
 
 
 func domino_name() -> String:
@@ -250,6 +336,7 @@ func load_domino() -> void:
 
 func _fill(select: int) -> void:
 	list.clear()
+	_show_usage()
 	for s in steps:
 		list.add_item(DominoSchema.literal(s))
 	if select >= 0 and select < steps.size():
@@ -265,6 +352,12 @@ func _show_step(i: int) -> void:
 	num.value = float(arg) if NUMBERED.has(sname) and arg != null else float(NUMBERED.get(sname, 0))
 	_select(fx_o, str(arg) if sname == "fx" else "")
 	_select(who_o, str(o.get("on", "")))
+	_select(at_o, str(o.get("at", "chest")))
+	var offset := FxLibrary.vector_of(o.get("offset", null))
+	off_x.value = offset.x
+	off_y.value = offset.y
+	flip_c.button_pressed = bool(o.get("flip", false))
+	_show_usage.call_deferred()
 	size_s.value = float(o.get("scale", 1.0))
 	var w = o.get("wait", true)
 	wait_s.value = -1.0 if w is bool else float(w)
@@ -302,6 +395,18 @@ func _make_step(old = null):
 			o["tint"] = tint_e.text.strip_edges()
 		else:
 			o.erase("tint")
+		if at_o.selected > 0:
+			o["at"] = SPOTS_AT[at_o.selected]
+		else:
+			o.erase("at")
+		if off_x.value != 0.0 or off_y.value != 0.0:
+			o["offset"] = [int(off_x.value), int(off_y.value)]
+		else:
+			o.erase("offset")
+		if flip_c.button_pressed:
+			o["flip"] = true
+		else:
+			o.erase("flip")
 	if sname == "damage_enemy":
 		var then := []
 		for word in then_e.text.to_lower().split(",", false):

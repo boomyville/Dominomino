@@ -11,7 +11,7 @@
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [5, 7, 10, 15, 20]}
 		],
-		"animation": [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
+		"animation": [["move_to_enemy", 24], "slash", ["fx", "Strike1", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
 		"animation_fast": ["slash"]
 	},
 	{

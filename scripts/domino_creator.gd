@@ -502,7 +502,7 @@ func _build_form() -> void:
 		fx_e.visible = _anim_key() == "melee_fx"
 		_on_any())
 	fx_e = LineEdit.new()
-	fx_e.placeholder_text = "sprite effect name, e.g. strike (scenes/fx)"
+	fx_e.placeholder_text = "sprite effect name, e.g. Strike1 (scenes/fx)"
 	fx_e.visible = false
 	fx_e.text_changed.connect(_on_any)
 	var ar := VBoxContainer.new()

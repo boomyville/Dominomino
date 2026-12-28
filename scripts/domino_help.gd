@@ -68,7 +68,7 @@ null leaves a key out on that level. When the ORDER of the effects changes betwe
 Name, rarity and animation are the same on every level. Once a domino is saved all its levels are written, so changing the base domino in the form does not change them: check each level (or untick it to have the game work it out again).
 
 [b]9. Animation[/b]
-Leave "Automatic" and the character moves and casts according to what the effects do. "Melee attack with a sprite effect" plays a sprite from scenes/fx (strike, explosion...) on the target. "Keep what dominoes.json has" leaves a hand-written sequence alone. Longer sequences (push, lift, move, wait...) are written in dominoes.json by hand: every step is listed in scripts/anim/actions.gd.
+Leave "Automatic" and the character moves and casts according to what the effects do. "Melee attack with a sprite effect" plays a sprite from scenes/fx (Strike1, explosion...) on the target. "Keep what dominoes.json has" leaves a hand-written sequence alone. Longer sequences (push, lift, move, wait...) are written in dominoes.json by hand: every step is listed in scripts/anim/actions.gd.
 
 [b]10. A worked example: a domino with three effects[/b]
 1. Name "Ember Volley", rarity uncommon, pips 3 and 2, can be played "turn_2_or_later".

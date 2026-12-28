@@ -5,13 +5,14 @@ sequence with the `fx` step (see `scripts/anim/actions.gd`):
 
     ["fx", "slash_hit", {"on": "target", "wait": 6, "tint": "#ff9090"}]
 
-`slash_hit.tres` (the Slash domino uses it) and `explosion.tres` are empty templates. Until they have frames the game draws a plain
-shape so you can see where and when the effect plays.
+**Animation studio > Browse** (next to Effect) shows every effect as a moving picture, which dominoes use it, and its speed,
+and puts the one you pick into the sequence. RPG Maker MV sheets are imported with `python tools/import_mv_animations.py`.
+`explosion.tres` is an empty template: an effect without frames is drawn as a plain shape.
 
 ## Make an effect
 
 1. Put your sprite sheet in `images/effect_animations/` (any folder will do).
-2. Double click `slash_hit.tres` (or right click the FileSystem panel > New Resource > SpriteFrames, save it here as `<name>.tres`).
+2. Double click the effect file (or right click the FileSystem panel > New Resource > SpriteFrames, save it here as `<name>.tres`).
 3. In the SpriteFrames panel select the animation `play` (the game plays `play`, or else the first animation that has frames).
 4. Click "Add Frames from Sprite Sheet", pick the sheet, set Horizontal / Vertical to the number of cells and select the frames in order.
 5. Set the animation's speed (FPS) and turn Loop off. Per frame durations work too. Save.

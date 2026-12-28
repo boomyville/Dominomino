@@ -512,7 +512,7 @@ func test_title_ui() -> void:
 	await main.get_tree().process_frame
 	expect(not is_instance_valid(studio) and settings.anim_speed == speed, "the animation studio opens, closes and puts the speed back")
 	var viewer = load("res://scripts/fx_viewer.gd")
-	expect(viewer.dominoes_using("strike").has("Slash"), "the effect viewer finds who uses an effect")
+	expect(viewer.dominoes_using("Strike1").has("Slash"), "the effect viewer finds who uses an effect")
 	var view = viewer.open_over(main.get_tree())
 	await main.get_tree().process_frame
 	expect(view.list.item_count >= 2, "the effect viewer lists the effects")

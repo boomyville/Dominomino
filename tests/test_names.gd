@@ -8,6 +8,7 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Boons = preload("res://scripts/boons.gd")
+const FxGallery = preload("res://scripts/fx_gallery.gd")
 
 ## Names written in the code itself. Each pattern's first group is the name.
 const IN_CODE := [
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	test_boons()
 	test_catalogue()
 	test_code()
+	test_effect_animations()
 	finish()
 
 
@@ -70,6 +72,14 @@ func test_catalogue() -> void:
 			for e in fx:
 				if e.has("d"):
 					known(str(e.d), "effect of " + str(row.n))
+
+
+## The effect animations the sequences play must be files of scenes/fx, with the same capitals (Windows forgives, exports do not).
+func test_effect_animations() -> void:
+	var files := FxGallery.effects()
+	var used := FxGallery.usage_of(Dominoes.CATALOGUE)
+	for fx in used:
+		expect(files.has(fx), "%s plays an effect there is a file for: scenes/fx/%s.tres" % [", ".join(PackedStringArray(used[fx])), fx])
 
 
 func test_code() -> void:

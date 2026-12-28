@@ -76,7 +76,7 @@ func _initialize() -> void:
 func test_sequences() -> void:
 	var slash = cat[ti("Slash")]
 	expect(Actions.for_domino(slash, false) == [["move_to_enemy", 24], "slash",
-			["fx", "strike", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
+			["fx", "Strike1", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
 			"Slash spells out its own sequence: move, slash, its effect animation, damage, return")
 	expect(Actions.for_domino(slash, true) == ["slash"], "Slash's quick sequence is just [slash]")
 	var fang = cat[ti("Twin Strike")]
@@ -225,7 +225,7 @@ func test_fx() -> void:
 	expect(FxLibrary.color_of("#ff0000") == Color(1.0, 0.0, 0.0) and FxLibrary.color_of([0.0, 0.0, 1.0]) == Color(0.0, 0.0, 1.0)
 			and FxLibrary.color_of(Color.GREEN) == Color.GREEN, "a tint can be a hex string, a list or a Color")
 	expect(FxLibrary.vector_of([3, 4]) == Vector2(3.0, 4.0) and FxLibrary.vector_of(null) == Vector2.ZERO, "an offset is a list [x, y]")
-	expect(FxLibrary.frames("strike") != null and FxLibrary.frames("explosion") != null, "the strike and explosion templates are in scenes/fx")
+	expect(FxLibrary.frames("Strike1") != null and FxLibrary.frames("explosion") != null, "the strike effect and the explosion template are in scenes/fx")
 	expect(FxLibrary.frames("no_such_effect") == null and FxLibrary.kind("slash_hit") == "slash" and FxLibrary.kind("explosion") == "burst"
 			and FxLibrary.kind("whatever") == "ring", "an effect without a file is a plain shape")
 
