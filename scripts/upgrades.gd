@@ -4,7 +4,7 @@ extends RefCounted
 ## domino has them without being written out; they are built the first time a level is needed
 ## (DominoData.at_level).
 ##
-## The catalogue spells every level out (see dominoes.gd; DominoSchema.expand turns it into "levels" patches on the level 1
+## The catalogue spells every level out (see dominoes.json; DominoSchema.expand turns it into "levels" patches on the level 1
 ## row). The rules below only work out levels for a domino that has none yet, such as a new one in "Create a domino".
 ## UPGRADE (level 2 and up): every helpful number (damage, shield, heal, draw ...) rises by about a third of its
 ## value per level (6 damage becomes 8, then 10 ...). From level 3 a small extra effect is added too: draw a domino,

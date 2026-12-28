@@ -1,5 +1,5 @@
 extends RefCounted
-## Turns the READABLE domino rows in dominoes.gd (CATALOGUE) into the short-key rows the engine uses (Dominoes.TY).
+## Turns the READABLE domino rows in dominoes.json (CATALOGUE) into the short-key rows the engine uses (Dominoes.TY).
 ## Nothing else reads the readable format: the game, upgrades.gd and the tests all keep using the short keys,
 ## so this file is the only place that knows both. validate() is also what the "Create a domino" window uses.
 ##
@@ -24,7 +24,7 @@ extends RefCounted
 ##   animation_fast    -> quick             list of steps
 ##   levels            -> levels            {"2": {...readable keys to replace...}}
 ##
-## PER LEVEL (how dominoes.gd writes upgrades): any value may be a list with one entry per level, entry 0 = level 0.
+## PER LEVEL (how dominoes.json writes upgrades): any value may be a list with one entry per level, entry 0 = level 0.
 ## expand() turns that into the base row plus "levels" (above), compact() does the reverse.
 
 const RARITY := {
@@ -86,7 +86,7 @@ const PATTERNS := {
 
 ## Conditions about a status (cond_status.gd): S is the status id from combatant.gd (fury, power, boost, berserk,
 ## stalwart, regenerative, impair = Fury below 0, and any status added later). A status that is simply on or off
-## ignores X. Not in the "Create a domino" drop-down: write them in dominoes.gd or the text box.
+## ignores X. Not in the "Create a domino" drop-down: write them in dominoes.json or the text box.
 const STATUS_PATTERNS := {
 	"have_at_least_X_condition_S": "s:p:ge:X:S",
 	"have_less_than_X_condition_S": "s:p:lt:X:S",
@@ -328,11 +328,11 @@ const ROW_KEYS := {
 ## All readable rows -> engine rows. A bad row is reported with push_error and still converted as well as it can be.
 static func convert_all(catalogue: Array) -> Array:
 	for name in duplicate_names(catalogue):
-		push_error("dominoes.gd: two dominoes are called \"%s\" (weapons, the Library and saves find a domino by its name)" % name)
+		push_error("dominoes.json: two dominoes are called \"%s\" (weapons, the Library and saves find a domino by its name)" % name)
 	var out := []
 	for i in catalogue.size():
 		for problem in validate(catalogue[i]):
-			push_error("dominoes.gd, domino #%d (%s): %s" % [i, str(catalogue[i].get("name", "?")), problem])
+			push_error("dominoes.json, domino #%d (%s): %s" % [i, str(catalogue[i].get("name", "?")), problem])
 		out.append(to_row(catalogue[i]))
 	return out
 
@@ -947,7 +947,7 @@ static func readable_effect(e: Dictionary) -> Dictionary:
 # ---------- reading an entry typed as text ("Create a domino", Edit as text) ----------
 
 ## Text written like an entry of CATALOGUE ({"name": ..., "levels": {...}}, trailing commas and # comments allowed) ->
-## {"row": the readable row} or {"error": what is wrong}. GDScript itself reads it, so anything dominoes.gd accepts works.
+## {"row": the readable row} or {"error": what is wrong}. GDScript itself reads it, so anything dominoes.json accepts works.
 static func parse_text(text: String) -> Dictionary:
 	var t := text.strip_edges()
 	while t.ends_with(","):
@@ -970,10 +970,33 @@ static func parse_text(text: String) -> Dictionary:
 	return {"row": row}
 
 
-# ---------- writing a readable row back into dominoes.gd ("Create a domino") ----------
+# ---------- the file data/dominoes.json: reading it, and writing rows back ("Create a domino") ----------
 
-const CATALOGUE_FILE := "res://scripts/dominoes.gd"
-const END_MARKER := "# ==== NEW DOMINOES GO ABOVE THIS LINE"
+const CATALOGUE_FILE := "res://data/dominoes.json"
+
+
+## The readable rows of the file, in order ([] with an error in the output when it cannot be read). The order matters:
+## saved games remember dominoes by their position.
+static func load_rows(path: String = CATALOGUE_FILE) -> Array:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Array:
+		push_error("%s cannot be read (line %d: %s)" % [path, json.get_error_line(), json.get_error_message()])
+		return []
+	return _whole(json.data)
+
+
+## JSON has only decimals: whole numbers become ints again.
+static func _whole(v):
+	if v is float and v == floorf(v):
+		return int(v)
+	if v is Array:
+		return v.map(_whole)
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[k] = _whole(v[k])
+		return out
+	return v
 
 
 ## A value as GDScript / JSON text: {"a": 1, "b": [1, 2]}
@@ -997,86 +1020,72 @@ static func literal(v) -> String:
 	return str(v)
 
 
-## One readable row as the lines to paste into CATALOGUE (one key per line, one effect per line), one definition with
-## lists per level (compact()).
-static func row_text(r: Dictionary) -> String:
-	r = compact(r)
-	var lines := PackedStringArray(["\t{"])
+## One row as the lines of the file (one key per line, one effect per line), without a comma after its closing }.
+static func entry_text(r: Dictionary) -> String:
+	var keys := PackedStringArray()
 	for key in r:
-		if key == "effects":
-			if r[key].is_empty():
-				lines.append("\t\t\"effects\": [],")
-				continue
-			lines.append("\t\t\"effects\": [")
+		if key == "effects" and not r[key].is_empty():
+			var items := PackedStringArray()
 			if _is_list_per_level(r[key]):
-				for i in r[key].size():
-					lines.append("\t\t\t[   # level %d" % i)
-					for e in r[key][i]:
-						lines.append("\t\t\t\t" + literal(e) + ",")
-					lines.append("\t\t\t],")
+				for level in r[key]:
+					var inner := PackedStringArray()
+					for e in level:
+						inner.append("\t\t\t\t" + literal(e))
+					items.append("\t\t\t[\n" + ",\n".join(inner) + "\n\t\t\t]" if not inner.is_empty() else "\t\t\t[]")
 			else:
 				for e in r[key]:
-					lines.append("\t\t\t" + literal(e) + ",")
-			lines.append("\t\t],")
-		elif key == "levels":          # (only a row with a problem still has it: compact() left it alone)
-			lines.append("\t\t\"levels\": %s," % literal(r[key]))
+					items.append("\t\t\t" + literal(e))
+			keys.append("\t\t\"effects\": [\n" + ",\n".join(items) + "\n\t\t]")
 		else:
-			lines.append("\t\t%s: %s," % [literal(key), literal(r[key])])
-	lines.append("\t},")
-	return "\n".join(lines)
+			keys.append("\t\t%s: %s" % [literal(key), literal(r[key])])
+	return "\t{\n" + ",\n".join(keys) + "\n\t}"
 
 
-## The text of dominoes.gd with this row inserted above the end marker (after Garbage). "" if the marker is gone.
-static func insert_into(source: String, r: Dictionary) -> String:
-	var at := source.find(END_MARKER)
-	if at < 0:
-		return ""
-	var line_start := source.rfind("\n", at) + 1
-	return source.substr(0, line_start) + row_text(r) + "\n" + source.substr(line_start)
+## A row the way the window writes it: one definition with lists per level (compact()), then entry_text().
+static func row_text(r: Dictionary) -> String:
+	return entry_text(compact(r))
 
 
-## The text of dominoes.gd with the entry called row_name replaced by this row. "" if there is no such entry.
-static func replace_in(source: String, row_name: String, r: Dictionary) -> String:
-	var head := "\t{\n\t\t\"name\": %s,\n" % literal(row_name)
-	var at := source.find(head)
-	if at < 0:
-		return ""
-	var end := source.find("\n\t},", at)       # the closing line of that entry (the lines of "levels" are indented deeper)
-	if end < 0:
-		return ""
-	return source.substr(0, at) + row_text(r) + source.substr(end + 4)
+static func file_text(rows: Array) -> String:
+	return "[\n" + ",\n".join(PackedStringArray(rows.map(entry_text))) + "\n]\n"
 
 
-## Add the row to dominoes.gd, or (replace_name is the name of an entry) replace that entry. Returns "" when it worked,
-## otherwise what went wrong. Only works from the editor (a running game cannot write into res://).
-## (path is only for the tests; it is the file that is changed.) Nothing is written when the new text would not parse.
-static func save_to_file(r: Dictionary, replace_name: String = "", path: String = CATALOGUE_FILE) -> String:
-	if not OS.has_feature("editor"):
-		return "Saving into dominoes.gd only works when the game runs from the Godot editor. Use Copy and paste the entry into dominoes.gd."
-	var errs := validate(r)
-	if not errs.is_empty():
-		return "; ".join(PackedStringArray(errs))
-	var source := FileAccess.get_file_as_string(path)
-	if source == "":
-		return "Could not read " + path
-	var out := ""
-	if replace_name != "":
-		out = replace_in(source, replace_name, r)
-		if out == "":
-			return "The entry \"%s\" is not laid out the way the window writes it, so it cannot be replaced. Use Copy and edit dominoes.gd by hand." % replace_name
-	else:
-		if source.contains("\t{\n\t\t\"name\": %s,\n" % literal(r.name)):
-			return "A domino called \"%s\" already exists." % r.name
-		out = insert_into(source, r)
-		if out == "":
-			return "The line \"%s\" is missing from dominoes.gd, so there is nowhere to insert." % END_MARKER
-	var check := GDScript.new()
-	check.source_code = out
-	if check.reload() != OK:
-		return "The new text would break dominoes.gd (it would no longer load), so nothing was written. Use Copy and edit the file by hand."
+## Write all rows. "" when it worked, otherwise what went wrong.
+static func write_rows(rows: Array, path: String = CATALOGUE_FILE) -> String:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return "Could not write " + path
-	f.store_string(out)
+	f.store_string(file_text(rows))
 	f.close()
 	return ""
+
+
+static func find_row(rows: Array, name: String) -> int:
+	for i in rows.size():
+		if str(rows[i].get("name", "")) == name:
+			return i
+	return -1
+
+
+## Add the row at the end of the file, or (replace_name is the name of an entry) replace that entry. Returns "" when it
+## worked, otherwise what went wrong. Only works from the editor (a running game cannot write into res://).
+## (path is only for the tests.) Nothing is written when the file cannot be read.
+static func save_to_file(r: Dictionary, replace_name: String = "", path: String = CATALOGUE_FILE) -> String:
+	if not OS.has_feature("editor"):
+		return "Saving into dominoes.json only works when the game runs from the Godot editor. Use Copy and paste the entry into dominoes.json."
+	var errs := validate(r)
+	if not errs.is_empty():
+		return "; ".join(PackedStringArray(errs))
+	var rows := load_rows(path)
+	if rows.is_empty():
+		return "Could not read %s (see the Godot output), so nothing was written." % path
+	if replace_name != "":
+		var at := find_row(rows, replace_name)
+		if at < 0:
+			return "There is no domino called \"%s\" in the file." % replace_name
+		rows[at] = compact(r)
+	else:
+		if find_row(rows, str(r.name)) >= 0:
+			return "A domino called \"%s\" already exists." % r.name
+		rows.append(compact(r))
+	return write_rows(rows, path)

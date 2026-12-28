@@ -1,6 +1,6 @@
 extends RefCounted
 ## The text of the Help window in "Create a domino" (domino_creator.gd): how a domino is put together and how to build one with
-## several effects. BBCode for a RichTextLabel. Keep the examples in step with dominoes.gd.
+## several effects. BBCode for a RichTextLabel. Keep the examples in step with dominoes.json.
 
 const TEXT := """[b][font_size=22]How to make a domino[/font_size][/b]
 
@@ -39,13 +39,13 @@ Type extras into the "extras" box of that effect (its [b]...[/b] button) as key=
 [cell]lose_fury  [/cell][cell]pick=lose or lose_impair: it produces the Fury lost, for "from"[/cell]
 [cell]discard_enemy  [/cell][cell]pick=planned (the dominoes the enemy was going to play) or random, count=how many; the enemy does nothing in their place[/cell]
 [/table]
-Examples from the catalogue (a plain "type": ... line in dominoes.gd):
+Examples from the catalogue (a plain "type": ... line in dominoes.json):
 [code]{"type": "damage", "scaling": "fixed", "amount": 2, "per": "pips", "pip_number": 1, "where": "board"}
 {"type": "add_to_hand", "scaling": "fixed", "amount": 3, "domino": "Throwing Knife"}
 {"type": "replay_from_hand", "pick": "equipment", "count": 1, "times": 2}[/code]
 
 [b]5. Play conditions[/b]
-"Can be played" limits when it works: always, played_X_or_fewer_this_turn (X = 0: the first play), played_X_or_more_this_turn, turn_X_or_earlier, turn_X_or_later, hand_has_X_or_more, hand_has_X_or_fewer, shield_below_X, more_than_X_lives and more (the full list is at the top of dominoes.gd). A name with X (or a pip Y) gets a box for the number next to the drop-down. A domino whose condition is not met is greyed out in the hand. Berserk, for example, can only be played when you have played nothing but attacks this turn, and it makes the rest of the turn attacks only.
+"Can be played" limits when it works: always, played_X_or_fewer_this_turn (X = 0: the first play), played_X_or_more_this_turn, turn_X_or_earlier, turn_X_or_later, hand_has_X_or_more, hand_has_X_or_fewer, shield_below_X, more_than_X_lives and more (the full list is in docs/dominoes.md). A name with X (or a pip Y) gets a box for the number next to the drop-down. A domino whose condition is not met is greyed out in the hand. Berserk, for example, can only be played when you have played nothing but attacks this turn, and it makes the rest of the turn attacks only.
 
 [b]6. Pips that change[/b]
 Fixed is a number. Unstable (a range) is rolled at the start of every battle and kept. Volatile is rolled again every turn until the domino is played (extremely rare). The window shows "to" for the top of the range. The pips of the range also decide the cost, so unstable dominoes are balanced by their average.
@@ -68,7 +68,7 @@ null leaves a key out on that level. When the ORDER of the effects changes betwe
 Name, rarity and animation are the same on every level. Once a domino is saved all its levels are written, so changing the base domino in the form does not change them: check each level (or untick it to have the game work it out again).
 
 [b]9. Animation[/b]
-Leave "Automatic" and the character moves and casts according to what the effects do. "Melee attack with a sprite effect" plays a sprite from scenes/fx (strike, explosion...) on the target. "Keep what dominoes.gd has" leaves a hand-written sequence alone. Longer sequences (push, lift, move, wait...) are written in dominoes.gd by hand: every step is listed in scripts/anim/actions.gd.
+Leave "Automatic" and the character moves and casts according to what the effects do. "Melee attack with a sprite effect" plays a sprite from scenes/fx (strike, explosion...) on the target. "Keep what dominoes.json has" leaves a hand-written sequence alone. Longer sequences (push, lift, move, wait...) are written in dominoes.json by hand: every step is listed in scripts/anim/actions.gd.
 
 [b]10. A worked example: a domino with three effects[/b]
 1. Name "Ember Volley", rarity uncommon, pips 3 and 2, can be played "turn_2_or_later".
@@ -77,7 +77,7 @@ Leave "Automatic" and the character moves and casts according to what the effect
 4. Effect 3: draw, fixed, amount 1.
 5. Long text: "Hit twice for {0}. Gain {1}{shield}. Draw {2}{draw}." Short text: "{0}{damage}{1}{shield}".
 6. Check the red messages on the right, then look at the card preview. Save, restart the game, and find it in the Library.
-It is written into dominoes.gd like this:
+It is written into dominoes.json like this:
 [code]{
 	"name": "Ember Volley",
 	"rarity": "uncommon",
@@ -88,14 +88,14 @@ It is written into dominoes.gd like this:
 	"effects": [
 		{"type": "multi_hit", "scaling": "divided_down", "pips_per_point": 3, "plus": 1, "hits": 2},
 		{"type": "shield", "scaling": "divided_up", "pips_per_point": 2, "plus": 1},
-		{"type": "draw", "scaling": "fixed", "amount": 1},
-	],
+		{"type": "draw", "scaling": "fixed", "amount": 1}
+	]
 },[/code]
 
 [b]11. Saving, editing and the Copy button[/b]
-Save writes into scripts/dominoes.gd, but only when the game runs from the Godot editor. A new domino goes at the end, after Garbage (saved games remember dominoes by position), and an edited domino is replaced where it stands. A web or exported build cannot write files: use [b]Copy entry[/b] and paste it into dominoes.gd, above the line "NEW DOMINOES GO ABOVE THIS LINE" for a new one, or over the entry of the same name for an edit. Restart the game to play with the change.
-The name is locked when you edit a domino, because weapons and other dominoes refer to it by name. To rename one, change it in dominoes.gd and in everything that names it.
+Save writes into data/dominoes.json, but only when the game runs from the Godot editor. A new domino goes at the end, after Garbage (saved games remember dominoes by position), and an edited domino is replaced where it stands. A web or exported build cannot write files: use [b]Copy entry[/b] and paste it into dominoes.json, at the end of the list for a new one (with a comma after the entry before it), or over the entry of the same name for an edit. JSON allows no comments and no comma after the last item. Restart the game to play with the change.
+The name is locked when you edit a domino, because weapons and other dominoes refer to it by name. To rename one, change it in dominoes.json and in everything that names it.
 
 [b]12. If something is wrong[/b]
-Red messages under the preview say what is wrong. The Godot output names a domino with a typo in dominoes.gd. To check a change: godot --headless -s tests/test_schema.gd, then tests/test_balance.gd and tests/run_all.sh.
+Red messages under the preview say what is wrong. The Godot output names a domino with a typo in dominoes.json. To check a change: godot --headless -s tests/test_schema.gd, then tests/test_balance.gd and tests/run_all.sh.
 """

@@ -1,7 +1,7 @@
 # How the Godot game is put together
 
 ```
-dominoes.gd      the catalogue: CATALOGUE is written with readable names ("name", "rarity", "effects"...), see its header;
+data/dominoes.json the catalogue, written with readable names ("name", "rarity", "effects"...), see docs/dominoes.md; dominoes.gd loads it (CATALOGUE);
                  domino_schema.gd turns it into the short-key table TY (n, r, c, p, fx...) and build() turns each TY row into:
   domino_data.gd   DominoData   a KIND of domino: title, rarity, condition, effects
     effects/       Effect       one class per kind of effect (damage, shield, draw, ...)
@@ -23,7 +23,7 @@ run_map.gd       RunMap       the map of an act (Slay the Spire style, drawn lan
 new effect types (domino_schema.gd EFFECT): discard_for_shield, damage_equal_shield, lose_all_shield, fury_per_hp_lost, shield_if_first_play,
                               damage_less_per_hand, gain_shield_percent, damage_unless_fatal_lose_lives, copy_self,
                               fury_to_shield, damage_grows_while_held, kill_enemy (Death Blow: `effect_execute.gd`, the number is how many lives it takes, 99 = all; its play conditions are `enemy_hp_below_yours` / `enemy_hp_below_your_max_hp`) (discard, reroll, uptick, upgrade, mark: see effects/effect_targets.gd). New statuses: Double Damage, Fortitude, Equalisation (every domino costs 3 energy: `Game.check`), Induction (energy per attack domino played) and Endurance (saves you once from 0 HP or 0 lives, through the `on_death` hook; given by the Equaliser, the Dynamo and the Phoenix Feather).
-domino categories: a row's "categories" (domino_schema.gd CATEGORIES). Only a "contact" attack triggers Thorns; categories also decide where a domino can turn up (dominoes.gd can_offer, characters.gd); the info cards
+domino categories: a row's "categories" (domino_schema.gd CATEGORIES). Only a "contact" attack triggers Thorns; categories also decide where a domino can turn up (dominoes.json can_offer, characters.gd); the info cards
                               under a domino show its categories, and what events did to it (Uptick +N, top/bottom of the stack). A domino
                               with "retired": true is out of the game (never rolled, never in the starting deck) but keeps its place in the list
 events.gd        Events       the events of the map (a node kind): LIST of events, the options they offer (reward slots, see rewards.gd), claim().
@@ -167,7 +167,7 @@ with a play condition has to wait (`queue_block`), and so does a skill while a q
 or the run ends. `main.gd` keeps the selection, the drag and the domino waiting for OK on the same domino when an effect changes the hand (`_follow_hand`).
 
 ## Pips: stable, unstable and volatile
-Every kind of domino has two core pips, one for each half, written in `dominoes.gd` as `"p": [left, right]` (the pips are
+Every kind of domino has two core pips, one for each half, written in `dominoes.json` as `"p": [left, right]` (the pips are
 also what the domino costs in energy, so stronger dominoes have higher pips). Each pip has a stability (`pip_spec.gd`):
 - **stable** (nearly every pip): a number from 0 to 6.
 - **unstable**: `[lo, hi, "u"]`, a range such as 1-6. Rolled when the battle starts and kept all battle.
@@ -227,7 +227,7 @@ corner (`+`, `++`, `+++`, or a red `-`), see `DominoArt.sides`.
 its energy cost. The target per energy by rarity is common 1.4, uncommon 2.0, rare 3.0 (weapons 2.6); a condition or ephemeral
 domino may be 20% / 30% stronger, and every domino must be within 35% of its target (`tests/test_balance.gd` checks this, the
 upgrade levels, and plays every domino at every level once). For a table of everything run
-`godot --headless -s tools/balance_report.gd` (add `-- all` for every level). To change numbers on purpose, edit `dominoes.gd`, run the
+`godot --headless -s tools/balance_report.gd` (add `-- all` for every level). To change numbers on purpose, edit `dominoes.json`, run the
 report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_values.gd` to rewrite
 `tests/fixtures/domino_values.json` (the test in test_rules.gd that stops accidental changes).
 
@@ -245,7 +245,7 @@ report until nothing says TOO STRONG or TOO WEAK, then run `tools/dump_domino_va
   (`{"mode": "up", "every": 3, "event": "attack", "reset": "turn"}`) counts the attacks, skills or dominoes you play, works every 3 and resets to 0 at the start
   of every turn (War Gloves: every 3 attacks, 3 shield). The number shows on the artifact's icon (`Relic.counter_text()`).
 - **Berserk** is a status (`only attack dominoes can be played`, checked in `Game.cond_ok`) that goes down 1 at the start of each turn.
-  The catalogue writes each domino once, with a list per level for the values that change (`DominoSchema.expand` / `compact`; see the header of `dominoes.gd`). **Dual Wield** and **Barrage** use the `replay` effect (`Game.replay_domino`: play a
+  The catalogue writes each domino once, with a list per level for the values that change (`DominoSchema.expand` / `compact`; see `docs/dominoes.md`). **Dual Wield** and **Barrage** use the `replay` effect (`Game.replay_domino`: play a
   domino from your hand for free, it does not go on the board, then discard it). Others: `addhand` (Phantom Blades), `typedmg`, `playeddmg`, `scrap`, `drawattack`.
 
 ## Title screen, saving, the library, boons
@@ -306,7 +306,7 @@ edit the matching script. The board stays in `_draw` on purpose: isometric depth
 
    Effects that act on dominoes (`discard`, `reroll`, `uptick`, `upgrade`, `mark`) share `effects/effect_targets.gd`: the row says which dominoes (`"pick"`: all, type, random, choose, up_to, any, with `"count"`), the class says what is done to them. "Uptick 3 random dominoes" is `{"type": "uptick", "pick": "random", "count": 3, "scaling": "fixed", "amount": 1}`; a new action is a small class with `verb`, `past`, `can_target`, `do_all`.
    An effect that only puts a status on you or the enemy (Fury, Power, Boost, Impair, Berserk, Stalwart ...) needs no new file and no factory line: add a row to `KINDS` in `effects/effect_status.gd` (status, sign, who gets it, card text). Dominoes (`"k"`) and artifacts (`"do"`) both use that kind, and it takes part in the damage preview by itself. A brand new status also needs its class in `status/`, registered in `combatant.gd`.
-3. Use its id as `"k"` in a row of `dominoes.gd`. Add an icon with the same id in `icons.gd`.
+3. Use its id as `"k"` in a row of `dominoes.json`. Add an icon with the same id in `icons.gd`.
 
 ## Add a new status
 1. Copy `status/status_power.gd` (or `status_fury.gd` if it should tick down).
@@ -341,7 +341,7 @@ kinds to names; full list in `images/effect_icons/README.md`. In any RichTextLab
 (`DominoText.append_rich`). `Icons.SIZE` (16) sets the draw size. Artifact icons are `res://images/artifact_icons/<relic name>.png` and weapon icons
 `res://images/weapon_icons/<weapon name>.png` (32x32, `Icons.RELIC_SIZE`).
 
-Each domino can write its own text in `dominoes.gd`: `"s"` is the short text drawn under a hand domino (`"{0}{damage}"`:
+Each domino can write its own text in `dominoes.json`: `"s"` is the short text drawn under a hand domino (`"{0}{damage}"`:
 the calculated damage of effect 0 and a sword; `{first}` marks a first-play-only domino) and `"d"` is the long text in the
 domino info (`"Deal {0} damage."`; `{v0}` is the base number before Fury / Power). A domino that cannot be played shows one
 red X in place of its effects (markers stay). Without `"s"` / `"d"` the text is built from the effects. See `desc_text.gd`.
@@ -417,8 +417,8 @@ Start with 9 gems; a win gives 2-3 (+ Jeweler's Loupe). Order after a win: victo
 
 ## The readable catalogue
 
-`CATALOGUE` in `dominoes.gd` is the file you edit: each domino is `{"name": ..., "rarity": "common", "pips": [1, 4],
-"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}]}`. The header of the file lists every rarity,
+`data/dominoes.json` is the file you edit (`Dominoes.CATALOGUE` once loaded): each domino is `{"name": ..., "rarity": "common", "pips": [1, 4],
+"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}]}`. `docs/dominoes.md` lists every rarity,
 condition, effect type and scaling. `scripts/domino_schema.gd` converts those rows once when the game starts into the short
 rows (`Dominoes.TY`, with `n`, `r`, `c`, `p`, `fx`) that the engine, `upgrades.gd` and the tests read, so nothing else changed.
 Mistakes (an unknown key or type, pips above 6) are printed with the domino's name. New dominoes go at the end, after Garbage:
@@ -426,12 +426,12 @@ saved games remember a domino by its position.
 
 Making a domino without typing the table: Settings has **Create a domino (dev)** when the game runs from the Godot editor
 (`scripts/domino_creator.gd`). Drop-downs and fields build the readable row, the card on the right is the preview and anything
-wrong is listed in red. **Save** inserts the entry into `dominoes.gd` above the marker line (after Garbage); **Copy entry** puts the
+wrong is listed in red. **Save** adds the entry at the end of `dominoes.json`; **Copy entry** puts the
 same text on the clipboard. The game needs a restart to play with the new domino.
 
 The same window edits a domino that exists: pick one in its "Edit existing" drop-down, or select a domino in the Library and press
 **Edit this domino (dev)**. The name is locked (weapons and other dominoes refer to it by name), **Save** replaces that entry in
-`dominoes.gd` (`DominoSchema.replace_in`), and a hand-written animation, which the form has no fields for, is kept as it was.
+`dominoes.json` (`DominoSchema.save_to_file`), and a hand-written animation, which the form has no fields for, is kept as it was.
 The **Level** drop-down edits the upgrades and the downgrade: the form shows one level at a time, and a level ticked "Write this level by
 hand" is saved as a `levels` entry with only the keys that differ from the base domino. The window fills the screen with the buttons in
 its header, and only the form and the preview scroll.

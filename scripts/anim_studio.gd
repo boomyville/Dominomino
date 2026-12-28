@@ -1,7 +1,7 @@
 extends Control
 ## Animation studio (dev tool). Title screen > Developer > Animation studio, or open scenes/anim_studio.tscn and press F6.
 ## Pick a domino, build its steps (see anim/actions.gd), Play, then Save: only the domino's "animation" line
-## in dominoes.gd is changed.
+## in dominoes.json is changed.
 
 const Actions = preload("res://scripts/anim/actions.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
@@ -62,7 +62,7 @@ class FakeCursor:
 		pass
 
 
-var path := "res://scripts/dominoes.gd"
+var path := DominoSchema.CATALOGUE_FILE
 var steps: Array = []
 static var saved := {}         # name -> steps saved since the game started (the preloaded catalogue is stale after a save)
 var old_speed := ""
@@ -386,39 +386,24 @@ func use_default() -> void:
 		load_domino()
 
 
-## Put (or with no steps, take out) the "animation" line of this domino's entry.
+## Put (or with no steps, take out) the "animation" of this domino's entry.
 func _write(new_steps: Array) -> bool:
 	if not OS.has_feature("editor"):
 		status.text = "Saving only works when run from the Godot editor."
 		return false
-	var source := FileAccess.get_file_as_string(path)
-	var head := "\t{\n\t\t\"name\": %s,\n" % DominoSchema.literal(domino_name())
-	var at := source.find(head)
-	var end := source.find("\n\t},", at) if at >= 0 else -1
-	if end < 0:
+	var rows := DominoSchema.load_rows(path)
+	var at := DominoSchema.find_row(rows, domino_name())
+	if at < 0:
 		status.text = "Could not find this domino's entry, nothing written."
 		return false
-	var lines := Array(source.substr(at, end - at).split("\n"))
-	var where := 2                                  # after "{" and "name"
-	for i in lines.size():
-		if lines[i].begins_with("\t\t\"animation\":"):
-			if not lines[i].strip_edges().ends_with("],"):
-				status.text = "Its animation is written over several lines: edit dominoes.gd by hand."
-				return false
-			lines.remove_at(i)
-			where = i
-			break
-	if not new_steps.is_empty():
-		lines.insert(where, "\t\t\"animation\": %s," % DominoSchema.literal(new_steps))
-	var out := source.substr(0, at) + "\n".join(PackedStringArray(lines)) + source.substr(end)
-	var check := GDScript.new()
-	check.source_code = out
-	var f := FileAccess.open(path, FileAccess.WRITE) if check.reload() == OK else null
-	if f == null:
-		status.text = "Nothing written (the file would not load, or cannot be opened)."
+	if new_steps.is_empty():
+		rows[at].erase("animation")
+	else:
+		rows[at]["animation"] = new_steps
+	var problem := DominoSchema.write_rows(rows, path)
+	if problem != "":
+		status.text = problem
 		return false
-	f.store_string(out)
-	f.close()
 	saved[domino_name()] = new_steps
 	status.text = "Saved. Check git diff."
 	return true

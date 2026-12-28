@@ -7,7 +7,7 @@ extends RefCounted
 ##             pips on the board never change.
 ## A domino keeps one PipSpec for each half: that is its core definition. The pips it shows right now (which
 ## can be changed in a battle by a reroll or an Uptick) are Domino.a and Domino.b.
-## In the catalogue (dominoes.gd) a half is written as a number (stable) or [lo, hi, "u"] / [lo, hi, "v"].
+## In the catalogue (dominoes.json) a half is written as a number (stable) or [lo, hi, "u"] / [lo, hi, "v"].
 
 const STABLE := "stable"
 const UNSTABLE := "unstable"

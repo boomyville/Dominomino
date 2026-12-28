@@ -47,7 +47,7 @@ extends RefCounted
 ##            last effect again at every hit.
 ##   Whatever the sequence did not run happens when it ends, so a domino can never lose an effect.
 ##
-## A domino can write its own in its row in dominoes.gd:
+## A domino can write its own in its row in dominoes.json:
 ##     "anim":  [["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"]   (normal speeds)
 ##     "quick": ["slash"]                                                                          (animation speed Fast)
 ## Without them the sequence comes from what the domino does (ATTACK, SKILL, SUMMON below).

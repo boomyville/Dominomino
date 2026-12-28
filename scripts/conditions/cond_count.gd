@@ -1,7 +1,7 @@
 extends "res://scripts/conditions/condition.gd"
 ## One class for every "a number compared with X" condition. Its id is "n:<measure>:<op>:<X>" (or
 ## "n:<measure>:<op>:<X>:<Y>" when the measure needs a second number, such as the pip in "pips"), for example
-## "n:tPlay:le:2" = you have played 2 or fewer dominoes this turn. dominoes.gd writes these as readable names with the
+## "n:tPlay:le:2" = you have played 2 or fewer dominoes this turn. dominoes.json writes these as readable names with the
 ## number in them (played_2_or_fewer_this_turn), see PATTERNS in domino_schema.gd, so any X works without a new class.
 ## Add a measure: one entry in MEASURES, one line in measure(), and a pattern in domino_schema.gd.
 

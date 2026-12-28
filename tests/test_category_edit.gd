@@ -6,7 +6,7 @@ const Game = preload("res://scripts/game.gd")
 const CategoryEdit = preload("res://scripts/category_edit.gd")
 const LibraryScene = preload("res://scenes/library_window.tscn")
 
-const COPY := "user://dominoes_copy.gd"
+const COPY := "user://dominoes_copy.json"
 
 
 func changed_lines(a: String, b: String) -> Array:
@@ -21,7 +21,7 @@ func changed_lines(a: String, b: String) -> Array:
 
 func _initialize() -> void:
 	expect(CategoryEdit.change(["sword"], "melee", true, false).categories == ["melee"] and CategoryEdit.change(["melee"], "sword", true, false).categories == ["sword"], "a parent and its sub-category are never both ticked")
-	var original := FileAccess.get_file_as_string("res://scripts/dominoes.gd")
+	var original := FileAccess.get_file_as_string("res://data/dominoes.json")
 	FileAccess.open(COPY, FileAccess.WRITE).store_string(original)
 	var w = LibraryScene.instantiate()
 	root.add_child(w)

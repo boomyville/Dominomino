@@ -80,27 +80,17 @@ func _tests() -> void:
 			"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 2}]}
 	expect(DominoSchema.literal(made.pips) == "[1, {\"unstable\": [1, 3]}]", "literal() writes JSON-like text")
 	var text := DominoSchema.row_text(made)
-	expect(text.begins_with("\t{\n\t\t\"name\": \"Test Jab\",\n") and text.contains("\t\t\t{\"type\": \"damage\", \"scaling\": \"linear\", \"per_pip\": 1, \"plus\": [") and text.ends_with("\t},"), "row_text() lays the row out")
-	var src := "const CATALOGUE := [\n\t{\"x\": 1},\n\n\t" + DominoSchema.END_MARKER + " ====\n]\n"
-	var out := DominoSchema.insert_into(src, made)
-	expect(out.find("Test Jab") > out.find("\"x\"") and out.find("Test Jab") < out.find(DominoSchema.END_MARKER), "insert_into() puts the row above the marker")
-	expect(DominoSchema.insert_into("no marker here", made) == "", "no marker, nothing inserted")
+	expect(text.begins_with("\t{\n\t\t\"name\": \"Test Jab\",\n") and text.contains("\t\t\t{\"type\": \"damage\", \"scaling\": \"linear\", \"per_pip\": 1, \"plus\": [") and text.ends_with("\n\t}"), "row_text() lays the row out")
+	expect(JSON.parse_string(text) is Dictionary, "and it is JSON")
 	var again := DominoSchema.to_row(made)
 	expect(again.p == [1, [1, 3, "u"]] and again.fx[0].k == "dmg", "a written row reads back the same way")
 
 
-	# ---------- replacing an entry ----------
-	var src2 := "\t{\n\t\t\"name\": \"A\",\n\t\t\"levels\": {\n\t\t\t\"2\": {\n\t\t\t},\n\t\t},\n\t},\n\t{\n\t\t\"name\": \"B\",\n\t},\n"
-	var out2 := DominoSchema.replace_in(src2, "A", {"name": "A", "rarity": "rare", "pips": [1, 1]})
-	expect(out2.contains("\"rarity\": \"rare\"") and not out2.contains("levels") and out2.contains("\"name\": \"B\"") and out2.ends_with("\t},\n"), "replace_in() swaps one entry and leaves the next alone")
-	expect(DominoSchema.replace_in(src2, "Nope", {"name": "Nope"}) == "", "no entry of that name, nothing replaced")
-	# every entry of the real file is laid out exactly the way the window writes it, so an edit changes only that entry
-	var real := FileAccess.get_file_as_string("res://scripts/dominoes.gd")
-	var odd := []
-	for r in Dominoes.CATALOGUE:
-		if DominoSchema.replace_in(real, r.name, r) != real:
-			odd.append(r.name)
-	expect(odd.is_empty(), "replacing any domino with its own row changes nothing in dominoes.gd %s" % [odd])
+	# ---------- the file ----------
+	var real := FileAccess.get_file_as_string(DominoSchema.CATALOGUE_FILE)
+	expect(Dominoes.CATALOGUE.size() > 100 and Dominoes.CATALOGUE[Dominoes.GARBAGE].name == "Garbage", "the file loads, Garbage is where saved games expect it")
+	expect(DominoSchema.file_text(DominoSchema.load_rows()) == real.replace("\r\n", "\n"), "the file is laid out the way the window writes it, so an edit changes only that entry")
+
 
 ## The "Create a domino" window.
 ## One definition per domino, with a list per level: nothing may be missing.
@@ -175,28 +165,29 @@ func _hardening_tests() -> void:
 	expect(DominoSchema.duplicate_names(Dominoes.CATALOGUE).is_empty(), "no two dominoes of the catalogue share a name")
 	expect(DominoSchema.literal(1.0) == "1.0" and DominoSchema.literal(3.0) == "3.0" and DominoSchema.literal(1.2) == "1.2" and DominoSchema.literal(3) == "3", "a whole float is written with its .0 on every Godot version")
 	# writing into a copy of the file
-	var tmp := "user://catalogue_test.gd"
-	var real := FileAccess.get_file_as_string("res://scripts/dominoes.gd")
+	var tmp := "user://catalogue_test.json"
+	var real := FileAccess.get_file_as_string(DominoSchema.CATALOGUE_FILE)
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	f.store_string(real)
 	f.close()
 	var made := {"name": "Test Jab", "rarity": "common", "pips": [1, 2], "condition": "always",
-			"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1.0, "plus": 2}]}
+			"effects": [{"type": "damage", "scaling": "linear", "per_pip": 1.5, "plus": 2}]}
 	expect(DominoSchema.save_to_file(made, "", tmp) == "", "a good new row is written")
-	var written := FileAccess.get_file_as_string(tmp)
-	expect(written.contains("\"name\": \"Test Jab\"") and written.contains("\"per_pip\": [") and written.contains("1.0"), "and it is in the file, written the way the window writes it")
+	var rows := DominoSchema.load_rows(tmp)
+	expect(rows.size() == Dominoes.CATALOGUE.size() + 1 and rows[-1].name == "Test Jab" and rows[Dominoes.GARBAGE].name == "Garbage", "at the end of the list, nothing else moves")
+	expect(rows[-1].effects[0].per_pip == 1.5 and rows[0] == Dominoes.CATALOGUE[0], "numbers keep their value")
 	expect(DominoSchema.save_to_file(made, "", tmp).contains("already exists"), "a second row with that name is refused")
 	var edited := made.duplicate(true)
 	edited["rarity"] = "rare"
-	expect(DominoSchema.save_to_file(edited, "Test Jab", tmp) == "" and FileAccess.get_file_as_string(tmp).contains("\"rarity\": \"rare\""), "an edit replaces the entry")
-	var broken := "const CATALOGUE := [\n\t{\n\t\t\"name\": \"Old\",\n\t},\n\t" + DominoSchema.END_MARKER + " ====\n"      # no closing ]
+	expect(DominoSchema.save_to_file(edited, "Test Jab", tmp) == "" and DominoSchema.load_rows(tmp)[-1].rarity == "rare", "an edit replaces the entry")
+	var broken := "[\n\t{\"name\": \"Old\"},\n"
 	f = FileAccess.open(tmp, FileAccess.WRITE)
 	f.store_string(broken)
 	f.close()
-	Engine.print_error_messages = false      # Godot's parse error for this text is expected, so keep it out of the log
+	Engine.print_error_messages = false      # the error for this text is expected, so keep it out of the log
 	var msg := DominoSchema.save_to_file(made, "", tmp)
 	Engine.print_error_messages = true
-	expect(msg.contains("break") and FileAccess.get_file_as_string(tmp) == broken, "text that would not load is refused and the file is left as it was")
+	expect(msg.contains("Could not read") and FileAccess.get_file_as_string(tmp) == broken, "a file that cannot be read is left as it was")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 
 

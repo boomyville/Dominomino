@@ -1,5 +1,5 @@
 extends RefCounted
-## Short and long domino descriptions, written as templates in the catalogue (dominoes.gd):
+## Short and long domino descriptions, written as templates in the catalogue (dominoes.json):
 ##   "s"  SHORT: the icons and numbers drawn under a domino in your hand      "{0}{damage}"
 ##   "d"  LONG:  the text in the domino info (a few lines, \n starts a new one)  "Deal {0} damage."
 ## A template is plain text with these tokens:

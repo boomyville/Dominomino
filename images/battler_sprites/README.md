@@ -38,4 +38,4 @@ scene made like the player's), else the shared `enemy_sprite.tscn`. Names: Gruff
 with no scene frames at all the old still pictures `images/battler_sprites/player_still.png` / `enemy_still.png` are used. The enemy's optional poses
 (`lunge summon cast jump`) are skipped when it has no animation for them.
 
-Which poses play for which domino is in `scripts/anim/actions.gd` and the `"anim"` / `"quick"` keys of a row in `scripts/dominoes.gd`.
+Which poses play for which domino is in `scripts/anim/actions.gd` and the `"anim"` / `"quick"` keys of a row in `data/dominoes.json`.

@@ -4,7 +4,7 @@ The small icons shown next to numbers: a heart for heal, a sword for damage, a s
 fixed set of them (below). Paint them **16x16** (`Icons.SIZE`; any size works, it is scaled to fit).
 Drop a PNG named `<name>.png` in the folder listed under "Where each icon lives" below and the game uses it instead of the built-in 8x8 icon.
 Names are lowercase, spaces become underscores. In any text you can also write `:name:` to show an icon,
-and in a domino's short or long text (`"s"` / `"d"` in `dominoes.gd`) write `{name}`, see `scripts/desc_text.gd`.
+and in a domino's short or long text (`"s"` / `"d"` in `dominoes.json`) write `{name}`, see `scripts/desc_text.gd`.
 
 Artifact and weapon icons are not here: they are 32x32 and live in `images/artifact_icons/` and `images/weapon_icons/`.
 

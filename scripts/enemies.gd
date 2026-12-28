@@ -2,7 +2,7 @@ extends RefCounted
 ## The custom enemies, read from data/enemies.json. To add one, copy an entry there and give it a new id: every battle
 ## picks one of the enemies whose "acts" include the current act (an act with none uses the plain random Hare of foe.gd).
 ##
-## An enemy plays real dominoes (dominoes.gd): "opening" are drawn when the battle starts, "draw" more every turn (up to
+## An enemy plays real dominoes (dominoes.json): "opening" are drawn when the battle starts, "draw" more every turn (up to
 ## "hand"), and it plans at most "plays" of them that fit in its "energy", matching the board like you do. They are
 ## played in this order: defence, then buffs, then attacks, then those that draw or pick.
 ## "acts": [first, last]. "hp" (starting) and "max_hp": used as written, then varied a little each fight (Foe.HP_SPREAD).

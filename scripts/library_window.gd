@@ -12,7 +12,7 @@ extends PanelContainer
 ## Columns mode (the Columns button, dominoes only): the category and effect filters are swapped for a menu of columns. No
 ## domino is hidden by them; each picked category or effect is a column of tick boxes, so you can see which dominoes have it
 ## and which might be missing it. A click on a column heading puts the ticked ones first. A click on a tick box asks whether to
-## change the domino: a category is written into dominoes.gd (category_edit.gd); an effect opens the domino editor.
+## change the domino: a category is written into dominoes.json (category_edit.gd); an effect opens the domino editor.
 ## Levels: a click on the picture of the domino card cycles that domino through its levels (1, 2, 3, 4, then 0, then 1 again;
 ## a kind with fewer levels skips the missing ones). The Reset level button above Edit puts it back, and the Level buttons at the
 ## top set every domino at once (a domino that stops at level 2 shows level 2 when 4 is picked). All of it starts again when the
@@ -673,7 +673,7 @@ func ask_edit(r: Dictionary, key: String) -> void:
 		dialog.ok_button_text = "Edit domino"
 	else:
 		_ask = {"row": r, "category": key.substr(2), "on": not has}
-		dialog.dialog_text = "%s the category \"%s\" %s %s?\n\nThis changes scripts/dominoes.gd." \
+		dialog.dialog_text = "%s the category \"%s\" %s %s?\n\nThis changes data/dominoes.json." \
 				% ["Remove" if has else "Add", title, "from" if has else "to", r.name]
 		if key.substr(2) in ["contact", "non-contact"]:
 			dialog.dialog_text += " An attack is always one of contact or non-contact."

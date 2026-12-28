@@ -2,7 +2,7 @@ extends RefCounted
 ## A random domino for the "Create a domino" window (the Random button). You choose the rarity, attack or skill and the
 ## two pips; this picks the effects, their numbers, sometimes a play condition or a drawback, and (optionally) writes
 ## out every upgrade level and the downgrade with random changes. The result is a readable row (see domino_schema.gd)
-## the window loads into its form, so you can name it, change anything and Save it into dominoes.gd.
+## the window loads into its form, so you can name it, change anything and Save it into dominoes.json.
 ##
 ## Balance: a domino is worth about POWER[rarity] * (1.1 * pips + 3) damage. Each effect has a WORTH (the damage one
 ## point of it is worth), so the budget turns into numbers. A condition makes the domino stronger, a drawback pays

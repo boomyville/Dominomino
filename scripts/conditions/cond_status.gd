@@ -1,7 +1,7 @@
 extends "res://scripts/conditions/condition.gd"
 ## Play conditions about a status (Fury, Power, Boost ...), for any status combatant.gd knows, so a new status works
 ## here as soon as it is registered there. Its id is "s:<who>:<op>:<X>:<status>": who p (you) or e (the enemy),
-## op ge (at least X) or lt (less than X), e.g. "s:p:ge:3:fury" = you have at least 3 Fury. dominoes.gd writes these as
+## op ge (at least X) or lt (less than X), e.g. "s:p:ge:3:fury" = you have at least 3 Fury. dominoes.json writes these as
 ## have_at_least_3_condition_fury (domino_schema.gd STATUS_PATTERNS). "impair" is Fury below 0.
 ## A status that is simply on or off (Status.numbered() false) ignores X: "at least" = you have it, "less than" = not.
 

@@ -1,17 +1,17 @@
 extends CanvasLayer
 ## "Create a domino" / "Edit a domino": a window for making or changing a domino without writing the table by hand. Drop-downs and fields on the left, the
-## card as it will look on the right (with anything wrong in red). Save writes the entry into dominoes.gd, above the marker line
+## card as it will look on the right (with anything wrong in red). Save writes the entry into dominoes.json, at the end of the list
 ## after Garbage; that only works when the game runs from the Godot editor (a running game cannot write into res://).
 ## Copy puts the same text on the clipboard. A new domino is in the game the next time it starts.
 ## Edit mode (open(game, "Slash"), or the Edit button in the library): the form starts as that domino, the name is locked and Save
-## replaces its entry in dominoes.gd. What the form has no field for ("levels", a hand-written animation) is kept as it was.
+## replaces its entry in dominoes.json. What the form has no field for ("levels", a hand-written animation) is kept as it was.
 ## The Help button opens a long text on how to make a domino with several effects (domino_help.gd).
-## "Edit as text" shows the whole entry (a list per level for what changes) written like dominoes.gd, to type in and Apply; "Write out
+## "Edit as text" shows the whole entry (a list per level for what changes) written like dominoes.json, to type in and Apply; "Write out
 ## levels" adds the levels the game would work out to it, ready to change. "Random" rolls a new domino from a rarity,
 ## attack / skill and two pips (domino_random.gd), upgrades and downgrade included, for you to name and Save.
 ##
 ## It is a CanvasLayer in the root of the scene tree, like the domino modal (DominoCreator.of(tree)). The form reads and writes
-## the readable row format of dominoes.gd, see domino_schema.gd.
+## the readable row format of dominoes.json, see domino_schema.gd.
 
 const EffectFactory = preload("res://scripts/effects/effect_factory.gd")
 const DominoSchema = preload("res://scripts/domino_schema.gd")
@@ -31,7 +31,7 @@ const UNDO_STEPS := 50
 const NO_NUMBER := "(no number)"
 const DEFAULT_PIPS := "(both pips added)"
 const AUTOMATIC := "Automatic (from the effects)"
-const KEEP := "Keep what dominoes.gd has"
+const KEEP := "Keep what dominoes.json has"
 const ANIMATIONS := {
 	AUTOMATIC: null,
 	"Melee attack": "melee",
@@ -121,7 +121,7 @@ var cards_title: Label
 var cards_flow: HFlowContainer
 var similar_l: RichTextLabel
 var _similar := DominoSimilar.new()
-# "Edit as text": the whole entry (with "levels") written like dominoes.gd, to read or change in one go.
+# "Edit as text": the whole entry (with "levels") written like dominoes.json, to read or change in one go.
 var text_b: Button              # shows / hides the text box
 var text_holder: VBoxContainer
 var text_e: TextEdit
@@ -183,7 +183,7 @@ func _init() -> void:
 	dup_b.tooltip_text = "A new domino that starts as a copy of this one"
 	head.add_child(dup_b)
 	save_b = _button("Save", _on_save)
-	save_b.tooltip_text = "Write the domino into scripts/dominoes.gd (only when the game runs from the Godot editor)"
+	save_b.tooltip_text = "Write the domino into data/dominoes.json (only when the game runs from the Godot editor)"
 	head.add_child(save_b)
 	copy_b = _button("Copy entry", _on_copy)
 	head.add_child(copy_b)
@@ -289,7 +289,7 @@ func start(edit_name: String = "") -> void:
 	_apply_view()
 
 
-## The readable row of a domino in dominoes.gd (a copy), {} if there is none of that name.
+## The readable row of a domino in dominoes.json (a copy), {} if there is none of that name.
 func catalogue_row(name_: String) -> Dictionary:
 	for r in Dominoes.CATALOGUE:
 		if r.get("name", "") == name_:
@@ -410,7 +410,7 @@ func _build_form() -> void:
 	condition_o = _option(DominoSchema.CONDITION.keys() + DominoSchema.PATTERNS.keys(), "always")
 	condition_o.item_selected.connect(func(_i): _cond_vis())
 	cond_x = _spin(0, 5, 1, 1)
-	cond_x.allow_greater = true        # the arrows go 0 to 5, a bigger X can be typed (or written in dominoes.gd)
+	cond_x.allow_greater = true        # the arrows go 0 to 5, a bigger X can be typed (or written in dominoes.json)
 	cond_x.prefix = "X"
 	cond_x.tooltip_text = "X in the condition's name"
 	cond_y = _spin(0, 6, 1, 6)
@@ -920,7 +920,7 @@ func _reset_form() -> void:
 	fx_e.visible = false
 
 
-## Fill the form from a readable row (a domino of dominoes.gd).
+## Fill the form from a readable row (a domino of dominoes.json).
 func _load_row(r: Dictionary) -> void:
 	name_e.text = str(r.get("name", ""))
 	_select(rarity_o, str(r.get("rarity", "common")))
@@ -1176,7 +1176,7 @@ func _enable(node: Node, on: bool) -> void:
 
 func _build_text_panel() -> void:
 	text_b = _button("Edit as text", func(): _show_text(not text_holder.visible))
-	text_b.tooltip_text = "The whole entry, levels included, written like dominoes.gd"
+	text_b.tooltip_text = "The whole entry, levels included, written like dominoes.json"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.add_child(text_b)
@@ -1192,7 +1192,7 @@ func _build_text_panel() -> void:
 	more_box.add_child(text_holder)
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.text = "Written exactly like an entry in dominoes.gd. A value that changes with the level is a list with one entry per level, starting at level 0: \"amount\": [5, 7, 10]. null leaves it out on that level, and \"type\": [null, \"end_turn\", null] gives only level 1 that effect. When the ORDER of effects changes, \"effects\" holds a whole list for each level instead. Every level is written; one you did not write by hand gets what the game works out. Apply puts the text into the form."
+	note.text = "Written like an entry in dominoes.json. A value that changes with the level is a list with one entry per level, starting at level 0: \"amount\": [5, 7, 10]. null leaves it out on that level, and \"type\": [null, \"end_turn\", null] gives only level 1 that effect. When the ORDER of effects changes, \"effects\" holds a whole list for each level instead. Every level is written; one you did not write by hand gets what the game works out. Apply puts the text into the form."
 	text_holder.add_child(note)
 	text_e = TextEdit.new()
 	text_e.custom_minimum_size = Vector2(0, 260)
@@ -1361,7 +1361,7 @@ func _generate_random() -> void:
 	rand_holder.visible = false
 	start("")
 	_load_whole(row)
-	_say("Random %s %s made. Change the name (and anything else), then Save to add it to dominoes.gd. Random again to roll another." % [rarity, type])
+	_say("Random %s %s made. Change the name (and anything else), then Save to add it to dominoes.json. Random again to roll another." % [rarity, type])
 	name_e.grab_focus()
 	name_e.select_all()
 
@@ -1592,7 +1592,7 @@ func undo() -> void:
 	_say("Undone.")
 
 
-## Which entry of dominoes.gd the form is editing ("" a new one).
+## Which entry of dominoes.json the form is editing ("" a new one).
 func _set_editing(name_: String) -> void:
 	_editing = name_
 	title_l.text = "Edit a domino: " + name_ if name_ != "" else "Create a domino"
@@ -1830,9 +1830,9 @@ func _on_copy() -> void:
 	var row := read_row()
 	DisplayServer.clipboard_set(DominoSchema.row_text(row))
 	if _editing != "":
-		_say("Copied. In dominoes.gd, replace the whole entry named \"%s\" with it." % _editing)
+		_say("Copied. In data/dominoes.json, replace the whole entry named \"%s\" with it." % _editing)
 	else:
-		_say("Copied. Paste it into CATALOGUE in dominoes.gd, above the line \"NEW DOMINOES GO ABOVE THIS LINE\".")
+		_say("Copied. Paste it at the end of the list in data/dominoes.json.")
 
 
 func _on_save() -> void:
@@ -1844,7 +1844,7 @@ func _on_save() -> void:
 	if problem != "":
 		_say(problem)
 		return
-	_say("Saved \"%s\" into scripts/dominoes.gd. Restart the game to play with it." % row.name)
+	_say("Saved \"%s\" into data/dominoes.json. Restart the game to play with it." % row.name)
 	if _editing == "":
 		# it is in the file now: the next Save replaces that entry instead of adding it a second time
 		_editing = str(row.name)
