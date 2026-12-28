@@ -29,6 +29,8 @@ var host                       # main.gd: char_center(who), pause(sec), time_sca
 var actors := {}               # "p" / "c" -> Actor
 var strike := ""               # the last slash or cast the running sequence played (a multi-hit plays it again)
 var strike_fx = null           # the effect animation step played on the target after that strike (a multi-hit plays it again)
+var combo := []                # the poses the hits of this damage step take turns with ("then"), empty = repeat strike
+var _combo_i := 0              # which of them the last hit used
 var fx_list := []              # the effect animations playing now (fx.gd), main.gd draws them with draw_fx()
 var enemy_still: Texture2D = null   # the enemy's still image, for the enemies that have no scene of their own
 var _enemy := ""               # the enemy whose sprite the "c" actor has
@@ -65,6 +67,7 @@ func reset() -> void:
 		actors[who].reset()
 	strike = ""
 	strike_fx = null
+	combo = []
 	fx_list = []
 	_busy_end_ms = 0
 	_depth = 0
@@ -145,7 +148,10 @@ func _step(who: String, step, cursor) -> void:
 		"hold", "wait":
 			await _hold(Actions.number(arg, 0.0))
 		"damage_enemy", "damage_player", "hit":
+			var before := combo          # (a domino played inside this one has its own)
+			_start_combo(opts.get("then", []))
 			await cursor.run_attack()
+			combo = before
 		"effects":
 			await cursor.run_rest()
 		"fx":
@@ -155,6 +161,18 @@ func _step(who: String, step, cursor) -> void:
 				await _pose(who, sname)          # any animation of the character's SpriteFrames is a pose
 			else:
 				push_warning("Unknown action step: %s" % sname)
+
+
+## The first hit used the pose already played; "then" names the poses of the next hits, and after the last it starts over.
+func _start_combo(then) -> void:
+	combo = []
+	_combo_i = -1
+	if not (then is Array) or then.is_empty():
+		return
+	combo = then.duplicate()
+	if strike != "":
+		combo.push_front(strike)
+		_combo_i = 0
 
 
 ## Play a pose and wait until it is over. Without art the enemy skips its optional poses.
@@ -393,10 +411,14 @@ func react(who: String, pn: String) -> void:
 ## The wait between two hits of a multi-hit domino: the strike pose of the sequence plays again for the next hit, and so does
 ## its effect animation. more is false after the last hit. Without a pose to play it is a plain wait.
 func hit_beat(more: bool) -> void:
-	if more and strike != "" and scale_now() > 0.0:
+	if more and (strike != "" or not combo.is_empty()) and scale_now() > 0.0:
 		var who := _who
+		var pn := strike
+		if not combo.is_empty():
+			_combo_i += 1
+			pn = str(combo[_combo_i % combo.size()])
 		var fx_step = strike_fx          # (read before the wait, see the note at the top)
-		await _pose(who, strike)
+		await _pose(who, pn)
 		if fx_step != null:
 			await _fx(who, fx_step)
 	else:

@@ -28,6 +28,7 @@ extends RefCounted
 ##   EFFECTS  "damage_enemy"          the domino's effects happen NOW, up to and including the next attack, so the damage
 ##            ("damage_player" for    numbers pop out here: one per hit, so a triple hit shows damage, damage, damage
 ##            an enemy; "hit" is      (a multi-hit domino plays its last slash or cast pose again between the hits)
+##            ["damage_enemy", {"then": ["slash"]}]  the next hits use these poses instead, taking turns with the first
 ##            the same step)
 ##            "effects"                everything that is left of the domino's effects happens now
 ##            any other name that is an animation of the character's SpriteFrames (made in the editor) plays that animation

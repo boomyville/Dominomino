@@ -10,16 +10,19 @@ const DominoSchema = preload("res://scripts/domino_schema.gd")
 const EffectFactory = preload("res://scripts/effects/effect_factory.gd")
 const Settings = preload("res://scripts/settings.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
+const PipMetric = preload("res://scripts/pip_metric.gd")
 
 const FX_DIR := "res://scenes/fx/"
 const WHO := ["(default)", "user", "target"]
+const HIT_POSES := ["slash", "stab", "cast", "lunge"]
 ## steps that take a number, with the one a new step starts with
 const NUMBERED := {"move_to_enemy": 24, "advance": 24, "jump": 20, "push": 12, "lift": 20, "hold": 10}
 
 
 ## The two characters and their effects, drawn at 2x. Also the "host" the Choreographer asks for positions.
 class Stage extends Node2D:
-	const SPOTS := {"p": Vector2(55, 220), "c": Vector2(180, 140)}
+	## the same way round as the board (game.gd CH): enemy top left, player bottom right
+	const SPOTS := {"c": Vector2(60, 140), "p": Vector2(188, 204)}
 	var chor
 	var time_scale := 1.0
 	var hit_t := 0
@@ -48,9 +51,13 @@ class Stage extends Node2D:
 ## Stands in for the effect runner: a damage step only shows the hit, no game is running.
 class FakeCursor:
 	var stage
+	var hits := 1
+	## like effect_multi_hit: one reaction per hit, and the choreographer repeats the strike between them
 	func run_attack() -> void:
-		stage.hit_t = Time.get_ticks_msec()
-		stage.chor.react("c", "damage")
+		for i in hits:
+			stage.hit_t = Time.get_ticks_msec()
+			stage.chor.react("c", "damage")
+			await stage.chor.hit_beat(i < hits - 1)
 	func run_rest() -> void:
 		pass
 
@@ -68,8 +75,10 @@ var num := SpinBox.new()
 var fx_o := OptionButton.new()
 var who_o := OptionButton.new()
 var size_s := SpinBox.new()
+var hits_s := SpinBox.new()
 var wait_s := SpinBox.new()
 var tint_e := LineEdit.new()
+var then_e := LineEdit.new()
 var loop_c := CheckBox.new()
 var slow_c := CheckBox.new()
 var status := Label.new()
@@ -129,6 +138,9 @@ func _ready() -> void:
 		domino_o.add_item(str(r.name))
 	domino_o.item_selected.connect(func(_i): load_domino())
 	_row(box, "Domino", domino_o)
+	hits_s.min_value = 1
+	hits_s.max_value = 9
+	_row(box, "Preview hits", hits_s)
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list.item_selected.connect(_show_step)
 	box.add_child(list)
@@ -161,6 +173,8 @@ func _ready() -> void:
 	_row(box, "Effect size", size_s)
 	_row(box, "Wait frames (-1 = all)", wait_s)
 	_row(box, "Tint", tint_e)
+	then_e.placeholder_text = "damage step: slash, lunge"
+	_row(box, "Next hit poses", then_e)
 	_buttons(box, {"Add": add_step, "Replace": replace_step, "Delete": delete_step,
 			"Up": move_step.bind(-1), "Down": move_step.bind(1)})
 	_buttons(box, {"Play": play, "Save": save, "Use default": use_default, "Close": close})
@@ -210,8 +224,24 @@ func _default_steps(row: Dictionary) -> Array:
 	return Actions.SUMMON if summons else Actions.SKILL
 
 
+## How many times this domino hits (level 1). Only for the preview: the battle counts its own hits.
+func _hits_of(row: Dictionary) -> int:
+	var base: Dictionary = DominoSchema.expand(row)
+	for fx in DominoSchema.to_row(base).get("fx", []):
+		var e = EffectFactory.make(fx)
+		if not e.is_attack():
+			continue
+		var src = e.get("hits_src")
+		var pips: Array = base.get("pips", [])
+		if src != null and src != "" and pips.size() == 2:
+			return maxi(1, PipMetric.of(src, int(pips[0]), int(pips[1])))
+		return maxi(1, int(e.hits))
+	return 1
+
+
 func load_domino() -> void:
 	var row: Dictionary = Dominoes.CATALOGUE[domino_o.selected]
+	hits_s.value = _hits_of(row)
 	var own: Array = saved.get(domino_name(), row.get("animation", []))
 	steps = (own if not own.is_empty() else _default_steps(row)).duplicate(true)
 	status.text = "Its own animation." if not own.is_empty() else "Default animation (nothing saved for it)."
@@ -239,6 +269,7 @@ func _show_step(i: int) -> void:
 	var w = o.get("wait", true)
 	wait_s.value = -1.0 if w is bool else float(w)
 	tint_e.text = str(o.get("tint", ""))
+	then_e.text = ", ".join(PackedStringArray(o.get("then", [])))
 
 
 func _select(o: OptionButton, text: String) -> void:
@@ -271,6 +302,17 @@ func _make_step(old = null):
 			o["tint"] = tint_e.text.strip_edges()
 		else:
 			o.erase("tint")
+	if sname == "damage_enemy":
+		var then := []
+		for word in then_e.text.to_lower().split(",", false):
+			if HIT_POSES.has(word.strip_edges()):
+				then.append(word.strip_edges())
+			else:
+				status.text = "Not a hit pose: %s (use %s)" % [word.strip_edges(), ", ".join(PackedStringArray(HIT_POSES))]
+		if then.is_empty():
+			o.erase("then")
+		else:
+			o["then"] = then
 	var step: Array = [sname]
 	if sname == "fx":
 		step.append("" if fx_o.selected == 0 else fx_o.get_item_text(fx_o.selected))
@@ -324,6 +366,7 @@ func play() -> void:
 		stage.chor.reset()
 		var cursor := FakeCursor.new()
 		cursor.stage = stage
+		cursor.hits = int(hits_s.value)
 		await stage.chor.perform("p", steps.duplicate(true), cursor)
 		await stage.pause(0.6)
 		if not loop_c.button_pressed:
