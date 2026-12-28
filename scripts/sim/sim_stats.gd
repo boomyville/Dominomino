@@ -93,7 +93,8 @@ var rows: Array = []            # raw battles for export: [run, strategy, policy
 
 func _init() -> void:
 	for row in Dominoes.TY:
-		if row.r in ["c", "u", "r", "l"] and not row.get("ret", false):
+		# "draft": the domino the creator's Sim button is testing (retired so it is not offered, but it is measured)
+		if row.get("draft", false) or (row.r in ["c", "u", "r", "l"] and not row.get("ret", false)):
 			eligible[row.n] = row.r
 	P = MAX_STRATA + MAX_KINDS
 	for s in MAX_STRATA + 1:

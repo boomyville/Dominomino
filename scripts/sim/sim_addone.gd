@@ -30,6 +30,7 @@ var copies := 1
 var current := ""               # the domino being tested ("": the baseline)
 var running := false
 var runner = null
+var last_records: Dictionary = {}      # the records of the domino done last (domino_bench.gd compares versions with them)
 var save_dir := DIR             # "": nothing is written
 var path := ""                  # the CSV table
 var _records: Dictionary = {}   # seed number -> {score, nodes, cleared} of the baseline
@@ -175,6 +176,7 @@ func _take_baseline() -> void:
 
 
 func _take_domino() -> void:
+	last_records = runner.records
 	var diffs := {"score": [], "nodes": [], "cleared": []}
 	var both: Array = runner.records.keys().filter(func(n): return _records.has(n))
 	for n in both:

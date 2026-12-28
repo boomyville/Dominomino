@@ -77,6 +77,12 @@ after the other (`sim_addone.gd`). All rarities, one rarity, or the names you ty
 Report columns **DS/E** and **xRarity**: damage + shield per energy of the plays, and that against the typical domino of the rarity.
 Poison, buffs, draws and heals are not in it.
 
+## One domino, while you make it (the domino creator's "Sim" button)
+The add-one test on one short fixed gauntlet (`scripts/domino_bench.gd`): 3 battles, 3 copies of the domino, 20 / 60 / 200 seeds.
+The domino need not be saved. The baseline (without it) is played once and kept until the domino data or the enemies change
+(tick **New baseline** after changing code). Results are kept in `user://sim/creator_bench.json`, so two versions of a domino are
+compared seed by seed. 20 runs only show big differences; use 60 or 200 before deciding anything close.
+
 ## Training the AI
 **Player tab > Train AI** (or `godot --headless --path . -s tools/train_bot.gd -- hours=8`). The AI tunes the numbers it judges a
 turn by (`Search.WEIGHTS`: HP, enemy block, Garbage, set-up statuses, cards kept ...) by playing: cross-entropy method, a simple

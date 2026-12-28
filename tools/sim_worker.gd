@@ -6,6 +6,7 @@ const SimRunner = preload("res://scripts/sim/sim_runner.gd")
 const SimJournal = preload("res://scripts/sim/sim_journal.gd")
 const Library = preload("res://scripts/library.gd")
 const GameScript = preload("res://scripts/game.gd")
+const DominoBench = preload("res://scripts/domino_bench.gd")
 
 const ORPHAN_SEC := 180.0
 
@@ -27,6 +28,8 @@ func _initialize() -> void:
 
 func _work(job: Dictionary) -> void:
 	Library.recording = false
+	if job.config.has("draft"):          # the domino creator's Sim button: a domino that is not saved
+		DominoBench.register_draft(job.config.draft)
 	var rules: Dictionary = job.rules
 	GameScript.starter_gear = rules.starter_gear
 	GameScript.starter_names = rules.starter_names
