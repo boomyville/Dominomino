@@ -111,7 +111,7 @@ OTHER KEYS
   "retired": true         out of the game: never rolled, never in the starting deck (keep the row: saved games use the positions)
   "ephemeral": true       discarded at the end of the turn if you do not play it
   "starts_on_top": true   starts on top of the stack
-  "animation" / "animation_fast": steps like [["move_to_enemy", 24], "slash", ["fx", "strike", {"wait": 8}],
+  "animation" / "animation_fast": steps like [["move_to_enemy", 24], "slash", ["fx", "Strike1", {"wait": 8}],
                           "damage_enemy", "return_to_base"]. All the steps are in scripts/anim/actions.gd.
   "short_text" / "long_text": templates like "{0}{damage}", see desc_text.gd.
 
