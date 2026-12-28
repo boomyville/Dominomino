@@ -30,7 +30,7 @@ const FLASH_SEC := 0.25        # how long the tint of an fx step lasts when it d
 var host                       # main.gd: char_center(who), pause(sec), time_scale
 var actors := {}               # "p" / "c" -> Actor
 var strike := ""               # the last slash or cast the running sequence played (a multi-hit plays it again)
-var strike_fx = null           # the effect animation step played on the target after that strike (a multi-hit plays it again)
+var hit_steps: Array = []      # the effect, shake and flash steps since that strike that a multi-hit plays again (repeats())
 var combo := []                # the poses the hits of this damage step take turns with ("then"), empty = repeat strike
 var _combo_i := 0              # which of them the last hit used
 var fx_list := []              # the effect animations playing now (fx.gd), main.gd draws them with draw_fx()
@@ -70,7 +70,7 @@ func reset() -> void:
 	for who in actors:
 		actors[who].reset()
 	strike = ""
-	strike_fx = null
+	hit_steps = []
 	combo = []
 	fx_list = []
 	_busy_end_ms = 0
@@ -125,7 +125,7 @@ func _leave() -> void:
 	if _depth <= 0:
 		_depth = 0
 		strike = ""
-		strike_fx = null
+		hit_steps = []
 
 
 func _step(who: String, step, cursor) -> void:
@@ -192,7 +192,7 @@ func _pose(who: String, pn: String) -> void:
 	_posed = sec >= 0.0
 	if _posed and (pn == "slash" or pn == "cast" or pn == "stab"):
 		strike = pn
-		strike_fx = null
+		hit_steps = []
 	if sec > 0.0:
 		await get_tree().create_timer(sec).timeout
 
@@ -226,8 +226,8 @@ func start_fx(who: String, step) -> float:
 		var fx = Fx.new(actor, fx_name, o, sc)
 		fx_list.append(fx)
 		total = fx.length_real()
-		if on != who:
-			strike_fx = step
+	if (fx_name != "" or o.has("tint")) and repeats(step):
+		hit_steps.append(step)
 	if o.has("tint"):
 		var sec: float = float(o.get("tint_sec", FLASH_SEC)) * sc
 		actor.start_flash(FxLibrary.color_of(o.get("tint")), sec)
@@ -266,6 +266,8 @@ func start_screen_step(who: String, step) -> float:
 			_screen().start_shake(Shake.new(total, float(o.get("power", 4.0)), o.get("dir", "both")))
 		"flash_screen":
 			_screen().start_flash(color, total, str(o.get("fade", "out")))
+	if repeats(step):
+		hit_steps.append(step)
 	_busy_end_ms = maxi(_busy_end_ms, Time.get_ticks_msec() + int(total * 1000.0))
 	var w = o.get("wait", true)
 	if w is bool:
@@ -452,18 +454,31 @@ func react(who: String, pn: String) -> void:
 	actors[who].start_reaction(pn, sc)
 
 
-## The wait between two hits of a multi-hit domino: the strike pose of the sequence plays again for the next hit, and so does
-## its effect animation. more is false after the last hit. Without a pose to play it is a plain wait.
+## Does a multi-hit play this effect step again at every hit? What its "each_hit" says, else: yes unless it is on the user.
+static func repeats(step) -> bool:
+	var o: Dictionary = Actions.step_opts(step)
+	return bool(o.get("each_hit", Actions.repeats_by_default(Actions.step_name(step), str(o.get("on", "")))))
+
+
+## The wait between two hits of a multi-hit domino: the strike pose of the sequence plays again for the next hit, and so do
+## the effect, shake and flash steps that followed it. more is false after the last hit. Without a pose to play it is a plain
+## wait before them.
 func hit_beat(more: bool) -> void:
-	if more and (strike != "" or not combo.is_empty()) and scale_now() > 0.0:
-		var who := _who
+	var posing: bool = strike != "" or not combo.is_empty()
+	if not more or (not posing and hit_steps.is_empty()) or scale_now() <= 0.0:
+		await host.pause(BEAT_SEC)
+		return
+	var who := _who
+	var again: Array = hit_steps          # (read before the wait, see the note at the top)
+	hit_steps = []                        # playing them records them for the hit after this one
+	if posing:
 		var pn := strike
 		if not combo.is_empty():
 			_combo_i += 1
 			pn = str(combo[_combo_i % combo.size()])
-		var fx_step = strike_fx          # (read before the wait, see the note at the top)
 		await _pose(who, pn)
-		if fx_step != null:
-			await _fx(who, fx_step)
+		hit_steps = []                    # (a strike pose empties it too)
 	else:
 		await host.pause(BEAT_SEC)
+	for step in again:
+		await _step(who, step, null)

@@ -43,8 +43,7 @@ extends RefCounted
 ##              "tint":     a color ("#ff6060" or "red") the character's sprite flashes with, fading out (RPG Maker's flash).
 ##                          Without a name ["fx", "", {"tint": "#6060ff"}] it only flashes.
 ##              "tint_sec": how long the flash lasts (default 0.25)
-##            A sequence waits for its effect animations to finish before the next domino starts. A multi-hit domino plays the
-##            last effect again at every hit.
+##            A sequence waits for its effect animations to finish before the next domino starts.
 ##   SCREEN   ["shake", {"sec": 0.3, "power": 4, "dir": "both"}]        the whole screen shakes. power: board pixels at the
 ##                          start (it dies away). dir: "x" | "y" | "both" | degrees (0 = left-right, 90 = up-down)
 ##            ["shake_target", {"sec": 0.3, "power": 4, "dir": "x"}]   only a character ("on" as for fx, default "target")
@@ -52,6 +51,8 @@ extends RefCounted
 ##                          "color" may also be [r, g, b, a] in 0..1. fade: "out" | "in" (builds up, then ends) | "inout"
 ##            ["flash_target", {"color": "#ffffff", "sec": 0.25}]      the character's shape in that colour, fading out
 ##            All four take "wait" like fx, and "sec" follows the animation speed setting.
+##   HITS     A multi-hit domino plays the effect and screen steps after its last strike pose again at every hit, except
+##            those "on": "user". "each_hit": true or false on a step says otherwise.
 ##   Whatever the sequence did not run happens when it ends, so a domino can never lose an effect.
 ##
 ## A domino can write its own in its row in dominoes.json:
@@ -133,6 +134,13 @@ static func number(value, fallback: float) -> float:
 	if value == null:
 		return fallback
 	return float(value)
+
+
+## Without "each_hit": the screen's effects are played again at every hit of a multi-hit, a character's only on the target.
+static func repeats_by_default(sname: String, on: String) -> bool:
+	if sname == "shake" or sname == "flash_screen":
+		return true
+	return on != "user"
 
 
 static func valid_step(step) -> bool:

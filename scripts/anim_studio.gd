@@ -91,6 +91,7 @@ var off_x := SpinBox.new()
 var off_y := SpinBox.new()
 var flip_c := CheckBox.new()
 var used_l := Label.new()
+var each_c := CheckBox.new()
 var sec_s := SpinBox.new()
 var power_s := SpinBox.new()
 var dir_o := OptionButton.new()
@@ -183,6 +184,7 @@ func _ready() -> void:
 		num.value = NUMBERED.get(sname, 0)
 		if SCREEN_STEPS.has(sname):
 			_screen_fields(sname, {})
+		_default_each()
 		_show_rows())
 	size_s.min_value = 0.25
 	size_s.max_value = 6
@@ -247,6 +249,10 @@ func _ready() -> void:
 	rows["fade"] = _row(box, "Fade", fade_o)
 	rows["size"] = _row(box, "Effect size", size_s)
 	rows["wait"] = _row(box, "Wait frames (-1 = all)", wait_s)
+	each_c.button_pressed = true
+	each_c.tooltip_text = "A multi-hit domino plays this step at every hit (it must come after the slash or cast)"
+	rows["each"] = _row(box, "Repeat each hit", each_c)
+	who_o.item_selected.connect(func(_i): _default_each())
 	rows["tint"] = _row(box, "Tint", tint_e)
 	then_e.placeholder_text = "damage step: slash, lunge"
 	rows["then"] = _row(box, "Next hit poses", then_e)
@@ -287,11 +293,17 @@ func _show_rows() -> void:
 	var flashing := sname.begins_with("flash")
 	var shown := {"num": NUMBERED.has(sname), "effect": fx, "spot": fx, "size": fx, "tint": fx,
 			"on": not ["shake", "flash_screen", "effects", "damage_enemy", "hold"].has(sname),
-			"wait": fx or shaking or flashing, "then": sname == "damage_enemy",
+			"wait": fx or shaking or flashing, "each": fx or shaking or flashing, "then": sname == "damage_enemy",
 			"sec": shaking or flashing, "power": shaking, "dir": shaking, "color": flashing, "fade": sname == "flash_screen"}
 	for key in shown:
 		rows[key].visible = shown[key]
 	used_l.visible = fx
+
+
+## "Repeat each hit" as it is for a step that does not say.
+func _default_each() -> void:
+	each_c.button_pressed = Actions.repeats_by_default(step_o.get_item_text(step_o.selected),
+			WHO[who_o.selected] if who_o.selected > 0 else "")
 
 
 ## The shake and flash fields from a step's options (its defaults where it says nothing).
@@ -349,6 +361,8 @@ func use_effect(fx: String) -> void:
 		_show_step(i)                 # its own settings stay
 	_select(step_o, "fx")
 	_select(fx_o, fx)
+	if not is_fx:
+		_default_each()
 	_show_rows()
 	if is_fx:
 		replace_step()
@@ -429,6 +443,7 @@ func _show_step(i: int) -> void:
 	flip_c.button_pressed = bool(o.get("flip", false))
 	if SCREEN_STEPS.has(sname):
 		_screen_fields(sname, o)
+	each_c.button_pressed = Choreographer.repeats(s)
 	_show_rows()
 	_show_usage.call_deferred()
 	size_s.value = float(o.get("scale", 1.0))
@@ -510,6 +525,11 @@ func _make_step(old = null):
 			o.erase("then")
 		else:
 			o["then"] = then
+	if sname == "fx" or SCREEN_STEPS.has(sname):
+		if each_c.button_pressed == Actions.repeats_by_default(sname, str(o.get("on", ""))):
+			o.erase("each_hit")
+		else:
+			o["each_hit"] = each_c.button_pressed
 	var step: Array = [sname]
 	if sname == "fx":
 		step.append("" if fx_o.selected == 0 else fx_o.get_item_text(fx_o.selected))

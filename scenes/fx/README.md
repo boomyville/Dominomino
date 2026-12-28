@@ -50,6 +50,9 @@ These are steps of their own, without any art (all of them can be built in the a
 
 `"wait": false` (or wait frames 0) lets the next step run at the same time, e.g. a shake while the damage pops out.
 
+A multi-hit domino plays the effect, shake and flash steps that follow its slash or cast again at every hit (not those
+`"on": "user"`). `"each_hit": false` (or `true`) on a step changes that: the studio's **Repeat each hit** box.
+
 ## Examples
 
 A big attack with an explosion on the target, the damage in the middle of it:

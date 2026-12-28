@@ -5,6 +5,7 @@ extends "res://tests/harness.gd"
 const Actions = preload("res://scripts/anim/actions.gd")
 const Shake = preload("res://scripts/anim/shake.gd")
 const ScreenFx = preload("res://scripts/anim/screen_fx.gd")
+const Choreographer = preload("res://scripts/anim/choreographer.gd")
 
 
 func _initialize() -> void:
@@ -56,6 +57,42 @@ func _initialize() -> void:
 	studio._show_step(0)
 	expect(studio._make_step(angled) == angled and studio.rows.power.visible and not studio.rows.effect.visible
 			and not studio.rows.color.visible, "an angle is kept, and only its rows show")
+	# every hit of a multi-hit
+	expect(Choreographer.repeats("shake") and Choreographer.repeats(["fx", "x"]) and not Choreographer.repeats(["fx", "x", {"on": "user"}])
+			and Choreographer.repeats(["fx", "x", {"on": "user", "each_hit": true}])
+			and not Choreographer.repeats(["flash_screen", {"each_hit": false}]), "which steps repeat")
+	chor.reset()
+	chor.strike = "slash"
+	for step in [["fx", "Hit1", {"wait": 0}], ["flash_target", {"wait": 0}], ["shake", {"wait": 0}],
+			["flash_screen", {"wait": 0, "each_hit": false}], ["fx", "Hit2", {"on": "user", "wait": 0}]]:
+		if step[0] == "fx":
+			chor.start_fx("p", step)
+		else:
+			chor.start_screen_step("p", step)
+	expect(chor.hit_steps.size() == 3, "three of the five are kept for the next hits")
+	for hit in 2:
+		chor.fx_list = []
+		chor.screen.shake = null
+		chor.actors.c.cover_len = 0.0
+		await chor.hit_beat(true)
+		expect(chor.fx_list.size() == 1 and chor.screen.shake != null and chor.actors.c.cover_len > 0.0 and chor.hit_steps.size() == 3,
+				"hit %d plays them again, once" % (hit + 2))
+	chor.fx_list = []
+	await chor.hit_beat(false)
+	expect(chor.fx_list.is_empty(), "nothing after the last hit")
+	chor.reset()
+
+	# the studio's box
+	studio._select(studio.step_o, "shake")
+	studio._screen_fields("shake", {})
+	studio._default_each()
+	expect(studio.each_c.button_pressed and not studio._make_step()[1].has("each_hit"), "ticked by default and not written")
+	studio.each_c.button_pressed = false
+	var once: Array = studio._make_step()
+	studio.steps = [once]
+	studio.each_c.button_pressed = true
+	studio._show_step(0)
+	expect(once[1].get("each_hit") == false and not studio.each_c.button_pressed, "unticked is written and read back")
 	studio.close()
 	await process_frame
 	expect(root.global_canvas_transform == before, "closing leaves the screen where it was")
