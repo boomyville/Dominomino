@@ -7,7 +7,7 @@ const Foe = preload("res://scripts/foe.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Library = preload("res://scripts/library.gd")
-const STILL := "res://images/battler_sprites/enemy_still.png"
+const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
 
 var names: VBoxContainer
 var picture: TextureRect
@@ -56,7 +56,9 @@ func open(game) -> void:
 
 func show_enemy(id: String) -> void:
 	shown_id = id
-	picture.texture = load(STILL) if ResourceLoader.exists(STILL) else null
+	var def: Dictionary = Enemies.by_id(id)
+	var sprite = SpriteDefs.enemy_art(str(def.get("sprite", "")), str(def.name))
+	picture.texture = sprite.frame_texture("idle", 0.0)
 	details.text = describe(_game, id)
 
 
@@ -98,7 +100,7 @@ static func describe(game, id: String) -> String:
 	out.append("")
 	out.append("BEHAVIOUR")
 	for pair in [["primary", "First"], ["secondary", "Then"]]:
-		if def.has(pair[0]):
+		if def.get(pair[0], "") != "":
 			var row: Dictionary = Behaviours.LIST[def[pair[0]]]
 			out.append("%s: %s (%s)" % [pair[1], row.text, row.name])
 	out.append("Otherwise: picks at random.")

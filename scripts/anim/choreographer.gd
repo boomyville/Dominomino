@@ -47,12 +47,13 @@ func setup(player_tex: Texture2D, enemy_tex: Texture2D) -> void:
 	actors["c"] = Actor.new("c", enemy_tex)
 
 
-## The enemy of this battle: it gets the sprite scene named after it (SpriteDefs.enemy_scene), or the shared one.
-func set_enemy(title: String) -> void:
-	if title == _enemy:
+## The enemy of this battle: the sprite it names ("sprite" in enemies.json), else the scene named after it, else the
+## shared one (SpriteDefs.enemy_art).
+func set_enemy(title: String, art: String = "") -> void:
+	if title + "|" + art == _enemy:
 		return
-	_enemy = title
-	actors["c"].sprite = preload("res://scripts/anim/anim_sprite.gd").new("c", enemy_still, SpriteDefs.enemy_scene(title))
+	_enemy = title + "|" + art
+	actors["c"].sprite = SpriteDefs.enemy_art(art, title)
 	actors["c"].reset()
 
 

@@ -48,6 +48,6 @@ static func matches(id: String, foe, d: Dictionary) -> bool:
 static func rank(def: Dictionary, foe, d: Dictionary) -> int:
 	var keys := ["primary", "secondary"]
 	for i in keys.size():
-		if def.has(keys[i]) and matches(str(def[keys[i]]), foe, d):
+		if def.get(keys[i], "") != "" and matches(str(def[keys[i]]), foe, d):
 			return i
 	return keys.size()

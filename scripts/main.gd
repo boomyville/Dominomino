@@ -8,6 +8,7 @@ extends Node2D
 ##   res://images/battler_sprites/player_still.png, enemy.png
 ##   res://images/board_tiles/domino_dot.png      2x2 black pixel
 
+const Enemies = preload("res://scripts/enemies.gd")
 const Game = preload("res://scripts/game.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
 const Marks = preload("res://scripts/marks.gd")
@@ -590,7 +591,7 @@ func finished() -> void:
 # ---- showing the game in the HUD ------------------------------------------
 
 func _refresh_ui() -> void:
-	chor.set_enemy(game.foe.title)
+	chor.set_enemy(game.foe.title, str(Enemies.by_id(game.foe.id).get("sprite", "")))
 	if death_layer.active and game.in_battle and game.foe.hp > 0:
 		death_layer.clear()          # a new enemy: it is drawn again
 	_follow_hand()

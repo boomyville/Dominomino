@@ -8,7 +8,8 @@ extends RefCounted
 ## "acts": [first, last]. "hp" (starting) and "max_hp": used as written, then varied a little each fight (Foe.HP_SPREAD).
 ## "player_lives": its "lives" work like yours: a turn in which it plays nothing costs one, and at 0 HP or 0 lives it is
 ## dead. "pool": [domino name, upgrade level, copies]. "relics": artifact and weapon ids of relics/relics.gd.
-## "primary" and "secondary" (may be left out): see enemy_behaviours.gd. "death": the death animation.
+## "primary" and "secondary" (may be left out): see enemy_behaviours.gd. "death": the death animation. "sprite" (may be
+## left out): see SpriteDefs.enemy_art_names. The Enemy creator (Developer menu) edits all of this.
 ##
 ## errors() are mistakes that would crash a battle: such an enemy is left out. warnings() are things that load but will
 ## not do what they say for an enemy; the Library shows them.
@@ -17,6 +18,9 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 const Relics = preload("res://scripts/relics/relics.gd")
 const Behaviours = preload("res://scripts/enemy_behaviours.gd")
 const StatusEffect = preload("res://scripts/effects/effect_status.gd")
+
+const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
+const DeathFx = preload("res://scripts/anim/death_fx.gd")
 
 const PATH := "res://data/enemies.json"
 const NUMBERS := ["hp", "max_hp", "lives", "energy", "plays", "opening", "draw", "hand"]
@@ -109,8 +113,13 @@ static func warnings(game, def: Dictionary) -> Array:
 	if def.acts[0] > def.acts[1]:
 		out.append("the first act is after the last, so it never appears")
 	for key in ["primary", "secondary"]:
-		if def.has(key) and not Behaviours.LIST.has(def[key]):
+		if def.get(key, "") != "" and not Behaviours.LIST.has(def[key]):
 			out.append("unknown behaviour '%s'" % def[key])
+	var art := str(def.get("sprite", ""))
+	if art != "" and not ResourceLoader.exists(SpriteDefs.enemy_art_path(art)):
+		out.append("no sprite '%s'" % art)
+	if def.has("death") and not DeathFx.TYPES.has(def.death):
+		out.append("unknown death '%s'" % def.death)
 	var rows: Array = def.pool.duplicate()
 	for rid in def.get("relics", []):
 		var relic = Relics.by_id(rid)

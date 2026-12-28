@@ -44,6 +44,39 @@ static func enemy_scene(title: String) -> String:
 	var path := enemy_scene_path(title)
 	return path if ResourceLoader.exists(path) else ""
 
+const STILL_DIR := "res://images/battler_sprites/"
+
+
+## What an enemy's "sprite" may be: a scene in ENEMY_DIR, or a single picture in STILL_DIR.
+static func enemy_art_names() -> Array:
+	var out := []
+	if DirAccess.dir_exists_absolute(ENEMY_DIR):
+		for f in ResourceLoader.list_directory(ENEMY_DIR):
+			if f.ends_with(".tscn"):
+				out.append(f)
+	for f in ResourceLoader.list_directory(STILL_DIR):
+		if f.ends_with(".png") and not f.begins_with("player"):
+			out.append(f)
+	return out
+
+
+static func enemy_art_path(art: String) -> String:
+	return (ENEMY_DIR if art.ends_with(".tscn") else STILL_DIR) + art
+
+
+## The sprite of an enemy: its chosen art, or (art "") the scene named after its title, or the shared one.
+static func enemy_art(art: String, title: String):
+	var Sprite = load("res://scripts/anim/anim_sprite.gd")
+	var still: Texture2D = load(DEFS.c.still) if ResourceLoader.exists(DEFS.c.still) else null
+	if art != "" and ResourceLoader.exists(enemy_art_path(art)):
+		if art.ends_with(".tscn"):
+			return Sprite.new("c", still, enemy_art_path(art))
+		var sprite = Sprite.new("c", load(enemy_art_path(art)))
+		sprite.use_frames(null, Vector2.ZERO, true, false, -1.0)      # the picture, not the shared scene
+		return sprite
+	return Sprite.new("c", still, enemy_scene(title))
+
+
 ## How long a pose lasts (seconds) when it is acted out because it has no animation.
 const POSE := {
 	"idle": {"sec": 1.0},
