@@ -12,6 +12,8 @@ const AnimSprite = preload("res://scripts/anim/anim_sprite.gd")
 const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
 const DeathFx = preload("res://scripts/anim/death_fx.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
+const SimRunner = preload("res://scripts/sim/sim_runner.gd")
+const EnemyRating = preload("res://scripts/sim/enemy_rating.gd")
 
 const LABELS := {"hp": "Starting HP", "max_hp": "Max HP", "lives": "Lives", "energy": "Energy", "plays": "Plays per turn",
 		"opening": "Opening draw", "draw": "Draw per turn", "hand": "Hand size"}
@@ -42,7 +44,7 @@ class Preview extends Control:
 
 	func _draw() -> void:
 		if actor != null:      # (the node is scaled 2x, as on the board)
-			actor.draw(self, size / 2.0 - actor.sprite.shift + Vector2(0, 30), Vector2.RIGHT, 1.0)
+			actor.draw(self, size / 2.0 - actor.sprite.shift + Vector2(0, 34), Vector2.RIGHT, 1.0)
 
 
 var path := Enemies.PATH
@@ -59,6 +61,12 @@ var pose_o := OptionButton.new()
 var warn_l := Label.new()
 var status := Label.new()
 var save_b: Button
+var rate_b: Button
+var rating_l := Label.new()
+var runner = SimRunner.new()
+var rating_id := ""             # the enemy being rated, "" when none
+var rating_def: Dictionary = {} # ... as it was when the rating started
+var seeds := EnemyRating.SEEDS  # fights per deck (tests use fewer)
 
 
 static func open_over(tree: SceneTree) -> Control:
@@ -77,6 +85,13 @@ func close() -> void:
 		status.text = "Not saved. Close again to throw the changes away."
 		return
 	get_parent().queue_free()
+
+
+func _exit_tree() -> void:
+	if runner.running:
+		runner.stop()
+	Enemies.LIST.erase(EnemyRating.ID)
+	game = null
 
 
 func _input(event: InputEvent) -> void:
@@ -121,15 +136,21 @@ func _ready() -> void:
 	right.custom_minimum_size.x = 300
 	columns.add_child(right)
 	var frame := Control.new()
-	frame.custom_minimum_size = Vector2(300, 200)
+	frame.custom_minimum_size = Vector2(300, 150)
 	frame.clip_contents = true
-	preview.size = Vector2(150, 100)
+	preview.size = Vector2(150, 75)
 	preview.scale = Vector2(2, 2)
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	frame.add_child(preview)
 	right.add_child(frame)
 	pose_o.item_selected.connect(func(i): preview.play(SpriteDefs.POSES[i]))
 	right.add_child(pose_o)
+	rating_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	right.add_child(rating_l)
+	rate_b = _button(right, "Rate difficulty", rate)
+	add_child(runner)
+	runner.progress.connect(func(n): status.text = "Fight %d of %d" % [n, runner.config.max_cycles])
+	runner.finished.connect(_rated)
 	var warn_scroll := ScrollContainer.new()
 	warn_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	warn_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -174,6 +195,38 @@ func delete_enemy() -> void:
 	fresh.erase(current)
 	_changed()
 	select(list.keys()[0] if not list.is_empty() else "")
+
+
+## Let the simulator fight the enemy on screen; press again to stop.
+func rate() -> void:
+	if runner.running:
+		rating_id = ""          # stopped: half a rating is thrown away
+		runner.stop()
+		return
+	if current == "":
+		return
+	if not Enemies.errors(list[current]).is_empty():
+		status.text = "Fix the errors first."
+		return
+	rating_id = current
+	rating_def = list[current].duplicate(true)
+	rate_b.text = "Stop rating"
+	status.text = "Rating... the first fights take a while."
+	runner.start(EnemyRating.config(rating_def, seeds))
+
+
+func _rated() -> void:
+	rate_b.text = "Rate difficulty"
+	var result := EnemyRating.summary(rating_def, runner.fights)
+	if rating_id == "" or not list.has(rating_id) or result.is_empty():
+		status.text = "Rating stopped."
+		return
+	list[rating_id]["rating"] = result
+	rating_id = ""
+	_changed()
+	status.text = "Rated. Save to keep it."
+	_build_names()
+	_show_warnings()
 
 
 ## Write the file. Battles started after this use it.
@@ -240,7 +293,10 @@ func _build_names() -> void:
 		names.remove_child(c)
 		c.queue_free()
 	for id in list:
-		var b := _button(names, str(list[id].get("name", id)), select.bind(id))
+		var label := str(list[id].get("name", id))
+		if list[id].has("rating"):
+			label = "%d%s  %s" % [list[id].rating.score, "?" if EnemyRating.is_old(list[id]) else "", label]
+		var b := _button(names, label, select.bind(id))
 		b.clip_text = true
 		b.toggle_mode = true
 		b.button_pressed = id == current
@@ -348,8 +404,10 @@ func _probe(dname: String) -> Dictionary:
 func _show_warnings() -> void:
 	if current == "":
 		warn_l.text = "No enemy. Battles use the plain Hare."
+		rating_l.text = ""
 		return
 	var def: Dictionary = list[current]
+	rating_l.text = EnemyRating.text(def)
 	var found := Enemies.errors(def)
 	if found.is_empty():
 		found = Enemies.warnings(game, def)

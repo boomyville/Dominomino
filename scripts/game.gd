@@ -314,6 +314,7 @@ func reseed(tag: String, n: int = 0) -> void:
 static var custom_foes := true
 ## Set to an id of enemies.gd to make every battle that enemy (for testing one); "" picks one that fits the act.
 static var only_foe := ""
+var own_foe := ""          # the same for this game only (the difficulty rating)
 
 
 ## The enemy of this battle: one of the custom enemies (enemies.gd) that can appear in this act, picked from the seed and
@@ -322,6 +323,8 @@ func make_foe():
 	var ids: Array = Enemies.for_act(map.act if map != null else 1) if custom_foes else []
 	if custom_foes and only_foe != "":
 		ids = [only_foe]
+	if own_foe != "":
+		ids = [own_foe]
 	if ids.is_empty():
 		return Foe.new(battle_no)
 	var r := RandomNumberGenerator.new()

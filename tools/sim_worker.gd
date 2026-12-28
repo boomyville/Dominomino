@@ -34,6 +34,7 @@ func _work(job: Dictionary) -> void:
 	GameScript.custom_foes = rules.custom_foes
 	var runner = SimRunner.new()
 	runner.config = job.config
+	SimRunner.list_enemy(job.config)
 	var done := {}
 	for n in job.done:
 		done[int(n)] = true

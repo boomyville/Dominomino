@@ -137,8 +137,9 @@ func base_max_hp() -> int:
 
 func make_foe():
 	var f = super.make_foe()
-	f.max_hp = maxi(1, roundi(f.max_hp * float(scenario.get("foe_hp", 1.0))))
-	f.hp = f.max_hp
+	var scale := float(scenario.get("foe_hp", 1.0))
+	f.max_hp = maxi(1, roundi(f.max_hp * scale))
+	f.hp = clampi(roundi(f.hp * scale), 1, f.max_hp)      # an injured enemy starts injured
 	f.damage_scale = float(scenario.get("foe_dmg", 1.0))
 	return f
 

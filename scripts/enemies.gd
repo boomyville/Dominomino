@@ -9,7 +9,7 @@ extends RefCounted
 ## "player_lives": its "lives" work like yours: a turn in which it plays nothing costs one, and at 0 HP or 0 lives it is
 ## dead. "pool": [domino name, upgrade level, copies]. "relics": artifact and weapon ids of relics/relics.gd.
 ## "primary" and "secondary" (may be left out): see enemy_behaviours.gd. "death": the death animation. "sprite" (may be
-## left out): see SpriteDefs.enemy_art_names. The Enemy creator (Developer menu) edits all of this.
+## left out): see SpriteDefs.enemy_art_names. "rating": written by the difficulty button (sim/enemy_rating.gd). The Enemy creator (Developer menu) edits all of this.
 ##
 ## errors() are mistakes that would crash a battle: such an enemy is left out. warnings() are things that load but will
 ## not do what they say for an enemy; the Library shows them.

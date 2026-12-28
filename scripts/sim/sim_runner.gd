@@ -29,6 +29,8 @@ const SimStats = preload("res://scripts/sim/sim_stats.gd")
 const SimKey = preload("res://scripts/sim/sim_key.gd")
 const Library = preload("res://scripts/library.gd")
 const SimJournal = preload("res://scripts/sim/sim_journal.gd")
+const Enemies = preload("res://scripts/enemies.gd")
+const EnemyRating = preload("res://scripts/sim/enemy_rating.gd")
 
 const PROC_DIR := "user://sim/procs"
 const POLL_MS := 500
@@ -52,6 +54,7 @@ var totals := {"cleared": 0, "nodes": 0, "score": 0.0}     # sums over the count
 
 var records: Dictionary = {}       # cycle number -> {score, nodes, cleared, titles}
 var resumed := 0                   # gauntlets taken from the journal
+var fights: Array = []             # when rating an enemy: {extra, won, loss, turns} per fight
 var _done: Dictionary = {}         # ... their cycle numbers (not changed while the workers run)
 
 var _mutex := Mutex.new()
@@ -95,7 +98,9 @@ func start(cfg: Dictionary) -> void:
 			config["weights"] = SimBot.load_weights(SimBot.weights_file(str(config.get("character", "swordmaster"))))        # the same numbers for every gauntlet, even if training goes on
 		stats.settings += ", trained %08x" % hash(str(config.weights))
 	records = {}
+	fights = []
 	cycles = 0
+	list_enemy(config)
 	_results = []
 	_next_cycle = 0
 	_stopping = false
@@ -166,8 +171,16 @@ func stop() -> void:
 		_slow_run.abort = true
 
 
+## The enemy being rated (config.enemy) is listed for the battles to find. Also called by each sim process.
+static func list_enemy(cfg: Dictionary) -> void:
+	if cfg.has("enemy"):
+		Enemies.LIST[EnemyRating.ID] = cfg.enemy
+
+
 func _make_run():
 	var run = SimRun.new()
+	if config.has("enemy"):
+		run.own_foe = EnemyRating.ID
 	run.extra = int(config.get("extra", 0))
 	run.character = str(config.get("character", "swordmaster"))
 	run.bot.effort = str(config.get("effort", "normal"))
@@ -203,7 +216,7 @@ func plan_for(n: int) -> Dictionary:
 		policy = "greedy" if n % 2 == 1 else "explore"
 	var run_seed := int(config.get("seed", 100000))
 	if not bool(config.get("fixed_seed", false)):
-		run_seed += n
+		run_seed += n / maxi(1, config.get("extras", [0]).size())      # every deck size meets the same seeds
 		return {"seed": run_seed, "bot_seed": run_seed, "strategy": strategy, "policy": policy}
 	return {"seed": run_seed, "bot_seed": hash("bot:%d:%d" % [run_seed, n]) & 0x7fffffff, "strategy": strategy, "policy": policy}
 
@@ -212,6 +225,9 @@ func plan_for(n: int) -> Dictionary:
 func play_cycle(run, n: int) -> Dictionary:
 	var p := plan_for(n)
 	run.bot.strategy = p.strategy
+	var extras: Array = config.get("extras", [])
+	if not extras.is_empty():
+		run.extra = int(extras[n % extras.size()])
 	run.scenario = SimScenarios.for_cycle(n) if bool(config.get("scenarios", false)) else {}
 	run.policy.mode = p.policy
 	_mutex.lock()
@@ -422,6 +438,9 @@ func _process(_delta: float) -> void:
 ## Add one finished gauntlet to the numbers.
 func _count(res: Dictionary) -> void:
 	stats.add_run(res)
+	if config.has("enemy"):
+		for b in res.battles:
+			fights.append({"extra": int(res.extra), "won": b.won, "loss": b.loss, "turns": b.turns})
 	cycles += 1
 	var titles := {}
 	for b in res.battles:
@@ -458,6 +477,7 @@ func _finish() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(_proc_dir))
 	running = false
 	Library.recording = _library_was
+	Enemies.LIST.erase(EnemyRating.ID)
 	emit_signal("finished")
 
 

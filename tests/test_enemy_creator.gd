@@ -35,6 +35,33 @@ func _initialize() -> void:
 	c._set_value("sprite", "missing.png")
 	expect("missing.png" in c.warn_l.text, "a missing sprite is warned about")
 	expect(Enemies.LIST == real, "a file elsewhere does not change the game's enemies")
+	c._set_value("sprite", "")
+	# --- the difficulty button (one fight with each deck)
+	var Rating = preload("res://scripts/sim/enemy_rating.gd")
+	c.seeds = 1
+	c.rate()
+	expect(c.runner.running, "rating runs")
+	await c.runner.finished
+	var rated: Dictionary = c.list[c.current]
+	expect(c.runner.fights.size() == 4 and rated.has("rating"), "a fight with each deck %s" % [c.runner.fights])
+	expect(c.runner.records.size() == 4, "four runs")
+	expect(rated.rating.score >= 0 and rated.rating.score <= 100 and rated.rating.by_deck.size() == 4, str(rated.rating))
+	expect(not Enemies.LIST.has(Rating.ID), "the enemy under test is not left in the game")
+	c.save()
+	expect(Enemies.load_file(tmp)[c.current].rating.score == rated.rating.score, "the rating is saved")
+	c._set_value("name", "Renamed")
+	expect(not Rating.is_old(c.list[c.current]), "a new name keeps the rating")
+	c._set_value("hp", 33)
+	expect(Rating.is_old(c.list[c.current]) and "OLD" in c.rating_l.text, "new HP makes it old")
+	# a simulated fight starts an injured enemy injured
+	var run = preload("res://scripts/sim/sim_run.gd").new()
+	var hurt: String = real.keys()[0]
+	run.own_foe = hurt
+	run.prepare(["battle"], 3, null)
+	run.start_battle()
+	expect(run.foe.hp < run.foe.max_hp, "%d of %d" % [run.foe.hp, run.foe.max_hp])
+	run.release()
+
 	c.close()
 	expect(is_instance_valid(c) and not c.is_queued_for_deletion(), "unsaved: the first Close only warns")
 	c.close()
