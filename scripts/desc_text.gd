@@ -189,16 +189,19 @@ static func without_now(game, tpl: String) -> String:
 
 ## Write a long text template into a RichTextLabel: icons as pictures, numbers worked out.
 ## changed (effect index -> true) tints the numbers of those effects with the colour tint (an upgrade shown next to the old card).
-static func append_long(rt: RichTextLabel, game, d, tpl: String, changed: Dictionary = {}, tint: Color = Color.WHITE) -> void:
+static func append_long(rt: RichTextLabel, game, d, tpl: String, changed: Dictionary = {}, tint: Color = Color.WHITE,
+		link_effects: bool = false) -> void:
 	tpl = without_now(game, tpl)
 	for t in tokens(tpl):
 		match t.t:
 			"text":
 				rt.append_text(Glossary.highlight(t.s))
-			"num":
-				_number(rt, game, d, t.i, false, changed.has(t.i), tint)
-			"val":
-				_number(rt, game, d, t.i, true, changed.has(t.i), tint)
+			"num", "val":
+				if link_effects:
+					rt.push_meta("fx:%d" % t.i)
+				_number(rt, game, d, t.i, t.t == "val", changed.has(t.i), tint)
+				if link_effects:
+					rt.pop()
 			"icon":
 				if Icons.exists(t.s):
 					rt.add_image(Icons.texture(t.s), Icons.size_of(t.s), Icons.size_of(t.s))

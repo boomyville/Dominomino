@@ -21,14 +21,14 @@ Say the pips are 3 and 2, so s = 5.
 "number comes from" changes which number s is: sum (both pips, the default), highest, lowest, difference or product. A domino with pips 5 and 1 and "highest" uses 5.
 
 [b]3. Several effects in one domino[/b]
-Add an effect with [b]Add effect[/b]. They run top to bottom, each with its own scaling. The catalogue is full of examples:
+Pick up to four effects in the effect drop-downs (there is a button for a fifth). They run top to bottom. The [b]Amount[/b] box says how the number is worked out: 7, p, p+2, 2p, p/3 (rounded up), p//3 (rounded down), ~1.5p (rounded). [b]Upgrades[/b] takes one value per level, separated by commas, lowest level first (downgrade, base, +, ++, +++), with - for a level without the effect. Click a number on the card to change it. [b]Undo[/b] takes back a change, a Random roll or a switch of domino. [b]Duplicate[/b] starts a new domino from this one. [b]All levels side by side[/b] shows every level. [b]Similar[/b] (under the name) lists dominoes much like this one.
 [code]Parry:          shield (linear, per pip 1, plus 1), then draw (fixed, amount 1)
 Reckless Strike: damage (linear, per pip 1, plus 4), then discard (pick random, count 1)
 Fortify:        max_shield (divided_down, 4 pips per point, plus 1), then shield (divided_up, 2 pips per point, plus 1)[/code]
 Pair a strong effect with a cost (a discard, losing a life, ending your turn) or a condition, and keep the pips honest. tests/test_balance.gd fails when a domino is far stronger or weaker than its energy cost allows, so a new domino may need its numbers adjusted.
 
 [b]4. Effects that need extras[/b]
-Type extras into the "extras" box of that effect as key=value, separated by commas:
+Type extras into the "extras" box of that effect (its [b]...[/b] button) as key=value, separated by commas:
 [table=2]
 [cell][b]effect type[/b]  [/cell][cell][b]extras[/b][/cell]
 [cell]any effect with a number  [/cell][cell]per=what to count (shield, fury, hand_skill, hand_attack, played_attack, played_skill, hp_lost, hp_lost_turn, attacked_or_lost, pips with pip_number and where): the effect is done for every one. Or from=the number of an earlier effect (0 = the first) that produces something (a discard, lose_fury): done for every point of it[/cell]
@@ -59,7 +59,7 @@ Number the effects from 0 in the order of the list: "{0}{damage} {1}{shield}" fo
 
 [b]8. Upgrade levels and the downgrade[/b]
 Every domino has levels: 1 is the domino itself, 2 and up are upgrades (a common one goes up to 4, an uncommon one to 3, a rare one to 2) and 0 is the downgrade. Without anything extra the game works them out by itself (upgrades.gd: numbers rise by about a third per level, level 3 adds a small bonus, the downgrade lowers a number or adds a drawback or a restriction).
-To decide a level yourself, use the [b]Level[/b] drop-down at the top of the form, pick the level and tick [b]Write this level by hand[/b]. The form then shows that level, starting as what the game makes: change what should be different (the effects, the condition, the texts, the pips, ephemeral, starts on top or bottom).
+To decide a level yourself, use the [b]Level[/b] drop-down above the card, pick the level and tick [b]Write this level by hand[/b]. The form then shows that level, starting as what the game makes: change what should be different (the effects, the condition, the texts, the pips, ephemeral, starts on top or bottom).
 Saving writes the domino ONCE, with every level in it. A value that changes is a list with one entry per level, starting at level 0:
 [code]{"type": "damage", "scaling": "fixed", "amount": [5, 7, 10, 15, 20]},    a plain value is the same on every level
 {"type": ["end_turn", null, null]},                                    "type": null = no such effect on that level

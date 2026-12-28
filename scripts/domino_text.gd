@@ -123,7 +123,8 @@ static func _changed_effects(game, d, compare) -> Dictionary:
 ## header false leaves out the name line (the info panel has its own title above the picture);
 ## panel true is the info panel's text: centred, and without the rarity / type / pip total / level line (the border
 ## colours say rarity and type, the name says the level, the picture says the pips).
-static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = true, panel: bool = false, compare = null) -> void:
+static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = true, panel: bool = false, compare = null,
+		link_effects: bool = false) -> void:
 	var def = d.data
 	rt.clear()
 	# compare: the same domino before a level change. Whatever is different on d is tinted (green up, red down).
@@ -162,17 +163,27 @@ static func fill(rt: RichTextLabel, game, d, index: int = -1, header: bool = tru
 		_emit(rt, _rarity_line(d), old, tint)
 	if def.long != "":
 		# the domino's own long text; an effect it does not name (an upgrade added it) still gets its line
-		DescText.append_long(rt, game, d, def.long, changed, tint)
+		DescText.append_long(rt, game, d, def.long, changed, tint, link_effects)
 		var named := DescText.used(def.long)
 		for i in def.effects.size():
 			if not named.has(i):
+				if link_effects:
+					rt.push_meta("fx:%d" % i)
 				icon_line(rt, def.effects[i].icon(), def.effects[i].shown_text(game, d) + ".", tint, changed.has(i))
+				if link_effects:
+					rt.pop()
 	else:
 		if compare != null:
 			for entry in PipFormula.entries(game, compare):
 				old_entries.append(entry.text)
+		var at := 0
 		for entry in PipFormula.entries(game, d):
+			if link_effects:
+				rt.push_meta("fx:%d" % at)
 			icon_line(rt, entry.k, entry.text + ".", tint, (compare != null or boost > 0) and not old_entries.has(entry.text))
+			if link_effects:
+				rt.pop()
+			at += 1
 	if def.condition != null:
 		var met: bool = index < 0 or game.cond_ok(index)
 		_emit(rt, _cond_line(d, met), old, UP_TINT if boost > 0 else tint, true)

@@ -24,6 +24,9 @@ const Upgrades = preload("res://scripts/upgrades.gd")
 const DominoRandom = preload("res://scripts/domino_random.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const CategoryEdit = preload("res://scripts/category_edit.gd")
+const DominoValue = preload("res://scripts/domino_value.gd")
+const DominoSimilar = preload("res://scripts/domino_similar.gd")
+const UNDO_STEPS := 50
 
 const NO_NUMBER := "(no number)"
 const DEFAULT_PIPS := "(both pips added)"
@@ -41,6 +44,8 @@ const ANIMATIONS := {
 const NEW_EFFECT := {"type": "damage", "scaling": "linear", "per_pip": 1, "plus": 0}
 ## The keys of an effect the form has a field for. Any other key goes into that effect's extras box.
 const EFFECT_FIELDS := ["type", "scaling", "per_pip", "pips_per_point", "plus", "amount", "hits", "pips_used"]
+const NO_EFFECT := "(none)"
+const SLOTS := 4          # effect rows always on screen (a domino with more gets more)
 const PIP_MODES := ["Fixed", "Unstable (rolled each battle)", "Volatile (rolled each turn)", "? (wild)", "X (dead)"]
 
 var holder: Control
@@ -93,7 +98,29 @@ var effects_box: VBoxContainer
 var anim_o: OptionButton
 var fx_e: LineEdit
 var _game = null
-var _effect_rows := []          # {"box": Control, "type", "scaling", "a", "b", "hits", "used", "extra", "a_l", "b_l"}
+var _effect_rows := []          # {"box", "type", "amount", "levels", "hits", "used", "extra", "adv", "adv_b", "was", "error"}
+var more_b: Button              # shows / hides the rarely used options
+var more_box: VBoxContainer
+var level_names_l: Label        # which level each value of an "upgrades" list is for
+var pop_holder: Control         # the small window that opens on a click on an effect of the card
+var pop_title: Label
+var pop_amount: LineEdit
+var pop_levels: LineEdit
+var pop_levels_row: Control
+var pop_error: Label
+var _pop_row = null
+var undo_b: Button
+var undo_pause_ms := 800        # changes closer together than this (typing) are one step
+var _history := []              # {"row", "editing"} before each step, oldest first
+var _now := {}                  # the domino as it is, to go into the history on the next change
+var _changed_at := 0
+var _new_step := false          # the next change is its own step, however quick
+var _restoring := false
+var cards_holder: Control       # the window with cards side by side (all levels, a similar domino)
+var cards_title: Label
+var cards_flow: HFlowContainer
+var similar_l: RichTextLabel
+var _similar := DominoSimilar.new()
 # "Edit as text": the whole entry (with "levels") written like dominoes.gd, to read or change in one go.
 var text_b: Button              # shows / hides the text box
 var text_holder: VBoxContainer
@@ -148,6 +175,13 @@ func _init() -> void:
 	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_l.clip_text = true
 	head.add_child(title_l)
+	undo_b = _button("Undo", undo)
+	undo_b.tooltip_text = "Take back the last change, a Random roll or a switch to another domino (Ctrl+Z)"
+	undo_b.disabled = true
+	head.add_child(undo_b)
+	var dup_b := _button("Duplicate", duplicate_domino)
+	dup_b.tooltip_text = "A new domino that starts as a copy of this one"
+	head.add_child(dup_b)
 	save_b = _button("Save", _on_save)
 	save_b.tooltip_text = "Write the domino into scripts/dominoes.gd (only when the game runs from the Godot editor)"
 	head.add_child(save_b)
@@ -158,6 +192,9 @@ func _init() -> void:
 	head.add_child(rand_b)
 	head.add_child(_button("Help", _open_help))
 	head.add_child(_button("Close", close))
+	for c in head.get_children():
+		if c is Button:
+			c.custom_minimum_size.x = 78
 	result_l = Label.new()
 	result_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_l.visible = false
@@ -177,7 +214,7 @@ func _init() -> void:
 	form.add_theme_constant_override("separation", 6)
 	scroll.add_child(form)
 	var side_scroll := ScrollContainer.new()
-	side_scroll.custom_minimum_size = Vector2(290, 0)
+	side_scroll.custom_minimum_size = Vector2(270, 0)
 	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cols.add_child(side_scroll)
@@ -186,10 +223,12 @@ func _init() -> void:
 	preview_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview_box.add_theme_constant_override("separation", 8)
 	side_scroll.add_child(preview_box)
-	_build_form()
 	_build_preview()
+	_build_form()
 	_build_help()
 	_build_random()
+	_build_popup()
+	_build_cards()
 	_rng.randomize()
 
 
@@ -209,6 +248,12 @@ func open(game = null, edit_name: String = "") -> void:
 	_game = game if game != null else load("res://scripts/game.gd").new()
 	help_holder.visible = false
 	rand_holder.visible = false
+	pop_holder.visible = false
+	cards_holder.visible = false
+	_history.clear()
+	_now = {}
+	undo_b.disabled = true
+	_similar.reset()
 	_fill_load_list()
 	holder.visible = true
 	start(edit_name)
@@ -218,6 +263,7 @@ func open(game = null, edit_name: String = "") -> void:
 ## Start a new domino ("") or the editing of one (its name).
 func start(edit_name: String = "") -> void:
 	_say("")
+	_new_step = true
 	save_b.tooltip_text = "" if OS.has_feature("editor") else "Only works when the game runs from the Godot editor"
 	var row := catalogue_row(edit_name) if edit_name != "" else {}
 	if edit_name != "" and row.is_empty():
@@ -276,8 +322,19 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# Ctrl+Z, unless a text box has the keyboard (it undoes its own typing)
+	if holder.visible and event.is_action_pressed("ui_undo"):
+		var focus := get_viewport().gui_get_focus_owner()
+		if not (focus is LineEdit or focus is TextEdit):
+			undo()
+			get_viewport().set_input_as_handled()
+			return
 	if holder.visible and event.is_action_pressed("ui_cancel"):
-		if help_holder.visible:
+		if cards_holder.visible:
+			cards_holder.visible = false
+		elif pop_holder.visible:
+			pop_holder.visible = false
+		elif help_holder.visible:
 			help_holder.visible = false
 		elif rand_holder.visible:
 			rand_holder.visible = false
@@ -292,24 +349,6 @@ func _build_form() -> void:
 	load_o = OptionButton.new()
 	load_o.item_selected.connect(func(i: int): start("" if i == 0 else load_o.get_item_text(i)))
 	form.add_child(_labelled("Edit existing", load_o))
-	_build_text_panel()
-
-	level_o = OptionButton.new()
-	level_o.item_selected.connect(func(i: int): _switch_level(_level_ids[i]))
-	level_custom = CheckBox.new()
-	level_custom.text = "Write this level by hand"
-	level_custom.toggled.connect(_on_custom_toggled)
-	var lv_row := HBoxContainer.new()
-	lv_row.add_theme_constant_override("separation", 8)
-	lv_row.add_child(level_o)
-	lv_row.add_child(level_custom)
-	level_custom.visible = false
-	form.add_child(_labelled("Level", lv_row))
-	level_note = Label.new()
-	level_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	level_note.visible = false
-	form.add_child(level_note)
-	form.add_child(HSeparator.new())
 	fields_box = VBoxContainer.new()
 	fields_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fields_box.add_theme_constant_override("separation", 6)
@@ -318,11 +357,22 @@ func _build_form() -> void:
 	name_e.placeholder_text = "Name, e.g. Flame Jab"
 	name_e.text_changed.connect(_on_any)
 	fields_box.add_child(_labelled("Name", name_e))
+	similar_l = RichTextLabel.new()
+	similar_l.bbcode_enabled = true
+	similar_l.fit_content = true
+	similar_l.scroll_active = false
+	similar_l.meta_clicked.connect(func(meta): show_similar(str(meta)))
+	fields_box.add_child(similar_l)
+	similar_l.visible = false
 
 	rarity_o = _option(DominoSchema.RARITY.keys(), "common")
 	tier_o = _option(["common", "uncommon", "rare"], "common")
-	rarity_o.item_selected.connect(func(_i): _fill_levels())
-	tier_o.item_selected.connect(func(_i): _fill_levels())
+	rarity_o.item_selected.connect(func(_i):
+		_fill_levels()
+		_refresh())
+	tier_o.item_selected.connect(func(_i):
+		_fill_levels()
+		_refresh())
 	var rr := HBoxContainer.new()
 	rr.add_theme_constant_override("separation", 8)
 	rr.add_child(rarity_o)
@@ -373,9 +423,38 @@ func _build_form() -> void:
 	cond_row.add_child(cond_y)
 	fields_box.add_child(_labelled("Can be played", cond_row))
 	_cond_vis()
+	var eh := HBoxContainer.new()
+	eh.add_theme_constant_override("separation", 6)
+	for h in [["Effect", 176], ["Amount", 76], ["Upgrades: one value per level", 0]]:
+		var hl := Label.new()
+		hl.text = h[0]
+		hl.custom_minimum_size.x = h[1]
+		eh.add_child(hl)
+	fields_box.add_child(HSeparator.new())
+	fields_box.add_child(eh)
+	effects_box = VBoxContainer.new()
+	effects_box.add_theme_constant_override("separation", 4)
+	fields_box.add_child(effects_box)
+	level_names_l = _hint("")
+	fields_box.add_child(level_names_l)
+	fields_box.add_child(_hint("Amount: 7 = always 7, p = the pips, p+2, 2p, p/3 (rounded up), p//3 (down), ~1.5p (rounded). Click a number on the card to change it there."))
+	var add_b := _button("Add a fifth effect", func():
+		_add_effect({})
+		_on_any())
+	add_b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	fields_box.add_child(add_b)
+	more_b = _button("More options  (flags, categories, text, animation)", func(): _show_more(not more_box.visible))
+	more_b.set_meta("always_on", true)
+	more_b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	fields_box.add_child(HSeparator.new())
+	fields_box.add_child(more_b)
+	more_box = VBoxContainer.new()
+	more_box.visible = false
+	more_box.add_theme_constant_override("separation", 6)
+	fields_box.add_child(more_box)
 	complexity_o = _plain_option(["automatic", "1", "2", "3", "4"], "automatic")
 	complexity_o.item_selected.connect(_on_any)
-	fields_box.add_child(_labelled("Complexity", complexity_o))
+	more_box.add_child(_labelled("Complexity", complexity_o))
 	var flags := VBoxContainer.new()      # stacked: side by side they made the window wider than the screen
 	ephemeral_c = _check("Ephemeral (discarded at the end of the turn)")
 	top_c = _check("Starts on top of the stack")
@@ -397,31 +476,16 @@ func _build_form() -> void:
 	flags.add_child(ephemeral_c)
 	flags.add_child(top_c)
 	flags.add_child(bottom_c)
-	fields_box.add_child(_labelled("Options", flags))
-	fields_box.add_child(_labelled("Categories", cat_grid))
+	more_box.add_child(_labelled("Options", flags))
+	more_box.add_child(_labelled("Categories", cat_grid))
 	short_e = LineEdit.new()
 	short_e.placeholder_text = "optional, e.g. {0}{damage}"
 	short_e.text_changed.connect(_on_any)
-	fields_box.add_child(_labelled("Short text", short_e))
+	more_box.add_child(_labelled("Short text", short_e))
 	long_e = LineEdit.new()
 	long_e.placeholder_text = "optional, e.g. Deal {0} damage."
 	long_e.text_changed.connect(_on_any)
-	fields_box.add_child(_labelled("Long text", long_e))
-
-	var eh := HBoxContainer.new()
-	var el := Label.new()
-	el.text = "Effects"
-	el.theme_type_variation = &"HeadingText"
-	el.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	eh.add_child(el)
-	eh.add_child(_button("Add effect", func():
-		_add_effect()
-		_on_any()))
-	fields_box.add_child(eh)
-	effects_box = VBoxContainer.new()
-	effects_box.add_theme_constant_override("separation", 6)
-	fields_box.add_child(effects_box)
-	_add_effect()
+	more_box.add_child(_labelled("Long text", long_e))
 
 	anim_o = _option(ANIMATIONS.keys(), AUTOMATIC)
 	anim_o.item_selected.connect(func(_i):
@@ -434,43 +498,51 @@ func _build_form() -> void:
 	var ar := VBoxContainer.new()
 	ar.add_child(anim_o)
 	ar.add_child(fx_e)
-	fields_box.add_child(_labelled("Animation", ar))
+	more_box.add_child(_labelled("Animation", ar))
+	_build_text_panel()
+	for i in SLOTS:
+		_add_effect({} if i > 0 else NEW_EFFECT)
 
 
-## One effect: type, scaling and its numbers. preset fills it in (a readable effect row).
+## One effect row: the type, its amount, the list per level, and (behind "...") the rarely used keys.
+## preset is a readable effect row; {} is an empty slot, null a new damage effect.
 func _add_effect(preset = null) -> void:
 	if preset == null:
 		preset = NEW_EFFECT
-	var panel := PanelContainer.new()
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	panel.add_child(v)
+	v.add_theme_constant_override("separation", 2)
 	var r1 := HBoxContainer.new()
 	r1.add_theme_constant_override("separation", 6)
-	var type_o := _option(DominoSchema.EFFECT.keys(), str(preset.get("type", "damage")))
-	var scaling_o := _option([NO_NUMBER] + DominoSchema.SCALING.keys(), str(preset.get("scaling", NO_NUMBER)))
-	r1.add_child(type_o)
-	r1.add_child(scaling_o)
-	var rm := _button("Remove", Callable())
-	r1.add_child(rm)
 	v.add_child(r1)
+	var type_o := _plain_option([NO_EFFECT] + DominoSchema.EFFECT.keys(), str(preset.get("type", NO_EFFECT)))
+	type_o.fit_to_longest_item = false
+	type_o.clip_text = true
+	type_o.custom_minimum_size = Vector2(176, 0)
+	var amount := LineEdit.new()
+	amount.custom_minimum_size = Vector2(76, 0)
+	amount.text = DominoValue.format(preset)
+	var levels := LineEdit.new()
+	levels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var adv_b := Button.new()
+	adv_b.text = "..."
+	adv_b.tooltip_text = "More for this effect: which pips, hits, extra keys"
+	adv_b.set_meta("always_on", true)
+	for c in [type_o, amount, levels, adv_b]:
+		r1.add_child(c)
+	var adv := VBoxContainer.new()
+	adv.add_theme_constant_override("separation", 2)
+	v.add_child(adv)
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 6)
-	var a_l := Label.new()
-	var a_s := _spin(0, 20, 0.01, float(preset.get("per_pip", preset.get("pips_per_point", 1))))
-	var b_l := Label.new()
-	var b_s := _spin(-20, 999, 1, float(preset.get("plus", preset.get("amount", 0))))
-	var hits_l := Label.new()
-	hits_l.text = "hits"
-	var hits_s := _spin(0, 99, 1, float(preset.get("hits", 0)))
-	for c in [a_l, a_s, b_l, b_s, hits_l, hits_s]:
-		r2.add_child(c)
-	v.add_child(r2)
-	var r3 := HBoxContainer.new()
-	r3.add_theme_constant_override("separation", 6)
+	adv.add_child(r2)
 	var ul := Label.new()
 	ul.text = "number comes from"
 	var used_o := _option([DEFAULT_PIPS] + DominoSchema.PIPS_USED.keys(), str(preset.get("pips_used", DEFAULT_PIPS)))
+	var hits_l := Label.new()
+	hits_l.text = "hits"
+	var hits_s := _spin(0, 99, 1, float(preset.get("hits", 0)))
+	for c in [ul, used_o, hits_l, hits_s]:
+		r2.add_child(c)
 	var extra := LineEdit.new()
 	extra.placeholder_text = "extras: key=value, key=value (domino=Throwing Knife, where=board...)"
 	var rest := []
@@ -478,38 +550,331 @@ func _add_effect(preset = null) -> void:
 		if not EFFECT_FIELDS.has(k):
 			rest.append("%s=%s" % [k, str(preset[k])])
 	extra.text = ", ".join(PackedStringArray(rest))
-	extra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	extra.text_changed.connect(_on_any)
-	r3.add_child(ul)
-	r3.add_child(used_o)
-	v.add_child(r3)
-	v.add_child(extra)
-	var row := {"box": panel, "type": type_o, "scaling": scaling_o, "a": a_s, "b": b_s, "hits": hits_s,
-			"used": used_o, "extra": extra, "a_l": a_l, "b_l": b_l}
+	adv.add_child(extra)
+	adv.visible = extra.text != "" or preset.has("pips_used") or preset.has("hits")
+	var row := {"box": v, "type": type_o, "amount": amount, "levels": levels, "hits": hits_s, "used": used_o,
+			"extra": extra, "adv": adv, "adv_b": adv_b, "was": str(preset.get("type", NO_EFFECT)), "error": ""}
 	_effect_rows.append(row)
-	effects_box.add_child(panel)
-	var labels := func(_i = null):
-		_effect_labels(row)
-		_on_any()
-	scaling_o.item_selected.connect(labels)        # (type_o and used_o refresh the form already: _option connects them)
-	rm.pressed.connect(func():
-		_effect_rows.erase(row)
-		panel.queue_free()
-		_on_any())
-	_effect_labels(row)
+	effects_box.add_child(v)
+	adv_b.pressed.connect(func(): adv.visible = not adv.visible)
+	type_o.item_selected.connect(func(_i): _type_changed(row))
+	amount.text_changed.connect(_on_any)
+	levels.text_changed.connect(func(_t): _levels_typed(row))
+	levels.focus_exited.connect(_on_any)
+	_type_look(row)
 
 
-## The two number fields mean different things for each scaling.
-func _effect_labels(row: Dictionary) -> void:
-	var sc: String = row.scaling.get_item_text(row.scaling.selected)
-	var a_used := sc != "fixed" and sc != NO_NUMBER
-	var b_used := sc != NO_NUMBER
-	row.a_l.text = "pips per point" if sc == "divided_up" or sc == "divided_down" else "per pip"
-	row.b_l.text = "amount" if sc == "fixed" else "plus"
-	for c in [row.a_l, row.a]:
-		c.visible = a_used
-	for c in [row.b_l, row.b]:
-		c.visible = b_used
+func _type_of(row: Dictionary) -> String:
+	return row.type.get_item_text(row.type.selected)
+
+
+static func _numbered(type: String) -> bool:
+	return type != NO_EFFECT and not DominoSchema.NO_NUMBER.has(type)
+
+
+## Grey out what an empty slot (or an effect without a number) has no use for.
+func _type_look(row: Dictionary) -> void:
+	var type := _type_of(row)
+	var on := type != NO_EFFECT and (_view == 1 or level_custom.button_pressed)
+	row.amount.editable = on
+	row.levels.editable = type != NO_EFFECT and _view == 1
+	row.amount.placeholder_text = "" if type == NO_EFFECT else ("5 or p+1" if _numbered(type) else "optional")
+	row.adv_b.disabled = type == NO_EFFECT
+	if type == NO_EFFECT:
+		row.adv.visible = false
+
+
+func _type_changed(row: Dictionary) -> void:
+	var type := _type_of(row)
+	if not _numbered(type):
+		row.amount.text = ""
+	elif row.amount.text == "":
+		row.amount.text = "p"
+	row.levels.text = ""
+	row.error = ""
+	if _view == 1:
+		_retype_levels(row, type)
+	row.was = type
+	_type_look(row)
+	_on_any()
+
+
+## The levels written by hand follow a change of an effect's type (or its removal) on the base domino.
+func _retype_levels(row: Dictionary, type: String) -> void:
+	if row.was == NO_EFFECT or row.was == type:
+		return
+	var nth := _nth(row, row.was)
+	for lv in _levels:
+		if not _levels[lv].has("effects"):
+			continue
+		var list: Array = _levels[lv]["effects"].duplicate(true)
+		var j := _find(list, row.was, nth)
+		if j < 0:
+			continue
+		if type == NO_EFFECT:
+			list.remove_at(j)
+		else:
+			list[j]["type"] = type
+			if not _numbered(type):
+				list[j] = DominoValue.put(list[j], {})
+		_levels[lv]["effects"] = list
+
+
+## How many slots above this one hold an effect of this type: the third slot can be the second "damage".
+func _nth(row: Dictionary, type: String) -> int:
+	var n := 0
+	for other in _effect_rows:
+		if is_same(other, row):
+			break
+		if _type_of(other) == type:
+			n += 1
+	return n
+
+
+## The index of the nth effect of this type in a readable list, or -1.
+static func _find(list: Array, type: String, nth: int) -> int:
+	for i in list.size():
+		if list[i].get("type", "") == type:
+			if nth == 0:
+				return i
+			nth -= 1
+	return -1
+
+
+func _show_more(on: bool) -> void:
+	more_box.visible = on
+	more_b.text = "Fewer options" if on else "More options  (flags, categories, text, animation)"
+
+
+# ---------- one value per level ----------
+
+func _sorted_levels() -> Array:
+	var ids := _level_ids.duplicate()
+	ids.sort()
+	return ids
+
+
+## The readable row of another level than the base: what was written by hand, or what the game works out.
+func _level_row(lv: int) -> Dictionary:
+	return _merge(_base, _levels[lv]) if _levels.has(lv) else _generated(lv)
+
+
+## The values of one slot, level by level, as the list is typed.
+func _column(row: Dictionary) -> Array:
+	var type := _type_of(row)
+	var nth := _nth(row, type)
+	var out := []
+	for lv in _sorted_levels():
+		var list: Array = (_base if lv == 1 else _level_row(lv)).get("effects", [])
+		var j := _find(list, type, nth)
+		if j < 0:
+			out.append(DominoValue.NONE)
+		else:
+			var t: String = DominoValue.format(list[j])
+			out.append(t if t != "" else DominoValue.YES)
+	return out
+
+
+## What the game works out for a level, with only the effects the base domino has: a level written from the lists starts
+## like this, so it does what the lists show (no bonus effect slips in that no list has).
+func _auto_listed(lv: int) -> Dictionary:
+	var out := _generated(lv).duplicate(true)
+	var left: Array = _base.get("effects", []).map(func(e): return e.type)
+	var list := []
+	for e in out.get("effects", []):
+		if left.has(e.type):
+			left.erase(e.type)
+			list.append(e)
+	out["effects"] = list
+	return out
+
+
+## Keep a level's row. It is dropped (the game works it out again) when it says nothing of its own: a new one that is just
+## what the game makes, or a written one whose list was cleared back to that.
+func _keep_level(lv: int, level: Dictionary, cleared: bool) -> void:
+	var patch := _diff(level, _base)
+	if (cleared or not _levels.has(lv)) and (patch == _diff(_generated(lv), _base) or patch == _diff(_auto_listed(lv), _base)):
+		_levels.erase(lv)
+	else:
+		_levels[lv] = patch
+
+
+## Something was typed in a list per level: put it into the levels as soon as it is complete.
+func _levels_typed(row: Dictionary) -> void:
+	var type := _type_of(row)
+	if _view != 1 or type == NO_EFFECT:
+		return
+	row.error = ""
+	_base = read_form()
+	var nth := _nth(row, type)
+	var ids := _sorted_levels()
+	var values := []
+	if row.levels.text.strip_edges() != "":
+		var got := DominoValue.parse_list(row.levels.text, ids.size(), _numbered(type))
+		if got.has("error"):
+			row.error = got.error
+			_refresh()
+			return
+		values = got.values
+		var at_base: String = values[ids.find(1)]
+		if at_base == DominoValue.NONE:
+			row.error = "the base domino (value %d) cannot be \"-\": set the effect to (none) instead" % (ids.find(1) + 1)
+			_refresh()
+			return
+		row.amount.text = "" if at_base == DominoValue.YES else at_base
+		_base = read_form()
+	for i in ids.size():
+		var lv: int = ids[i]
+		if lv == 1:
+			continue
+		# cleared: back to what the game works out (only levels written by hand differ from it)
+		if values.is_empty() and not _levels.has(lv):
+			continue
+		var level: Dictionary = _level_row(lv).duplicate(true) if _levels.has(lv) else _auto_listed(lv)
+		var list: Array = level.get("effects", []).duplicate(true)
+		var j := _find(list, type, nth)
+		var token: String = values[i] if not values.is_empty() else ""
+		if values.is_empty():
+			var auto: Array = _generated(lv).get("effects", [])
+			var k := _find(auto, type, nth)
+			if k < 0:
+				token = DominoValue.NONE
+			else:
+				token = DominoValue.format(auto[k])
+		if token == DominoValue.NONE:
+			if j >= 0:
+				list.remove_at(j)
+		else:
+			var own: Array = _base.effects
+			var e: Dictionary = list[j] if j >= 0 else own[_find(own, type, nth)].duplicate(true)
+			e = DominoValue.put(e, DominoValue.parse(token))
+			if j >= 0:
+				list[j] = e
+			else:
+				list.insert(mini(_effect_rows.find(row), list.size()), e)
+		level["effects"] = list
+		if not _levels.has(lv) and level.effects == _auto_listed(lv).effects:
+			continue
+		_keep_level(lv, level, values.is_empty())
+	_refresh()
+
+
+## Show the lists per level: greyed (as a hint) while the game works every level out, as text once some are written.
+func _fill_columns() -> void:
+	var ids := _sorted_levels()
+	var names := []
+	for lv in ids:
+		names.append("downgrade" if lv == 0 else ("base" if lv == 1 else "+".repeat(lv - 1)))
+	level_names_l.text = "Upgrades order: %s  (%d commas). \"-\" = not on that level. Empty = the game decides (typed lists drop any bonus effect the game would add)." % [", ".join(PackedStringArray(names)), ids.size() - 1]
+	for row in _effect_rows:
+		var list := ""
+		if _type_of(row) != NO_EFFECT:
+			list = ", ".join(PackedStringArray(_column(row)))
+		row.levels.placeholder_text = list
+		if row.error == "" and not row.levels.has_focus():
+			row.levels.text = list if not _levels.is_empty() else ""
+
+
+# ---------- the small window on a click on the card ----------
+
+func _build_popup() -> void:
+	pop_holder = Control.new()
+	pop_holder.visible = false
+	pop_holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	pop_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(pop_holder)
+	var tint := ColorRect.new()
+	tint.color = Color(0.0, 0.0, 0.0, 0.35)
+	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tint.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed:
+			pop_holder.visible = false)
+	pop_holder.add_child(tint)
+	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pop_holder.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(360, 0)
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 10)
+	panel.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	margin.add_child(box)
+	pop_title = Label.new()
+	pop_title.theme_type_variation = &"HeadingText"
+	box.add_child(pop_title)
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 6)
+	var minus := _button("-1", _popup_step.bind(-1))
+	minus.custom_minimum_size.x = 44
+	pop_amount = LineEdit.new()
+	pop_amount.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pop_amount.text_changed.connect(func(t: String):
+		_pop_row.amount.text = t
+		_refresh()
+		_popup_fill())
+	pop_amount.text_submitted.connect(func(_t): pop_holder.visible = false)
+	var plus := _button("+1", _popup_step.bind(1))
+	plus.custom_minimum_size.x = 44
+	for c in [minus, pop_amount, plus]:
+		r.add_child(c)
+	box.add_child(r)
+	pop_levels = LineEdit.new()
+	pop_levels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pop_levels.text_changed.connect(func(t: String):
+		_pop_row.levels.text = t
+		_levels_typed(_pop_row)
+		_popup_fill())
+	pop_levels_row = _labelled("Upgrades", pop_levels)
+	box.add_child(pop_levels_row)
+	pop_error = _hint("")
+	box.add_child(pop_error)
+	var done := _button("Done", func(): pop_holder.visible = false)
+	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(done)
+
+
+## A click on the number or line of an effect of the card ("fx:1" is the second effect).
+func _card_clicked(meta) -> void:
+	var at := str(meta).trim_prefix("fx:")
+	if not str(meta).begins_with("fx:") or not at.is_valid_int():
+		return
+	var used: Array = _effect_rows.filter(func(row): return _type_of(row) != NO_EFFECT)
+	if at.to_int() >= used.size():
+		return
+	if _view != 1 and not level_custom.button_pressed:
+		_say("Tick \"Write this level by hand\" to change this level, or edit its value in the Upgrades list of the base domino.")
+		return
+	_pop_row = used[at.to_int()]
+	pop_title.text = "Effect %d: %s" % [at.to_int() + 1, _type_of(_pop_row)]
+	_popup_fill()
+	pop_holder.visible = true
+	pop_amount.grab_focus()
+	pop_amount.select_all()
+
+
+func _popup_fill() -> void:
+	if pop_amount.text != _pop_row.amount.text:
+		pop_amount.text = _pop_row.amount.text
+	pop_levels_row.visible = _view == 1
+	pop_levels.placeholder_text = _pop_row.levels.placeholder_text
+	if not pop_levels.has_focus():
+		pop_levels.text = _pop_row.levels.text
+	var problem: String = _pop_row.error
+	if DominoValue.parse(_pop_row.amount.text) == null:
+		problem = "Not understood. Try 5, p, p+2, 2p or p/3."
+	pop_error.text = problem
+
+
+func _popup_step(by: int) -> void:
+	_pop_row.amount.text = DominoValue.step(_pop_row.amount.text, by)
+	_refresh()
+	_popup_fill()
 
 
 func _pip_vis(i: int) -> void:
@@ -545,7 +910,9 @@ func _reset_form() -> void:
 		effects_box.remove_child(row.box)
 		row.box.queue_free()
 	_effect_rows.clear()
-	_add_effect()
+	for i in SLOTS:
+		_add_effect({} if i > 0 else NEW_EFFECT)
+	_show_more(false)
 	_select(anim_o, AUTOMATIC)
 	anim_o.set_item_disabled(anim_o.item_count - 1, true)       # "keep" only makes sense for a domino that has an animation
 	_keep_anim = {}
@@ -591,8 +958,9 @@ func _load_row(r: Dictionary) -> void:
 		effects_box.remove_child(row.box)
 		row.box.queue_free()
 	_effect_rows.clear()
-	for e in r.get("effects", []):
-		_add_effect(e)
+	var list: Array = r.get("effects", [])
+	for i in maxi(SLOTS, list.size()):
+		_add_effect(list[i] if i < list.size() else {})
 	_keep_anim = {}
 	for key in ["animation", "animation_fast"]:
 		if r.has(key):
@@ -715,6 +1083,8 @@ func _apply_view() -> void:
 	tier_o.disabled = not on_base
 	anim_o.disabled = not on_base
 	fx_e.editable = on_base
+	for row in _effect_rows:
+		_type_look(row)
 	_refresh()
 
 
@@ -740,6 +1110,8 @@ func _on_custom_toggled(on: bool) -> void:
 	tier_o.disabled = true
 	anim_o.disabled = true
 	fx_e.editable = false
+	for row in _effect_rows:
+		_type_look(row)
 	_refresh()
 
 
@@ -789,6 +1161,8 @@ func _diff(level: Dictionary, base: Dictionary) -> Dictionary:
 ## Switch the inputs under a node on or off.
 func _enable(node: Node, on: bool) -> void:
 	for c in node.get_children():
+		if c.has_meta("always_on"):
+			continue
 		if c is SpinBox:
 			c.editable = on
 		elif c is LineEdit:
@@ -811,11 +1185,11 @@ func _build_text_panel() -> void:
 	hint.modulate.a = 0.75
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(hint)
-	form.add_child(row)
+	more_box.add_child(row)
 	text_holder = VBoxContainer.new()
 	text_holder.visible = false
 	text_holder.add_theme_constant_override("separation", 4)
-	form.add_child(text_holder)
+	more_box.add_child(text_holder)
 	var note := Label.new()
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.text = "Written exactly like an entry in dominoes.gd. A value that changes with the level is a list with one entry per level, starting at level 0: \"amount\": [5, 7, 10]. null leaves it out on that level, and \"type\": [null, \"end_turn\", null] gives only level 1 that effect. When the ORDER of effects changes, \"effects\" holds a whole list for each level instead. Every level is written; one you did not write by hand gets what the game works out. Apply puts the text into the form."
@@ -843,6 +1217,8 @@ func _build_text_panel() -> void:
 
 
 func _show_text(on: bool) -> void:
+	if on:
+		_show_more(true)
 	text_holder.visible = on
 	text_b.text = "Hide text" if on else "Edit as text"
 	if on:
@@ -1094,7 +1470,8 @@ func read_form() -> Dictionary:
 		r["starts_on_bottom"] = true
 	var fx := []
 	for row in _effect_rows:
-		fx.append(_read_effect(row))
+		if _type_of(row) != NO_EFFECT:
+			fx.append(_read_effect(row))
 	r["effects"] = fx
 	if _cats_mode:
 		var cats := []
@@ -1121,19 +1498,10 @@ func read_form() -> Dictionary:
 
 
 func _read_effect(row: Dictionary) -> Dictionary:
-	var e := {"type": row.type.get_item_text(row.type.selected)}
-	var sc: String = row.scaling.get_item_text(row.scaling.selected)
-	if sc != NO_NUMBER:
-		e["scaling"] = sc
-		match sc:
-			"linear", "rounded":
-				e["per_pip"] = _num(row.a.value)
-				e["plus"] = _num(row.b.value)
-			"divided_up", "divided_down":
-				e["pips_per_point"] = _num(row.a.value)
-				e["plus"] = _num(row.b.value)
-			"fixed":
-				e["amount"] = _num(row.b.value)
+	var e := {"type": _type_of(row)}
+	var parsed = DominoValue.parse(row.amount.text)      # (null: not understood, _refresh() reports it)
+	if parsed != null:
+		e.merge(parsed)
 	if row.hits.value > 0:
 		e["hits"] = int(row.hits.value)
 	var used: String = row.used.get_item_text(row.used.selected)
@@ -1186,6 +1554,179 @@ func _animation_steps():
 	return null
 
 
+# ---------- undo, duplicate ----------
+
+## Called with the domino after every change. A half-typed amount or list is not a state to go back to.
+func _record(row: Dictionary) -> void:
+	if _restoring:
+		return
+	for slot in _effect_rows:
+		if slot.error != "" or (_type_of(slot) != NO_EFFECT and DominoValue.parse(slot.amount.text) == null):
+			return
+	var cur := {"row": row.duplicate(true), "editing": _editing}
+	if cur == _now:
+		return
+	var at := Time.get_ticks_msec()
+	if not _now.is_empty() and (_new_step or at - _changed_at >= undo_pause_ms):
+		_history.append(_now)
+		if _history.size() > UNDO_STEPS:
+			_history.pop_front()
+	_now = cur
+	_changed_at = at
+	_new_step = false
+	undo_b.disabled = _history.is_empty()
+
+
+func undo() -> void:
+	if _history.is_empty():
+		return
+	var was: Dictionary = _history.pop_back()
+	_restoring = true
+	pop_holder.visible = false
+	_set_editing(was.editing)
+	_load_whole(was.row.duplicate(true))
+	_restoring = false
+	_now = {"row": read_row().duplicate(true), "editing": _editing}
+	_new_step = true
+	undo_b.disabled = _history.is_empty()
+	_say("Undone.")
+
+
+## Which entry of dominoes.gd the form is editing ("" a new one).
+func _set_editing(name_: String) -> void:
+	_editing = name_
+	title_l.text = "Edit a domino: " + name_ if name_ != "" else "Create a domino"
+	load_o.select(0)
+	for i in load_o.item_count:
+		if name_ != "" and load_o.get_item_text(i) == name_:
+			load_o.select(i)
+
+
+func duplicate_domino() -> void:
+	var row := read_row().duplicate(true)
+	var stem: String = str(row.name) if str(row.name) != "" else "New domino"
+	var name_ := stem + " Copy"
+	var n := 2
+	while Dominoes.index_of(name_) >= 0:
+		name_ = "%s Copy %d" % [stem, n]
+		n += 1
+	row["name"] = name_
+	_new_step = true
+	_set_editing("")
+	_load_whole(row)
+	_say("This is a new domino, \"%s\". Give it a name, change it, then Save." % name_)
+	name_e.grab_focus()
+	name_e.select_all()
+
+
+# ---------- cards side by side: all levels, a similar domino ----------
+
+func _build_cards() -> void:
+	cards_holder = Control.new()
+	cards_holder.visible = false
+	cards_holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	cards_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(cards_holder)
+	var tint := ColorRect.new()
+	tint.color = Color(0.0, 0.0, 0.0, 0.6)
+	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cards_holder.add_child(tint)
+	var frame := MarginContainer.new()
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "top", "bottom"]:
+		frame.add_theme_constant_override("margin_" + side, 20)
+	cards_holder.add_child(frame)
+	var panel := PanelContainer.new()
+	frame.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	cards_title = Label.new()
+	cards_title.theme_type_variation = &"HeadingText"
+	cards_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(cards_title)
+	head.add_child(_button("Back", func(): cards_holder.visible = false))
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	ScrollPager.attach(scroll)
+	cards_flow = HFlowContainer.new()
+	cards_flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	cards_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cards_flow.add_theme_constant_override("h_separation", 10)
+	cards_flow.add_theme_constant_override("v_separation", 10)
+	scroll.add_child(cards_flow)
+
+
+static func _level_name(lv: int) -> String:
+	return "Downgrade" if lv == 0 else ("Base" if lv == 1 else "Level " + "+".repeat(lv - 1))
+
+
+## entries: {"level", "row"}. pick: a button over each card that goes to that level in the form.
+func _show_cards(title: String, entries: Array, pick: bool) -> void:
+	cards_title.text = title
+	for c in cards_flow.get_children():
+		cards_flow.remove_child(c)
+		c.queue_free()
+	for entry in entries:
+		var col := VBoxContainer.new()
+		cards_flow.add_child(col)
+		var lv: int = entry.level
+		if pick:
+			col.add_child(_button(_level_name(lv), func():
+				cards_holder.visible = false
+				_switch_level(lv)))
+		else:
+			var l := Label.new()
+			l.text = _level_name(lv)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			col.add_child(l)
+		var row: Dictionary = entry.row.duplicate(true)
+		if str(row.get("name", "")) == "":
+			row["name"] = "New domino"
+		if not DominoSchema.validate(row).is_empty():
+			col.add_child(_hint("This level has a problem."))
+			continue
+		var info = _card_of()
+		col.add_child(info)
+		info.show_domino(_game, _domino_of(row))
+		info.cards.visible = false      # the status cards would not fit side by side
+	cards_holder.visible = true
+
+
+func show_all_levels() -> void:
+	_commit_view()
+	var entries := []
+	for lv in _sorted_levels():
+		entries.append({"level": lv, "row": _base if lv == 1 else _level_row(lv)})
+	_show_cards("All levels (click a level to work on it)", entries, true)
+
+
+func show_similar(name_: String) -> void:
+	var row := catalogue_row(name_)
+	if row.is_empty():
+		return
+	var base := row.duplicate(true)
+	base.erase("levels")
+	var entries := [{"level": 1, "row": base}]
+	for k in row.get("levels", {}):
+		entries.append({"level": int(k), "row": _merge(base, row.levels[k])})
+	entries.sort_custom(func(a, b): return a.level < b.level)
+	_show_cards(name_ + " (already in the game)", entries, false)
+
+
+func _fill_similar(row: Dictionary) -> void:
+	var lines := PackedStringArray()
+	for hit in _similar.find(row, _editing):
+		lines.append("[url=%s]%s[/url]  %d%%%s" % [hit.name, hit.name, roundi(hit.score * 100),
+				"  [color=#ffd060]near copy[/color]" if hit.score >= DominoSimilar.NEAR_COPY else ""])
+	similar_l.text = "Similar: " + ",  ".join(lines) if not lines.is_empty() else ""
+	similar_l.visible = not lines.is_empty()
+
+
 # ---------- preview, copy, save ----------
 
 func _build_preview() -> void:
@@ -1193,6 +1734,22 @@ func _build_preview() -> void:
 	l.text = "Preview"
 	l.theme_type_variation = &"HeadingText"
 	preview_box.add_child(l)
+	level_o = OptionButton.new()
+	level_o.item_selected.connect(func(i: int): _switch_level(_level_ids[i]))
+	level_custom = CheckBox.new()
+	level_custom.text = "Write this level by hand"
+	level_custom.toggled.connect(_on_custom_toggled)
+	var lv_row := VBoxContainer.new()
+	lv_row.add_child(level_o)
+	lv_row.add_child(level_custom)
+	level_custom.visible = false
+	preview_box.add_child(lv_row)
+	var all_b := _button("All levels side by side", show_all_levels)
+	preview_box.add_child(all_b)
+	level_note = Label.new()
+	level_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	level_note.visible = false
+	preview_box.add_child(level_note)
 	card_holder = VBoxContainer.new()
 	preview_box.add_child(card_holder)
 	problems_l = RichTextLabel.new()
@@ -1206,32 +1763,67 @@ func _on_any(_x = null) -> void:
 	_refresh()
 
 
-## The problems of the form's row, with the preview card for it.
+## The problems of the form's row, with the preview card for it. The card is shown even while the name is missing or
+## taken; with any other problem the last good card stays, faded.
 func _refresh() -> Array:
 	if _game == null:
 		return []
+	if _view == 1:
+		_base = read_form()
 	var row := read_row()
 	var errs := DominoSchema.validate(row)
+	for i in _effect_rows.size():
+		var slot: Dictionary = _effect_rows[i]
+		if _type_of(slot) == NO_EFFECT:
+			continue
+		if DominoValue.parse(slot.amount.text) == null:
+			errs.append("effect slot %d: amount \"%s\" is not understood (try 5, p+2, p/3)" % [i + 1, slot.amount.text])
+		if slot.error != "":
+			errs.append("effect slot %d, upgrades: %s" % [i + 1, slot.error])
 	if _editing == "" and Dominoes.index_of(str(row.name)) >= 0:
 		errs.append("a domino called \"%s\" already exists" % row.name)
-	for c in card_holder.get_children():
-		card_holder.remove_child(c)
-		c.queue_free()
+	_fill_columns()
+	# the card of the level being shown (the whole row carries "levels", which the card does not need)
+	var shown := read_form()
+	if str(shown.name) == "":
+		shown["name"] = "New domino"
+	if DominoSchema.validate(shown).is_empty():
+		_show_card(shown)
+		card_holder.modulate.a = 1.0
+	else:
+		card_holder.modulate.a = 0.4
 	if errs.is_empty():
-		# the card of the level being shown (the whole row carries "levels", which the card does not need)
-		var data = Dominoes.make_data(Dominoes.TY.size(), DominoSchema.to_row(read_form()))
-		var d = load("res://scripts/domino.gd").new(data)
-		var info = load("res://scenes/domino_info.tscn").instantiate()
-		info.links_open_popup = false
-		card_holder.add_child(info)        # (in the tree first: the card finds its labels when it is ready)
-		info.show_domino(_game, d)
 		problems_l.text = "[color=#80e080]Looks fine.[/color]"
 	else:
 		problems_l.text = "[color=#ff8080]" + "\n".join(PackedStringArray(errs)) + "[/color]"
 	_fill_text()
+	_fill_similar(row)
+	_record(row)
 	copy_b.disabled = not errs.is_empty()
 	save_b.disabled = not errs.is_empty() or not OS.has_feature("editor")
 	return errs
+
+
+func _show_card(shown: Dictionary) -> void:
+	for c in card_holder.get_children():
+		card_holder.remove_child(c)
+		c.queue_free()
+	var info = _card_of()
+	info.link_effects = true
+	card_holder.add_child(info)        # (in the tree first: the card finds its labels when it is ready)
+	info.show_domino(_game, _domino_of(shown))
+	info.text.meta_clicked.connect(_card_clicked)
+
+
+func _domino_of(row: Dictionary):
+	var data = Dominoes.make_data(Dominoes.TY.size(), DominoSchema.to_row(row))
+	return load("res://scripts/domino.gd").new(data)
+
+
+func _card_of():
+	var info = load("res://scenes/domino_info.tscn").instantiate()
+	info.links_open_popup = false
+	return info
 
 
 func _on_copy() -> void:
@@ -1261,6 +1853,14 @@ func _on_save() -> void:
 
 
 # ---------- small builders ----------
+
+func _hint(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.modulate.a = 0.75
+	return l
+
 
 func _labelled(text: String, c: Control) -> Control:
 	var row := HBoxContainer.new()

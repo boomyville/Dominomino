@@ -220,9 +220,7 @@ func _creator_tests() -> void:
 	w.pip_lo[1].value = 1
 	w.pip_hi[1].value = 3
 	var e = w._effect_rows[0]
-	e.scaling.select(e.scaling.item_count - 1)
-	e.scaling.item_selected.emit(e.scaling.item_count - 1)
-	e.b.value = 3
+	e.amount.text = "3"
 	e.hits.value = 2
 	e.extra.text = "where=board, count=2"
 	row = w.read_row()
@@ -233,9 +231,9 @@ func _creator_tests() -> void:
 	w.fx_e.text = "strike"
 	row = w.read_row()
 	expect(row.animation[2] == ["fx", "strike", {"wait": 8}] and row.animation_fast == ["slash"], "the melee-with-sprite animation puts the fx name in the steps")
-	var before: int = w._effect_rows.size()
+	expect(w._effect_rows.size() == 4 and w.read_row().effects.size() == 1, "four effect slots, empty ones are not effects")
 	w._add_effect()
-	expect(w._effect_rows.size() == before + 1 and w.read_row().effects.size() == before + 1, "Add effect adds a row")
+	expect(w._effect_rows.size() == 5 and w.read_row().effects.size() == 2, "a fifth slot can be added")
 	# ---------- editing ----------
 	w.open(g, "Slash")
 	expect(w._editing == "Slash" and not w.name_e.editable and w.title_l.text == "Edit a domino: Slash", "open(game, name) starts an edit with the name locked")
@@ -249,15 +247,15 @@ func _creator_tests() -> void:
 	w.start("Berserk")
 	expect(w._level_ids == [1, 0, 2, 3] and w._levels.keys() == [0, 2, 3] and w.level_o.item_count == 4, "an uncommon domino has the base, the downgrade and levels 2 and 3")
 	w._switch_level(2)
-	expect(w.level_custom.button_pressed and w.level_custom.visible and w._effect_rows[1].b.value == 8 and not w.name_e.editable and w.rarity_o.disabled, "level 2 shows its own numbers with the name and rarity locked")
+	expect(w.level_custom.button_pressed and w.level_custom.visible and w._effect_rows[1].amount.text == "8" and not w.name_e.editable and w.rarity_o.disabled, "level 2 shows its own numbers with the name and rarity locked")
 	expect(w.read_row() == w.catalogue_row("Berserk"), "looking at a level changes nothing")
-	w._effect_rows[1].b.value = 9
+	w._effect_rows[1].amount.text = "9"
 	var levels9: Dictionary = w.read_row().levels
 	expect(levels9["2"].effects[1].amount == 9 and levels9["3"] == w.catalogue_row("Berserk").levels["3"], "changing a level changes only that level")
 	w._switch_level(0)
-	expect(w.long_e.editable and w._effect_rows[1].b.value == 4 and w._condition_name() == "always", "the downgrade shows its own numbers (4 Fury)")
+	expect(w.long_e.editable and w._effect_rows[1].amount.text == "4" and w._condition_name() == "always", "the downgrade shows its own numbers (4 Fury)")
 	w._switch_level(1)
-	expect(w._condition_name() == "always" and w._effect_rows[1].b.value == 6 and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
+	expect(w._condition_name() == "always" and w._effect_rows[1].amount.text == "6" and w.read_row().levels["2"].effects[1].amount == 9, "back on the base domino, level 2 keeps the change")
 	# a new domino: levels not written by hand show what the game makes
 	w.start("")
 	w.name_e.text = "Level Draft"
@@ -286,6 +284,9 @@ func _creator_tests() -> void:
 	w.rarity_o.item_selected.emit(4)
 	expect(w._level_ids == [1] and w.level_o.disabled, "junk has only the one level")
 
+	await _creator_list_tests(w)
+	await _creator_extra_tests(w)
+
 	w.start("Nonexistent")
 	expect(w._editing == "" and w.name_e.editable, "an unknown name falls back to a new domino")
 	var bad := []
@@ -295,7 +296,7 @@ func _creator_tests() -> void:
 			bad.append(r.name)
 	expect(bad.is_empty(), "every domino loads into the form and reads back unchanged %s" % [bad])
 	w.start("")
-	expect(w._editing == "" and w.name_e.text == "" and w._effect_rows.size() == 1 and w.title_l.text == "Create a domino", "the form can be cleared for a new domino")
+	expect(w._editing == "" and w.name_e.text == "" and w.read_row().effects.size() == 1 and w.title_l.text == "Create a domino", "the form can be cleared for a new domino")
 
 	# ---------- help ----------
 	expect(not w.help_holder.visible, "the help is closed")
@@ -337,3 +338,104 @@ func _creator_tests() -> void:
 	w.close()
 	expect(not w.is_open(), "close() hides it")
 	w.queue_free()
+
+
+## The amount box, the list of values per level and the click on the card.
+func _creator_list_tests(w) -> void:
+	var Value = load("res://scripts/domino_value.gd")
+	for s in ["7", "-2", "p", "p+2", "p-1", "2p", "1.5p+1", "~0.5p", "p/3", "p//2+1"]:
+		expect(Value.format(Value.parse(s)) == s, "amount %s reads back" % s)
+	for s in ["x", "p+", "2p/3", "p/0", "++1", "3p4"]:
+		expect(Value.parse(s) == null, "amount %s is refused" % s)
+	w.start("")
+	var slot: Dictionary = w._effect_rows[0]
+	w.name_e.text = "List Test"
+	w._refresh()
+	expect(w.card_holder.get_child_count() == 1, "there is a card")
+	w.name_e.text = ""
+	w._refresh()
+	expect(w.card_holder.get_child_count() == 1 and w.card_holder.modulate.a == 1.0, "a new domino has a card before it has a name")
+	w.name_e.text = "List Test"
+	slot.levels.text = "1, 2, 3"
+	slot.levels.text_changed.emit(slot.levels.text)
+	expect(slot.error.contains("4 commas") and w.save_b.disabled and not w.read_row().has("levels"), "a common domino needs five values: %s" % slot.error)
+	slot.levels.text = "1, 3, 5, 7, 9"
+	slot.levels.text_changed.emit(slot.levels.text)
+	var row: Dictionary = w.read_row()
+	expect(slot.error == "" and slot.amount.text == "3" and row.effects[0].amount == 3, "the second value is the base domino")
+	expect(row.levels["0"].effects[0].amount == 1 and row.levels["4"].effects[0].amount == 9, "the others are the levels: %s" % row.levels)
+	expect(DominoSchema.validate(row).is_empty(), "and the whole row is fine")
+	var second: Dictionary = w._effect_rows[1]
+	second.type.select(1 + DominoSchema.EFFECT.keys().find("shield"))
+	second.type.item_selected.emit(second.type.selected)
+	second.levels.text = "-, 2, 2, 3, p"
+	second.levels.text_changed.emit(second.levels.text)
+	row = w.read_row()
+	expect(row.effects.size() == 2 and row.levels["0"].effects.size() == 1 and row.levels["4"].effects[1].scaling == "linear", "\"-\" leaves an effect out of a level")
+	expect(w._column(second) == ["-", "2", "2", "3", "p"], "the list reads back: %s" % str(w._column(second)))
+	slot.type.select(1 + DominoSchema.EFFECT.keys().find("heal"))
+	slot.type.item_selected.emit(slot.type.selected)
+	expect(w.read_row().levels["4"].effects[0].type == "heal", "a changed type is changed on every level")
+	for s in [slot, second]:
+		s.levels.text = ""
+		s.levels.text_changed.emit("")
+	expect(not w.read_row().has("levels"), "empty lists give the levels back to the game: %s" % w.read_row())
+	w._refresh()
+	await process_frame
+	w._card_clicked("fx:1")
+	expect(w.pop_holder.visible and w.pop_amount.text == "2", "a click on the second effect of the card opens its number")
+	w._popup_step(1)
+	expect(second.amount.text == "3" and w.read_row().effects[1].amount == 3, "+1 changes the domino")
+	w.pop_holder.visible = false
+	for name_ in ["Slash", "Berserk"]:
+		w.start(name_)
+		for s in w._effect_rows:
+			if w._type_of(s) == "(none)":
+				continue
+			s.levels.text = ", ".join(PackedStringArray(w._column(s)))
+			s.levels.text_changed.emit(s.levels.text)
+		expect(w.read_row() == w.catalogue_row(name_), "%s: typing the lists it already has changes nothing" % name_)
+
+
+## Undo, Duplicate, all levels and the similar dominoes.
+func _creator_extra_tests(w) -> void:
+	w.pop_holder.visible = false
+	w.open(w._game)
+	w.undo_pause_ms = 0
+	expect(w.undo_b.disabled, "nothing to undo in a fresh window")
+	var slot: Dictionary = w._effect_rows[0]
+	slot.amount.text = "5"
+	w._refresh()
+	slot.amount.text = "8"
+	w._refresh()
+	slot.amount.text = "x"
+	w._refresh()
+	w.undo()
+	expect(w.read_row().effects[0].amount == 5, "undo goes back one good state, a half-typed one is not one: %s" % w.read_row())
+	w.start("Berserk")
+	var berserk: Dictionary = w.read_row()
+	w.undo()
+	expect(w._editing == "" and w.name_e.editable and w.read_row().effects[0].amount == 5, "undo takes back a switch to another domino")
+	w.start("Berserk")
+	w.duplicate_domino()
+	var copy: Dictionary = w.read_row()
+	expect(w._editing == "" and w.name_e.editable and copy.name == "Berserk Copy", "Duplicate makes a new domino")
+	expect(copy.effects == berserk.effects and copy.levels == berserk.levels, "with the same effects and levels")
+	w.undo()
+	expect(w._editing == "Berserk" and w.read_row() == berserk, "and undo returns to the original")
+	w.show_all_levels()
+	await process_frame
+	expect(w.cards_holder.visible and w.cards_flow.get_child_count() == 4, "all four levels of an uncommon domino")
+	w.cards_flow.get_child(2).get_child(0).pressed.emit()
+	expect(not w.cards_holder.visible and w._view == 2 and w.read_row() == berserk, "a level button goes to that level, nothing changes")
+	w.start("")
+	w.duplicate_domino()
+	var hits: Array = w._similar.find(w.read_row(), "")
+	expect(not hits.is_empty() and hits[0].score >= 0.65, "a plain attack is like something: %s" % str(hits))
+	w.start("Berserk")
+	w.duplicate_domino()
+	hits = w._similar.find(w.read_row(), "")
+	expect(hits[0].name == "Berserk" and hits[0].score >= 0.95 and w.similar_l.text.contains("near copy"), "a copy is flagged: %s" % str(hits))
+	w.show_similar("Berserk")
+	expect(w.cards_holder.visible and w.cards_flow.get_child_count() == 4, "its cards can be looked at")
+	w.cards_holder.visible = false

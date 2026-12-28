@@ -17,6 +17,8 @@ const DominoModal = preload("res://scripts/domino_modal.gd")
 ## Names of dominoes in the text (a weapon's) are links: a click opens a window with the cards of the dominoes the weapon adds
 ## (domino_modal.gd). Off inside such a window.
 var links_open_popup := true
+## Each effect of a domino is a link "fx:<index>" (the "Create a domino" window: a click changes its number).
+var link_effects := false
 ## Cards shown side by side (the choice window) grow with the text of an artifact or weapon instead of scrolling it.
 var fit_items := false
 var _game = null
@@ -96,7 +98,7 @@ func show_domino(game, d, index: int = -1, compare = null, cost: int = -1) -> vo
 	_border("attack" if d.type() == "attack" else ("skill" if not d.data.effects.is_empty() else "none"))
 	flat.set_domino(d.a, d.b, 0.0, false, DominoArt.sides(d))
 	text.set_meta("icons", [])
-	DominoText.fill(text, game, d, index, false, true, compare)
+	DominoText.fill(text, game, d, index, false, true, compare, link_effects)
 	_cost(cost)
 	_status_cards(Glossary.for_domino(d, _keywords()))
 
