@@ -223,6 +223,33 @@ func _initialize() -> void:
 			g.played_this_turn = true
 			await g.end_turn()
 
+	# --- the data file: it loads, has nothing to warn about, survives a save, and mistakes are caught
+	g = battle(5)
+	expect(Enemies.LIST.size() >= 1 and Enemies.LIST[chosen].hp is int, "the file loads, numbers whole")
+	for id in Enemies.LIST:
+		var found: Array = Enemies.warnings(g, Enemies.LIST[id])
+		expect(found.is_empty(), "%s has no warnings %s" % [id, found])
+	var tmp := "user://test_enemies.json"
+	expect(Enemies.save(Enemies.LIST, tmp) == OK and Enemies.load_file(tmp) == Enemies.LIST, "saved and read back the same")
+	DirAccess.remove_absolute(tmp)
+	var bad: Dictionary = Enemies.LIST[chosen].duplicate(true)
+	bad.pool = [["Snowball", 1, 1]]
+	bad.primary = "sleepy"
+	var said := ", ".join(Enemies.warnings(g, bad))
+	expect("Snowball" in said and "sleepy" in said, "it warns: %s" % said)
+	bad.pool = [["No Such Domino", 1, 1]]
+	bad.erase("hp")
+	expect(Enemies.errors(bad).size() == 2, "it refuses a broken enemy %s" % [Enemies.errors(bad)])
+	# every effect listed as usable by an enemy really has an act()
+	var Factory = preload("res://scripts/effects/effect_factory.gd")
+	for kind in Enemies.USABLE:
+		var script: Script = Factory.make({"k": kind}).get_script()
+		var has_act := false
+		while script != null and not script.resource_path.ends_with("/effect.gd"):
+			has_act = has_act or "\nfunc act(" in script.source_code
+			script = script.get_base_script()
+		expect(has_act, "'%s' can be done by an enemy" % kind)
+
 	# --- you with the spear and the shackles
 	Game.custom_foes = false
 	g = Game.new()

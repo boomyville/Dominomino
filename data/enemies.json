@@ -1,0 +1,20 @@
+{
+	"injured_zycorian_spearfighter": {
+		"name": "Injured Zycorian Spearfighter",
+		"acts": [1, 3],
+		"hp": 40,
+		"max_hp": 80,
+		"lives": 5,
+		"player_lives": true,
+		"energy": 8,
+		"plays": 2,
+		"opening": 2,
+		"draw": 2,
+		"hand": 8,
+		"primary": "top_first",
+		"secondary": "attack_first",
+		"death": "dust",
+		"pool": [["Strike", 1, 6], ["Block", 1, 6], ["Enrage", 0, 4]],
+		"relics": ["wooden_spear", "unique_armour", "iron_shackles"]
+	}
+}

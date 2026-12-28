@@ -72,6 +72,12 @@ static func describe(game, id: String) -> String:
 	out.append("")
 	out.append("You killed it: %d    It killed you: %d" % [record.killed, record.killed_by])
 
+	var wrong := Enemies.warnings(game, def)
+	if not wrong.is_empty():
+		out.append("")
+		out.append("WARNINGS")
+		out.append_array(wrong)
+
 	out.append("")
 	out.append("EQUIPMENT")
 	var added := []
