@@ -11,6 +11,7 @@ signal simulator_pressed
 signal settings_pressed
 signal create_domino_pressed
 signal anim_studio_pressed
+signal fx_viewer_pressed
 signal enemy_creator_pressed
 signal quit_pressed
 
@@ -54,6 +55,7 @@ func _ready() -> void:
 	dev_box.visible = false
 	_button(dev_box, "Simulator", simulator_pressed)
 	_button(dev_box, "Animation studio", anim_studio_pressed)
+	_button(dev_box, "Effect viewer", fx_viewer_pressed)
 	_button(dev_box, "Create a domino", create_domino_pressed)
 	_button(dev_box, "Enemy creator", enemy_creator_pressed)
 	_plain_button(dev_box, "Back").pressed.connect(show_developer.bind(false))
