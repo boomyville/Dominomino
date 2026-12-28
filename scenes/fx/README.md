@@ -40,6 +40,16 @@ out 6 frames into the animation. The tint multiplies the sprite, so a red tint r
 
 `["fx", "", {"tint": "#6060ff"}]` has no animation: only the flash.
 
+## Shakes and flashes
+These are steps of their own, without any art (all of them can be built in the animation studio):
+
+    ["shake", {"sec": 0.3, "power": 6, "dir": "both", "wait": false}]
+    ["shake_target", {"sec": 0.3, "power": 4, "dir": "x"}]
+    ["flash_screen", {"color": "#ff0000a0", "sec": 0.2, "fade": "out"}]
+    ["flash_target", {"color": "#ffffff", "sec": 0.25}]
+
+`"wait": false` (or wait frames 0) lets the next step run at the same time, e.g. a shake while the damage pops out.
+
 ## Examples
 
 A big attack with an explosion on the target, the damage in the middle of it:

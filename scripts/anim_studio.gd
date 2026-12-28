@@ -15,6 +15,9 @@ const UiThemes = preload("res://scripts/ui_themes.gd")
 const PipMetric = preload("res://scripts/pip_metric.gd")
 
 const SPOTS_AT := ["chest", "feet", "head"]
+const SCREEN_STEPS := ["shake", "shake_target", "flash_screen", "flash_target"]
+const DIRS := ["(default)", "x", "y", "both", "angle"]
+const FADES := ["out", "in", "inout"]
 const WHO := ["(default)", "user", "target"]
 const HIT_POSES := ["slash", "stab", "cast", "lunge"]
 ## steps that take a number, with the one a new step starts with
@@ -88,6 +91,13 @@ var off_x := SpinBox.new()
 var off_y := SpinBox.new()
 var flip_c := CheckBox.new()
 var used_l := Label.new()
+var sec_s := SpinBox.new()
+var power_s := SpinBox.new()
+var dir_o := OptionButton.new()
+var angle_s := SpinBox.new()
+var color_b := ColorPickerButton.new()
+var fade_o := OptionButton.new()
+var rows := {}                 # row name -> its control: only the rows the step uses are shown
 var gallery: Control
 var status := Label.new()
 
@@ -157,7 +167,7 @@ func _ready() -> void:
 	box.add_child(list)
 
 	for s in ["move_to_enemy", "advance", "jump", "return_to_base", "slash", "stab", "lunge", "cast", "summon", "defend",
-			"evade", "damage", "fall", "rise", "fx", "damage_enemy", "effects", "push", "lift", "target_to_base", "hold"]:
+			"evade", "damage", "fall", "rise", "fx", "damage_enemy", "effects", "push", "lift", "target_to_base", "hold"] + SCREEN_STEPS:
 		step_o.add_item(s)
 	fx_o.add_item("(none, tint only)")
 	for f in FxGallery.effects():
@@ -168,7 +178,12 @@ func _ready() -> void:
 	num.min_value = -300
 	num.max_value = 300
 	num.value = NUMBERED.move_to_enemy
-	step_o.item_selected.connect(func(i): num.value = NUMBERED.get(step_o.get_item_text(i), 0))
+	step_o.item_selected.connect(func(i):
+		var sname: String = step_o.get_item_text(i)
+		num.value = NUMBERED.get(sname, 0)
+		if SCREEN_STEPS.has(sname):
+			_screen_fields(sname, {})
+		_show_rows())
 	size_s.min_value = 0.25
 	size_s.max_value = 6
 	size_s.step = 0.25
@@ -178,7 +193,7 @@ func _ready() -> void:
 	wait_s.value = -1
 	tint_e.placeholder_text = "#ff9090"
 	_row(box, "Step", step_o)
-	_row(box, "Pixels / frames", num)
+	rows["num"] = _row(box, "Pixels / frames", num)
 	var pick := HBoxContainer.new()
 	fx_o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fx_o.clip_text = true
@@ -187,11 +202,11 @@ func _ready() -> void:
 	browse.text = "Browse"
 	browse.pressed.connect(browse_effects)
 	pick.add_child(browse)
-	_row(box, "Effect", pick)
+	rows["effect"] = _row(box, "Effect", pick)
 	used_l.clip_text = true
 	used_l.mouse_filter = Control.MOUSE_FILTER_PASS
 	box.add_child(used_l)
-	_row(box, "On", who_o)
+	rows["on"] = _row(box, "On", who_o)
 	for a in SPOTS_AT:
 		at_o.add_item(a)
 	var spot := HBoxContainer.new()
@@ -204,12 +219,37 @@ func _ready() -> void:
 		spot.add_child(s)
 	flip_c.text = "Flip"
 	spot.add_child(flip_c)
-	_row(box, "At, x, y", spot)
-	_row(box, "Effect size", size_s)
-	_row(box, "Wait frames (-1 = all)", wait_s)
-	_row(box, "Tint", tint_e)
+	rows["spot"] = _row(box, "At, x, y", spot)
+	for s in [sec_s, power_s]:
+		s.step = 0.05 if s == sec_s else 1.0
+		s.min_value = 0.05 if s == sec_s else 0.0
+		s.max_value = 5 if s == sec_s else 100
+	sec_s.value = 0.3
+	power_s.value = 4
+	for d in DIRS:
+		dir_o.add_item(d)
+	angle_s.min_value = -180
+	angle_s.max_value = 180
+	angle_s.tooltip_text = "Degrees, used with \"angle\": 0 = left-right, 90 = up-down"
+	angle_s.editable = false
+	dir_o.item_selected.connect(func(i): angle_s.editable = DIRS[i] == "angle")
+	var dirs := HBoxContainer.new()
+	dirs.add_child(dir_o)
+	dirs.add_child(angle_s)
+	color_b.edit_alpha = true
+	color_b.color = Color.WHITE
+	for f in FADES:
+		fade_o.add_item(f)
+	rows["sec"] = _row(box, "Duration (seconds)", sec_s)
+	rows["power"] = _row(box, "Strength (pixels)", power_s)
+	rows["dir"] = _row(box, "Direction", dirs)
+	rows["color"] = _row(box, "Colour + alpha", color_b)
+	rows["fade"] = _row(box, "Fade", fade_o)
+	rows["size"] = _row(box, "Effect size", size_s)
+	rows["wait"] = _row(box, "Wait frames (-1 = all)", wait_s)
+	rows["tint"] = _row(box, "Tint", tint_e)
 	then_e.placeholder_text = "damage step: slash, lunge"
-	_row(box, "Next hit poses", then_e)
+	rows["then"] = _row(box, "Next hit poses", then_e)
 	_buttons(box, {"Add": add_step, "Replace": replace_step, "Delete": delete_step,
 			"Up": move_step.bind(-1), "Down": move_step.bind(1)})
 	var last := _buttons(box, {"Play": play, "Save": save, "Use default": use_default, "Close": close})
@@ -224,9 +264,10 @@ func _ready() -> void:
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(status)
 	load_domino()
+	_show_rows()
 
 
-func _row(box: Control, text: String, c: Control) -> void:
+func _row(box: Control, text: String, c: Control) -> Control:
 	var h := HBoxContainer.new()
 	var l := Label.new()
 	l.text = text
@@ -235,6 +276,34 @@ func _row(box: Control, text: String, c: Control) -> void:
 	h.add_child(l)
 	h.add_child(c)
 	box.add_child(h)
+	return h
+
+
+## Only the rows the chosen step uses.
+func _show_rows() -> void:
+	var sname := step_o.get_item_text(step_o.selected)
+	var fx := sname == "fx"
+	var shaking := sname.begins_with("shake")
+	var flashing := sname.begins_with("flash")
+	var shown := {"num": NUMBERED.has(sname), "effect": fx, "spot": fx, "size": fx, "tint": fx,
+			"on": not ["shake", "flash_screen", "effects", "damage_enemy", "hold"].has(sname),
+			"wait": fx or shaking or flashing, "then": sname == "damage_enemy",
+			"sec": shaking or flashing, "power": shaking, "dir": shaking, "color": flashing, "fade": sname == "flash_screen"}
+	for key in shown:
+		rows[key].visible = shown[key]
+	used_l.visible = fx
+
+
+## The shake and flash fields from a step's options (its defaults where it says nothing).
+func _screen_fields(sname: String, o: Dictionary) -> void:
+	sec_s.value = float(o.get("sec", Actions.SCREEN_SEC[sname]))
+	power_s.value = float(o.get("power", 4.0))
+	var d = o.get("dir", null)
+	_select(dir_o, "(default)" if d == null else "angle" if d is float or d is int else str(d))
+	angle_s.value = float(d) if d is float or d is int else 0.0
+	angle_s.editable = d is float or d is int
+	color_b.color = FxLibrary.color_of(o.get("color", Actions.SCREEN_COLOR.get(sname, "#ffffff")))
+	_select(fade_o, str(o.get("fade", "out")))
 
 
 func _buttons(box: Control, actions: Dictionary) -> HBoxContainer:
@@ -280,6 +349,7 @@ func use_effect(fx: String) -> void:
 		_show_step(i)                 # its own settings stay
 	_select(step_o, "fx")
 	_select(fx_o, fx)
+	_show_rows()
 	if is_fx:
 		replace_step()
 	else:
@@ -357,6 +427,9 @@ func _show_step(i: int) -> void:
 	off_x.value = offset.x
 	off_y.value = offset.y
 	flip_c.button_pressed = bool(o.get("flip", false))
+	if SCREEN_STEPS.has(sname):
+		_screen_fields(sname, o)
+	_show_rows()
 	_show_usage.call_deferred()
 	size_s.value = float(o.get("scale", 1.0))
 	var w = o.get("wait", true)
@@ -407,6 +480,25 @@ func _make_step(old = null):
 			o["flip"] = true
 		else:
 			o.erase("flip")
+	if SCREEN_STEPS.has(sname):
+		o["sec"] = snappedf(sec_s.value, 0.01)
+		if sname.begins_with("shake"):
+			o["power"] = int(power_s.value)
+			var d: String = DIRS[dir_o.selected]
+			if d == "(default)":
+				o.erase("dir")
+			else:
+				o["dir"] = int(angle_s.value) if d == "angle" else d
+		else:
+			o["color"] = "#" + color_b.color.to_html(color_b.color.a < 1.0)
+		if sname == "flash_screen":
+			o["fade"] = FADES[fade_o.selected]
+		if ["shake", "flash_screen"].has(sname):
+			o.erase("on")
+		if wait_s.value >= 0:
+			o["wait"] = int(wait_s.value)
+		elif not o.get("wait", true) is bool:
+			o.erase("wait")
 	if sname == "damage_enemy":
 		var then := []
 		for word in then_e.text.to_lower().split(",", false):

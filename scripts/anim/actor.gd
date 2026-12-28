@@ -9,6 +9,9 @@ extends RefCounted
 ## works before any art is drawn.
 
 const AnimSprite = preload("res://scripts/anim/anim_sprite.gd")
+const Shake = preload("res://scripts/anim/shake.gd")
+
+static var _shapes := {}       # frame texture -> the same shape in plain white, for start_cover()
 
 var who := "p"
 var sprite
@@ -27,6 +30,10 @@ var last_squash := Vector2.ONE
 var flash_color := Color.WHITE # a tint that fades out (the `tint` of an fx step), see start_flash()
 var flash_t0 := 0
 var flash_len := 0.0           # real seconds, 0 = none
+var cover_color := Color.WHITE # a solid colour over the sprite's shape that fades out (the flash_target step), see start_cover()
+var cover_t0 := 0
+var cover_len := 0.0
+var shake = null               # the Shake of the shake_target step, or null
 
 
 func _init(side: String, still: Texture2D) -> void:
@@ -54,6 +61,37 @@ func start_flash(color: Color, seconds: float) -> void:
 	flash_len = maxf(seconds, 0.0)
 
 
+## Paint the sprite's shape in a color that fades out over `seconds`. Unlike start_flash it covers the art, so white works.
+func start_cover(color: Color, seconds: float) -> void:
+	cover_color = color
+	cover_t0 = Time.get_ticks_msec()
+	cover_len = maxf(seconds, 0.0)
+
+
+## How opaque the cover is now, 0 = none.
+func cover_alpha() -> float:
+	var t := float(Time.get_ticks_msec() - cover_t0) / 1000.0
+	return cover_color.a * (1.0 - t / cover_len) if cover_len > 0.0 and t < cover_len else 0.0
+
+
+static func shape_of(tex: Texture2D) -> Texture2D:
+	if not _shapes.has(tex):
+		var img: Image = tex.get_image()
+		if img == null:
+			return null
+		if img.is_compressed():
+			img.decompress()
+		img.convert(Image.FORMAT_RGBA8)
+		var data := img.get_data()
+		for i in range(0, data.size(), 4):
+			data[i] = 255
+			data[i + 1] = 255
+			data[i + 2] = 255
+		_shapes[tex] = ImageTexture.create_from_image(Image.create_from_data(img.get_width(), img.get_height(), false,
+				Image.FORMAT_RGBA8, data))
+	return _shapes[tex]
+
+
 func _flashing() -> bool:
 	return flash_len > 0.0 and float(Time.get_ticks_msec() - flash_t0) / 1000.0 < flash_len
 
@@ -63,6 +101,8 @@ func reset() -> void:
 	pose = "idle"
 	react = ""
 	flash_len = 0.0
+	cover_len = 0.0
+	shake = null
 	offset = Vector2.ZERO
 	lift = 0.0
 	pose_t0 = Time.get_ticks_msec()
@@ -71,7 +111,8 @@ func reset() -> void:
 
 ## Is it doing something (so it should not fade away while a domino is being chosen)?
 func is_active() -> bool:
-	return pose != "idle" or react != "" or offset != Vector2.ZERO or lift != 0.0 or _flashing()
+	return pose != "idle" or react != "" or offset != Vector2.ZERO or lift != 0.0 or _flashing() \
+			or cover_alpha() > 0.0 or (shake != null and not shake.done())
 
 
 ## Start a pose. Returns how many real seconds the step has to wait for it, or -1.0 if this side has no such pose and may
@@ -127,6 +168,8 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 		tint = tint.lerp(Color(flash_color.r, flash_color.g, flash_color.b, alpha), clampf(flash_color.a * k, 0.0, 1.0))
 
 	var feet: Vector2 = (centre + Vector2(0.0, 4.0) + sprite.shift + offset + jiggle - Vector2(0.0, lift)).round()
+	if shake != null:
+		feet += shake.offset()
 	last_feet = feet
 	if sprite.flip:
 		squash.x = -squash.x
@@ -137,6 +180,10 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 	if tex != null:
 		last_rect = sprite.frame_rect(tex)
 		canvas.draw_texture_rect(tex, last_rect, false, tint)
+		var cover := cover_alpha()
+		var shape: Texture2D = shape_of(tex) if cover > 0.0 else null
+		if shape != null:
+			canvas.draw_texture_rect(shape, last_rect, false, Color(cover_color, cover * alpha))
 	else:
 		var r := Rect2(Vector2(-12.0, -40.0), Vector2(24.0, 40.0))
 		last_rect = r

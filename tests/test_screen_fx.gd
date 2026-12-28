@@ -1,0 +1,62 @@
+extends "res://tests/harness.gd"
+## The shake and flash steps (anim/actions.gd, shake.gd, screen_fx.gd) and their fields in the animation studio.
+##   godot --headless -s tests/test_screen_fx.gd
+
+const Actions = preload("res://scripts/anim/actions.gd")
+const Shake = preload("res://scripts/anim/shake.gd")
+const ScreenFx = preload("res://scripts/anim/screen_fx.gd")
+
+
+func _initialize() -> void:
+	await process_frame
+	var s = Shake.new(1.0, 10.0, "x")
+	expect(s.at(0.0) == Vector2(10, 0) and s.at(1.0) == Vector2.ZERO and s.at(0.9).length() < 2.0, "a shake dies away")
+	expect(Shake.new(1.0, 10.0, "y").at(0.0) == Vector2(0, 10) and Shake.new(1.0, 10.0, 90).at(0.0) == Vector2(0, 10),
+			"direction by letter or by degrees")
+	expect(ScreenFx.strength("out", 0.0) == 1.0 and ScreenFx.strength("in", 0.0) == 0.0 and ScreenFx.strength("inout", 0.5) == 1.0
+			and ScreenFx.strength("out", 1.0) == 0.0, "the three fades")
+	for name_ in ["shake", "shake_target", "flash_screen", "flash_target"]:
+		expect(Actions.valid_step([name_, {"sec": 0.1}]), name_ + " is a step")
+
+	var studio = load("res://scripts/anim_studio.gd").open_over(self)
+	await process_frame
+	var chor = studio.stage.chor
+	var before := root.global_canvas_transform
+	chor.start_screen_step("p", ["shake", {"sec": 0.2, "power": 8, "dir": "x"}])
+	await process_frame
+	await process_frame
+	expect(root.global_canvas_transform != before, "the screen moves")
+	await create_timer(0.4).timeout
+	expect(root.global_canvas_transform == before, "and comes back")
+	chor.start_screen_step("p", ["flash_screen", {"color": "#ff000080", "sec": 0.5}])
+	await process_frame
+	expect(chor.screen.rect.color.r == 1.0 and chor.screen.rect.color.a > 0.0, "the screen flashes")
+	chor.start_screen_step("p", ["flash_target", {"color": "#00ff00"}])
+	chor.start_screen_step("p", ["shake_target", {"on": "user"}])
+	expect(chor.actors.c.cover_alpha() > 0.0 and chor.actors.p.shake != null and chor.actors.c.shake == null,
+			"flash and shake go to the right character")
+	chor.start_screen_step("p", ["shake", {"sec": 3}])
+	await process_frame
+	chor.reset()
+	expect(root.global_canvas_transform == before and chor.screen.rect.color.a == 0.0, "reset stops everything")
+
+	# the studio's fields
+	for name_ in ["shake", "shake_target", "flash_screen", "flash_target"]:
+		studio._select(studio.step_o, name_)
+		studio._screen_fields(name_, {})
+		studio.wait_s.value = 0
+		var step: Array = studio._make_step()
+		expect(step[0] == name_ and step[1].get("wait") == 0 and step[1].has("sec"), name_ + " is built from the fields")
+		studio.steps = [step]
+		studio._fill(0)
+		studio._show_step(0)
+		expect(studio._make_step(step) == step, name_ + " reads back the same")
+	var angled := ["shake", {"sec": 0.5, "power": 6, "dir": 45}]
+	studio.steps = [angled]
+	studio._show_step(0)
+	expect(studio._make_step(angled) == angled and studio.rows.power.visible and not studio.rows.effect.visible
+			and not studio.rows.color.visible, "an angle is kept, and only its rows show")
+	studio.close()
+	await process_frame
+	expect(root.global_canvas_transform == before, "closing leaves the screen where it was")
+	finish()

@@ -15,6 +15,8 @@ const ActCursor = preload("res://scripts/anim/act_cursor.gd")
 const SpriteDefs = preload("res://scripts/anim/sprite_defs.gd")
 const Fx = preload("res://scripts/anim/fx.gd")
 const FxLibrary = preload("res://scripts/anim/fx_library.gd")
+const ScreenFx = preload("res://scripts/anim/screen_fx.gd")
+const Shake = preload("res://scripts/anim/shake.gd")
 const Settings = preload("res://scripts/settings.gd")
 
 const MOVE_SEC := 0.22
@@ -39,6 +41,7 @@ var _depth := 0                # sequences inside sequences (Dual Wield replays 
 var _posed := false            # did the last pose step play something? (a hold after a skipped pose does nothing)
 var _busy_end_ms := 0          # when the last effect animation or move a sequence started without waiting is over (Time.get_ticks_msec)
 var _tweens := {}              # "p" / "c" -> the Tween moving that character now (a new move replaces it)
+var screen = null              # screen_fx.gd, made by the first step that needs it
 
 
 func setup(player_tex: Texture2D, enemy_tex: Texture2D) -> void:
@@ -72,6 +75,8 @@ func reset() -> void:
 	fx_list = []
 	_busy_end_ms = 0
 	_depth = 0
+	if screen != null:
+		screen.stop()
 
 
 ## One of the player's dominoes is played: its sequence, with the effects run by the cursor (fx_cursor.gd).
@@ -157,6 +162,10 @@ func _step(who: String, step, cursor) -> void:
 			await cursor.run_rest()
 		"fx":
 			await _fx(who, step)
+		"shake", "shake_target", "flash_screen", "flash_target":
+			var sec := start_screen_step(who, step)
+			if sec > 0.0:
+				await get_tree().create_timer(sec).timeout
 		_:
 			if actors[who].sprite.has_frames(sname):
 				await _pose(who, sname)          # any animation of the character's SpriteFrames is a pose
@@ -235,6 +244,40 @@ func _fx(who: String, step) -> void:
 	var sec := start_fx(who, step)
 	if sec > 0.0:
 		await get_tree().create_timer(sec).timeout
+
+
+## Start a shake or flash step (see actions.gd). Returns what start_fx returns: the real seconds to wait, -1.0 if nothing is
+## animated.
+func start_screen_step(who: String, step) -> float:
+	var sc := scale_now()
+	if sc <= 0.0:
+		return -1.0
+	var sname := Actions.step_name(step)
+	var o: Dictionary = Actions.step_opts(step)
+	var total: float = maxf(0.0, float(o.get("sec", Actions.SCREEN_SEC[sname]))) * sc
+	var actor = actors[_fx_who(who, str(o.get("on", "target")))]
+	var color := FxLibrary.color_of(o.get("color", Actions.SCREEN_COLOR.get(sname, "#ffffff")))
+	match sname:
+		"shake_target":
+			actor.shake = Shake.new(total, float(o.get("power", 4.0)), o.get("dir", "x"))
+		"flash_target":
+			actor.start_cover(color, total)
+		"shake":
+			_screen().start_shake(Shake.new(total, float(o.get("power", 4.0)), o.get("dir", "both")))
+		"flash_screen":
+			_screen().start_flash(color, total, str(o.get("fade", "out")))
+	_busy_end_ms = maxi(_busy_end_ms, Time.get_ticks_msec() + int(total * 1000.0))
+	var w = o.get("wait", true)
+	if w is bool:
+		return total if w else 0.0
+	return maxf(0.0, float(w)) * SpriteDefs.FRAME_SEC * sc
+
+
+func _screen():
+	if screen == null:
+		screen = ScreenFx.new()
+		add_child(screen)
+	return screen
 
 
 ## The end of a sequence: wait for the effect animations and moves it started without waiting that are still going.
