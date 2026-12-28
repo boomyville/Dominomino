@@ -75,8 +75,9 @@ func _initialize() -> void:
 
 func test_sequences() -> void:
 	var slash = cat[ti("Slash")]
-	expect(Actions.for_domino(slash, false) == [["move_to_enemy", 24], "slash",
-			["fx", "Strike1", {"wait": 8, "tint": "#ff9090"}], "damage_enemy", "return_to_base"],
+	# which effect and tint Slash uses is picked in the animation studio, so only the shape of its sequence is checked
+	var own: Array = Actions.for_domino(slash, false)
+	expect(own.map(func(s): return Actions.step_name(s)) == ["move_to_enemy", "slash", "fx", "damage_enemy", "return_to_base"],
 			"Slash spells out its own sequence: move, slash, its effect animation, damage, return")
 	expect(Actions.for_domino(slash, true) == ["slash"], "Slash's quick sequence is just [slash]")
 	var fang = cat[ti("Twin Strike")]

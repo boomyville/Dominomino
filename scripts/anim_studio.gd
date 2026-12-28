@@ -31,6 +31,7 @@ class Stage extends Node2D:
 	var chor
 	var time_scale := 1.0
 	var hit_t := 0
+	var hit_on := "c"
 
 	func char_center(who: String) -> Vector2:
 		return SPOTS[who]
@@ -50,18 +51,20 @@ class Stage extends Node2D:
 			chor.actors[who].draw(self, at - Vector2(0, 4), (other - at).normalized(), 1.0)
 		chor.draw_fx(self)
 		if Time.get_ticks_msec() - hit_t < 400:
-			draw_string(ThemeDB.fallback_font, chor.actors.c.last_feet - Vector2(12, 70), "HIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.RED)
+			draw_string(ThemeDB.fallback_font, chor.actors[hit_on].last_feet - Vector2(12, 70), "HIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.RED)
 
 
 ## Stands in for the effect runner: a damage step only shows the hit, no game is running.
 class FakeCursor:
 	var stage
 	var hits := 1
+	var target := "c"               # who is hit
 	## like effect_multi_hit: one reaction per hit, and the choreographer repeats the strike between them
 	func run_attack() -> void:
 		for i in hits:
 			stage.hit_t = Time.get_ticks_msec()
-			stage.chor.react("c", "damage")
+			stage.hit_on = target
+			stage.chor.react(target, "damage")
 			await stage.chor.hit_beat(i < hits - 1)
 	func run_rest() -> void:
 		pass
@@ -257,8 +260,8 @@ func _ready() -> void:
 	then_e.placeholder_text = "damage step: slash, lunge"
 	rows["then"] = _row(box, "Next hit poses", then_e)
 	_buttons(box, {"Add": add_step, "Replace": replace_step, "Delete": delete_step,
-			"Up": move_step.bind(-1), "Down": move_step.bind(1)})
-	var last := _buttons(box, {"Play": play, "Save": save, "Use default": use_default, "Close": close})
+			"Up": move_step.bind(-1), "Down": move_step.bind(1), "Enemy plays": play.bind("c")})
+	var last := _buttons(box, {"Play": play.bind("p"), "Save": save, "Use default": use_default, "Close": close})
 	loop_c.text = "Loop"
 	slow_c.text = "Half speed"
 	slow_c.toggled.connect(func(on): stage.time_scale = 2.0 if on else 1.0)
@@ -575,7 +578,8 @@ func move_step(by: int) -> void:
 		_fill(i + by)
 
 
-func play() -> void:
+## who: "p" the player performs the steps (as in battle), "c" the enemy does, at the player.
+func play(who: String = "p") -> void:
 	if playing:
 		return
 	playing = true
@@ -583,8 +587,9 @@ func play() -> void:
 		stage.chor.reset()
 		var cursor := FakeCursor.new()
 		cursor.stage = stage
+		cursor.target = "c" if who == "p" else "p"
 		cursor.hits = int(hits_s.value)
-		await stage.chor.perform("p", steps.duplicate(true), cursor)
+		await stage.chor.perform(who, steps.duplicate(true), cursor)
 		await stage.pause(0.6)
 		if not loop_c.button_pressed:
 			break

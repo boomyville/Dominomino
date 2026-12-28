@@ -82,6 +82,12 @@ func _initialize() -> void:
 	expect(chor.fx_list.is_empty(), "nothing after the last hit")
 	chor.reset()
 
+	# the enemy's play button
+	studio.steps = ["slash", "damage_enemy"]
+	studio.playing = false
+	await studio.play("c")
+	expect(studio.stage.hit_on == "p", "as the enemy it hits the player")
+
 	# the studio's box
 	studio._select(studio.step_o, "shake")
 	studio._screen_fields("shake", {})

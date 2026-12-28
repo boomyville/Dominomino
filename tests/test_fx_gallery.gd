@@ -22,21 +22,30 @@ func _initialize() -> void:
 			"saving the speed changes that line")
 	DirAccess.remove_absolute(tmp)
 
+	# the effect Slash plays is picked in the studio, so it is read, not written here
+	var mine := ""
+	var all := FxGallery.usage_of(preload("res://scripts/dominoes.gd").CATALOGUE)
+	for fx in all:
+		if all[fx].has("Slash"):
+			mine = fx
+	var other := "Hit1" if mine != "Hit1" else "Hit2"
+	expect(mine != "" and not all.has(other), "Slash has an effect, and there is an unused one to try")
+
 	var studio = load("res://scripts/anim_studio.gd").open_over(self)
 	await process_frame
 	var g = studio.gallery
 	studio.browse_effects()
 	await process_frame
 	expect(g.visible and g.tiles.size() == FxGallery.effects().size() and g.tiles.size() > 50, "every effect has a tile")
-	expect(g.usage.get("Strike1", []) == ["Slash"], "Slash is listed for Strike1")
+	expect(g.usage.get(mine, []).has("Slash"), "Slash is listed for its effect")
 	g.filter_o.select(1)
 	g._filter()
-	expect(not g.tiles["Strike1"].visible and g.tiles["Hit1"].visible, "\"Not used yet\" hides the used ones")
+	expect(not g.tiles[mine].visible and g.tiles[other].visible, "\"Not used yet\" hides the used ones")
 	g.filter_o.select(0)
-	g.search_e.text = "slash"
+	g.search_e.text = "Slash"
 	g._filter()
-	expect(g.tiles["Strike1"].visible and not g.tiles["Hit1"].visible, "a domino's name finds its effect")
-	g.select("Strike1")
+	expect(g.tiles[mine].visible and not g.tiles[other].visible, "a domino's name finds its effect")
+	g.select(mine)
 	expect("Slash" in g.used_l.text and "frames" in g.info_l.text, "the side shows who uses it")
 
 	# Slash has an fx step: selected, it is replaced and keeps its settings
@@ -44,8 +53,8 @@ func _initialize() -> void:
 	var at: int = names.call().find("fx")
 	var count: int = studio.steps.size()
 	studio.list.select(at)
-	studio.use_effect("Hit1")
-	expect(studio.steps.size() == count and Actions.step_arg(studio.steps[at]) == "Hit1"
+	studio.use_effect(other)
+	expect(studio.steps.size() == count and Actions.step_arg(studio.steps[at]) == other
 			and Actions.step_opts(studio.steps[at]).get("wait") == 8, "the selected effect step is replaced, its wait stays")
 	expect("Not used" in studio.used_l.text, "the studio says whether it is used")
 
@@ -63,7 +72,7 @@ func _initialize() -> void:
 	# with nothing selected a new step goes before the damage
 	studio.steps = ["slash", "damage_enemy"]
 	studio._fill(-1)
-	studio.use_effect("Hit2")
+	studio.use_effect(other)
 	expect(names.call() == ["slash", "fx", "damage_enemy"], "a new effect goes before the damage")
 	studio.close()
 	finish()

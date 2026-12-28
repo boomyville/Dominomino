@@ -9,6 +9,11 @@ sequence with the `fx` step (see `scripts/anim/actions.gd`):
 and puts the one you pick into the sequence. RPG Maker MV sheets are imported with `python tools/import_mv_animations.py`.
 `explosion.tres` is an empty template: an effect without frames is drawn as a plain shape.
 
+## RPG Maker MV sheets
+`python tools/import_mv_animations.py` cuts them into effects. It spots big ones (384x192, 192x384, 384x384, spread over 2 or 4
+cells in a row) and stitches them; check its guess. To redo a sheet already in the game, give it `images/effect_animations`
+(or the original folder) and pick its number. A 384 effect is large on the board: `"scale": 0.5` on the step halves it.
+
 ## Make an effect
 
 1. Put your sprite sheet in `images/effect_animations/` (any folder will do).
