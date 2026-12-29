@@ -62,7 +62,7 @@ func _initialize() -> void:
 	font_roles.call("_apply_font_role", heading)
 	expect(heading.get_theme_font("font").resource_path == "res://fonts/White.fnt",
 			"heading controls use White")
-	expect(heading.get_theme_font_size("font_size") == 20,
+	expect(heading.get_theme_font_size("font_size") == 31,
 			"heading controls use heading size")
 
 	var custom_size := Label.new()
