@@ -4,6 +4,9 @@ extends PanelContainer
 
 signal closed
 
+const InfoTabs = preload("res://scripts/info_tabs.gd")
+var tabs := InfoTabs.new()
+
 const Icons = preload("res://scripts/icons.gd")
 const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
@@ -19,6 +22,9 @@ var read_only := false             # during a battle: look, but do not change wh
 
 func _ready() -> void:
 	visible = false
+	var box := close_b.get_parent()
+	box.add_child(tabs)
+	box.move_child(tabs, 0)
 	ScrollPager.attach(rows.get_parent())
 	close_b.pressed.connect(close)
 

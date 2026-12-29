@@ -86,7 +86,7 @@ func test_hud() -> void:
 	var hud = main.hud
 	expect(not g.in_battle and g.hand.is_empty(), "the game starts with no battle")
 	expect(not hud.hint_l.visible and not hud.energy_badge.visible, "no hint or energy out of battle")
-	expect(not hud.tray.visible and not hud.end_b.visible and not hud.stack_b.visible and not hud.discard_b.visible, "no tray, End turn, Stack or Discard out of battle")
+	expect(not hud.tray.visible and not hud.end_b.visible and not hud.info_b.visible, "no tray, End turn or Info out of battle")
 	expect(not hud.enemy_tag.visible and not hud.player_tag.visible, "no HP tags out of battle")
 	expect(hud.lives_view.visible and hud.settings_b.visible, "lives and the settings button stay")
 	g.start_battle()

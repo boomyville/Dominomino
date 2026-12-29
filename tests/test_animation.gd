@@ -175,7 +175,7 @@ func test_ui() -> void:
 	expect(taps[0] == 0, "a flying domino cannot be selected")
 	var f = hud.fly_layer.get_child(0)
 	f._process(0.0)
-	expect(f.center().is_equal_approx(hud._center_of(hud.stack_b)), "it starts at the draw pile button")
+	expect(f.center().is_equal_approx(hud._center_of(hud.info_b)), "it starts at the Info button")
 	await create_timer(0.7).timeout
 	expect(not v.locked and flyers(hud) == 0 and hud._anim_locked.is_empty(), "when it lands the domino shows and the lock is gone")
 	click(v)
@@ -246,23 +246,22 @@ func test_ui() -> void:
 
 	# the pile windows
 	main._refresh_ui()
-	expect(hud.stack_b.text == "Stack %d" % g.stack.size() and hud.discard_b.text == "Discard %d" % g.discard.size(),
-			"the Stack and Discard buttons show how many dominoes are in each pile")
 	g.discard.clear()
 	g.discard.append(g.make_domino(0, 1, 1))
 	g.discard.append(g.make_domino(1, 2, 2))
-	hud.discard_b.pressed.emit()
+	hud.info_b.pressed.emit()
+	hud.stack_window.tabs.buttons.discard.pressed.emit()
 	var sw = hud.stack_window
 	expect(sw.visible and hud.modal_layer.visible and sw.grid.get_child_count() == 2 and sw.title_l.text == "DISCARD PILE (2)",
-			"the Discard button shows only the discarded dominoes")
+			"the Discard pile tab shows only the discarded dominoes")
 	sw.close_b.pressed.emit()
 	expect(not sw.visible and not hud.modal_layer.visible, "Close shuts the discard pile")
 	g.discard.clear()
 	hud.open_discard(g)
 	expect(sw.visible and sw.grid.get_child_count() == 0 and sw.legend_l.text == "No dominoes in the discard pile.", "an empty discard pile says so")
 	sw.close_b.pressed.emit()
-	hud.stack_b.pressed.emit()
-	expect(sw.visible and sw.title_l.text.begins_with("DOMINO STACK"), "the Stack button still shows the stack")
+	hud.info_b.pressed.emit()
+	expect(sw.visible and sw.title_l.text.begins_with("DOMINO STACK"), "the Info button opens on the stack")
 	sw.close_b.pressed.emit()
 
 	# the speed setting in the settings window

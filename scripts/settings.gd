@@ -8,8 +8,6 @@ const Keybinds = preload("res://scripts/keybinds.gd")
 
 ## Show how much HP you would lose to the enemy's attacks (on the intent line and on your HP bar).
 static var show_damage_taken := true
-## Show the status name next to its icon ("Impair 3" instead of just "3").
-static var show_status_names := false
 ## Show a card under the domino info for every keyword its text names (Fury, Shield, Thorns ...). On by default. (A new name: the
 ## old setting, "show_status_info", was off by default and many saves hold that "off".)
 static var show_status_cards := true
@@ -36,7 +34,7 @@ static var pan_on_action := false
 ## Frames per second at the top of the screen.
 static var show_fps := false
 
-const KEYS := ["show_damage_taken", "show_status_names", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars", "slant_hand", "quick_select", "show_fps"]
+const KEYS := ["show_damage_taken", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars", "slant_hand", "quick_select", "show_fps"]
 
 ## The hint window's Foresight switch: the hint knows the real draws, random numbers and enemy plans (solver/sim_game.gd).
 ## It lives in the hint window, not in the Settings window, so it is not one of KEYS.
@@ -87,8 +85,6 @@ static func get_value(key: String) -> bool:
 			return show_fps
 		"show_damage_taken":
 			return show_damage_taken
-		"show_status_names":
-			return show_status_names
 		"show_status_cards":
 			return show_status_cards
 		"pan_on_action":
@@ -113,8 +109,6 @@ static func set_value(key: String, value: bool) -> void:
 			show_fps = value
 		"show_damage_taken":
 			show_damage_taken = value
-		"show_status_names":
-			show_status_names = value
 		"show_status_cards":
 			show_status_cards = value
 		"pan_on_action":

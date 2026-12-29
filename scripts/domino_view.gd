@@ -71,9 +71,19 @@ var _dragging := false
 var _press_pos := Vector2.ZERO
 
 
+## Half the height the domino's picture can take. A slanted domino is as low either way up; a flat one can stand upright.
+func _half_h() -> float:
+	return (13.5 if Settings.slant_hand else 24.0) * zoom
+
+
+## Room above the picture (for the outline's glow).
+func _top_pad() -> float:
+	return 8.0 if Settings.slant_hand else 4.0
+
+
 ## The tile: wide enough for the domino lying down, tall enough for it standing up (the icons stay in one place).
 func _fit() -> void:
-	custom_minimum_size = Vector2(slot_w if slot_w > 0.0 else 48.0 * zoom + 8.0, 48.0 * zoom + 48.0 + _name_height())
+	custom_minimum_size = Vector2(slot_w if slot_w > 0.0 else 48.0 * zoom + 8.0, _half_h() * 2.0 + 48.0 + _name_height())
 
 
 ## Give the tile its place in an overlapping (slanted) hand, or take it away again (all zero / false).
@@ -90,7 +100,7 @@ func set_slot(w: float, cx: float, room: float, is_crowded: bool) -> void:
 
 ## The middle of the domino's picture, in the tile.
 func domino_center() -> Vector2:
-	return Vector2(slot_cx if slot_w > 0.0 else size.x / 2.0, 24.0 * zoom + 4.0)
+	return Vector2(slot_cx if slot_w > 0.0 else size.x / 2.0, _half_h() + _top_pad())
 
 
 ## In the slanted hand only the domino itself takes the mouse and the finger, not the square round it (the tiles overlap).
@@ -220,8 +230,8 @@ func _draw() -> void:
 		style = style.merged({"hollow": true}, true)      # or the outline's colour shows through the faded picture
 	outline.show_outline(DominoArt.outline_points(c, domino.ang, zoom, Settings.slant_hand), style)
 	if Settings.show_domino_names:
-		_draw_name(c.y + 24.0 * zoom + 5.0)
-	_draw_caps(Vector2(c.x, c.y + 24.0 * zoom + 6.0 + Icons.SIZE / 2.0 + _name_height()))
+		_draw_name(c.y + _half_h() + 5.0)
+	_draw_caps(Vector2(c.x, c.y + _half_h() + 6.0 + Icons.SIZE / 2.0 + _name_height()))
 
 
 ## The picture of the domino (the child _art draws it).

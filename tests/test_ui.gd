@@ -92,9 +92,9 @@ func _initialize() -> void:
 	expect(not main.hud.recentre_b.visible, "then it hides")
 	Settings.camera_recentre = "turn"
 	Settings.anim_speed = old_speed
-	# round buttons with a picture each, the counts on the stack and discard buttons
-	var rb = main.hud.stack_b
-	expect(rb.get_script().resource_path.ends_with("round_button.gd") and rb.badge == str(main.game.stack.size()), "the stack button is round and shows its count")
+	# round buttons with a picture each, the Info button
+	var rb = main.hud.info_b
+	expect(rb.get_script().resource_path.ends_with("round_button.gd"), "the info button is round")
 	expect(rb.icon_texture("stack") != null and rb.icon_texture("settings") != null and rb.icon_texture("no_such_icon") == null, "the pictures are res://images/ui_buttons/<name>.png, a missing one is null")
 	expect(main.hud.settings_b.custom_minimum_size == Vector2(44, 44) and main.hud.rewind_b.icon_name == "rewind" and main.hud.restart_b.icon_name == "restart", "settings, rewind and restart are round too")
 	# battle log lines and refusals are toasts above the hint; the hint stays
@@ -170,7 +170,8 @@ func _initialize() -> void:
 	g.add_relic(Relics.by_id("obsidian"))
 	g.add_relic(Relics.by_id("ceramic_shield"))
 	main._refresh_ui()
-	hud.inventory_b.pressed.emit()
+	hud.info_b.pressed.emit()
+	hud.stack_window.tabs.buttons.inventory.pressed.emit()
 	var buttons := 0
 	var inv_text := ""
 	for row in hud.inventory_window.rows.get_children():
@@ -179,13 +180,13 @@ func _initialize() -> void:
 				buttons += 1
 			if c is RichTextLabel:
 				inv_text += c.get_parsed_text()
-	expect(hud.inventory_window.visible and hud.inventory_window.read_only and buttons == 0, "the Inventory button shows your equipment, and in a battle you cannot change it")
+	expect(hud.inventory_window.visible and hud.inventory_window.read_only and buttons == 0, "the Inventory tab shows your equipment, and in a battle you cannot change it")
 	expect(inv_text.contains("Short Sword") and inv_text.contains("Obsidian") and inv_text.contains("Ceramic Shield"), "the weapon and the artifacts are listed")
 	hud.inventory_window.close()
 	hud.open_inventory(g)
 	expect(not hud.inventory_window.read_only, "between battles the inventory can be changed")
 	hud.inventory_window.close()
-	expect(hud.get_node_or_null("%RelicBar") == null and hud.inventory_b.icon_name == "inventory", "the artifact icons are gone from the battle screen, the round button is there")
+	expect(hud.get_node_or_null("%RelicBar") == null, "the artifact icons are gone from the battle screen")
 	expect(hud.recentre_b.get_parent() == hud.settings_b.get_parent(), "the recentre button is in the row of the round buttons")
 	# the dominoes of the hand are as big as on the board (2), smaller only when the hand is too long for the screen
 	expect(hud.hand_zoom(5) == 2.0 and hud.hand_zoom(7) == 2.0, "the hand is drawn at the zoom of the board")
@@ -236,17 +237,17 @@ func _initialize() -> void:
 	await process_frame
 	expect(got[0] == 1, "choosing a relic card answers its index")
 	# ---- settings
-	Settings.show_status_names = false
 	Settings.show_status_cards = false
 	Settings.show_damage_taken = true
 	g.pl.add("fury", 3)
 	g.pl.add("fury", -5)
 	main._refresh_ui()
-	var st_txt: String = hud.player_tag.status.get_parsed_text()
-	expect(not st_txt.contains("Impair") and st_txt.contains("2"), "status names off: icon and number only (%s)" % st_txt.strip_edges())
-	Settings.show_status_names = true
-	main._refresh_ui()
-	expect(hud.player_tag.status.get_parsed_text().contains("Impair 2"), "status names on: Impair 2")
+	var badges: Array = hud.player_tag.status.get_children().map(func(c): return [c.kind, c.num])
+	expect(badges.has(["impair", "2"]), "the tag shows an icon and a number per status (%s)" % str(badges))
+	hud._open_status_cards(hud.player_tag)
+	expect(hud.status_cards.visible and hud.status_cards.get_child_count() == badges.size(), "a card for every status on the tag")
+	hud.close_status_cards()
+	expect(not hud.status_cards.visible, "and they close")
 	Settings.show_damage_taken = false
 	main._refresh_ui()
 	expect(hud.player_tag.preview.loss == 0 and not hud.enemy_tag.intent.get_parsed_text().contains("HP"), "damage estimate off: no HP loss on the bar or the intent")

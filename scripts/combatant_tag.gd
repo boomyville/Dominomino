@@ -2,25 +2,25 @@ extends PanelContainer
 ## The little box over a character: name, HP bar, shield and statuses, and (for the enemy) its intents.
 
 const DominoText = preload("res://scripts/domino_text.gd")
-const Settings = preload("res://scripts/settings.gd")
+const StatusBadge = preload("res://scripts/status_badge.gd")
 
 @onready var title_l: Label = %Title
 @onready var hp_bar: ProgressBar = %HpBar
 @onready var hp_text: Label = %HpText
 @onready var preview = %Preview
-@onready var status: RichTextLabel = %Status
+@onready var status: HBoxContainer = %Status
 @onready var intent: RichTextLabel = %Intent
 
 
 func _ready() -> void:
-	DominoText.setup(status)
 	DominoText.setup(intent)
-	status.autowrap_mode = TextServer.AUTOWRAP_OFF
 	intent.autowrap_mode = TextServer.AUTOWRAP_OFF
 
 
-## statuses is [{k, text, name, num}] (an icon and its text, "Shield 3/9" first; the name is only shown
-## when Settings.show_status_names is on), intents is [{k, text}].
+var entries: Array = []      # the statuses shown now (the HUD makes their cards from these)
+
+
+## statuses is [{id, k, text, name, num}] (shield first), shown as icons with a subscript number. intents is [{k, text}].
 ## loss is the HP this combatant is about to lose (shown as a dark block on the bar); note is
 ## shown after the HP when nothing would be lost (for example "blocked").
 func show_combatant(title: String, hp: int, max_hp: int, statuses: Array, intents: Array = [], loss: int = 0, note: String = "") -> void:
@@ -34,23 +34,17 @@ func show_combatant(title: String, hp: int, max_hp: int, statuses: Array, intent
 	elif note != "":
 		hp_text.text += "  " + note
 	preview.set_preview(hp, max_hp, loss)
-	status.clear()
-	for i in statuses.size():
-		if i > 0:
-			status.append_text("   ")
-		DominoText.add_icon(status, statuses[i].k)
-		DominoText.append_rich(status, " " + _status_text(statuses[i]))
+	entries = statuses
+	for c in status.get_children():
+		status.remove_child(c)
+		c.queue_free()
+	for e in statuses:
+		var badge := StatusBadge.new()
+		badge.setup(e.k, e.get("num", ""))
+		status.add_child(badge)
 	intent.clear()
 	intent.visible = intents.size() > 0
 	for it in intents:
 		DominoText.icon_line(intent, it.k, it.text)
 	# let the container shrink to fit the new text
 	reset_size()
-
-
-func _status_text(e: Dictionary) -> String:
-	if not e.has("num"):
-		return e.text
-	if Settings.show_status_names and e.name != "":
-		return "%s %s" % [e.name, e.num]
-	return e.num

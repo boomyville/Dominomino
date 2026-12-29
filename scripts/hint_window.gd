@@ -3,6 +3,9 @@ extends PanelContainer
 ## frame while the window is open. First the answers for this turn alone appear, then they are refined by looking ahead.
 
 signal closed
+
+const InfoTabs = preload("res://scripts/info_tabs.gd")
+var info_tabs := InfoTabs.new()
 signal show_pressed(steps: Array)
 
 const Solver = preload("res://scripts/solver/solver.gd")
@@ -39,6 +42,7 @@ func _ready() -> void:
 	add_child(margin)
 	var box := VBoxContainer.new()
 	margin.add_child(box)
+	box.add_child(info_tabs)
 	var header := HBoxContainer.new()
 	box.add_child(header)
 	var title := Label.new()
@@ -86,7 +90,7 @@ func _ready() -> void:
 
 func _card(mode: String) -> Control:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(446, 200)
+	panel.custom_minimum_size = Vector2(446, 160)
 	var box := VBoxContainer.new()
 	panel.add_child(box)
 	var head := Label.new()

@@ -5,7 +5,7 @@
 
 [node name="StackWindow" type="PanelContainer"]
 theme_type_variation = &"WindowPanel"
-custom_minimum_size = Vector2(880, 470)
+custom_minimum_size = Vector2(920, 480)
 layout_mode = 2
 script = ExtResource("1")
 
@@ -46,7 +46,7 @@ theme_override_constants/separation = 10
 
 [node name="Scroll" type="ScrollContainer" parent="Margin/Box/Body"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 360)
+custom_minimum_size = Vector2(0, 340)
 size_flags_horizontal = 3
 horizontal_scroll_mode = 0
 

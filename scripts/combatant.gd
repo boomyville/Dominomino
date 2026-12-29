@@ -201,7 +201,7 @@ func status_entries() -> Array:
 			var s = statuses[id]
 			var t: String = s.text()
 			if t != "":
-				out.append({"k": s.icon_id(), "text": t, "name": s.label(), "num": s.number()})
+				out.append({"id": id, "k": s.icon_id(), "text": t, "name": s.label(), "num": s.number()})
 	return out
 
 

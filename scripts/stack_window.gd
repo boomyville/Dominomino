@@ -7,6 +7,9 @@ extends PanelContainer
 
 signal closed
 
+const InfoTabs = preload("res://scripts/info_tabs.gd")
+var tabs := InfoTabs.new()
+
 const FlatScene = preload("res://scenes/flat_domino.tscn")
 const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
@@ -25,6 +28,9 @@ var _selected = null
 
 func _ready() -> void:
 	visible = false
+	var box := close_b.get_parent().get_parent()
+	box.add_child(tabs)
+	box.move_child(tabs, 0)
 	ScrollPager.attach(grid.get_parent())
 	ScrollPager.attach(info.get_parent())
 	close_b.pressed.connect(close)

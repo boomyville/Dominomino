@@ -24,7 +24,6 @@ const ScrollPager = preload("res://scripts/scroll_pager.gd")
 
 const LABELS := {
 	"show_damage_taken": "Show estimated damage taken",
-	"show_status_names": "Show status names next to their icons",
 	"show_status_cards": "Show status cards under the domino info",
 	"pan_on_action": "Pan the camera to the target of an attack or effect",
 	"show_domino_names": "Show domino names in the hand",

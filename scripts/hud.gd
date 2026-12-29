@@ -49,6 +49,7 @@ const EventEditor = preload("res://scripts/event_editor.gd")
 const FlyingDomino = preload("res://scripts/flying_domino.gd")
 const EnergyBadge = preload("res://scripts/energy_badge.gd")
 const LivesView = preload("res://scripts/lives_view.gd")
+const StatusCards = preload("res://scripts/status_cards.gd")
 const ToastStack = preload("res://scripts/toast_stack.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const POPUP_DROP := 30.0       # popups start this far below the point above a character's head
@@ -71,16 +72,13 @@ const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
 @onready var hint_l: Label = %HintLabel
 @onready var restart_b = %RestartButton
 @onready var rewind_b = %RewindButton
-@onready var hint_b = %HintButton
 @onready var hint_window = %HintWindow
 @onready var victory_window = %VictoryWindow
 @onready var shop_window = %ShopWindow
 @onready var info_window = %InfoWindow
 @onready var settings_b = %SettingsButton
-@onready var stack_b = %StackButton
-@onready var discard_b = %DiscardButton
+@onready var info_b = %InfoButton
 @onready var recentre_b = %RecentreButton
-@onready var inventory_b = %InventoryButton
 @onready var log_window = %BattleLogWindow
 @onready var title_screen = %TitleScreen
 const CharacterSelect = preload("res://scripts/character_select.gd")
@@ -101,6 +99,9 @@ var _select_seed := -1
 @onready var actions: HBoxContainer = %Actions
 @onready var bottom_box: Control = $Layout/BottomMargin   # the bar of buttons above the tray: it rides on top of the tray
 var rotate_b: Button = null
+var status_cards := StatusCards.new()
+var _cards_tag: Control = null       # the tag whose status cards are open
+var _eat_release := false            # the click that opened the cards is not for the board
 var _status_queue: Array = []   # [{who, icon, text, plain}] popups waiting for their turn (queue_status, queue_text)
 var _status_next := {}          # who -> the time (ms) the next one may pop up
 var _tray_zoom := 2.0         # how big the hand's dominoes are drawn (the dragged one follows suit)
@@ -160,6 +161,8 @@ func _ready() -> void:
 	foe_lives_view = LivesView.new()
 	for c in [energy_badge, lives_view, foe_lives_view]:
 		enemy_tag.get_parent().add_child(c)
+	add_child(status_cards)
+	move_child(status_cards, floats.get_index())
 	add_child(FpsLabel.new())
 	toast_stack = ToastStack.new()
 	add_child(toast_stack)
@@ -169,12 +172,12 @@ func _ready() -> void:
 	restart_b.pressed.connect(func(): restart_battle_pressed.emit())
 	rewind_b.pressed.connect(func(): rewind_turn_pressed.emit())
 	shop_window.closed.connect(_on_shop_closed)
-	stack_b.pressed.connect(func(): open_stack(_game, true))
-	discard_b.pressed.connect(func(): open_discard(_game))
-	hint_b.pressed.connect(func(): open_hint(_game))
+	info_b.pressed.connect(func(): open_info("draw"))
+	stack_window.tabs.picked.connect(open_info)
+	inventory_window.tabs.picked.connect(open_info)
+	hint_window.info_tabs.picked.connect(open_info)
 	hint_window.show_pressed.connect(func(steps: Array): hint_chosen.emit(steps))
 	recentre_b.pressed.connect(func(): recentre_pressed.emit())
-	inventory_b.pressed.connect(func(): open_inventory(_game, true))
 	settings_window.end_battle_pressed.connect(func():
 		settings_window.close()
 		end_battle_pressed.emit())
@@ -250,11 +253,6 @@ func refresh(game, st: Dictionary) -> void:
 	restart_b.disabled = game.busy != 0 and not game.ended
 	rewind_b.visible = game.has_rewind()
 	rewind_b.disabled = not game.can_rewind_turn() or st.pending
-	hint_b.disabled = game.busy != 0 or game.ended or st.pending
-	stack_b.text = "Stack %d" % game.stack.size()
-	stack_b.badge = str(game.stack.size())
-	discard_b.text = "Discard %d" % game.discard.size()
-	discard_b.badge = str(game.discard.size())
 	if game.busy == 2:
 		_hint = "Resolving effects"
 		if game.play_queue.size() > 1:
@@ -306,7 +304,7 @@ func _sync_battle_visible(game) -> void:
 	var on: bool = game.in_battle and not intro
 	settings_b.visible = not intro
 	toast_stack.visible = not intro
-	for c in [hint_l, hint_b, energy_badge, end_b, tray, discard_b, stack_b, inventory_b, restart_b, enemy_tag, player_tag, foe_lives_view]:
+	for c in [hint_l, info_b, energy_badge, end_b, tray, restart_b, enemy_tag, player_tag, foe_lives_view]:
 		c.visible = on
 	if not on:
 		actions.visible = false
@@ -314,6 +312,7 @@ func _sync_battle_visible(game) -> void:
 		recentre_b.visible = false
 		info_window.visible = false
 		ghost.visible = false
+		close_status_cards()
 
 
 ## A message in a box across the lower part of the screen (the opening of a battle).
@@ -506,7 +505,7 @@ func _launch_arrival(d, source: String, delay: float, scale: float) -> void:
 	var arc := 56.0
 	var dur := FLIGHT_SEC
 	if source == "stack":
-		from_fn = func(): return _center_of(stack_b)
+		from_fn = func(): return _center_of(info_b)
 	else:
 		# from above the screen, a little to one side of the slot
 		var side := randf_range(-70.0, 70.0)
@@ -614,11 +613,13 @@ func update_tags(game, st: Dictionary = {}) -> void:
 	var pl_loss: int = plan.loss if show_taken else 0
 	var pl_note := "(blocked)" if show_taken and plan.attacks > 0 and plan.loss == 0 and plan.absorbed > 0 else ""
 
-	var foe_status: Array = [{"k": "shield", "text": "Shield %d" % foe.shield, "name": "Shield", "num": str(foe.shield)}] + foe.status_entries()
+	var foe_status: Array = [{"id": "shield", "k": "shield", "text": "Shield %d" % foe.shield, "name": "Shield", "num": str(foe.shield)}] + foe.status_entries()
 	enemy_tag.show_combatant("%s  LV %d" % [foe.title.to_upper(), foe.lv], foe.hp, foe.max_hp, foe_status, plan.entries, foe_loss, foe_note)
-	var pl_status: Array = [{"k": "shield", "text": "Shield %d/%d" % [pl.shield, pl.max_shield], "name": "Shield",
+	var pl_status: Array = [{"id": "shield", "k": "shield", "text": "Shield %d/%d" % [pl.shield, pl.max_shield], "name": "Shield",
 			"num": "%d/%d" % [pl.shield, pl.max_shield]}] + pl.status_entries()
 	player_tag.show_combatant("", pl.hp, pl.max_hp, pl_status, [], pl_loss, pl_note)
+	if _cards_tag != null:
+		status_cards.show_entries(_cards_tag.entries)
 
 
 ## The enemy tag is in the top left corner with its lives (hearts) under it and the info card under those. Your tag is in the
@@ -641,6 +642,60 @@ func place_tags(enemy_anchor: Vector2, player_anchor: Vector2) -> void:
 	energy_badge.position = Vector2(vp.x - energy_badge.size.x - CORNER, lives_view.position.y + lives_view.size.y + 4.0)
 	var info_y := foe_lives_view.position.y + (foe_lives_view.size.y + 6.0 if foe_lives_view.visible else 0.0)
 	info_window.position = Vector2(CORNER, info_y)
+
+
+## A click on a tag opens the cards of its statuses (again: closes them); a click anywhere else closes them. While a domino
+## is selected the tags are faded and belong to the board.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if not event.pressed:
+		if _eat_release:
+			_eat_release = false
+			get_viewport().set_input_as_handled()
+		return
+	_eat_release = false
+	var at: Vector2 = event.position
+	if status_cards.visible and status_cards.get_global_rect().has_point(at):
+		return
+	var tag: Control = null
+	if not _window_open() and _last_st.get("sel", -1) < 0 and not _pending:
+		for t in [enemy_tag, player_tag]:
+			if t.is_visible_in_tree() and t.get_global_rect().has_point(at):
+				tag = t
+	if tag == null or tag == _cards_tag:
+		close_status_cards()
+	else:
+		_open_status_cards(tag)
+	if tag != null:
+		_eat_release = true
+		get_viewport().set_input_as_handled()
+
+
+func _window_open() -> bool:
+	return modal_layer.visible or title_screen.visible or game_over.visible or reward_window.visible \
+			or pick_window.visible or event_window.visible
+
+
+func _open_status_cards(tag: Control) -> void:
+	_cards_tag = tag
+	status_cards.visible = false
+	status_cards.show_entries(tag.entries)
+	info_window.visible = false
+	_place_status_cards()
+
+
+func close_status_cards() -> void:
+	_cards_tag = null
+	status_cards.visible = false
+
+
+## Under the tag, on its side of the screen.
+func _place_status_cards() -> void:
+	var x := CORNER
+	if _cards_tag == player_tag:
+		x = get_viewport_rect().size.x - status_cards.size.x - CORNER
+	status_cards.position = Vector2(x, _cards_tag.position.y + _cards_tag.size.y + 4.0)
 
 
 ## Just above a character's head ("c" enemy, "p" player): where its floating numbers start.
@@ -929,6 +984,7 @@ func victory(game, summary: Dictionary) -> void:
 func open_stack(game, in_battle: bool) -> void:
 	if game == null:
 		return
+	stack_window.tabs.visible = false
 	stack_window.open(game, in_battle)
 	_sync_modal()
 
@@ -937,6 +993,7 @@ func open_stack(game, in_battle: bool) -> void:
 func open_discard(game) -> void:
 	if game == null:
 		return
+	stack_window.tabs.visible = false
 	stack_window.open_discard(game)
 	_sync_modal()
 
@@ -945,6 +1002,7 @@ func open_discard(game) -> void:
 func open_hint(game) -> void:
 	if game == null or not game.in_battle or game.busy != 0 or game.ended:
 		return
+	hint_window.info_tabs.visible = false
 	hint_window.open(game)
 	_sync_modal()
 
@@ -953,8 +1011,35 @@ func open_hint(game) -> void:
 func open_inventory(game, read_only: bool = false) -> void:
 	if game == null:
 		return
+	inventory_window.tabs.visible = false
 	inventory_window.open(game, read_only)
 	_sync_modal()
+
+
+## The Info window of a battle: draw pile, discard pile, hint and inventory as tabs (tab: see info_tabs.gd).
+func open_info(tab: String) -> void:
+	var game = _game
+	if game == null:
+		return
+	var hint_ok: bool = game.in_battle and game.busy == 0 and not game.ended and not _pending
+	if tab == "hint" and not hint_ok:
+		return
+	for w in [stack_window, inventory_window, hint_window]:
+		if w.visible:
+			w.close()
+	var tabs: Control = stack_window.tabs
+	match tab:
+		"draw":
+			open_stack(game, true)
+		"discard":
+			open_discard(game)
+		"hint":
+			open_hint(game)
+			tabs = hint_window.info_tabs
+		"inventory":
+			open_inventory(game, true)
+			tabs = inventory_window.tabs
+	tabs.show_tab(tab, game.stack.size(), game.discard.size(), hint_ok)
 
 
 ## The screen between battles. Waits until Next battle is pressed.
@@ -1087,6 +1172,11 @@ func _process(delta: float) -> void:
 		_game.play_time += delta
 	var now := Time.get_ticks_msec()
 	_sync_hand_numbers(now)
+	if _cards_tag != null:
+		if _window_open():
+			close_status_cards()
+		else:
+			_place_status_cards()
 	if not intro:
 		_show_statuses(now)        # (popups queued at the start of the battle wait for the opening)
 	if _game != null:
