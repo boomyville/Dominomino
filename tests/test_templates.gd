@@ -1,0 +1,140 @@
+extends SceneTree
+## Animation templates (data/animation_templates.json, anim/templates.gd), the stage steps they use and their fields in
+## the animation studio.
+
+const Templates = preload("res://scripts/anim/templates.gd")
+const Actions = preload("res://scripts/anim/actions.gd")
+const Choreographer = preload("res://scripts/anim/choreographer.gd")
+const DominoSchema = preload("res://scripts/domino_schema.gd")
+const Dominoes = preload("res://scripts/dominoes.gd")
+
+var checks := 0
+var fails := 0
+
+
+func expect(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		fails += 1
+		print("FAIL: ", what)
+
+
+func _init() -> void:
+	_run()
+
+
+func _names(steps: Array) -> Array:
+	return steps.map(func(s): return Actions.step_name(s))
+
+
+func _run() -> void:
+	await process_frame
+	test_fill()
+	test_catalogue()
+	await test_stage()
+	await test_studio()
+	print("CHECKS: %d, FAILS: %d" % [checks, fails])
+	quit(1 if fails > 0 else 0)
+
+
+func test_fill() -> void:
+	for id in Templates.all():
+		var t: Dictionary = Templates.all()[id]
+		var keys: Array = t.params.map(func(p): return p.key)
+		expect(t.params.all(func(p): return Templates.TYPES.has(p.type)), id + ": every blank has a known type")
+		for quick in [false, true]:
+			var steps := Templates.steps_of({"template": id}, quick)
+			expect(not steps.is_empty() and steps.all(func(s): return Actions.valid_step(s)), id + ": fills in to known steps")
+			expect(not str(steps).contains("$"), id + ": no blank is left")
+		for m in RegEx.create_from_string("\\$(\\w+)").search_all(str(t.steps) + str(t.quick)):
+			expect(keys.has(m.get_string(1)), id + ": $" + m.get_string(1) + " is a param")
+	var empty := Templates.steps_of({"template": "melee"})
+	expect(not _names(empty).has("fx"), "an effect step without an effect or a tint is left out")
+	var tinted := Templates.steps_of({"template": "melee", "tint": "#ff0000"})
+	expect(_names(tinted).has("fx") and Actions.step_opts(tinted[_names(tinted).find("fx")]).tint == "#ff0000", "a tint alone still flashes")
+	var full := Templates.steps_of({"template": "melee_knockback", "hit": "Slash1", "distance": 30})
+	expect(Actions.step_arg(full[_names(full).find("fx")]) == "Slash1" and Actions.step_arg(full[_names(full).find("push")]) == 30
+			and not Actions.step_opts(full[_names(full).find("fx")]).has("tint"), "the blanks are filled, an empty tint is left out")
+	expect(Actions.step_opts(Templates.steps_of({"template": "spell", "fx": "Slash1"})[1]).on == "user"
+			and Actions.step_opts(Templates.steps_of({"template": "spell", "fx": "Slash1", "on": "target"})[1]).on == "target",
+			"a spell's effect plays on the user unless it says target")
+	expect(Templates.errors({"template": "nope"}).size() == 1 and Templates.errors({"template": "melee", "nope": 1}).size() == 1
+			and Templates.errors({"template": "melee_knockback", "distance": "far"}).size() == 1
+			and Templates.errors({"template": "melee", "hit": "Slash1"}).is_empty(), "a wrong reference is reported")
+
+
+func test_catalogue() -> void:
+	var rows := DominoSchema.load_rows(DominoSchema.CATALOGUE_FILE)
+	var wrong := rows.filter(func(r): return not Templates.is_ref(r.get("animation")) or not Templates.errors(r.animation).is_empty())
+	expect(wrong.is_empty(), "every domino of dominoes.json names a good template: %s" % str(wrong.map(func(r): return r.name)))
+
+
+class Host:
+	extends Node
+	var time_scale := 1.0
+	var log := []
+
+	func char_center(who: String) -> Vector2:
+		return Vector2(100.0, 100.0) if who == "p" else Vector2.ZERO
+
+	func pause(_sec: float) -> void:
+		pass
+
+	func camera_to(who: String) -> void:
+		log.append("to " + who)
+
+	func camera_reset(_at_once: bool = false) -> void:
+		log.append("back")
+
+
+class Probe:
+	var chor
+	var seen := []
+
+	func run_attack() -> void:
+		seen.append(chor.board_alpha)
+
+	func run_rest() -> void:
+		pass
+
+
+func test_stage() -> void:
+	var host := Host.new()
+	root.add_child(host)
+	var chor := Choreographer.new()
+	chor.host = host
+	root.add_child(chor)
+	chor.setup(null, null)
+	var probe := Probe.new()
+	probe.chor = chor
+	await chor.perform("p", Templates.steps_of({"template": "mega_spell", "hit": "Slash1"}), probe)
+	expect(probe.seen == [0.0], "a mega spell hits while the board is gone")
+	expect(chor.board_alpha == 1.0 and host.log == ["to c", "back"], "then the board and the camera come back")
+	host.log = []
+	await chor.perform("p", ["hide_board", "camera_target"], probe)
+	expect(chor.board_alpha == 1.0 and host.log == ["to c", "back"], "a sequence that forgets them gets them back at its end")
+	expect(is_equal_approx(chor._wait_of("50%", 2.0, 1.0), 1.0) and chor._wait_of(true, 2.0, 1.0) == 2.0
+			and is_equal_approx(chor._wait_of(30, 2.0, 1.0), 0.5), "a wait can be a part of the effect's length")
+	chor.free()
+	host.free()
+
+
+func test_studio() -> void:
+	var studio = load("res://scripts/anim_studio.gd").open_over(self)
+	await process_frame
+	expect(studio.tpl.get("template") == "melee" and not studio.step_box.visible and studio.hole_fields.has("hit"),
+			"a templated domino shows its blanks, not the step editor")
+	studio.use_template("melee_knockback")
+	expect(studio.tpl.get("hit") == "Slash1" and studio.hole_fields.has("distance"), "another template keeps the blanks of the same name")
+	studio.set_hole("distance", 40)
+	expect(studio.tpl.distance == 40 and Actions.step_arg(studio.steps[_names(studio.steps).find("push")]) == 40, "a blank changes the steps")
+	studio.use_effect("Hit1")
+	expect(studio.tpl.hit == "Hit1", "an effect from the browser goes in the template's effect blank")
+	studio.use_template("")
+	expect(studio.tpl.is_empty() and studio.step_box.visible and _names(studio.steps).has("push"), "own steps: the template's steps, editable")
+	var step := ["fx", "Slash1", {"wait": "40%"}]
+	studio.steps = [step]
+	studio._fill(0)
+	studio._show_step(0)
+	expect(studio.pct_c.button_pressed and studio._make_step(step) == step, "a part-of-the-effect wait reads back")
+	studio.close()

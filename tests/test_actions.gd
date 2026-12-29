@@ -73,6 +73,14 @@ func _initialize() -> void:
 	finish()
 
 
+## The domino of this name without the animation of its row.
+func _bare(name: String):
+	var d = Dominoes.build()[ti(name)]
+	d.row.erase("anim")
+	d.row.erase("quick")
+	return d
+
+
 func test_sequences() -> void:
 	var slash = cat[ti("Slash")]
 	# which effect and tint Slash uses is picked in the animation studio, so only the shape of its sequence is checked
@@ -80,16 +88,17 @@ func test_sequences() -> void:
 	expect(own.map(func(s): return Actions.step_name(s)) == ["move_to_enemy", "slash", "fx", "damage_enemy", "return_to_base"],
 			"Slash spells out its own sequence: move, slash, its effect animation, damage, return")
 	expect(Actions.for_domino(slash, true) == ["slash"], "Slash's quick sequence is just [slash]")
-	var fang = cat[ti("Twin Strike")]
+	# the dominoes of dominoes.json name templates (tests/test_templates.gd); without an animation the effects decide
+	var fang = _bare("Twin Strike")
 	expect(Actions.for_domino(fang, false) == Actions.ATTACK and Actions.for_domino(fang, true) == Actions.ATTACK_QUICK,
 			"an attack without its own sequence gets the default attack")
-	var guard = cat[ti("Guard")]
+	var guard = _bare("Guard")
 	expect(Actions.for_domino(guard, false) == Actions.SKILL and Actions.for_domino(guard, true) == Actions.SKILL_QUICK,
 			"a skill gets cast and then its effects")
 	var maker = null
 	for d in cat:
 		if d.has_effect("addhand") and not d.has_attack():
-			maker = d
+			maker = _bare(d.title)
 			break
 	expect(maker != null and Actions.for_domino(maker, false) == Actions.SUMMON,
 			"a domino that makes dominoes summons, holds the last frame, then casts")

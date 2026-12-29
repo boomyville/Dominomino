@@ -39,6 +39,12 @@ const ANIMATIONS := {
 	"Melee attack with a sprite effect": "melee_fx",
 	"Cast (skill)": "cast",
 	"Summon": "summon",
+	"Template: Melee attack": {"template": "melee"},
+	"Template: Melee attack + knockback": {"template": "melee_knockback"},
+	"Template: Regular spell": {"template": "spell"},
+	"Template: Regular spell on the target": {"template": "spell", "on": "target"},
+	"Template: Regular spell + jump": {"template": "spell_jump"},
+	"Template: Mega spell": {"template": "mega_spell"},
 	KEEP: "keep",
 }
 ## What the "Add effect" button adds.
@@ -1498,7 +1504,8 @@ func read_form() -> Dictionary:
 	var steps = _animation_steps()
 	if steps != null:
 		r["animation"] = steps[0]
-		r["animation_fast"] = steps[1]
+		if steps[1] != null:
+			r["animation_fast"] = steps[1]
 	if _anim_key() == "keep":
 		# a hand-written sequence the form has no fields for stays as it was
 		for key in ["animation", "animation_fast"]:
@@ -1547,7 +1554,10 @@ func _anim_key():
 
 ## [steps, fast steps] for the chosen animation, or null for automatic.
 func _animation_steps():
-	match _anim_key():
+	var key = _anim_key()
+	if key is Dictionary:
+		return [key.duplicate(true), null]
+	match key:
 		"melee":
 			return [Actions.ATTACK.duplicate(true), Actions.ATTACK_QUICK.duplicate(true)]
 		"melee_fx":

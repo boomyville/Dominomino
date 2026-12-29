@@ -1,0 +1,57 @@
+{
+	"melee": {
+		"name": "Melee attack",
+		"params": [
+			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
+			{"key": "hit", "label": "Effect on target", "type": "fx", "default": ""},
+			{"key": "tint", "label": "Target tint", "type": "color", "default": ""}
+		],
+		"steps": [["move_to_enemy", 24], "$pose", ["fx", "$hit", {"wait": "50%", "tint": "$tint"}], "damage_enemy", "return_to_base"],
+		"quick": ["$pose"]
+	},
+	"melee_knockback": {
+		"name": "Melee attack + knockback",
+		"params": [
+			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
+			{"key": "hit", "label": "Effect on target", "type": "fx", "default": ""},
+			{"key": "tint", "label": "Target tint", "type": "color", "default": ""},
+			{"key": "distance", "label": "Knockback (px)", "type": "number", "default": 16}
+		],
+		"steps": [["move_to_enemy", 24], "$pose", ["fx", "$hit", {"wait": "50%", "tint": "$tint"}], ["push", "$distance", {"wait": false}], "damage_enemy", ["hold", 15], "return_to_base"],
+		"quick": ["$pose"]
+	},
+	"spell": {
+		"name": "Regular spell",
+		"params": [
+			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
+			{"key": "fx", "label": "Effect", "type": "fx", "default": ""},
+			{"key": "on", "label": "Effect plays on", "type": "who", "default": "user"},
+			{"key": "tint", "label": "Tint", "type": "color", "default": ""}
+		],
+		"steps": ["$pose", ["fx", "$fx", {"on": "$on", "wait": "60%", "tint": "$tint"}], "effects"],
+		"quick": ["$pose"]
+	},
+	"spell_jump": {
+		"name": "Regular spell + jump",
+		"params": [
+			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
+			{"key": "fx", "label": "Effect", "type": "fx", "default": ""},
+			{"key": "on", "label": "Effect plays on", "type": "who", "default": "user"},
+			{"key": "tint", "label": "Tint", "type": "color", "default": ""},
+			{"key": "height", "label": "Jump height (px)", "type": "number", "default": 24}
+		],
+		"steps": [["jump", "$height"], "$pose", ["fx", "$fx", {"on": "$on", "wait": "60%", "tint": "$tint"}], "effects", "return_to_base"],
+		"quick": ["$pose"]
+	},
+	"mega_spell": {
+		"name": "Mega spell",
+		"params": [
+			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
+			{"key": "hit", "label": "Effect on target", "type": "fx", "default": ""},
+			{"key": "tint", "label": "Target tint", "type": "color", "default": ""},
+			{"key": "scale", "label": "Effect size", "type": "number", "default": 1}
+		],
+		"steps": ["$pose", "hide_board", "camera_target", ["fx", "$hit", {"wait": "60%", "scale": "$scale", "tint": "$tint"}], "damage_enemy", "wait_fx", "camera_reset", "show_board"],
+		"quick": ["$pose"]
+	}
+}

@@ -26,6 +26,7 @@ const BEAT_SEC := 0.26         # the wait between the hits of a multi-hit domino
 const PUSH_SEC := 0.14         # one push back (the push step)
 const LIFT_SEC := 0.18         # a lift step without a time
 const FLASH_SEC := 0.25        # how long the tint of an fx step lasts when it does not say
+const BOARD_FADE_SEC := 0.3    # hide_board / show_board without a time
 
 var host                       # main.gd: char_center(who), pause(sec), time_scale
 var actors := {}               # "p" / "c" -> Actor
@@ -42,6 +43,9 @@ var _posed := false            # did the last pose step play something? (a hold 
 var _busy_end_ms := 0          # when the last effect animation or move a sequence started without waiting is over (Time.get_ticks_msec)
 var _tweens := {}              # "p" / "c" -> the Tween moving that character now (a new move replaces it)
 var screen = null              # screen_fx.gd, made by the first step that needs it
+var board_alpha := 1.0         # how visible the board is (hide_board / show_board). The host draws it with this
+var _board_tween: Tween = null
+var _camera_moved := false     # a camera_target without its camera_reset yet
 
 
 func setup(player_tex: Texture2D, enemy_tex: Texture2D) -> void:
@@ -77,6 +81,12 @@ func reset() -> void:
 	_depth = 0
 	if screen != null:
 		screen.stop()
+	if _board_tween != null:
+		_board_tween.kill()
+	board_alpha = 1.0
+	if _camera_moved:
+		_camera_moved = false
+		host.camera_reset(true)
 
 
 ## One of the player's dominoes is played: its sequence, with the effects run by the cursor (fx_cursor.gd).
@@ -111,6 +121,10 @@ func perform(who: String, steps: Array, cursor) -> void:
 	await cursor.run_rest()
 	await _settle(who)
 	await _finish_busy()
+	# a sequence cannot leave the board hidden or the camera away
+	if board_alpha < 1.0:
+		await _fade_board(1.0, {})
+	await _camera_back()
 	_leave()
 
 
@@ -162,6 +176,16 @@ func _step(who: String, step, cursor) -> void:
 			await cursor.run_rest()
 		"fx":
 			await _fx(who, step)
+		"hide_board":
+			await _fade_board(0.0, opts)
+		"show_board":
+			await _fade_board(1.0, opts)
+		"camera_target":
+			await _camera_to(_fx_who(who, str(opts.get("on", "target"))))
+		"camera_reset":
+			await _camera_back()
+		"wait_fx":
+			await _finish_busy()
 		"shake", "shake_target", "flash_screen", "flash_target":
 			var sec := start_screen_step(who, step)
 			if sec > 0.0:
@@ -234,9 +258,15 @@ func start_fx(who: String, step) -> float:
 		if fx_name == "":
 			total = sec
 	_busy_end_ms = maxi(_busy_end_ms, Time.get_ticks_msec() + int(total * 1000.0))
-	var w = o.get("wait", true)
+	return _wait_of(o.get("wait", true), total, sc)
+
+
+## The seconds a step with this "wait" holds up the sequence, total being how long what it started takes.
+func _wait_of(w, total: float, sc: float) -> float:
 	if w is bool:
 		return total if w else 0.0
+	if w is String and w.ends_with("%"):
+		return total * clampf(w.to_float() / 100.0, 0.0, 1.0)
 	return maxf(0.0, float(w)) * SpriteDefs.FRAME_SEC * sc
 
 
@@ -269,10 +299,35 @@ func start_screen_step(who: String, step) -> float:
 	if repeats(step):
 		hit_steps.append(step)
 	_busy_end_ms = maxi(_busy_end_ms, Time.get_ticks_msec() + int(total * 1000.0))
-	var w = o.get("wait", true)
-	if w is bool:
-		return total if w else 0.0
-	return maxf(0.0, float(w)) * SpriteDefs.FRAME_SEC * sc
+	return _wait_of(o.get("wait", true), total, sc)
+
+
+func _fade_board(alpha: float, opts: Dictionary) -> void:
+	var sec := maxf(0.0, float(opts.get("sec", BOARD_FADE_SEC))) * scale_now()
+	if _board_tween != null:
+		_board_tween.kill()
+		_board_tween = null
+	if sec <= 0.0 or not is_inside_tree():
+		board_alpha = alpha
+		return
+	_board_tween = create_tween()
+	_board_tween.tween_property(self, "board_alpha", alpha, sec)
+	_busy_end_ms = maxi(_busy_end_ms, Time.get_ticks_msec() + int(sec * 1000.0))
+	if bool(opts.get("wait", true)):
+		await get_tree().create_timer(sec).timeout
+
+
+## The host moves the camera, if it has one.
+func _camera_to(on: String) -> void:
+	if host.has_method("camera_to"):
+		_camera_moved = true
+		await host.camera_to(on)
+
+
+func _camera_back() -> void:
+	if _camera_moved:
+		_camera_moved = false
+		await host.camera_reset()
 
 
 func _screen():

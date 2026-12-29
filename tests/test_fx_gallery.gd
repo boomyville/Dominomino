@@ -49,13 +49,14 @@ func _initialize() -> void:
 	expect("Slash" in g.used_l.text and "frames" in g.info_l.text, "the side shows who uses it")
 
 	# Slash has an fx step: selected, it is replaced and keeps its settings
+	studio.use_template("")                # its template as steps of its own, to edit them
 	var names := func(): return studio.steps.map(func(s): return Actions.step_name(s))
 	var at: int = names.call().find("fx")
 	var count: int = studio.steps.size()
 	studio.list.select(at)
 	studio.use_effect(other)
 	expect(studio.steps.size() == count and Actions.step_arg(studio.steps[at]) == other
-			and Actions.step_opts(studio.steps[at]).get("wait") == 8, "the selected effect step is replaced, its wait stays")
+			and Actions.step_opts(studio.steps[at]).get("wait") == "50%", "the selected effect step is replaced, its wait stays")
 	expect("Not used" in studio.used_l.text, "the studio says whether it is used")
 
 	studio.at_o.select(2)

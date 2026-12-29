@@ -4,6 +4,7 @@ extends Control
 
 const FxLibrary = preload("res://scripts/anim/fx_library.gd")
 const Actions = preload("res://scripts/anim/actions.gd")
+const Templates = preload("res://scripts/anim/templates.gd")
 
 const COLUMNS := 6
 const TILE := Vector2(106, 112)
@@ -54,7 +55,7 @@ static func usage_of(rows: Array) -> Dictionary:
 	var out := {}
 	for row in rows:
 		for key in ["animation", "animation_fast"]:
-			for fx in in_steps(row.get(key, [])):
+			for fx in in_steps(Templates.steps_of(row.get(key, []))):
 				if not out.has(fx):
 					out[fx] = []
 				if not out[fx].has(str(row.name)):
