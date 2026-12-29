@@ -55,9 +55,14 @@ const FOOTPRINT_COLORS := {"p": Color(0.25, 0.5, 1.0), "c": Color(0.95, 0.25, 0.
 const Recorder = preload("res://scripts/replay/recorder.gd")
 const Keyboard = preload("res://scripts/keyboard.gd")
 const Keybinds = preload("res://scripts/keybinds.gd")
+const BattleSandbox = preload("res://scripts/battle_sandbox.gd")
+const SandboxBar = preload("res://scripts/sandbox_bar.gd")
 
 var game
 var versus = null          # replay/versus.gd while you play against the AI
+var sandbox_bar = null     # sandbox_bar.gd while a battle sandbox fight is on the screen
+var _sandbox_setup: Dictionary = {}
+var _library_was := true
 var hud
 var tile_tex: Texture2D
 var player_tex: Texture2D
@@ -150,6 +155,7 @@ func _ready() -> void:
 	hud.title_load_game_pressed.connect(_load_run)
 	hud.quit_pressed.connect(func(): get_tree().quit())
 	hud.menu_pressed.connect(_open_menu)
+	hud.sandbox_requested.connect(open_sandbox)
 	hud.watch_requested.connect(watch_run)
 	hud.versus_requested.connect(play_versus)
 	keyboard = Keyboard.new()
@@ -507,7 +513,7 @@ func show_upgrades(items: Array, heading: String = "UPGRADED") -> void:
 
 ## The start of a turn, or the end of the run: write the save (and the library numbers) if a run is going.
 func autosave_point() -> void:
-	if run_active and game.in_battle:      # (a save is the start of a turn: between battles there is none)
+	if run_active and game.in_battle and not game.sandbox:      # (a save is the start of a turn: between battles there is none)
 		SaveGame.write(game)
 		Library.flush()
 		if game.recorder != null:
@@ -591,12 +597,80 @@ func _record(e: Dictionary) -> void:
 		game.recorder.add(e)
 
 
+## Developer > Battle sandbox: the setup window over the title screen.
+func open_sandbox() -> void:
+	if get_tree().root.find_child(BattleSandbox.NAME, true, false) != null:
+		return
+	var window := BattleSandbox.open_over(get_tree())
+	window.start_requested.connect(func(s):
+		window.close()
+		start_sandbox(s))
+
+
+## Fight the setup's battle. Your run is not touched: this is another Game that is never saved.
+func start_sandbox(setup: Dictionary) -> void:
+	if versus != null:
+		versus.close()
+	hud.hide_title()
+	if game.recorder != null and not game.recorder.entries.is_empty():
+		game.recorder.save()          # the run you leave behind stays watchable
+	if sandbox_bar == null:
+		_library_was = Library.recording
+		sandbox_bar = SandboxBar.new()
+		sandbox_bar.restart_pressed.connect(_restart_sandbox)
+		sandbox_bar.setup_pressed.connect(_leave_sandbox)
+		add_child(sandbox_bar)
+	Library.recording = false
+	run_active = false
+	_sandbox_setup = setup.duplicate(true)
+	_clear_input()
+	var fight = Game.new()
+	game = fight
+	game.ui = self
+	BattleSandbox.apply(game, _sandbox_setup)
+	for d in game.hand:
+		hud.queue_entry(d, "stack")
+	_refresh_ui()
+	game.busy = 1             # nothing can be played until the opening is over
+	await battle_intro()
+	fight.busy = 0
+	if game != fight:
+		return
+	_refresh_ui()
+	game.stuck_check()
+
+
+func _restart_sandbox() -> void:
+	if game.busy != 0 and not game.ended:
+		return
+	start_sandbox(_sandbox_setup)
+
+
+## Back from a sandbox fight to its setup window.
+func _leave_sandbox() -> void:
+	if game.busy != 0 and not game.ended:
+		return
+	_clear_input()
+	Library.recording = _library_was
+	sandbox_bar.queue_free()
+	sandbox_bar = null
+	game = Game.new()
+	game.ui = self
+	game.leave_battle()
+	_refresh_ui()
+	hud.show_title(SaveGame.exists())
+	open_sandbox()
+
+
 ## Menu button: save and go back to the title screen.
 func _open_menu() -> void:
 	if game.busy != 0 and not game.ended:
 		return
 	if versus != null:
 		versus.close()
+		return
+	if game.sandbox:
+		_leave_sandbox()
 		return
 	autosave_point()
 	hud.show_title(SaveGame.exists())
@@ -641,7 +715,9 @@ func _refresh_ui() -> void:
 		"keep_hand_low": _pending_behind_hand(),
 		"move": pending if pending != null else {},
 	})
-	if game.ended:
+	if sandbox_bar != null:
+		sandbox_bar.update(game)
+	if game.ended and not game.sandbox:
 		hud.show_game_over(_stats_rows())
 	else:
 		hud.hide_game_over()
@@ -855,6 +931,9 @@ func _on_end_pressed() -> void:
 
 
 func _on_new_game() -> void:
+	if game.sandbox:
+		_restart_sandbox()
+		return
 	hud.open_character_select(-1)      # (from the game over screen or Settings)
 
 

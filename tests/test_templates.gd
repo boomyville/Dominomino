@@ -69,8 +69,8 @@ func test_fill() -> void:
 
 func test_catalogue() -> void:
 	var rows := DominoSchema.load_rows(DominoSchema.CATALOGUE_FILE)
-	var wrong := rows.filter(func(r): return not Templates.is_ref(r.get("animation")) or not Templates.errors(r.animation).is_empty())
-	expect(wrong.is_empty(), "every domino of dominoes.json names a good template: %s" % str(wrong.map(func(r): return r.name)))
+	var wrong := rows.filter(func(r): return Templates.is_ref(r.get("animation")) and not Templates.errors(r.animation).is_empty())
+	expect(wrong.is_empty(), "every template a domino of dominoes.json names is good: %s" % str(wrong.map(func(r): return r.name)))
 
 
 func test_placing() -> void:

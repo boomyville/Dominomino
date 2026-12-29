@@ -64,6 +64,7 @@ const TILES_EACH := 6
 const TILE_NAMES := {"skill": "Green tile: skills only", "attack": "Pink tile: attacks only"}
 
 var ui = NullUI.new()
+var sandbox := false       # a battle sandbox fight (battle_sandbox.gd): it ends with the battle, no rewards
 ## What happened in this run, in words (see battle_log.gd): {b: battle, t: turn, who: "p" / "c" / "", text}.
 var battle_log: Array = []
 ## Every random choice in the game goes through rng, so a run is repeatable from its seed: the stack
@@ -2556,6 +2557,9 @@ func battle_won() -> void:
 	_strip_temporary_dominoes()
 	ui.refresh()
 	await ui.pause(death_pause)      # a moment for the last animations before the victory screen
+	if sandbox:
+		finish("The sandbox fight is won.")
+		return
 	var opts := _begin_reward()
 	leave_battle()           # the victory, reward, shop and between-battle screens are not part of the battle
 	ui.refresh()
@@ -2736,7 +2740,7 @@ func finish(r: String) -> void:
 	_drop_plays()
 	if in_battle and not ended and foe.hp > 0:
 		_note_enemy("killed_by")
-	say("", "The run ends: %s" % r)
+	say("", r if sandbox else "The run ends: %s" % r)
 	reason = r
 	ended = true
 	busy = 0

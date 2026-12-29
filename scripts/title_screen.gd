@@ -14,6 +14,7 @@ signal anim_studio_pressed
 signal fx_viewer_pressed
 signal enemy_creator_pressed
 signal event_editor_pressed
+signal battle_sandbox_pressed
 signal quit_pressed
 
 const UiThemes = preload("res://scripts/ui_themes.gd")
@@ -54,6 +55,7 @@ func _ready() -> void:
 	main_box = _column(box)
 	dev_box = _column(box)
 	dev_box.visible = false
+	_button(dev_box, "Battle sandbox", battle_sandbox_pressed)
 	_button(dev_box, "Simulator", simulator_pressed)
 	_button(dev_box, "Animation studio", anim_studio_pressed)
 	_button(dev_box, "Effect viewer", fx_viewer_pressed)

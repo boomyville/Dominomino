@@ -11,6 +11,7 @@ extends Control
 ## main.gd tells it what to show with refresh(); it tells main.gd what the player did with signals.
 
 signal watch_requested(saved: Dictionary)
+signal sandbox_requested
 signal versus_requested(cfg: Dictionary)
 signal end_turn_pressed
 signal ok_pressed
@@ -205,6 +206,7 @@ func _ready() -> void:
 	title_screen.create_domino_pressed.connect(func(): DominoCreator.of(get_tree()).open(_game))
 	title_screen.library_pressed.connect(open_library)
 	title_screen.simulator_pressed.connect(open_simulator)
+	title_screen.battle_sandbox_pressed.connect(func(): sandbox_requested.emit())
 	title_screen.anim_studio_pressed.connect(func(): AnimStudio.open_over(get_tree()))
 	title_screen.fx_viewer_pressed.connect(func(): FxViewer.open_over(get_tree()))
 	title_screen.enemy_creator_pressed.connect(func(): EnemyCreator.open_over(get_tree()))
