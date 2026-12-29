@@ -14,3 +14,4 @@ dest_files=["res://.godot/imported/Nano.fnt-0d70e8b80f4ebae53766916a7c37a872.fon
 
 fallbacks=[]
 compress=true
+scaling_mode=2
