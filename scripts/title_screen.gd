@@ -13,6 +13,7 @@ signal create_domino_pressed
 signal anim_studio_pressed
 signal fx_viewer_pressed
 signal enemy_creator_pressed
+signal event_editor_pressed
 signal quit_pressed
 
 const UiThemes = preload("res://scripts/ui_themes.gd")
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_button(dev_box, "Effect viewer", fx_viewer_pressed)
 	_button(dev_box, "Create a domino", create_domino_pressed)
 	_button(dev_box, "Enemy creator", enemy_creator_pressed)
+	_button(dev_box, "Event editor", event_editor_pressed)
 	_plain_button(dev_box, "Back").pressed.connect(show_developer.bind(false))
 	visibility_changed.connect(func(): if not visible: show_developer(false))
 	box = main_box

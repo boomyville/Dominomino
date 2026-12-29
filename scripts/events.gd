@@ -20,6 +20,7 @@ extends RefCounted
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Rewards = preload("res://scripts/rewards.gd")
 const Enemies = preload("res://scripts/enemies.gd")
+const DominoSchema = preload("res://scripts/domino_schema.gd")
 
 ## id -> the event.
 ##   pool     the option ids, in the order they are shown (or shuffled: "shuffle")
@@ -27,6 +28,8 @@ const Enemies = preload("res://scripts/enemies.gd")
 ##   rolls    {name: [lo, hi]} numbers rolled when the event starts (then stored in the event: event.rolls)
 ##   chance   {option id: chance} an option that only appears with this chance (0.5 = half of the time)
 ##   acts     the acts it can appear in ([] = all)
+##   categories  like a domino's (domino_schema.gd): a class without them never meets the event ([] = everyone)
+##   The Event editor (Developer menu) edits all of this.
 ##   holds_artifact  an artifact is chosen when the event starts ({artifact}, {artifact_title}, {artifact_text})
 ##   follow   {name: {text, options}} what comes after an option with "then": name
 ##   options  {option id (unique over all events): option}
@@ -73,8 +76,16 @@ static func errors(def) -> Array:
 			out.append('"%s" must be an object' % key)
 	if not def.get("offer") is int or not def.get("shuffle") is bool:
 		out.append('"offer" must be a number and "shuffle" true or false')
+	if not def.get("categories", []) is Array:
+		out.append('"categories" must be a list')
+	else:
+		for c in def.get("categories", []):
+			if not DominoSchema.CATEGORIES.has(c):
+				out.append("no category '%s'" % c)
 	if not out.is_empty():
 		return out
+	if def.pool.is_empty():
+		out.append("it has no options")
 	for k in def.rolls:
 		var r = def.rolls[k]
 		if not (r is Array and r.size() == 2 and r[0] is int and r[1] is int and r[0] <= r[1]):
@@ -125,9 +136,10 @@ static func _find_option(id: String) -> Dictionary:
 
 ## Which event a node of the map is: one of the events of this act, chosen from the run's seed.
 static func pick(g, node_id: int) -> String:
-	var ids := ids_for_act(g.map.act)
-	if ids.is_empty():                 # (no event for this act: any of them)
-		ids = LIST.keys()
+	var allowed := func(id): return for_class(LIST[id], g.player_categories())
+	var ids := ids_for_act(g.map.act).filter(allowed)
+	if ids.is_empty():                 # (no event for this act: any your class can meet)
+		ids = LIST.keys().filter(allowed)
 	var rng := RandomNumberGenerator.new()      # (hash % size alone only ever reached half of the events once there were 6)
 	rng.seed = hash("which_event:%d:%d:%d" % [g.seed_value, g.map.act, node_id])
 	return ids[rng.randi() % ids.size()]
@@ -140,6 +152,21 @@ static func ids_for_act(act: int) -> Array:
 		if in_act(LIST[id], act):
 			ids.append(id)
 	return ids
+
+
+static func for_class(def: Dictionary, owned: Array) -> bool:
+	return Dominoes.can_offer(def.get("categories", []), owned, "event")
+
+
+## Write the events to the file. A running game cannot write into res://, so only from the Godot editor.
+static func save(list: Dictionary, path := PATH) -> Error:
+	return Enemies.save(list, path)
+
+
+## Read the file again (the Event editor plays its unsaved copy through LIST).
+static func reload() -> void:
+	LIST = load_file(PATH)
+	UPGRADES = _upgrade_ids()
 
 
 static func in_act(def: Dictionary, act: int) -> bool:
@@ -211,7 +238,7 @@ static func _option(g, id: String, heal_pct: int, hurt_pct: int, ev: Dictionary 
 			if s[key] is String:
 				s[key] = _fill(g, s[key], values)
 		if s.k == "gift":
-			s = _gift(g, s.what, s.title)
+			s = _gift(g, s.what, s.get("title", "A gift"))
 		elif s.k in Rewards.VITALS:
 			s = Rewards.prepare(g, s)
 			if not values.has("hp"):

@@ -26,6 +26,7 @@
 		},
 		"chance": {},
 		"acts": [],
+		"categories": [],
 		"options": {
 			"heal": {
 				"name": "Rest by the light",
@@ -133,6 +134,7 @@
 		},
 		"chance": {},
 		"acts": [],
+		"categories": [],
 		"holds_artifact": true,
 		"follow": {
 			"probe": {
@@ -249,6 +251,7 @@
 			"water_purge": 0.5
 		},
 		"acts": [],
+		"categories": [],
 		"options": {
 			"water_drink": {
 				"name": "Drink the waters",
@@ -353,6 +356,7 @@
 			"mad_gems": 0.5
 		},
 		"acts": [],
+		"categories": [],
 		"options": {
 			"mad_one": {
 				"name": "Be rearranged",
@@ -450,6 +454,9 @@
 		},
 		"chance": {},
 		"acts": [],
+		"categories": [
+			"melee"
+		],
 		"options": {
 			"altar_offer": {
 				"name": "Make the offering",
@@ -559,6 +566,7 @@
 		},
 		"chance": {},
 		"acts": [],
+		"categories": [],
 		"options": {
 			"cache_take": {
 				"name": "Take what you need",
@@ -610,6 +618,7 @@
 		"rolls": {},
 		"chance": {},
 		"acts": [],
+		"categories": [],
 		"options": {
 			"bless_top": {
 				"name": "The top of the stack",
