@@ -943,8 +943,7 @@
 		"starts_on_bottom": [true, true, true, true, false],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [15, 18, 21, 25, 30]}
-		],
-		"animation": {"template": "melee", "hit": "GiantSlash"}
+		]
 	},
 	{
 		"name": "Rip and Shred",
@@ -1369,7 +1368,7 @@
 		"effects": [
 			{"type": "shoot_arrows", "scaling": "fixed", "amount": [2, 4, 6, 9], "pick": ["up_to", "up_to", "any", "any"], "count": [2, 3, null, null]}
 		],
-		"animation": {"template": "spell", "on": "target", "fx": "ArrowRain"}
+		"animation": {"template": "spell", "on": "target", "fx": "ArrowRain", "at": "bottom"}
 	},
 	{
 		"name": "Wooden Arrow",

@@ -14,4 +14,4 @@ dest_files=["res://.godot/imported/MicroWhite.fnt-b4ad18f6b70b672d600693a393004e
 
 fallbacks=[]
 compress=true
-scaling_mode=2
+scaling_mode=0
