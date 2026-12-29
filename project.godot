@@ -36,6 +36,12 @@ window/stretch/mode="viewport"
 
 theme/custom="res://themes/main_theme.tres"
 
+[importer_defaults]
+
+font_data_bmfont={
+&"scaling_mode": 0
+}
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0

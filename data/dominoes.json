@@ -943,7 +943,8 @@
 		"starts_on_bottom": [true, true, true, true, false],
 		"effects": [
 			{"type": "damage", "scaling": "fixed", "amount": [15, 18, 21, 25, 30]}
-		]
+		],
+		"animation": {"template": "melee_knockback"}
 	},
 	{
 		"name": "Rip and Shred",
