@@ -26,6 +26,10 @@ var info_l := Label.new()
 var used_l := Label.new()
 var fps_s := SpinBox.new()
 var fps_b := Button.new()
+var at_o := OptionButton.new()
+var y_s := SpinBox.new()
+var flip_c := CheckBox.new()
+var place_b := Button.new()
 var use_b := Button.new()
 var note_l := Label.new()
 
@@ -119,6 +123,27 @@ static func save_speed(path: String, fps: float) -> String:
 	return ""
 
 
+## Write an effect's own placing (FxLibrary.placing) into its file. "" = done, else what went wrong.
+static func save_placing(path: String, at: String, y: float, flip: bool) -> String:
+	var text := FileAccess.get_file_as_string(path)
+	var start := text.find("\n[resource]\n")
+	if start < 0:
+		return "No [resource] section in " + path
+	var body := RegEx.create_from_string("metadata/(position|y_offset|flip) = [^\n]*\n").sub(text.substr(start), "", true)
+	body = body.strip_edges(false, true) + "\n"
+	if at != "center":
+		body += "metadata/position = \"%s\"\n" % at
+	if y != 0.0:
+		body += "metadata/y_offset = %s\n" % str(float(y))
+	if flip:
+		body += "metadata/flip = true\n"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return "Could not write " + path
+	f.store_string(text.substr(0, start) + body)
+	return ""
+
+
 func _ready() -> void:
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -176,6 +201,27 @@ func _ready() -> void:
 	fps_b.tooltip_text = "Changes the effect file: every domino that uses it plays at this speed"
 	fps_b.pressed.connect(_save_fps)
 	speed.add_child(fps_b)
+	var placing := HBoxContainer.new()
+	side.add_child(placing)
+	for p in FxLibrary.POSITIONS:
+		at_o.add_item(p)
+	at_o.tooltip_text = "Where on the character it plays"
+	placing.add_child(at_o)
+	var yl := Label.new()
+	yl.text = "Y"
+	placing.add_child(yl)
+	y_s.min_value = -400
+	y_s.max_value = 400
+	y_s.tooltip_text = "Pixels lower (negative: higher)"
+	placing.add_child(y_s)
+	var under := HBoxContainer.new()
+	side.add_child(under)
+	flip_c.text = "Mirror"
+	under.add_child(flip_c)
+	place_b.text = "Save placing"
+	place_b.tooltip_text = "Changes the effect file: every domino that uses it plays it there"
+	place_b.pressed.connect(_save_placing)
+	under.add_child(place_b)
 	used_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	used_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	used_l.clip_text = true
@@ -282,6 +328,11 @@ func select(fx: String) -> void:
 	fps_s.editable = anim != ""
 	if anim != "":
 		fps_s.set_value_no_signal(sf.get_animation_speed(anim))
+	var own := FxLibrary.placing(sf)
+	at_o.select(maxi(0, FxLibrary.POSITIONS.find(own.at)))
+	y_s.set_value_no_signal(own.y)
+	flip_c.set_pressed_no_signal(own.flip)
+	place_b.disabled = anim == "" or not OS.has_feature("editor")
 	_info()
 
 
@@ -304,6 +355,17 @@ func _try_speed(v: float) -> void:
 func _save_fps() -> void:
 	var problem := save_speed(FxLibrary.path(selected), fps_s.value)
 	note_l.text = "Speed saved. Check git diff." if problem == "" else problem
+
+
+func _save_placing() -> void:
+	var at: String = FxLibrary.POSITIONS[at_o.selected]
+	var problem := save_placing(FxLibrary.path(selected), at, y_s.value, flip_c.button_pressed)
+	if problem == "":                       # the loaded effect follows its file
+		var sf: SpriteFrames = tiles[selected].get_meta("frames")
+		sf.set_meta("position", at)
+		sf.set_meta("y_offset", y_s.value)
+		sf.set_meta("flip", flip_c.button_pressed)
+	note_l.text = "Placing saved. Check git diff." if problem == "" else problem
 
 
 func _process(_delta: float) -> void:

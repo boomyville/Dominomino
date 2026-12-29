@@ -35,7 +35,7 @@ extends RefCounted
 ##   EFFECT   ["fx", "slash_hit", {...}]   an effect animation (scenes/fx/slash_hit.tres, see scenes/fx/README.md) plays on the target
 ##            or the user, on top of the board, as part of the sequence. The options are all optional:
 ##              "on":       "target" (the default: the other character) | "user" | "player" | "enemy"
-##              "at":       where on the character it plays: "chest" (default) | "feet" | "head"
+##              "at":       where on the character it plays: "top" | "center" | "bottom" (default: the effect's own)
 ##              "offset":   [x, y] board pixels from there
 ##              "scale":    1.0 bigger or smaller        "flip": true  mirrors it
 ##              "wait":     true (default) the next step waits until the animation is over | false: it does not wait | a number:

@@ -2,6 +2,9 @@ extends SceneTree
 ## Animation templates (data/animation_templates.json, anim/templates.gd), the stage steps they use and their fields in
 ## the animation studio.
 
+const FxLibrary = preload("res://scripts/anim/fx_library.gd")
+const Fx = preload("res://scripts/anim/fx.gd")
+const Actor = preload("res://scripts/anim/actor.gd")
 const Templates = preload("res://scripts/anim/templates.gd")
 const Actions = preload("res://scripts/anim/actions.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
@@ -31,6 +34,7 @@ func _run() -> void:
 	await process_frame
 	test_fill()
 	test_catalogue()
+	test_placing()
 	await test_stage()
 	await test_studio()
 	print("CHECKS: %d, FAILS: %d" % [checks, fails])
@@ -67,6 +71,32 @@ func test_catalogue() -> void:
 	var rows := DominoSchema.load_rows(DominoSchema.CATALOGUE_FILE)
 	var wrong := rows.filter(func(r): return not Templates.is_ref(r.get("animation")) or not Templates.errors(r.animation).is_empty())
 	expect(wrong.is_empty(), "every domino of dominoes.json names a good template: %s" % str(wrong.map(func(r): return r.name)))
+
+
+func test_placing() -> void:
+	var path := "user://placing_test.tres"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[gd_resource type=\"SpriteFrames\" format=3]\n\n[resource]\nanimations = []\n")
+	file.close()
+	var gallery = load("res://scripts/fx_gallery.gd")
+	var read := func() -> Dictionary:
+		return FxLibrary.placing(ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE))
+	expect(read.call() == {"at": "center", "y": 0.0, "flip": false}, "an effect plays at the center unless it says")
+	expect(gallery.save_placing(path, "bottom", -30.0, true) == "" and read.call() == {"at": "bottom", "y": -30.0, "flip": true},
+			"its placing is written into its file")
+	gallery.save_placing(path, "top", 0.0, false)
+	expect(read.call() == {"at": "top", "y": 0.0, "flip": false}, "and written over, not added twice")
+	DirAccess.remove_absolute(path)
+	var actor := Actor.new("p", null)
+	var at := func(fx: String, opts: Dictionary) -> Vector2:
+		return Fx.new(actor, fx, opts, 1.0).position() - actor.last_feet
+	expect(at.call("Gaia", {}) == Vector2(0, -191), "an effect's own placing is used")
+	expect(at.call("Gaia", {"scale": 0.5}) == Vector2(0, -95.5), "its y shrinks with it")
+	expect(at.call("Gaia", {"at": "top", "offset": [0, 5]}).y == -actor.sprite.height - 191 + 5, "a step can move it")
+	expect(at.call("Slash1", {"at": "feet"}) == Vector2.ZERO, "the old names still work")
+	var step: Array = Templates.steps_of({"template": "melee", "hit": "Slash1", "at": "bottom", "y": 12})[2]
+	expect(step[2].at == "bottom" and step[2].offset == [0, 12], "a template has the position and y blanks")
+	expect(not Templates.steps_of({"template": "melee", "hit": "Slash1"})[2][2].has("offset"), "and leaves them out when empty")
 
 
 class Host:

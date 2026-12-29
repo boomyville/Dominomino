@@ -205,3 +205,4 @@ animations = [{
 "name": &"play",
 "speed": 15.0
 }]
+metadata/flip = true

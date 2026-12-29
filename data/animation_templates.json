@@ -4,9 +4,11 @@
 		"params": [
 			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
 			{"key": "hit", "label": "Effect on target", "type": "fx", "default": ""},
-			{"key": "tint", "label": "Target tint", "type": "color", "default": ""}
+			{"key": "tint", "label": "Target tint", "type": "color", "default": ""},
+			{"key": "at", "label": "Effect position", "type": "at", "default": ""},
+			{"key": "y", "label": "Effect lower by (px)", "type": "number", "default": 0}
 		],
-		"steps": [["move_to_enemy", 24], "$pose", ["fx", "$hit", {"wait": "50%", "tint": "$tint"}], "damage_enemy", "return_to_base"],
+		"steps": [["move_to_enemy", 24], "$pose", ["fx", "$hit", {"wait": "50%", "tint": "$tint", "at": "$at", "offset": [0, "$y"]}], "damage_enemy", "return_to_base"],
 		"quick": ["$pose"]
 	},
 	"melee_knockback": {
@@ -15,9 +17,11 @@
 			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
 			{"key": "hit", "label": "Effect on target", "type": "fx", "default": ""},
 			{"key": "tint", "label": "Target tint", "type": "color", "default": ""},
-			{"key": "distance", "label": "Knockback (px)", "type": "number", "default": 16}
+			{"key": "distance", "label": "Knockback (px)", "type": "number", "default": 16},
+			{"key": "at", "label": "Effect position", "type": "at", "default": ""},
+			{"key": "y", "label": "Effect lower by (px)", "type": "number", "default": 0}
 		],
-		"steps": [["move_to_enemy", 24], "$pose", ["fx", "$hit", {"wait": "50%", "tint": "$tint"}], ["push", "$distance", {"wait": false}], "damage_enemy", ["hold", 15], "return_to_base"],
+		"steps": [["move_to_enemy", 24], "$pose", ["fx", "$hit", {"wait": "50%", "tint": "$tint", "at": "$at", "offset": [0, "$y"]}], ["push", "$distance", {"wait": false}], "damage_enemy", ["hold", 15], "return_to_base"],
 		"quick": ["$pose"]
 	},
 	"spell": {
@@ -26,9 +30,11 @@
 			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
 			{"key": "fx", "label": "Effect", "type": "fx", "default": ""},
 			{"key": "on", "label": "Effect plays on", "type": "who", "default": "user"},
-			{"key": "tint", "label": "Tint", "type": "color", "default": ""}
+			{"key": "tint", "label": "Tint", "type": "color", "default": ""},
+			{"key": "at", "label": "Effect position", "type": "at", "default": ""},
+			{"key": "y", "label": "Effect lower by (px)", "type": "number", "default": 0}
 		],
-		"steps": ["$pose", ["fx", "$fx", {"on": "$on", "wait": "60%", "tint": "$tint"}], "effects"],
+		"steps": ["$pose", ["fx", "$fx", {"on": "$on", "wait": "60%", "tint": "$tint", "at": "$at", "offset": [0, "$y"]}], "effects"],
 		"quick": ["$pose"]
 	},
 	"spell_jump": {
@@ -38,9 +44,11 @@
 			{"key": "fx", "label": "Effect", "type": "fx", "default": ""},
 			{"key": "on", "label": "Effect plays on", "type": "who", "default": "user"},
 			{"key": "tint", "label": "Tint", "type": "color", "default": ""},
-			{"key": "height", "label": "Jump height (px)", "type": "number", "default": 24}
+			{"key": "height", "label": "Jump height (px)", "type": "number", "default": 24},
+			{"key": "at", "label": "Effect position", "type": "at", "default": ""},
+			{"key": "y", "label": "Effect lower by (px)", "type": "number", "default": 0}
 		],
-		"steps": [["jump", "$height"], "$pose", ["fx", "$fx", {"on": "$on", "wait": "60%", "tint": "$tint"}], "effects", "return_to_base"],
+		"steps": [["jump", "$height"], "$pose", ["fx", "$fx", {"on": "$on", "wait": "60%", "tint": "$tint", "at": "$at", "offset": [0, "$y"]}], "effects", "return_to_base"],
 		"quick": ["$pose"]
 	},
 	"mega_spell": {
@@ -49,9 +57,11 @@
 			{"key": "pose", "label": "Pose", "type": "pose", "default": "slash"},
 			{"key": "hit", "label": "Effect on target", "type": "fx", "default": ""},
 			{"key": "tint", "label": "Target tint", "type": "color", "default": ""},
-			{"key": "scale", "label": "Effect size", "type": "number", "default": 1}
+			{"key": "scale", "label": "Effect size", "type": "number", "default": 1},
+			{"key": "at", "label": "Effect position", "type": "at", "default": ""},
+			{"key": "y", "label": "Effect lower by (px)", "type": "number", "default": 0}
 		],
-		"steps": ["$pose", "hide_board", "camera_target", ["fx", "$hit", {"wait": "60%", "scale": "$scale", "tint": "$tint"}], "damage_enemy", "wait_fx", "camera_reset", "show_board"],
+		"steps": ["$pose", "hide_board", "camera_target", ["fx", "$hit", {"wait": "60%", "scale": "$scale", "tint": "$tint", "at": "$at", "offset": [0, "$y"]}], "damage_enemy", "wait_fx", "camera_reset", "show_board"],
 		"quick": ["$pose"]
 	}
 }

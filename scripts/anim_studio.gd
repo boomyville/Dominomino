@@ -14,7 +14,7 @@ const Settings = preload("res://scripts/settings.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const PipMetric = preload("res://scripts/pip_metric.gd")
 
-const SPOTS_AT := ["chest", "feet", "head"]
+const SPOTS_AT := ["(effect's own)", "top", "center", "bottom"]
 const SCREEN_STEPS := ["shake", "shake_target", "flash_screen", "flash_target"]
 const DIRS := ["(default)", "x", "y", "both", "angle"]
 const Templates = preload("res://scripts/anim/templates.gd")
@@ -458,6 +458,7 @@ func _show_template() -> void:
 			"number":
 				var n := SpinBox.new()
 				n.step = 0.25 if key == "scale" else 1.0
+				n.min_value = -300 if key == "y" else 0
 				n.max_value = 300
 				n.value = float(v[key])
 				n.value_changed.connect(func(x): set_hole(key, x if key == "scale" else int(x)))
@@ -470,12 +471,13 @@ func _show_template() -> void:
 				field = e
 			_:
 				var o := OptionButton.new()
-				var choices: Array = POSES if p.type == "pose" else WHERE if p.type == "who" else ["(none)"] + Array(FxGallery.effects())
+				var choices: Array = POSES if p.type == "pose" else WHERE if p.type == "who" else SPOTS_AT if p.type == "at" \
+						else ["(none)"] + Array(FxGallery.effects())
 				for c in choices:
 					o.add_item(c)
-				_select(o, str(v[key]))
+				_select(o, SPOTS_AT[0] if p.type == "at" and str(v[key]) == "" else str(v[key]))
 				o.clip_text = true
-				o.item_selected.connect(func(i): set_hole(key, "" if o.get_item_text(i) == "(none)" else o.get_item_text(i)))
+				o.item_selected.connect(func(i): set_hole(key, "" if o.get_item_text(i) in ["(none)", SPOTS_AT[0]] else o.get_item_text(i)))
 				field = o
 		hole_fields[key] = field
 		if p.type == "fx":
@@ -605,7 +607,8 @@ func _show_step(i: int) -> void:
 	num.value = float(arg) if NUMBERED.has(sname) and arg != null else float(NUMBERED.get(sname, 0))
 	_select(fx_o, str(arg) if sname == "fx" else "")
 	_select(who_o, str(o.get("on", "")))
-	_select(at_o, str(o.get("at", "chest")))
+	var at := str(o.get("at", SPOTS_AT[0]))
+	_select(at_o, str(FxLibrary.OLD_NAMES.get(at, at)))
 	var offset := FxLibrary.vector_of(o.get("offset", null))
 	off_x.value = offset.x
 	off_y.value = offset.y

@@ -7,7 +7,7 @@ extends RefCounted
 ## step without an effect and without a tint is skipped, and an empty tint is left out.
 
 const FILE := "res://data/animation_templates.json"
-const TYPES := ["pose", "fx", "color", "number", "who"]
+const TYPES := ["pose", "fx", "color", "number", "who", "at"]
 
 static var _all := {}
 
@@ -49,6 +49,8 @@ static func steps_of(value, quick: bool = false) -> Array:
 		if filled is Array and str(filled[0]) == "fx" and str(filled[1]) == "" \
 				and not (filled.size() > 2 and filled[2].has("tint")):
 			continue
+		if filled is Array and filled.size() > 2 and filled[2] is Dictionary and filled[2].get("offset") == [0, 0]:
+			filled[2].erase("offset")
 		out.append(filled)
 	return out
 
