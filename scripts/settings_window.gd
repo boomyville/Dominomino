@@ -1,8 +1,9 @@
 extends PanelContainer
-## The Settings window: five folder tabs (General, Game, Graphics, Run, Debug), one page each. Changes are saved at once.
+## The Settings window: six folder tabs (General, Game, Graphics, Keys, Run, Debug), one page each. Changes are saved at once.
 ##   General   volume (Master, Music, Effects), animation speed
 ##   Game      one toggle per option in settings.gd that changes how a battle looks and plays, the camera
 ##   Graphics  window mode and size, the colours and the border of the windows (ui_themes.gd)
+##   Keys      keyboard and controller bindings (keybinds.gd): click one, then press the new key or button
 ##   Run       seed, battle log, reset game, menu: only while a run is going on
 ##   Debug     end the battle, add any domino to the hand, mark the hand, create a domino
 
@@ -16,6 +17,7 @@ signal create_domino_pressed
 signal debug_add_pressed(type_id: int, level: int)      # debug: put a domino of this kind and level into the hand
 
 const Settings = preload("res://scripts/settings.gd")
+const Keybinds = preload("res://scripts/keybinds.gd")
 const Marks = preload("res://scripts/marks.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const ScrollPager = preload("res://scripts/scroll_pager.gd")
@@ -34,7 +36,7 @@ const LABELS := {
 }
 
 ## id, text of the tab. The pages are the nodes of the same name in the scene.
-const TABS := [["general", "General"], ["game", "Game"], ["graphics", "Graphics"], ["run", "Run"], ["debug", "Debug"]]
+const TABS := [["general", "General"], ["game", "Game"], ["graphics", "Graphics"], ["keys", "Keys"], ["run", "Run"], ["debug", "Debug"]]
 
 @onready var list: VBoxContainer = %Options      # the toggles of the Game page: nothing else is in it
 @onready var close_b: Button = %Close
@@ -53,6 +55,8 @@ var _camera_buttons := {}
 var _mode_buttons := {}
 var _res_buttons := {}
 var _theme_buttons := {}
+var _key_buttons := {}           # action id -> [Button per key slot, then the controller's]
+var _waiting: Array = []         # [id, slot] while a new key is awaited
 var _skin_buttons := {}
 var _volume_sliders := {}
 var _volume_labels := {}
@@ -103,11 +107,91 @@ func _ready() -> void:
 	_build_camera_row(_pages["game"])
 	_build_display_rows(_pages["graphics"])
 	_build_theme_rows(_pages["graphics"])
+	_build_keys_page()
 	_build_run_row(_pages["run"])
 	_build_debug_page(_pages["debug"])
 	_build_tabs()
 	close_b.pressed.connect(close)
 	_last_window_size = get_window().size
+
+
+# ---- the keys ----
+
+## The Keys page is made here, between Graphics and Run.
+func _build_keys_page() -> void:
+	var page := VBoxContainer.new()
+	page.name = "Keys"
+	var pages: Node = _pages["graphics"].get_parent()
+	pages.add_child(page)
+	pages.move_child(page, _pages["graphics"].get_index() + 1)
+	_pages["keys"] = page
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 260)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	ScrollPager.attach(scroll)
+	for a in Keybinds.ACTIONS:
+		var row := HBoxContainer.new()
+		rows.add_child(row)
+		var l := Label.new()
+		l.text = a[1]
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(l)
+		_key_buttons[a[0]] = []
+		for slot in Keybinds.SLOTS + 1:      # the last one is the controller
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(90, 26)
+			b.focus_mode = Control.FOCUS_NONE
+			b.pressed.connect(_wait_for_key.bind(a[0], slot))
+			row.add_child(b)
+			_key_buttons[a[0]].append(b)
+	var reset := Button.new()
+	reset.text = "Reset controls to default"
+	reset.pressed.connect(func():
+		_stop_waiting()
+		Keybinds.reset()
+		Settings.save()
+		_show_keys())
+	page.add_child(reset)
+	_show_keys()
+
+
+func _show_keys() -> void:
+	for id in _key_buttons:
+		for slot in Keybinds.SLOTS + 1:
+			var is_pad := slot == Keybinds.SLOTS
+			var text := Keybinds.pad_name(id) if is_pad else Keybinds.key_name(id, slot)
+			if is_pad:
+				text = "Pad: " + text
+			_key_buttons[id][slot].text = ("Press button" if is_pad else "Press a key") if _waiting == [id, slot] else text
+
+
+func _wait_for_key(id: String, slot: int) -> void:
+	_waiting = [id, slot]
+	Keybinds.capture = _on_key
+	_show_keys()
+
+
+## Escape gives up, except when the key being set is Cancel's. A key slot only takes a key and the controller slot only a
+## controller button: the other kind gives up too.
+func _on_key(code: int) -> void:
+	if not _waiting.is_empty() and (code >= Keybinds.PAD) == (_waiting[1] == Keybinds.SLOTS) \
+			and (code != KEY_ESCAPE or _waiting[0] == "cancel"):
+		Keybinds.bind(_waiting[0], _waiting[1], code)
+		Settings.save()
+	_waiting = []
+	_show_keys()
+
+
+func _stop_waiting() -> void:
+	if _waiting.is_empty():
+		return
+	_waiting = []
+	Keybinds.capture = Callable()
+	_show_keys()
 
 
 # ---- the tabs ----
@@ -132,6 +216,7 @@ func _build_tabs() -> void:
 func _select_tab(id: String) -> void:
 	if not _pages.has(id):
 		return
+	_stop_waiting()
 	_tab = id
 	for k in _pages:
 		_pages[k].visible = k == id
@@ -604,6 +689,7 @@ func open(game = null, in_run: bool = true) -> void:
 	scroll_slider.set_value_no_signal(roundi(Settings.scroll_speed * 100.0))
 	scroll_label.text = "%d%%" % roundi(Settings.scroll_speed * 100.0)
 	_refresh_display()
+	_show_keys()
 	_select_tab(_tab)
 	visible = true
 
@@ -621,6 +707,7 @@ static func time_text(seconds: float) -> String:
 
 
 func close() -> void:
+	_stop_waiting()
 	visible = false
 	closed.emit()
 

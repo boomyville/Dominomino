@@ -53,6 +53,8 @@ const INTRO_MARGIN := 48.0         # how far past the edge of the screen a battl
 ## The squares a battler stands on (dominoes cannot go there).
 const FOOTPRINT_COLORS := {"p": Color(0.25, 0.5, 1.0), "c": Color(0.95, 0.25, 0.2)}
 const Recorder = preload("res://scripts/replay/recorder.gd")
+const Keyboard = preload("res://scripts/keyboard.gd")
+const Keybinds = preload("res://scripts/keybinds.gd")
 
 var game
 var versus = null          # replay/versus.gd while you play against the AI
@@ -66,6 +68,7 @@ var time_scale := 1.0      # tests speed the waits up
 var run_active := false    # a run is going (New game or Load game was pressed): only then is it saved
 
 var sel := -1              # selected hand index
+var keyboard               # keyboard.gd
 var drag = null            # {i, x, y, rot, a, b, on}
 var pending = null         # dropped on the board, waiting for OK / Cancel
 var pdrag = null           # pointer is down on the pending domino
@@ -149,6 +152,9 @@ func _ready() -> void:
 	hud.menu_pressed.connect(_open_menu)
 	hud.watch_requested.connect(watch_run)
 	hud.versus_requested.connect(play_versus)
+	keyboard = Keyboard.new()
+	keyboard.main = self
+	add_child(keyboard)
 	_refresh_ui()
 	hud.show_title(SaveGame.exists())      # the game starts at the title screen (the run begins with New game or Load game)
 
@@ -630,6 +636,7 @@ func _refresh_ui() -> void:
 		"sel": sel,
 		"pending": pending != null,
 		"drag_index": drag.i if drag != null else -1,
+		"kb_hint": _kb_hint() if drag != null and drag.has("kb") else "",
 		"pending_index": pending.i if pending != null else -1,
 		"keep_hand_low": _pending_behind_hand(),
 		"move": pending if pending != null else {},
@@ -638,6 +645,11 @@ func _refresh_ui() -> void:
 		hud.show_game_over(_stats_rows())
 	else:
 		hud.hide_game_over()
+
+
+## The hint line while the keyboard has a domino on the board.
+func _kb_hint() -> String:
+	return "%s move, %s rotates, %s places, %s cancels" % ["D-pad / stick" if Keybinds.using_pad else "Arrows", Keybinds.label("rotate"), Keybinds.label("confirm"), Keybinds.label("cancel")]
 
 
 ## A domino waiting for OK where the raised hand would cover it: the hand stays down until OK or Cancel.
@@ -902,6 +914,8 @@ func _can_play_now() -> bool:
 func _on_domino_tapped(view) -> void:
 	if not _can_play_now():
 		return
+	if drag != null and drag.has("kb"):
+		drag = null          # the mouse takes over from the keyboard cursor
 	_set_tile_info("")
 	if sel == view.index:
 		if game.can_rotate():
@@ -992,7 +1006,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton \
 			and event.button_index == MOUSE_BUTTON_LEFT \
 			and not event.pressed \
-			and drag != null:
+			and drag != null and not drag.has("kb"):
 		_drop()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1029,9 +1043,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		if event.pressed and event.index >= 1 and drag != null:
 			_rotate_drag()      # second finger rotates the domino being dragged
-	elif event is InputEventKey:
-		if event.pressed and event.keycode == KEY_R and drag != null:
-			_rotate_drag()
 
 
 ## What the square does, in words: the mark of the domino on it ("Burned 3: ..."), else its effect tile ("Draw tile: Draw 1
@@ -1107,6 +1118,10 @@ func _hit_pending(pos: Vector2) -> bool:         # pos: where the pointer is on 
 
 
 func _press(pos: Vector2) -> void:
+	if drag != null and drag.has("kb") and not hud.tray.get_global_rect().has_point(pos):
+		drag = null                 # a click drops the keyboard cursor
+		sel = -1
+		_refresh_ui()
 	if sel < 0 and drag == null and pending == null:
 		_set_tile_info(_info_at(pos))        # inspecting: a click (a tap) on a tile says what it does
 		var g := _to_grid(to_local(pos))

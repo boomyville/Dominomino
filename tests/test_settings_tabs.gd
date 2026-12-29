@@ -17,8 +17,8 @@ func test_tabs() -> void:
 	await create_timer(0.5).timeout
 	var w = main.hud.settings_window
 	w.open(main.game, true)
-	expect(w._tab_buttons.size() == 5, "five tabs")
-	expect(w._tab_buttons.keys() == ["general", "game", "graphics", "run", "debug"], "General, Game, Graphics, Run, Debug: %s" % [w._tab_buttons.keys()])
+	expect(w._tab_buttons.size() == 6, "six tabs")
+	expect(w._tab_buttons.keys() == ["general", "game", "graphics", "keys", "run", "debug"], "General, Game, Graphics, Keys, Run, Debug: %s" % [w._tab_buttons.keys()])
 	for id in w._pages:
 		w._tab_buttons[id].pressed.emit()
 		var shown := []

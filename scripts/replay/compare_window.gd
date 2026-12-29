@@ -17,6 +17,7 @@ func _init() -> void:
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(cover)
+	cover.add_to_group("keyboard_overlay")
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cover.add_child(center)

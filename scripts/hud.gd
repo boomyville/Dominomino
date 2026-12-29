@@ -269,6 +269,8 @@ func refresh(game, st: Dictionary) -> void:
 		_hint = "Computer turn"
 	elif st.pending:
 		_hint = "Tap the domino or press OK to place it"
+	elif st.get("kb_hint", "") != "":
+		_hint = st.kb_hint
 	elif st.drag_index >= 0:
 		_hint = "Right-click or second finger to rotate"
 	elif st.sel >= 0:

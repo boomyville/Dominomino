@@ -20,6 +20,7 @@ func _init() -> void:
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(cover)
+	cover.add_to_group("keyboard_overlay")
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)        # between the two fighters' panels
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH

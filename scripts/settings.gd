@@ -4,6 +4,7 @@ extends RefCounted
 
 const PATH := "user://settings.cfg"
 const UiThemes = preload("res://scripts/ui_themes.gd")
+const Keybinds = preload("res://scripts/keybinds.gd")
 
 ## Show how much HP you would lose to the enemy's attacks (on the intent line and on your HP bar).
 static var show_damage_taken := true
@@ -316,6 +317,7 @@ static func note_window_resized(win: Window) -> void:
 static func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PATH) != OK:
+		Keybinds.reset()
 		apply_audio()
 		return
 	for k in KEYS:
@@ -339,6 +341,7 @@ static func load_settings() -> void:
 	for vid in VOLUMES:
 		volume[vid] = clampf(float(cfg.get_value("options", "volume_" + vid, 1.0)), 0.0, 1.0)
 	scroll_speed = clampf(float(cfg.get_value("options", "scroll_speed", 0.5)), 0.1, 1.5)
+	Keybinds.read(cfg)
 	apply_audio()
 
 
@@ -357,4 +360,5 @@ static func save() -> void:
 	cfg.set_value("options", "scroll_speed", scroll_speed)
 	for id in VOLUMES:
 		cfg.set_value("options", "volume_" + id, volume[id])
+	Keybinds.write(cfg)
 	cfg.save(PATH)
