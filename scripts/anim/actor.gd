@@ -197,7 +197,8 @@ func draw(canvas: CanvasItem, centre: Vector2, toward: Vector2, alpha: float) ->
 
 ## The marks that go with an acted-out pose: the swish of a slash, the ring of a summon or a cast.
 func _draw_extras(canvas: CanvasItem, pn: String, feet: Vector2, toward: Vector2, p: float, alpha: float) -> void:
-	var chest := feet - Vector2(0.0, sprite.height * 0.55)
+	var body: Vector2 = sprite.body()
+	var chest := feet + Vector2(0.0, lerpf(body.y, body.x, 0.55))
 	match pn:
 		"slash":
 			if p > 0.3:
@@ -207,6 +208,6 @@ func _draw_extras(canvas: CanvasItem, pn: String, feet: Vector2, toward: Vector2
 				canvas.draw_arc(c, 16.0, a0, a0 + 2.2 * sweep, 12, Color(0.0, 0.0, 0.0, alpha), 3.0)
 				canvas.draw_arc(c, 16.0, a0, a0 + 2.2 * sweep, 12, Color(1.0, 1.0, 1.0, alpha), 1.0)
 		"summon":
-			canvas.draw_arc(feet, 6.0 + 16.0 * p, 0.0, TAU, 24, Color(0.0, 0.0, 0.0, alpha * (1.0 - p)), 1.0)
+			canvas.draw_arc(feet + Vector2(0.0, body.y), 6.0 + 16.0 * p, 0.0, TAU, 24, Color(0.0, 0.0, 0.0, alpha * (1.0 - p)), 1.0)
 		"cast":
 			canvas.draw_arc(chest, 4.0 + 14.0 * p, 0.0, TAU, 20, Color(0.0, 0.0, 0.0, alpha * (1.0 - p)), 1.0)

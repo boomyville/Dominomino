@@ -20,7 +20,7 @@ extends RefCounted
 ##   short_text        -> s                 text template, see desc_text.gd
 ##   long_text         -> d                 text template, see desc_text.gd
 ##   effects           -> fx                list of effects (EFFECT_KEYS below)
-##   animation         -> anim              list of steps, see scripts/anim/actions.gd
+##   animation         -> anim              list of steps, see scripts/anim/actions.gd, or a template (anim/templates.gd)
 ##   animation_fast    -> quick             list of steps
 ##   levels            -> levels            {"2": {...readable keys to replace...}}
 ##
@@ -307,6 +307,8 @@ const SCALING := {
 }
 
 ## Which number the effect starts from instead of the pips added up (see pip_metric.gd).
+const AnimTemplates = preload("res://scripts/anim/templates.gd")
+
 const PIPS_USED := {"sum": "sum", "highest": "max", "lowest": "min", "difference": "diff", "product": "prod"}
 
 ## Readable effect key -> engine effect key. "scaling", "per_pip", "pips_per_point", "plus" and "amount" are special (see effect_row).
@@ -769,9 +771,12 @@ static func validate(r: Dictionary, partial: bool = false) -> Array:
 	for key in ["short_text", "long_text"]:
 		if r.has(key) and not (r[key] is String):
 			errs.append("\"%s\" must be text" % key)
-	for key in ["animation", "animation_fast"]:
-		if r.has(key) and not (r[key] is Array):
-			errs.append("\"%s\" must be a list of steps" % key)
+	if r.has("animation") and AnimTemplates.is_ref(r["animation"]):
+		errs.append_array(AnimTemplates.errors(r["animation"]))
+	elif r.has("animation") and not (r["animation"] is Array):
+		errs.append("\"animation\" must be a list of steps or {\"template\": name}")
+	if r.has("animation_fast") and not (r["animation_fast"] is Array):
+		errs.append("\"animation_fast\" must be a list of steps")
 	if not partial:
 		if str(r.get("name", "")).strip_edges() == "":
 			errs.append("\"name\" is missing")

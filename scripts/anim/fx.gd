@@ -8,8 +8,8 @@ var actor                      # the Actor it plays on
 var frames: SpriteFrames = null
 var anim := ""                 # which animation of the frames, "" = drawn as a plain shape (fallback)
 var shape := "ring"            # the plain shape
-var anchor := "chest"          # "chest" | "feet" | "head"
-var offset := Vector2.ZERO     # board pixels from the anchor
+var anchor := "center"         # FxLibrary.POSITIONS: "top" | "center" | "bottom"
+var offset := Vector2.ZERO     # board pixels from the anchor (the effect's own y and the step's offset)
 var zoom := 1.0
 var mirror := false
 var t0 := 0                    # Time.get_ticks_msec() when it started
@@ -22,11 +22,13 @@ func _init(on_actor, fx_name: String, opts: Dictionary, anim_scale: float) -> vo
 	actor = on_actor
 	speed = maxf(anim_scale, 0.01)
 	t0 = Time.get_ticks_msec()
-	anchor = str(opts.get("at", "chest"))
-	offset = FxLibrary.vector_of(opts.get("offset", null))
-	zoom = float(opts.get("scale", 1.0))
-	mirror = bool(opts.get("flip", false))
 	frames = FxLibrary.frames(fx_name)
+	var own := FxLibrary.placing(frames)
+	anchor = str(opts.get("at", own.at))
+	anchor = str(FxLibrary.OLD_NAMES.get(anchor, anchor))
+	zoom = float(opts.get("scale", 1.0))
+	offset = Vector2(0.0, own.y) * zoom + FxLibrary.vector_of(opts.get("offset", null))
+	mirror = bool(opts.get("flip", own.flip))
 	anim = FxLibrary.anim_name(frames)
 	if anim != "":
 		length = FxLibrary.length(frames, anim)
@@ -48,15 +50,15 @@ func done() -> bool:
 	return _t() >= length
 
 
-## Where it is drawn: the character's feet, up to the anchor, plus the offset.
+## Where it is drawn: the top, middle or bottom of the character's picture, plus the offset.
 func position() -> Vector2:
-	var h: float = actor.sprite.height
-	var up := h * 0.55
-	if anchor == "feet":
-		up = 0.0
-	elif anchor == "head":
-		up = h
-	return actor.last_feet - Vector2(0.0, up) + offset
+	var body: Vector2 = actor.sprite.body()
+	var y := (body.x + body.y) / 2.0
+	if anchor == "bottom":
+		y = body.y
+	elif anchor == "top":
+		y = body.x
+	return actor.last_feet + Vector2(0.0, y) + offset
 
 
 func draw(canvas: CanvasItem) -> void:

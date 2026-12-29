@@ -13,6 +13,7 @@ var centered := true             # the AnimatedSprite2D's Centered
 var flip := false                # the AnimatedSprite2D's Flip H
 var height := 40.0               # how tall the character is above its feet
 var shift := Vector2.ZERO        # moves the character on the board (sprite_defs.gd)
+var _body := Vector2.ZERO        # cache of body()
 
 
 ## scene_path: a scene of its own (an enemy's), "" for the one in sprite_defs.gd.
@@ -46,6 +47,7 @@ func use_frames(sf: SpriteFrames, off: Vector2, is_centered: bool, mirrored: boo
 	offset = off
 	centered = is_centered
 	flip = mirrored
+	_body = Vector2.ZERO
 	if height_override > 0.0:
 		height = height_override
 	elif frames_res != null:
@@ -114,6 +116,24 @@ func frame_texture(pose: String, t: float) -> Texture2D:
 		if tt < acc:
 			return frames_res.get_frame_texture(pn, i)
 	return frames_res.get_frame_texture(pn, n - 1)
+
+
+## Where the picture of the character really is: (top, bottom) of what is drawn in the first idle frame, as y relative to
+## the point the frame is placed on (+ is down). A frame has empty space around the art and the scene's Offset need not put
+## the feet on that point, so effects (fx.gd) go by this and not by the frame or `height`.
+func body() -> Vector2:
+	if _body == Vector2.ZERO:
+		_body = Vector2(-height, 0.0)
+		var tex: Texture2D = frame_texture("idle", 0.0)
+		var img: Image = tex.get_image() if tex != null else null
+		if img != null:
+			if img.is_compressed():
+				img.decompress()
+			var used := img.get_used_rect()
+			if used.has_area():
+				var top := frame_rect(tex).position.y
+				_body = Vector2(top + used.position.y, top + used.end.y)
+	return _body
 
 
 ## Where to draw a frame, relative to the character's feet.

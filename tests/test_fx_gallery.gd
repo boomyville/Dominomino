@@ -28,8 +28,12 @@ func _initialize() -> void:
 	for fx in all:
 		if all[fx].has("Slash"):
 			mine = fx
-	var other := "Hit1" if mine != "Hit1" else "Hit2"
-	expect(mine != "" and not all.has(other), "Slash has an effect, and there is an unused one to try")
+	var other := ""
+	for fx in FxGallery.effects():
+		if not all.has(fx) and not ("Slash" in fx):
+			other = fx
+			break
+	expect(mine != "" and other != "", "Slash has an effect, and there is an unused one to try")
 
 	var studio = load("res://scripts/anim_studio.gd").open_over(self)
 	await process_frame
@@ -49,25 +53,26 @@ func _initialize() -> void:
 	expect("Slash" in g.used_l.text and "frames" in g.info_l.text, "the side shows who uses it")
 
 	# Slash has an fx step: selected, it is replaced and keeps its settings
+	studio.use_template("")                # its template as steps of its own, to edit them
 	var names := func(): return studio.steps.map(func(s): return Actions.step_name(s))
 	var at: int = names.call().find("fx")
 	var count: int = studio.steps.size()
 	studio.list.select(at)
 	studio.use_effect(other)
 	expect(studio.steps.size() == count and Actions.step_arg(studio.steps[at]) == other
-			and Actions.step_opts(studio.steps[at]).get("wait") == 8, "the selected effect step is replaced, its wait stays")
+			and Actions.step_opts(studio.steps[at]).get("wait") == "50%", "the selected effect step is replaced, its wait stays")
 	expect("Not used" in studio.used_l.text, "the studio says whether it is used")
 
-	studio.at_o.select(2)
+	studio.at_o.select(1)
 	studio.off_x.value = 3
 	studio.off_y.value = -5
 	studio.flip_c.button_pressed = true
 	studio.replace_step()
 	var o: Dictionary = Actions.step_opts(studio.steps[at])
-	expect(o.get("at") == "head" and o.get("offset") == [3, -5] and o.get("flip") == true, "spot, offset and flip go into the step")
+	expect(o.get("at") == "top" and o.get("offset") == [3, -5] and o.get("flip") == true, "spot, offset and flip go into the step")
 	studio.at_o.select(0)
 	studio._show_step(at)
-	expect(studio.at_o.selected == 2 and studio.off_y.value == -5 and studio.flip_c.button_pressed, "and are read back")
+	expect(studio.at_o.selected == 1 and studio.off_y.value == -5 and studio.flip_c.button_pressed, "and are read back")
 
 	# with nothing selected a new step goes before the damage
 	studio.steps = ["slash", "damage_enemy"]
