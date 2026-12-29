@@ -278,16 +278,7 @@ func _build_form() -> void:
 		_changed())
 	_row(form, "Background", art_o)
 
-	_label(form, "Only for (none ticked = every class)")
-	var cats := HFlowContainer.new()
-	form.add_child(cats)
-	for c in DominoSchema.CLASS_CATEGORIES + DominoSchema.GEAR_CATEGORIES + DominoSchema.THEME_CATEGORIES:
-		_check(cats, c, def.get("categories", []).has(c), func(on):
-			var have: Array = def.get("categories", []).duplicate()
-			have.erase(c)
-			if on:
-				have.append(c)
-			def.categories = have)
+	_build_categories(def)
 
 	_spin(form, "Options offered", def.offer, 1, 8, 1, func(v): def.offer = int(v))
 	_check(form, "Shuffle the options", def.shuffle, func(on): def.shuffle = on)
@@ -299,6 +290,39 @@ func _build_form() -> void:
 	_button(form, "+ Option", func():
 		add_option()
 		_build_form.call_deferred())
+
+
+## The classes that meet the event: typed with commas, or added from the drop-down. One matching category is enough.
+func _build_categories(def: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	var edit := LineEdit.new()
+	edit.text = ", ".join(PackedStringArray(def.get("categories", [])))
+	edit.placeholder_text = "empty = every class"
+	edit.tooltip_text = "A class with at least one of these meets the event."
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var apply := func(t: String):
+		var have := []
+		for part in t.split(",", false):
+			var c := part.strip_edges().to_lower()
+			if c != "" and not have.has(c):
+				have.append(c)
+		def.categories = have
+		_changed()
+	edit.text_changed.connect(apply)
+	row.add_child(edit)
+	var add := OptionButton.new()
+	add.add_item("Add...")
+	for c in Events.CATEGORIES:
+		add.add_item(c)
+	add.item_selected.connect(func(i):
+		if i > 0:
+			var now := edit.text.strip_edges().trim_suffix(",")
+			edit.text = add.get_item_text(i) if now == "" else "%s, %s" % [now, add.get_item_text(i)]
+			apply.call(edit.text)
+			edit.text = ", ".join(PackedStringArray(def.categories))
+			add.select(0))
+	row.add_child(add)
+	_row(form, "Only for", row)
 
 
 func _build_option(def: Dictionary, id: String) -> void:

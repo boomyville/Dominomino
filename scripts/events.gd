@@ -28,7 +28,7 @@ const DominoSchema = preload("res://scripts/domino_schema.gd")
 ##   rolls    {name: [lo, hi]} numbers rolled when the event starts (then stored in the event: event.rolls)
 ##   chance   {option id: chance} an option that only appears with this chance (0.5 = half of the time)
 ##   acts     the acts it can appear in ([] = all)
-##   categories  like a domino's (domino_schema.gd): a class without them never meets the event ([] = everyone)
+##   categories  from CATEGORIES: only a class with AT LEAST ONE of them meets the event ([] = everyone)
 ##   The Event editor (Developer menu) edits all of this.
 ##   holds_artifact  an artifact is chosen when the event starts ({artifact}, {artifact_title}, {artifact_text})
 ##   follow   {name: {text, options}} what comes after an option with "then": name
@@ -39,6 +39,8 @@ const DominoSchema = preload("res://scripts/domino_schema.gd")
 ## In a name, a text or a slot: {roll name}, {hp} (what the first HP slot really costs or gives you), {hp*2},
 ## {gift:domino}, {relic_title:id}, {relic_text:id}.
 const PATH := "res://data/events.json"
+## What an event can be limited to.
+const CATEGORIES: Array = DominoSchema.CLASS_CATEGORIES + DominoSchema.GEAR_CATEGORIES + DominoSchema.THEME_CATEGORIES
 
 static var LIST: Dictionary = load_file(PATH)
 static var UPGRADES: Array = _upgrade_ids()   # options that upgrade dominoes are never offered together
@@ -80,7 +82,7 @@ static func errors(def) -> Array:
 		out.append('"categories" must be a list')
 	else:
 		for c in def.get("categories", []):
-			if not DominoSchema.CATEGORIES.has(c):
+			if not CATEGORIES.has(c):
 				out.append("no category '%s'" % c)
 	if not out.is_empty():
 		return out
@@ -155,7 +157,8 @@ static func ids_for_act(act: int) -> Array:
 
 
 static func for_class(def: Dictionary, owned: Array) -> bool:
-	return Dominoes.can_offer(def.get("categories", []), owned, "event")
+	var wanted: Array = def.get("categories", [])
+	return wanted.is_empty() or wanted.any(func(c): return Dominoes.in_category(owned, c))
 
 
 ## Write the events to the file. A running game cannot write into res://, so only from the Godot editor.

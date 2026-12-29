@@ -24,7 +24,10 @@ func test_class() -> void:
 		for node in 300:
 			seen[cls][Events.pick(g, node)] = true
 	expect(seen.swordmaster.has("sacrificial_altar"), "a swordmaster meets the altar")
-	expect(not seen.ranger.has("sacrificial_altar") and seen.ranger.size() == 6, "a ranger meets the other 6 only")
+	expect(not seen.ranger.has("sacrificial_altar") and seen.ranger.has("woods_shrine"), "a ranger never meets it")
+	var either := {"categories": ["melee", "bow"]}
+	expect(Events.for_class(either, ["sword"]) and Events.for_class(either, ["bow"]) and not Events.for_class(either, ["magic"]),
+			"one matching category is enough")
 
 
 func test_editor() -> void:

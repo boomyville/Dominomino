@@ -51,7 +51,7 @@ func _option(g, event_id: String, id: String) -> Dictionary:
 
 func test_pool() -> void:
 	var g := _game()
-	expect(Events.LIST.size() == 7, "7 events")
+	expect(Events.LIST.size() >= 7, "at least the 7 first events (the Event editor can add more)")
 	var all_known := true
 	for id in Events.LIST:
 		all_known = all_known and ResourceLoader.exists("res://images/event_art/%s.png" % Events.LIST[id].splash)
@@ -60,9 +60,10 @@ func test_pool() -> void:
 	for node in 200:
 		g.seed_value = node
 		picked[Events.pick(g, node)] = true
-	expect(picked.size() == 7, "a node picks any of them at random (%d different over many runs)" % picked.size())
+	var mine := Events.LIST.keys().filter(func(id): return Events.for_class(Events.LIST[id], g.player_categories()) and Events.in_act(Events.LIST[id], g.map.act))
+	expect(picked.size() == mine.size(), "a node picks any of them at random (%d different over many runs)" % picked.size())
 	expect(Events.in_act({"acts": [2]}, 1) == false and Events.in_act({"acts": [2]}, 2) and Events.in_act({"acts": []}, 7), "an event with acts [2] only happens in act 2, one with none in any act")
-	expect(Events.ids_for_act(1).size() == 7 and Events.ids_for_act(3).size() == 7, "for now all events can happen in every act")
+	expect(Events.ids_for_act(1).has("madness") and Events.ids_for_act(3).has("madness"), "an event without acts can happen in every act")
 	var same := Events.make(g, "madness", 4) == Events.make(g, "madness", 4)
 	expect(same, "an event is the same every time it is made for a node")
 	# every event has numbers in range and appears with its 50% options about half of the time
