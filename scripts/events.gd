@@ -93,8 +93,12 @@ static func errors(def) -> Array:
 		if not (r is Array and r.size() == 2 and r[0] is int and r[1] is int and r[0] <= r[1]):
 			out.append("roll '%s' must be [lo, hi]" % k)
 	var named: Array = def.pool.duplicate()
-	for f in def.get("follow", {}).values():
-		named.append_array(f.get("options", []))
+	for name in def.get("follow", {}):
+		var f: Dictionary = def.follow[name]
+		if not f.get("text") is String or not f.get("options") is Array or f.options.is_empty():
+			out.append("follow-up '%s' needs a text and options" % name)
+		else:
+			named.append_array(f.options)
 	for id in named:
 		if not def.options.has(id):
 			out.append("no option '%s'" % id)

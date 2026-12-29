@@ -6,7 +6,6 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 const FxLibrary = preload("res://scripts/anim/fx_library.gd")
 const AnimStudio = preload("res://scripts/anim_studio.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
-const Templates = preload("res://scripts/anim/templates.gd")
 
 var list := ItemList.new()
 var picture := TextureRect.new()
@@ -40,8 +39,6 @@ static func dominoes_using(fx_name: String) -> Array:
 
 
 static func _uses(value, fx_name: String) -> bool:
-	if Templates.is_ref(value):
-		value = Templates.steps_of(value)
 	if value is Array and value.size() > 1 and value[0] is String and value[0] == "fx" and str(value[1]) == fx_name:
 		return true
 	var inside: Array = value.values() if value is Dictionary else (value if value is Array else [])

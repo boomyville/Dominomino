@@ -14,15 +14,9 @@ const Settings = preload("res://scripts/settings.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const PipMetric = preload("res://scripts/pip_metric.gd")
 
-const SPOTS_AT := ["(effect's own)", "top", "center", "bottom"]
+const SPOTS_AT := ["chest", "feet", "head"]
 const SCREEN_STEPS := ["shake", "shake_target", "flash_screen", "flash_target"]
 const DIRS := ["(default)", "x", "y", "both", "angle"]
-const Templates = preload("res://scripts/anim/templates.gd")
-
-const OWN_STEPS := "(own steps)"
-const POSES := ["slash", "stab", "cast", "lunge", "summon", "defend", "evade"]
-const WHERE := ["user", "target"]
-const STAGE_STEPS := ["hide_board", "show_board", "camera_target", "camera_reset", "wait_fx"]
 const FADES := ["out", "in", "inout"]
 const WHO := ["(default)", "user", "target"]
 const HIT_POSES := ["slash", "stab", "cast", "lunge"]
@@ -39,34 +33,8 @@ class Stage extends Node2D:
 	var hit_t := 0
 	var hit_on := "c"
 
-	var _camera: Tween = null
-	var _home = null                 # where the stage was before the camera moved
-
 	func char_center(who: String) -> Vector2:
 		return SPOTS[who]
-
-	## The camera of a mega spell: the stage slides so the character is in the middle of the picture.
-	func camera_to(who: String) -> void:
-		if _home == null:
-			_home = position
-		await _slide(_home + ((SPOTS.c + SPOTS.p) / 2.0 - SPOTS[who]) * scale)
-
-	func camera_reset(at_once: bool = false) -> void:
-		if _home == null:
-			return
-		if at_once:
-			if _camera != null:
-				_camera.kill()
-			position = _home
-			return
-		await _slide(_home)
-
-	func _slide(to: Vector2) -> void:
-		if _camera != null:
-			_camera.kill()
-		_camera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		_camera.tween_property(self, "position", to, 0.25 * time_scale)
-		await get_tree().create_timer(0.25 * time_scale).timeout
 
 	func pause(sec: float) -> void:
 		await get_tree().create_timer(sec * time_scale).timeout
@@ -78,7 +46,7 @@ class Stage extends Node2D:
 		for who in ["c", "p"]:
 			var at: Vector2 = SPOTS[who]
 			draw_polyline(PackedVector2Array([at + Vector2(-32, 0), at + Vector2(0, -16), at + Vector2(32, 0),
-					at + Vector2(0, 16), at + Vector2(-32, 0)]), Color(Color.GRAY, chor.board_alpha), 1.0)
+					at + Vector2(0, 16), at + Vector2(-32, 0)]), Color.GRAY, 1.0)
 			var other: Vector2 = SPOTS["c" if who == "p" else "p"]
 			chor.actors[who].draw(self, at - Vector2(0, 4), (other - at).normalized(), 1.0)
 		chor.draw_fx(self)
@@ -104,13 +72,6 @@ class FakeCursor:
 
 var path := DominoSchema.CATALOGUE_FILE
 var steps: Array = []
-var tpl := {}                  # {"template": id, ...holes} when the domino uses a template, else empty
-var tpl_o := OptionButton.new()
-var holes := VBoxContainer.new()
-var hole_fields := {}          # param key -> its control
-var _browse_key := ""          # the template hole the effect browser is filling
-var pct_c := CheckBox.new()
-var step_box: Control          # the step editor and its buttons, hidden while a template is used
 static var saved := {}         # name -> steps saved since the game started (the preloaded catalogue is stale after a save)
 var old_speed := ""
 var playing := false
@@ -205,20 +166,12 @@ func _ready() -> void:
 	hits_s.min_value = 1
 	hits_s.max_value = 9
 	_row(box, "Preview hits", hits_s)
-	tpl_o.add_item(OWN_STEPS)
-	for id in Templates.all():
-		tpl_o.add_item(str(Templates.all()[id].name))
-		tpl_o.set_item_metadata(tpl_o.item_count - 1, id)
-	tpl_o.tooltip_text = "A ready made sequence: only fill in its blanks. \"(own steps)\" turns it into steps you can edit"
-	tpl_o.item_selected.connect(func(i): use_template("" if i == 0 else str(tpl_o.get_item_metadata(i))))
-	_row(box, "Template", tpl_o)
-	box.add_child(holes)
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list.item_selected.connect(_show_step)
 	box.add_child(list)
 
 	for s in ["move_to_enemy", "advance", "jump", "return_to_base", "slash", "stab", "lunge", "cast", "summon", "defend",
-			"evade", "damage", "fall", "rise", "fx", "damage_enemy", "effects", "push", "lift", "target_to_base", "hold"] + SCREEN_STEPS + STAGE_STEPS:
+			"evade", "damage", "fall", "rise", "fx", "damage_enemy", "effects", "push", "lift", "target_to_base", "hold"] + SCREEN_STEPS:
 		step_o.add_item(s)
 	fx_o.add_item("(none, tint only)")
 	for f in FxGallery.effects():
@@ -244,11 +197,8 @@ func _ready() -> void:
 	wait_s.max_value = 600
 	wait_s.value = -1
 	tint_e.placeholder_text = "#ff9090"
-	var editor := VBoxContainer.new()
-	step_box = editor
-	box.add_child(editor)
-	_row(editor, "Step", step_o)
-	rows["num"] = _row(editor, "Pixels / frames", num)
+	_row(box, "Step", step_o)
+	rows["num"] = _row(box, "Pixels / frames", num)
 	var pick := HBoxContainer.new()
 	fx_o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fx_o.clip_text = true
@@ -257,11 +207,11 @@ func _ready() -> void:
 	browse.text = "Browse"
 	browse.pressed.connect(browse_effects)
 	pick.add_child(browse)
-	rows["effect"] = _row(editor, "Effect", pick)
+	rows["effect"] = _row(box, "Effect", pick)
 	used_l.clip_text = true
 	used_l.mouse_filter = Control.MOUSE_FILTER_PASS
-	editor.add_child(used_l)
-	rows["on"] = _row(editor, "On", who_o)
+	box.add_child(used_l)
+	rows["on"] = _row(box, "On", who_o)
 	for a in SPOTS_AT:
 		at_o.add_item(a)
 	var spot := HBoxContainer.new()
@@ -274,7 +224,7 @@ func _ready() -> void:
 		spot.add_child(s)
 	flip_c.text = "Flip"
 	spot.add_child(flip_c)
-	rows["spot"] = _row(editor, "At, x, y", spot)
+	rows["spot"] = _row(box, "At, x, y", spot)
 	for s in [sec_s, power_s]:
 		s.step = 0.05 if s == sec_s else 1.0
 		s.min_value = 0.05 if s == sec_s else 0.0
@@ -295,35 +245,28 @@ func _ready() -> void:
 	color_b.color = Color.WHITE
 	for f in FADES:
 		fade_o.add_item(f)
-	rows["sec"] = _row(editor, "Duration (seconds)", sec_s)
-	rows["power"] = _row(editor, "Strength (pixels)", power_s)
-	rows["dir"] = _row(editor, "Direction", dirs)
-	rows["color"] = _row(editor, "Colour + alpha", color_b)
-	rows["fade"] = _row(editor, "Fade", fade_o)
-	rows["size"] = _row(editor, "Effect size", size_s)
-	pct_c.text = "% of effect"
-	var waits := HBoxContainer.new()
-	wait_s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	waits.add_child(wait_s)
-	waits.add_child(pct_c)
-	rows["wait"] = _row(editor, "Wait frames (-1 = all)", waits)
+	rows["sec"] = _row(box, "Duration (seconds)", sec_s)
+	rows["power"] = _row(box, "Strength (pixels)", power_s)
+	rows["dir"] = _row(box, "Direction", dirs)
+	rows["color"] = _row(box, "Colour + alpha", color_b)
+	rows["fade"] = _row(box, "Fade", fade_o)
+	rows["size"] = _row(box, "Effect size", size_s)
+	rows["wait"] = _row(box, "Wait frames (-1 = all)", wait_s)
 	each_c.button_pressed = true
 	each_c.tooltip_text = "A multi-hit domino plays this step at every hit (it must come after the slash or cast)"
-	rows["each"] = _row(editor, "Repeat each hit", each_c)
+	rows["each"] = _row(box, "Repeat each hit", each_c)
 	who_o.item_selected.connect(func(_i): _default_each())
-	rows["tint"] = _row(editor, "Tint", tint_e)
+	rows["tint"] = _row(box, "Tint", tint_e)
 	then_e.placeholder_text = "damage step: slash, lunge"
-	rows["then"] = _row(editor, "Next hit poses", then_e)
-	_buttons(editor, {"Add": add_step, "Replace": replace_step, "Delete": delete_step,
-			"Up": move_step.bind(-1), "Down": move_step.bind(1)})
-	_buttons(box, {"Play": play.bind("p"), "Enemy plays": play.bind("c"), "Save": save, "Use default": use_default, "Close": close})
+	rows["then"] = _row(box, "Next hit poses", then_e)
+	_buttons(box, {"Add": add_step, "Replace": replace_step, "Delete": delete_step,
+			"Up": move_step.bind(-1), "Down": move_step.bind(1), "Enemy plays": play.bind("c")})
+	var last := _buttons(box, {"Play": play.bind("p"), "Save": save, "Use default": use_default, "Close": close})
 	loop_c.text = "Loop"
 	slow_c.text = "Half speed"
 	slow_c.toggled.connect(func(on): stage.time_scale = 2.0 if on else 1.0)
-	var toggles := HBoxContainer.new()
-	toggles.add_child(loop_c)
-	toggles.add_child(slow_c)
-	box.add_child(toggles)
+	last.add_child(loop_c)
+	last.add_child(slow_c)
 	gallery = FxGallery.new()
 	add_child(gallery)
 	gallery.chosen.connect(use_effect)
@@ -352,7 +295,7 @@ func _show_rows() -> void:
 	var shaking := sname.begins_with("shake")
 	var flashing := sname.begins_with("flash")
 	var shown := {"num": NUMBERED.has(sname), "effect": fx, "spot": fx, "size": fx, "tint": fx,
-			"on": not (["shake", "flash_screen", "effects", "damage_enemy", "hold"] + STAGE_STEPS).has(sname) or sname == "camera_target",
+			"on": not ["shake", "flash_screen", "effects", "damage_enemy", "hold"].has(sname),
 			"wait": fx or shaking or flashing, "each": fx or shaking or flashing, "then": sname == "damage_enemy",
 			"sec": shaking or flashing, "power": shaking, "dir": shaking, "color": flashing, "fade": sname == "flash_screen"}
 	for key in shown:
@@ -409,117 +352,12 @@ func _show_usage() -> void:
 
 
 func browse_effects() -> void:
-	_browse_key = ""
 	gallery.open(usage(), _picked_effect())
-
-
-## Browse for a template's effect hole.
-func browse_hole(key: String) -> void:
-	_browse_key = key
-	gallery.open(usage(), str(Templates.values(tpl).get(key, "")))
-
-
-## Use a template (its id), or with "" turn it into steps of the domino's own.
-func use_template(id: String) -> void:
-	if id == "":
-		tpl = {}
-	else:
-		var next := {"template": id}
-		var params: Array = Templates.all()[id].params
-		for p in params:                      # holes of the same name keep what they had
-			if tpl.has(p.key):
-				next[p.key] = tpl[p.key]
-		tpl = next
-		steps = Templates.steps_of(tpl)
-	_show_template()
-	_fill(-1)
-	status.text = "Own steps: edit them below. Save to keep it." if id == "" else "Template. Fill in its blanks, then Save."
-
-
-## The template's name and one field per blank; the step editor only for own steps.
-func _show_template() -> void:
-	var id := str(tpl.get("template", ""))
-	tpl_o.select(0)
-	for i in range(1, tpl_o.item_count):
-		if str(tpl_o.get_item_metadata(i)) == id:
-			tpl_o.select(i)
-	step_box.visible = id == ""
-	for c in holes.get_children():
-		holes.remove_child(c)
-		c.queue_free()
-	hole_fields = {}
-	if id == "":
-		return
-	var v := Templates.values(tpl)
-	for p in Templates.all()[id].params:
-		var key: String = p.key
-		var field: Control
-		match str(p.type):
-			"number":
-				var n := SpinBox.new()
-				n.step = 0.25 if key == "scale" else 1.0
-				n.min_value = -300 if key == "y" else 0
-				n.max_value = 300
-				n.value = float(v[key])
-				n.value_changed.connect(func(x): set_hole(key, x if key == "scale" else int(x)))
-				field = n
-			"color":
-				var e := LineEdit.new()
-				e.placeholder_text = "none, e.g. #ff0000"
-				e.text = str(v[key])
-				e.text_changed.connect(func(t): set_hole(key, t.strip_edges()))
-				field = e
-			_:
-				var o := OptionButton.new()
-				var choices: Array = POSES if p.type == "pose" else WHERE if p.type == "who" else SPOTS_AT if p.type == "at" \
-						else ["(none)"] + Array(FxGallery.effects())
-				for c in choices:
-					o.add_item(c)
-				_select(o, SPOTS_AT[0] if p.type == "at" and str(v[key]) == "" else str(v[key]))
-				o.clip_text = true
-				o.item_selected.connect(func(i): set_hole(key, "" if o.get_item_text(i) in ["(none)", SPOTS_AT[0]] else o.get_item_text(i)))
-				field = o
-		hole_fields[key] = field
-		if p.type == "fx":
-			var h := HBoxContainer.new()
-			field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			h.add_child(field)
-			var b := Button.new()
-			b.text = "Browse"
-			b.pressed.connect(browse_hole.bind(key))
-			h.add_child(b)
-			_row(holes, p.label, h)
-		else:
-			_row(holes, p.label, field)
-
-
-## Fill one blank of the template. The default is not written down.
-func set_hole(key: String, value) -> void:
-	for p in Templates.all()[tpl.template].params:
-		if p.key == key:
-			if str(value) == str(p.default) or value == p.default:
-				tpl.erase(key)
-			else:
-				tpl[key] = value
-	steps = Templates.steps_of(tpl)
-	_fill(-1)
 
 
 ## An effect picked in the browser: it replaces the selected fx step, else becomes a new one (after the selected step, or with
 ## none selected, before the damage), and plays.
 func use_effect(fx: String) -> void:
-	if not tpl.is_empty():
-		var key := _browse_key
-		if key == "":                       # the template's first effect hole
-			for p in Templates.all()[tpl.template].params:
-				if p.type == "fx":
-					key = p.key
-					break
-		set_hole(key, fx)
-		_show_template()
-		status.text = "Added %s. Save to keep it." % fx
-		play()
-		return
 	var i := _picked()
 	var is_fx: bool = i >= 0 and Actions.step_name(steps[i]) == "fx"
 	if is_fx:
@@ -577,15 +415,9 @@ func _hits_of(row: Dictionary) -> int:
 func load_domino() -> void:
 	var row: Dictionary = Dominoes.CATALOGUE[domino_o.selected]
 	hits_s.value = _hits_of(row)
-	var own = saved.get(domino_name(), row.get("animation", []))
-	tpl = own.duplicate(true) if Templates.is_ref(own) else {}
-	if not tpl.is_empty():
-		steps = Templates.steps_of(tpl)
-		status.text = "Uses a template."
-	else:
-		steps = (own if not own.is_empty() else _default_steps(row)).duplicate(true)
-		status.text = "Its own animation." if not own.is_empty() else "Default animation (nothing saved for it)."
-	_show_template()
+	var own: Array = saved.get(domino_name(), row.get("animation", []))
+	steps = (own if not own.is_empty() else _default_steps(row)).duplicate(true)
+	status.text = "Its own animation." if not own.is_empty() else "Default animation (nothing saved for it)."
 	_fill(-1)
 
 
@@ -607,8 +439,7 @@ func _show_step(i: int) -> void:
 	num.value = float(arg) if NUMBERED.has(sname) and arg != null else float(NUMBERED.get(sname, 0))
 	_select(fx_o, str(arg) if sname == "fx" else "")
 	_select(who_o, str(o.get("on", "")))
-	var at := str(o.get("at", SPOTS_AT[0]))
-	_select(at_o, str(FxLibrary.OLD_NAMES.get(at, at)))
+	_select(at_o, str(o.get("at", "chest")))
 	var offset := FxLibrary.vector_of(o.get("offset", null))
 	off_x.value = offset.x
 	off_y.value = offset.y
@@ -620,8 +451,7 @@ func _show_step(i: int) -> void:
 	_show_usage.call_deferred()
 	size_s.value = float(o.get("scale", 1.0))
 	var w = o.get("wait", true)
-	pct_c.button_pressed = w is String and w.ends_with("%")
-	wait_s.value = -1.0 if w is bool else str(w).to_float()
+	wait_s.value = -1.0 if w is bool else float(w)
 	tint_e.text = str(o.get("tint", ""))
 	then_e.text = ", ".join(PackedStringArray(o.get("then", [])))
 
@@ -649,7 +479,7 @@ func _make_step(old = null):
 		else:
 			o.erase("scale")
 		if wait_s.value >= 0:
-			o["wait"] = _wait_value()
+			o["wait"] = int(wait_s.value)
 		elif not o.get("wait", true) is bool:
 			o.erase("wait")
 		if tint_e.text.strip_edges() != "":
@@ -684,7 +514,7 @@ func _make_step(old = null):
 		if ["shake", "flash_screen"].has(sname):
 			o.erase("on")
 		if wait_s.value >= 0:
-			o["wait"] = _wait_value()
+			o["wait"] = int(wait_s.value)
 		elif not o.get("wait", true) is bool:
 			o.erase("wait")
 	if sname == "damage_enemy":
@@ -711,11 +541,6 @@ func _make_step(old = null):
 	if not o.is_empty():
 		step.append(o)
 	return step[0] if step.size() == 1 else step
-
-
-## The "wait" the wait fields say: frames, or a part of the effect's length.
-func _wait_value():
-	return "%d%%" % int(wait_s.value) if pct_c.button_pressed else int(wait_s.value)
 
 
 func _picked() -> int:
@@ -775,7 +600,7 @@ func save() -> void:
 	if steps.is_empty():
 		status.text = "No steps. Use default removes the animation."
 		return
-	_write(tpl.duplicate(true) if not tpl.is_empty() else steps.duplicate(true))
+	_write(steps.duplicate(true))
 
 
 func use_default() -> void:
@@ -783,8 +608,8 @@ func use_default() -> void:
 		load_domino()
 
 
-## Put (or with no steps, take out) the "animation" of this domino's entry: a list of steps or a template.
-func _write(new_steps) -> bool:
+## Put (or with no steps, take out) the "animation" of this domino's entry.
+func _write(new_steps: Array) -> bool:
 	if not OS.has_feature("editor"):
 		status.text = "Saving only works when run from the Godot editor."
 		return false
@@ -797,8 +622,6 @@ func _write(new_steps) -> bool:
 		rows[at].erase("animation")
 	else:
 		rows[at]["animation"] = new_steps
-		if new_steps is Dictionary:
-			rows[at].erase("animation_fast")       # a template brings its own fast sequence
 	var problem := DominoSchema.write_rows(rows, path)
 	if problem != "":
 		status.text = problem

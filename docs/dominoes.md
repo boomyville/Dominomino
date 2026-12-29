@@ -111,24 +111,8 @@ OTHER KEYS
   "retired": true         out of the game: never rolled, never in the starting deck (keep the row: saved games use the positions)
   "ephemeral": true       discarded at the end of the turn if you do not play it
   "starts_on_top": true   starts on top of the stack
-  "animation": a template with its blanks filled in, {"template": "melee", "hit": "Slash1", "tint": "#ff0000"},
-                          or steps of its own like [["move_to_enemy", 24], "slash", ["fx", "Strike1", {"wait": 8}],
+  "animation" / "animation_fast": steps like [["move_to_enemy", 24], "slash", ["fx", "Strike1", {"wait": 8}],
                           "damage_enemy", "return_to_base"]. All the steps are in scripts/anim/actions.gd.
-  "animation_fast":       steps for animation speed Fast (not needed with a template, it has its own)
-
----------------------------------------------------------------------------------------------------------
-ANIMATION TEMPLATES (data/animation_templates.json; the animation studio has a "Template" list)
-
-  template          what happens                                                     blanks (all optional)
-  melee             runs to the enemy, pose, effect on it, damage, back              pose, hit, tint
-  melee_knockback   the same, and the enemy is pushed back                           pose, hit, tint, distance
-  spell             stays, pose, effect, then the domino's effects                   pose, fx, on (user/target), tint
-  spell_jump        the same while jumping                                           pose, fx, on, tint, height
-  mega_spell        pose, board fades out, camera to the enemy, effect, damage,      pose, hit, tint, scale
-                    board and camera come back
-
-  An empty effect blank plays no effect. A template changes once and every domino that names it follows. New templates:
-  add them to the file; "$name" in the steps is the value of the blank "name".
   "short_text" / "long_text": templates like "{0}{damage}", see desc_text.gd.
 
 LEVELS: a domino is written ONCE. A value that changes with the level is a list with one entry per level, entry 0 first:

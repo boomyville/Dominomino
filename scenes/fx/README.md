@@ -25,12 +25,6 @@ cells in a row) and stitches them; check its guess. To redo a sheet already in t
 The frames are drawn centered on the spot you pick with `at`. Make the cell as big as the effect: the game draws it at its own size
 (the board is drawn at 2x), `scale` changes that.
 
-## Where an effect plays
-Like RPG Maker MV's "position": each effect has its own, **top**, **center** (default) or **bottom** (the feet), plus a Y offset
-and a mirror switch. Set them in the studio's effect browser and press **Save placing**; every domino using the effect
-follows. They are `metadata/position`, `metadata/y_offset` and `metadata/flip` in the `.tres`. A step or a template can
-override them.
-
 ## The `fx` step
 
 `["fx", "<name>", {options}]`, all options are optional:
@@ -38,7 +32,7 @@ override them.
 | option | what it does |
 | --- | --- |
 | `"on"` | `"target"` (default, the other character), `"user"`, `"player"` or `"enemy"` |
-| `"at"` | `"top"`, `"center"` or `"bottom"` of the character. Not given: the effect's own (below) |
+| `"at"` | `"chest"` (default), `"feet"` or `"head"` |
 | `"offset"` | `[x, y]` board pixels from that spot |
 | `"scale"` | `1.0` normal, `2.0` twice as big |
 | `"flip"` | `true` mirrors it |

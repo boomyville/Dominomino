@@ -10,6 +10,8 @@ const Characters = preload("res://scripts/characters.gd")
 const DominoSchema = preload("res://scripts/domino_schema.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const EventWindow = preload("res://scenes/event_window.tscn")
+const Dominoes = preload("res://scripts/dominoes.gd")
+const Relics = preload("res://scripts/relics/relics.gd")
 
 const ART := "res://images/event_art"
 ## Reward kinds (rewards.gd) and the settings a new one starts with.
@@ -27,7 +29,25 @@ const KINDS := {
 	"remove_pick": {"n": 1, "skip": false}, "remove_random": {"n": 1},
 	"reroll_pick": {"n": 1, "skip": false}, "reroll_random": {"n": 1},
 	"uptick_pick": {"n": 1, "by": 1, "skip": false}, "pin_pick": {"pin": "top", "n": 1, "skip": false},
+	"equip": {"n": 1, "of": 2, "skip": false, "title": "A gift", "sub": "Choose a weapon."},
 }
+## The fields of each reward kind (the settings rewards.gd reads).
+const FIELDS := {
+	"heal": ["v", "pct"], "maxhp": ["v", "pct"], "hurt": ["v", "pct", "lethal"], "maxhp_loss": ["v", "pct"],
+	"gems": ["v"], "gems_loss": ["v"],
+	"domino": ["n", "of", "rarity", "type", "skip", "title", "sub"],
+	"domino_many": ["of", "min", "max", "rarity", "type", "title", "sub"],
+	"gift": ["what", "title"], "give_domino": ["what", "skip", "title", "sub"], "give_relic": ["what", "skip", "title", "sub"],
+	"relic": ["n", "of", "rarity", "skip", "title", "sub"], "equip": ["n", "of", "rarity", "wtype", "skip", "title", "sub"],
+	"upgrade_pick": ["n", "skip", "title", "sub"], "upgrade_random": ["n"],
+	"downgrade_pick": ["n", "min_level", "skip", "title", "sub"], "downgrade_random": ["n"],
+	"remove_pick": ["n", "skip", "title", "sub"], "remove_random": ["n"],
+	"reroll_pick": ["n", "skip", "title", "sub"], "reroll_random": ["n"],
+	"uptick_pick": ["n", "by", "skip", "title", "sub"], "pin_pick": ["pin", "n", "upto", "skip", "title", "sub"],
+}
+const LABELS := {"v": "amount", "pct": "% of max HP", "lethal": "can kill", "n": "how many", "of": "choices", "min": "at least",
+		"max": "at most", "rarity": "rarity", "type": "type", "wtype": "weapon", "what": "which", "skip": "can skip",
+		"title": "window title", "sub": "window hint", "min_level": "lowest level", "by": "pips up", "pin": "stack", "upto": "up to"}
 const BLANK := {"title": "New Event", "splash": "blessing", "text": "Something happens.", "npc": "", "talk": [],
 		"pool": [], "offer": 2, "shuffle": false, "rolls": {}, "chance": {}, "acts": [], "categories": [], "options": {}}
 
@@ -278,17 +298,29 @@ func _build_form() -> void:
 		_changed())
 	_row(form, "Background", art_o)
 
+	var busts := [""]
+	for f in ResourceLoader.list_directory(ART):
+		if f.ends_with("_bust.png") and f != "player_bust.png":
+			busts.append(f.trim_suffix("_bust.png"))
+	_choice(form, "NPC picture", busts, str(def.npc), func(v): def.npc = v, "none")
 	_build_categories(def)
 
 	_spin(form, "Options offered", def.offer, 1, 8, 1, func(v): def.offer = int(v))
 	_check(form, "Shuffle the options", def.shuffle, func(on): def.shuffle = on)
-	_json(form, "Acts ([] = all)", def.acts, func(v): def.acts = v)
-	_json(form, "Rolls {name: [lo, hi]}", def.rolls, func(v): def.rolls = v)
+	_line(form, "Acts (empty = all)", ", ".join(PackedStringArray(def.acts.map(func(a): return str(a)))), func(t):
+		def.acts = Array(t.split(",", false)).filter(func(a): return a.strip_edges().is_valid_int()).map(func(a): return int(a.strip_edges())))
+	_check(form, "Holds an artifact ({artifact_title} in texts)", def.get("holds_artifact", false), func(on): _flag(def, "holds_artifact", on))
+	_build_rolls(def)
 
 	for id in def.options:
 		_build_option(def, id)
 	_button(form, "+ Option", func():
 		add_option()
+		_build_form.call_deferred())
+	for f in def.get("follow", {}):
+		_build_follow(def, f)
+	_button(form, "+ Follow-up", func():
+		add_follow()
 		_build_form.call_deferred())
 
 
@@ -339,6 +371,11 @@ func _build_option(def: Dictionary, id: String) -> void:
 			def.chance.erase(id)
 		else:
 			def.chance[id] = v)
+	_spin(form, "Dominoes needed", o.get("need", 0), 0, 99, 1, func(v): _flag(o, "need", int(v)))
+	_spin(form, "Upgraded needed", o.get("need_upgraded", 0), 0, 99, 1, func(v): _flag(o, "need_upgraded", int(v)))
+	_choice(form, "Then", [""] + def.get("follow", {}).keys(), str(o.get("then", "")), func(v): _flag(o, "then", v), "event ends")
+	_check(form, "Needs the held artifact", o.get("needs_artifact", false), func(on): _flag(o, "needs_artifact", on))
+	_check(form, "Is an upgrade (never offered with another)", o.get("group", "") == "upgrade", func(on): _flag(o, "group", "upgrade" if on else ""))
 	var bodies: Array = o.get("variants", [o])
 	for i in bodies.size():
 		var body: Dictionary = bodies[i]
@@ -369,26 +406,157 @@ func _build_slot(body: Dictionary, slot: Dictionary) -> void:
 		_changed()
 		_build_form.call_deferred())
 	row.add_child(kind)
-	var rest := slot.duplicate()
-	rest.erase("k")
-	var edit := LineEdit.new()
-	edit.text = JSON.stringify(rest, "", false)
-	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	edit.text_changed.connect(func(t):
-		var v = JSON.parse_string(t)
-		if v is Dictionary:
-			var k: String = slot.k
-			slot.clear()
-			slot["k"] = k
-			slot.merge(Events.Enemies._whole(v))
-			_changed()
-		else:
-			status.text = "That reward is not valid yet: %s" % t)
-	row.add_child(edit)
 	_button(row, "X", func():
 		body.slots.erase(slot)
 		_changed()
 		_build_form.call_deferred())
+	var fields := HFlowContainer.new()
+	form.add_child(fields)
+	for key in FIELDS.get(slot.k, []):
+		_field(fields, slot, key)
+
+
+## One setting of a reward. An empty or unticked one is left out of the file (rewards.gd then uses its default).
+func _field(parent: Control, slot: Dictionary, key: String) -> void:
+	var box := HBoxContainer.new()
+	parent.add_child(box)
+	if key in ["pct", "lethal", "skip", "upto"]:
+		_check(box, LABELS[key], slot.get(key, false), func(on):
+			if key == "skip":
+				slot[key] = on      # "not said" and "no" differ here
+			else:
+				_flag(slot, key, on))
+		return
+	_label(box, LABELS[key])
+	var choices := []
+	match key:
+		"rarity": choices = ["", "c", "u", "r"]
+		"type": choices = ["", "attack", "skill"]
+		"wtype": choices = ["", "sword", "spear", "axe", "bow", "wand"]
+		"pin": choices = ["top", "bottom"]
+		"what":
+			if slot.k == "give_relic":
+				choices = ["{artifact}"] + (Relics.build() + Relics.build_weapons()).map(func(r): return r.id)
+			else:
+				choices = Dominoes.TY.map(func(t): return t.n)
+	if not choices.is_empty():
+		var o := _options(choices, str(slot.get(key, "")), "any")
+		o.item_selected.connect(func(i):
+			_flag(slot, key, o.get_item_metadata(i))
+			_changed())
+		box.add_child(o)
+		return
+	var e := LineEdit.new()
+	e.set_meta("key", key)
+	e.text = str(slot.get(key, ""))
+	e.custom_minimum_size.x = 330 if key == "sub" else (180 if key == "title" else 110)
+	var words: bool = key in ["title", "sub"]
+	if not words:
+		e.placeholder_text = "number"
+		e.tooltip_text = "A number, or {roll name}."
+	e.text_changed.connect(func(t: String):
+		var v := t.strip_edges()
+		if v == "":
+			slot.erase(key)
+		elif words:
+			slot[key] = t
+		elif v.is_valid_int():
+			slot[key] = int(v)
+		elif v.begins_with("{") and v.ends_with("}"):
+			slot[key] = v
+		else:
+			status.text = "'%s' is not a number or {roll name}." % t
+			return
+		_changed())
+	box.add_child(e)
+
+
+## Set a setting, or take it out when it says nothing (false, 0, "").
+func _flag(d: Dictionary, key: String, v) -> void:
+	if (v is bool and not v) or (v is int and v == 0) or (v is String and v == ""):
+		d.erase(key)
+	else:
+		d[key] = v
+
+
+func _build_rolls(def: Dictionary) -> void:
+	_label(form, "Rolls: numbers picked when the event starts, used as {name}")
+	for roll in def.rolls:
+		var row := HBoxContainer.new()
+		form.add_child(row)
+		var named := [roll]      # the name can change while you type
+		var e := LineEdit.new()
+		e.text = roll
+		e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		e.text_changed.connect(func(t: String):
+			if t == "" or def.rolls.has(t):
+				return
+			var renamed := {}
+			for k in def.rolls:
+				renamed[t if k == named[0] else k] = def.rolls[k]
+			def.rolls = renamed
+			named[0] = t
+			_changed())
+		row.add_child(e)
+		for i in 2:
+			_label(row, "from" if i == 0 else "to")
+			var s := SpinBox.new()
+			s.max_value = 999
+			s.value = def.rolls[roll][i]
+			s.value_changed.connect(func(v):
+				def.rolls[named[0]][i] = int(v)
+				_changed())
+			row.add_child(s)
+		_button(row, "X", func():
+			def.rolls.erase(named[0])
+			_changed()
+			_build_form.call_deferred())
+	_button(form, "+ Roll", func():
+		var n := 1
+		while def.rolls.has("roll_%d" % n):
+			n += 1
+		def.rolls["roll_%d" % n] = [1, 5]
+		_changed()
+		_build_form.call_deferred())
+
+
+## A follow-up: what is said after an option whose "Then" names it, and what you can do next.
+func _build_follow(def: Dictionary, f: String) -> void:
+	var follow: Dictionary = def.follow[f]
+	form.add_child(HSeparator.new())
+	_label(form, "Follow-up: " + f)
+	_text(form, "Text", str(follow.text), func(t): follow.text = t)
+	_label(form, "Its options")
+	var box := HFlowContainer.new()
+	form.add_child(box)
+	for id in def.options:
+		_check(box, id, follow.options.has(id), func(on):
+			follow.options.erase(id)
+			if on:
+				follow.options.append(id))
+	_button(form, "Delete follow-up", func():
+		delete_follow(f)
+		_build_form.call_deferred())
+
+
+func add_follow() -> void:
+	var def: Dictionary = list[current]
+	if not def.has("follow"):
+		def["follow"] = {}
+	var n := 1
+	while def.follow.has("follow_%d" % n):
+		n += 1
+	def.follow["follow_%d" % n] = {"text": "What now?", "options": []}
+	_changed()
+
+
+func delete_follow(f: String) -> void:
+	var def: Dictionary = list[current]
+	def.follow.erase(f)
+	for o in def.options.values():
+		if o.get("then", "") == f:
+			o.erase("then")
+	_changed()
 
 
 func _new_slot(kind: String) -> Dictionary:
@@ -614,22 +782,33 @@ func _text(parent: Control, label: String, value: String, apply: Callable) -> vo
 	var e := TextEdit.new()
 	e.text = value
 	e.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	e.custom_minimum_size.y = 74
+	e.custom_minimum_size.y = 96
 	e.text_changed.connect(func():
 		apply.call(e.text)
 		_changed())
 	_row(parent, label, e)
 
 
-func _json(parent: Control, label: String, value, apply: Callable) -> void:
-	var e := LineEdit.new()
-	e.text = JSON.stringify(value, "", false)
-	e.text_changed.connect(func(t):
-		var v = JSON.parse_string(t)
-		if typeof(v) == typeof(value):
-			apply.call(Events.Enemies._whole(v))
-			_changed())
-	_row(parent, label, e)
+## A drop-down of values ("" shows as `none`). A value that is not among them is added, so it is not lost.
+func _options(values: Array, value: String, none: String) -> OptionButton:
+	var o := OptionButton.new()
+	var all := values.duplicate()
+	if not all.has(value) and value != "":
+		all.append(value)
+	for v in all:
+		o.add_item(none if str(v) == "" else str(v))
+		o.set_item_metadata(o.item_count - 1, v)
+		if str(v) == value:
+			o.select(o.item_count - 1)
+	return o
+
+
+func _choice(parent: Control, label: String, values: Array, value: String, apply: Callable, none: String) -> void:
+	var o := _options(values, value, none)
+	o.item_selected.connect(func(i):
+		apply.call(o.get_item_metadata(i))
+		_changed())
+	_row(parent, label, o)
 
 
 func _spin(parent: Control, label: String, value: float, low: float, high: float, step: float, apply: Callable) -> void:

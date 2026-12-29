@@ -33,20 +33,6 @@ static func frames(fx_name: String) -> SpriteFrames:
 	return res if res is SpriteFrames else null
 
 
-## Where an effect plays, like the "position" of an RPG Maker MV animation.
-const POSITIONS := ["top", "center", "bottom"]
-const OLD_NAMES := {"head": "top", "chest": "center", "feet": "bottom"}
-
-
-## An effect's own placing, kept as metadata in its file (the effect browser sets it): {"at": one of POSITIONS,
-## "y": board pixels down from there, "flip": mirrored}. An "at", "offset" or "flip" on a step wins (y adds to offset).
-static func placing(sf: SpriteFrames) -> Dictionary:
-	if sf == null:
-		return {"at": "center", "y": 0.0, "flip": false}
-	return {"at": str(sf.get_meta("position", "center")), "y": float(sf.get_meta("y_offset", 0.0)),
-			"flip": bool(sf.get_meta("flip", false))}
-
-
 ## The animation to play: "play" if it has frames, else the first one that has. "" if there is none (nothing drawn yet).
 static func anim_name(sf: SpriteFrames) -> String:
 	if sf == null:

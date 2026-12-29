@@ -233,5 +233,3 @@ animations = [{
 "name": &"play",
 "speed": 15.0
 }]
-metadata/position = "bottom"
-metadata/y_offset = -187.0

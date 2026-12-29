@@ -79,7 +79,6 @@ var recentre_tween = null
 var _focus_who := "c"            # whom the camera is zoomed in on
 var _focus_t := 0.0              # 0 the board at rest, 1 panned to _focus_who
 var _focus_tween = null
-var _camera_saved = null          # [whom, how far] the camera was at before an animation's camera_target
 var _focus_cell := Vector2.ZERO  # the square the camera looks at while _focus_who is "cell" (a new effect tile appearing)
 var picked_cell = null           # the square that was clicked (tapped) while inspecting: it gets an outline
 var cell_outline := DominoOutline.new()
@@ -179,33 +178,6 @@ func _focus_to(who: String, t: float) -> void:
 	_focus_tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_focus_tween.tween_method(_set_focus, _focus_t, t, sec)
 	await get_tree().create_timer(sec).timeout
-
-
-## A sequence's camera_target / camera_reset (scripts/anim/): pan to a character whatever Settings.pan_on_action says, and
-## back to where the camera was.
-func camera_to(who: String) -> void:
-	if _camera_saved == null:
-		_camera_saved = [_focus_who, _focus_t]
-	if _focus_t > 0.0 and _focus_who != who:
-		await _focus_to(_focus_who, 0.0)
-	await _focus_to(who, 1.0)
-
-
-func camera_reset(at_once: bool = false) -> void:
-	if _camera_saved == null:
-		return
-	var was: Array = _camera_saved
-	_camera_saved = null
-	if at_once:
-		if _focus_tween != null:
-			_focus_tween.kill()
-			_focus_tween = null
-		_focus_who = was[0]
-		_set_focus(was[1])
-		return
-	if was[1] > 0.0 and _focus_who != was[0]:
-		await _focus_to(_focus_who, 0.0)
-	await _focus_to(was[0] if was[1] > 0.0 else _focus_who, was[1])
 
 
 ## The opening of a battle (called by the game): on an empty screen your battler walks in from the right and the enemy from
@@ -1217,12 +1189,8 @@ func _draw() -> void:
 		res = game.check_p(act)
 		_draw_highlight(act, res.ok)
 
-	var covered := false
 	for it in draw_order():
 		if it.has("ch"):
-			if not covered:       # the battlers are drawn after everything on the board: a hidden board goes under them
-				covered = true
-				_draw_board_cover()
 			_draw_char(it.ch)
 		elif it.has("tile"):
 			_draw_special(it.tile)
@@ -1238,13 +1206,6 @@ func _draw() -> void:
 		var d := Game.dims(act.rot)
 		var c := _P(act.x + d.x / 2.0, act.y + d.y / 2.0, LIFT + THICK + 6)
 		_label_box(c + Vector2(0, -16), ("-%d" % res.cost) if res.ok else res.why, res.ok)
-
-
-## An animation faded the board out (hide_board): the background colour over it.
-func _draw_board_cover() -> void:
-	if chor.board_alpha < 1.0:
-		var cover := Color(RenderingServer.get_default_clear_color(), 1.0 - chor.board_alpha)
-		draw_rect(Rect2(to_local(Vector2.ZERO), VIEW / ZOOM).grow(8.0), cover)
 
 
 func _cell_points(cell: Vector2) -> PackedVector2Array:

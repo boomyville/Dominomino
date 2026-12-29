@@ -35,7 +35,7 @@ extends RefCounted
 ##   EFFECT   ["fx", "slash_hit", {...}]   an effect animation (scenes/fx/slash_hit.tres, see scenes/fx/README.md) plays on the target
 ##            or the user, on top of the board, as part of the sequence. The options are all optional:
 ##              "on":       "target" (the default: the other character) | "user" | "player" | "enemy"
-##              "at":       where on the character it plays: "top" | "center" | "bottom" (default: the effect's own)
+##              "at":       where on the character it plays: "chest" (default) | "feet" | "head"
 ##              "offset":   [x, y] board pixels from there
 ##              "scale":    1.0 bigger or smaller        "flip": true  mirrors it
 ##              "wait":     true (default) the next step waits until the animation is over | false: it does not wait | a number:
@@ -51,10 +51,6 @@ extends RefCounted
 ##                          "color" may also be [r, g, b, a] in 0..1. fade: "out" | "in" (builds up, then ends) | "inout"
 ##            ["flash_target", {"color": "#ffffff", "sec": 0.25}]      the character's shape in that colour, fading out
 ##            All four take "wait" like fx, and "sec" follows the animation speed setting.
-##   STAGE    "hide_board" / "show_board"   the board (not the characters) fades out / back in ({"sec": 0.3, "wait": true})
-##            "camera_target" / "camera_reset"   the camera pans to the target, then back where it was
-##            "wait_fx"                      wait until every effect animation and move started so far is over
-##   WAIT     "wait" in an fx or screen step can also be a part of its length: "60%"
 ##   HITS     A multi-hit domino plays the effect and screen steps after its last strike pose again at every hit, except
 ##            those "on": "user". "each_hit": true or false on a step says otherwise.
 ##   Whatever the sequence did not run happens when it ends, so a domino can never lose an effect.
@@ -62,12 +58,8 @@ extends RefCounted
 ## A domino can write its own in its row in dominoes.json:
 ##     "anim":  [["move_to_enemy", 24], ["jump", 60], "slash", "damage_enemy", "return_to_base"]   (normal speeds)
 ##     "quick": ["slash"]                                                                          (animation speed Fast)
-## "anim" can also name a template with its holes filled in (templates.gd, data/animation_templates.json):
-##     "anim":  {"template": "melee", "hit": "Slash1"}
 ## Without them the sequence comes from what the domino does (ATTACK, SKILL, SUMMON below).
 ## Animation speed Instant plays no sequences at all, the effects just happen.
-
-const Templates = preload("res://scripts/anim/templates.gd")
 
 const ATTACK := [["move_to_enemy", 24], "slash", "damage_enemy", "return_to_base"]
 const ATTACK_QUICK := ["slash"]
@@ -85,8 +77,7 @@ const FOE_SUMMONERS := ["mill", "junk"]
 ## Every step name a sequence may use.
 const STEPS := ["slash", "lunge", "summon", "cast", "damage", "stab", "defend", "evade", "fall", "rise", "jump", "move_to_enemy", "move_to_target", "advance",
 		"return_to_base", "target_to_base", "push", "knockback", "lift", "move", "hold", "wait", "damage_enemy", "damage_player", "hit",
-		"effects", "fx", "shake", "shake_target", "flash_screen", "flash_target",
-		"hide_board", "show_board", "camera_target", "camera_reset", "wait_fx"]
+		"effects", "fx", "shake", "shake_target", "flash_screen", "flash_target"]
 ## The shake and flash steps: how long each takes when it does not say ("sec"), and the colour of the flashes.
 const SCREEN_SEC := {"shake": 0.3, "shake_target": 0.3, "flash_screen": 0.25, "flash_target": 0.25}
 const SCREEN_COLOR := {"flash_screen": "#ffffffc0", "flash_target": "#ffffff"}
@@ -95,13 +86,11 @@ const SCREEN_COLOR := {"flash_screen": "#ffffffc0", "flash_target": "#ffffff"}
 ## The sequence of a domino kind (a DominoData). quick: animation speed Fast, or a domino played inside another one.
 static func for_domino(data, quick: bool) -> Array:
 	var row: Dictionary = data.row
-	if quick and row.has("quick"):
-		return row.quick
-	var own = row.get("anim")
-	if Templates.is_ref(own):
-		return Templates.steps_of(own, quick)
-	if own != null and not quick:
-		return own
+	if quick:
+		if row.has("quick"):
+			return row.quick
+	elif row.has("anim"):
+		return row.anim
 	if data.has_attack():
 		return ATTACK_QUICK if quick else ATTACK
 	for k in SUMMONERS:

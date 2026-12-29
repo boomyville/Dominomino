@@ -12,6 +12,7 @@ const COPY := "user://test_events.json"
 func _initialize() -> void:
 	test_class()
 	await test_editor()
+	await test_fields()
 	finish()
 
 
@@ -68,4 +69,40 @@ func test_editor() -> void:
 	e.queue_free()
 	await process_frame
 	expect(Events.LIST.size() == n, "the game has the real events again")
+	DirAccess.remove_absolute(COPY)
+
+
+func test_fields() -> void:
+	Events.save(Events.LIST, COPY)
+	var e: Control = Editor.new()
+	e.path = COPY
+	root.add_child(e)
+	await process_frame
+	for id in e.list:
+		e.select(id)
+		await process_frame
+		for def in e.list[id].options.values():
+			for body in def.get("variants", [def]):
+				for slot in body.slots:
+					for key in slot:
+						expect(key == "k" or Editor.FIELDS[slot.k].has(key), "%s has a field for %s" % [slot.k, key])
+	expect(e.list == Events.load_file(COPY) and not e.dirty, "looking at the events changes nothing")
+	e.select("water_drink" if e.list.has("water_drink") else "corrupted_waters")
+	await process_frame
+	var amount: LineEdit = null
+	for c in e.form.find_children("*", "LineEdit", true, false):
+		if amount == null and c.has_meta("key") and c.get_meta("key") == "n":
+			amount = c
+	amount.text_changed.emit("5")
+	expect(e.list[e.current].options.water_drink.slots[0].n == 5, "a typed number is a number")
+	amount.text_changed.emit("{rare_pct}")
+	expect(e.list[e.current].options.water_drink.slots[0].n is String, "a roll name is kept")
+	e.add_follow()
+	expect(not Events.errors(e.list[e.current]).is_empty(), "a follow-up without options is named")
+	var name: String = e.list[e.current].follow.keys()[0]
+	e.list[e.current].follow[name].options.append("water_heal")
+	expect(Events.errors(e.list[e.current]).is_empty(), "with an option it is fine")
+	e.delete_follow(name)
+	e.queue_free()
+	await process_frame
 	DirAccess.remove_absolute(COPY)

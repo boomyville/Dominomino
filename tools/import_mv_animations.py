@@ -228,12 +228,7 @@ def import_sheet(src, fps, layout=None):
         info = PngInfo()
         info.add_text(MARK, layout)
         out.save(image, pnginfo=info)
-    target = FX / f"{name}.tres"
-    text = tres(image.name, regions, size, fps)
-    if target.exists():       # keep where the effect plays (set in the game's effect browser)
-        old = target.read_text(encoding="utf-8").splitlines()
-        text += "".join(line + "\n" for line in old if line.startswith("metadata/"))
-    target.write_text(text, encoding="utf-8", newline="\n")
+    (FX / f"{name}.tres").write_text(tres(image.name, regions, size, fps), encoding="utf-8", newline="\n")
     return count, len(frames) - count, layout
 
 
