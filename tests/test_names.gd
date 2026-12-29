@@ -25,6 +25,7 @@ func _initialize() -> void:
 	test_gear()
 	test_heroes()
 	test_boons()
+	test_events()
 	test_catalogue()
 	test_code()
 	test_effect_animations()
@@ -53,6 +54,17 @@ func test_heroes() -> void:
 	for id in Characters.LIST:
 		for title in Characters.hero(id).deck_names():
 			known(str(title), "starter deck of " + id)
+
+
+## The file itself, as for the enemies: the slots of every option, variants included.
+func test_events() -> void:
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events.json"))
+	for id in file:
+		for o in file[id].options.values():
+			for v in o.get("variants", [o]):
+				for slot in v.slots:
+					if slot.k in ["gift", "give_domino"]:
+						known(str(slot.what), "events.json " + id)
 
 
 func test_boons() -> void:
@@ -90,7 +102,7 @@ func test_code() -> void:
 			for m in re.search_all(FileAccess.get_file_as_string(path)):
 				found += 1
 				known(m.get_string(1), path.get_file())
-	expect(found >= 4, "the search of the code still finds the names written there (%d)" % found)
+	expect(found >= 2, "the search of the code still finds the names written there (%d)" % found)
 
 
 func scripts(dir: String) -> PackedStringArray:

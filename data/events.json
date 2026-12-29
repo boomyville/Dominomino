@@ -1,0 +1,660 @@
+{
+	"woods_shrine": {
+		"title": "The Shrine in the Woods",
+		"splash": "woods_shrine",
+		"text": "You leave the path and walk into the woods. Between the trees you find an old shrine, covered in moss. A pale light glows inside it, and it feels as if it has been waiting for you.",
+		"npc": "",
+		"talk": [],
+		"pool": [
+			"heal",
+			"upgrade_one",
+			"upgrade_two",
+			"free_domino",
+			"artifact_for_hp"
+		],
+		"offer": 2,
+		"shuffle": true,
+		"rolls": {
+			"heal_pct": [
+				20,
+				30
+			],
+			"hurt_pct": [
+				10,
+				20
+			]
+		},
+		"chance": {},
+		"acts": [],
+		"options": {
+			"heal": {
+				"name": "Rest by the light",
+				"text": "Heal {heal_pct}% of your max HP ({hp} HP).",
+				"slots": [
+					{
+						"k": "heal",
+						"v": "{heal_pct}",
+						"pct": true
+					}
+				]
+			},
+			"upgrade_one": {
+				"name": "Hone a domino",
+				"group": "upgrade",
+				"text": "Choose 1 domino of your stack and upgrade it.",
+				"slots": [
+					{
+						"k": "upgrade_pick",
+						"n": 1,
+						"skip": false,
+						"title": "The shrine hums",
+						"sub": "Choose a domino to go up a level."
+					}
+				]
+			},
+			"upgrade_two": {
+				"name": "Bless your stack",
+				"group": "upgrade",
+				"text": "2 random dominoes of your stack are upgraded.",
+				"slots": [
+					{
+						"k": "upgrade_random",
+						"n": 2
+					}
+				]
+			},
+			"free_domino": {
+				"name": "Take a gift",
+				"text": "Choose 1 of 3 new dominoes. It is free.",
+				"slots": [
+					{
+						"k": "domino",
+						"n": 1,
+						"of": 3,
+						"skip": false,
+						"title": "A gift",
+						"sub": "Choose a domino to add to your stack."
+					}
+				]
+			},
+			"artifact_for_hp": {
+				"name": "Take the artifact",
+				"text": "Gain a random artifact, but lose {hurt_pct}% of your max HP ({hp} HP).",
+				"slots": [
+					{
+						"k": "hurt",
+						"v": "{hurt_pct}",
+						"pct": true,
+						"lethal": true
+					},
+					{
+						"k": "relic",
+						"n": 1,
+						"of": 1,
+						"skip": false,
+						"title": "The shrine's gift",
+						"sub": "Take this artifact."
+					}
+				]
+			}
+		}
+	},
+	"spiny_treasure": {
+		"title": "Search for Spiny Treasure",
+		"splash": "spiny_treasure",
+		"text": "A chest lies in a bed of thorns. Something glitters inside it, and every way in is lined with spines as long as your fingers. Getting what is in there is going to cost you blood.",
+		"npc": "",
+		"talk": [],
+		"pool": [
+			"spiny_pain",
+			"spiny_coins",
+			"spiny_artifact",
+			"spiny_probe"
+		],
+		"offer": 4,
+		"shuffle": false,
+		"rolls": {
+			"pain_pct": [
+				20,
+				30
+			],
+			"big_gems": [
+				7,
+				10
+			],
+			"small_gems": [
+				2,
+				4
+			],
+			"maxhp_pct": [
+				10,
+				15
+			]
+		},
+		"chance": {},
+		"acts": [],
+		"holds_artifact": true,
+		"follow": {
+			"probe": {
+				"text": "Under the thorns you see it: the {artifact_title}. {artifact_text}",
+				"options": [
+					"spiny_pain",
+					"spiny_coins",
+					"spiny_known"
+				]
+			}
+		},
+		"options": {
+			"spiny_pain": {
+				"name": "Reach in barehanded",
+				"text": "Lose {pain_pct}% of your max HP ({hp} HP) and gain {big_gems} gems.",
+				"slots": [
+					{
+						"k": "hurt",
+						"v": "{pain_pct}",
+						"pct": true,
+						"lethal": true
+					},
+					{
+						"k": "gems",
+						"v": "{big_gems}"
+					}
+				]
+			},
+			"spiny_coins": {
+				"name": "Grab the loose coins",
+				"text": "Gain {small_gems} gems.",
+				"slots": [
+					{
+						"k": "gems",
+						"v": "{small_gems}"
+					}
+				]
+			},
+			"spiny_artifact": {
+				"name": "Pull out the heavy thing",
+				"needs_artifact": true,
+				"text": "Lose {maxhp_pct}% of your max HP for good ({hp} HP) and gain a random artifact.",
+				"slots": [
+					{
+						"k": "maxhp_loss",
+						"v": "{maxhp_pct}",
+						"pct": true
+					},
+					{
+						"k": "give_relic",
+						"what": "{artifact}",
+						"skip": false,
+						"title": "The chest's treasure",
+						"sub": "Take it."
+					}
+				]
+			},
+			"spiny_probe": {
+				"name": "Poke around carefully",
+				"needs_artifact": true,
+				"then": "probe",
+				"text": "Lose 3 HP. You find out what the artifact is, and can take it or leave it.",
+				"slots": [
+					{
+						"k": "hurt",
+						"v": 3,
+						"lethal": true
+					}
+				]
+			},
+			"spiny_known": {
+				"name": "Take the {artifact_title}",
+				"needs_artifact": true,
+				"text": "Lose {maxhp_pct}% of your max HP for good ({hp} HP) and gain the {artifact_title}: {artifact_text}",
+				"slots": [
+					{
+						"k": "maxhp_loss",
+						"v": "{maxhp_pct}",
+						"pct": true
+					},
+					{
+						"k": "give_relic",
+						"what": "{artifact}",
+						"skip": false,
+						"title": "The chest's treasure",
+						"sub": "Take it."
+					}
+				]
+			}
+		}
+	},
+	"corrupted_waters": {
+		"title": "Corrupted Waters",
+		"splash": "corrupted_waters",
+		"text": "A pool of glowing, sickly water fills the clearing. It hums. When you lean over it your reflection does not move with you. It looks as if the water wants to trade.",
+		"npc": "",
+		"talk": [],
+		"pool": [
+			"water_drink",
+			"water_rare",
+			"water_heal",
+			"water_purge"
+		],
+		"offer": 4,
+		"shuffle": false,
+		"rolls": {
+			"rare_pct": [
+				10,
+				20
+			]
+		},
+		"chance": {
+			"water_heal": 0.5,
+			"water_purge": 0.5
+		},
+		"acts": [],
+		"options": {
+			"water_drink": {
+				"name": "Drink the waters",
+				"need": 14,
+				"text": "7 random dominoes leave your stack for good (you will see which). Gain {relic_title:mark_of_valour}: {relic_text:mark_of_valour}",
+				"slots": [
+					{
+						"k": "remove_random",
+						"n": 7
+					},
+					{
+						"k": "give_relic",
+						"what": "mark_of_valour",
+						"skip": false,
+						"title": "The waters answer",
+						"sub": "Take it."
+					}
+				]
+			},
+			"water_rare": {
+				"name": "Wade in",
+				"text": "Lose {rare_pct}% of your max HP ({hp} HP). Choose 1 of 2 rare dominoes.",
+				"slots": [
+					{
+						"k": "hurt",
+						"v": "{rare_pct}",
+						"pct": true,
+						"lethal": true
+					},
+					{
+						"k": "domino",
+						"n": 1,
+						"of": 2,
+						"rarity": "r",
+						"skip": false,
+						"title": "A gift from the water",
+						"sub": "Choose a rare domino to add to your stack."
+					}
+				]
+			},
+			"water_heal": {
+				"name": "Sip a little",
+				"text": "Lose 3 max HP for good, then heal 20 HP.",
+				"slots": [
+					{
+						"k": "maxhp_loss",
+						"v": 3
+					},
+					{
+						"k": "heal",
+						"v": 20
+					}
+				]
+			},
+			"water_purge": {
+				"name": "Give three away",
+				"need": 6,
+				"text": "Choose 3 dominoes to lose for good. Gain {gift:Overpower}.",
+				"slots": [
+					{
+						"k": "remove_pick",
+						"n": 3,
+						"skip": false,
+						"title": "The waters take",
+						"sub": "Choose a domino to lose for good."
+					},
+					{
+						"k": "gift",
+						"what": "Overpower",
+						"title": "The waters give"
+					}
+				]
+			}
+		}
+	},
+	"madness": {
+		"title": "Madness",
+		"splash": "madness",
+		"text": "The room tilts. The walls breathe in and out. A voice that sounds exactly like yours offers to rearrange you, if you only ask nicely.",
+		"npc": "",
+		"talk": [],
+		"pool": [
+			"mad_one",
+			"mad_three",
+			"mad_pay",
+			"mad_gems"
+		],
+		"offer": 4,
+		"shuffle": false,
+		"rolls": {
+			"pay": [
+				4,
+				6
+			],
+			"gain": [
+				6,
+				8
+			]
+		},
+		"chance": {
+			"mad_pay": 0.5,
+			"mad_gems": 0.5
+		},
+		"acts": [],
+		"options": {
+			"mad_one": {
+				"name": "Be rearranged",
+				"text": "Choose 1 domino: its pips are rerolled for good.",
+				"slots": [
+					{
+						"k": "reroll_pick",
+						"n": 1,
+						"skip": false
+					}
+				]
+			},
+			"mad_three": {
+				"name": "Let it choose",
+				"text": "3 random dominoes have their pips rerolled for good.",
+				"slots": [
+					{
+						"k": "reroll_random",
+						"n": 3
+					}
+				]
+			},
+			"mad_pay": {
+				"name": "Pay for a better roll",
+				"text": "Pay {pay} gems. Choose 2 dominoes: their pips are rerolled for good.",
+				"slots": [
+					{
+						"k": "gems_loss",
+						"v": "{pay}"
+					},
+					{
+						"k": "reroll_pick",
+						"n": 2,
+						"skip": false
+					}
+				]
+			},
+			"mad_gems": {
+				"name": "Take the payment",
+				"text": "Gain {gain} gems. Choose 1 domino: every pip goes up by 2 for good (never past 6).",
+				"slots": [
+					{
+						"k": "gems",
+						"v": "{gain}"
+					},
+					{
+						"k": "uptick_pick",
+						"n": 1,
+						"by": 2,
+						"skip": false
+					}
+				]
+			}
+		}
+	},
+	"sacrificial_altar": {
+		"title": "Sacrificial Altar",
+		"splash": "blessing",
+		"text": "A black stone altar stands in a ring of burnt-out candles. Old stains run down its sides. Something here still takes offerings, and still pays for them.",
+		"npc": "",
+		"talk": [],
+		"pool": [
+			"altar_offer",
+			"altar_trade",
+			"altar_hone",
+			"altar_vigour"
+		],
+		"offer": 4,
+		"shuffle": false,
+		"rolls": {
+			"scar": [
+				0,
+				1
+			],
+			"offer_pct": [
+				20,
+				25
+			],
+			"scar_pct": [
+				8,
+				12
+			],
+			"trade_pct": [
+				10,
+				15
+			],
+			"grow": [
+				5,
+				8
+			],
+			"grow_pct": [
+				20,
+				25
+			]
+		},
+		"chance": {},
+		"acts": [],
+		"options": {
+			"altar_offer": {
+				"name": "Make the offering",
+				"by": "scar",
+				"variants": [
+					{
+						"text": "Lose {offer_pct}% of your max HP ({hp} HP) and gain a Sacrifice domino.",
+						"slots": [
+							{
+								"k": "hurt",
+								"v": "{offer_pct}",
+								"pct": true,
+								"lethal": true
+							},
+							{
+								"k": "give_domino",
+								"what": "Sacrifice",
+								"skip": false,
+								"title": "The altar answers",
+								"sub": "Take it."
+							}
+						]
+					},
+					{
+						"text": "Lose {scar_pct}% of your max HP for good ({hp} HP) and gain a Sacrifice domino.",
+						"slots": [
+							{
+								"k": "maxhp_loss",
+								"v": "{scar_pct}",
+								"pct": true
+							},
+							{
+								"k": "give_domino",
+								"what": "Sacrifice",
+								"skip": false,
+								"title": "The altar answers",
+								"sub": "Take it."
+							}
+						]
+					}
+				]
+			},
+			"altar_trade": {
+				"name": "Sell your blood",
+				"text": "Lose {trade_pct}% of your max HP ({hp} HP) and gain {hp*2} gems.",
+				"slots": [
+					{
+						"k": "hurt",
+						"v": "{trade_pct}",
+						"pct": true,
+						"lethal": true
+					},
+					{
+						"k": "gems",
+						"v": "{hp*2}"
+					}
+				]
+			},
+			"altar_hone": {
+				"name": "Lay a domino on the stone",
+				"text": "Choose 1 domino of your stack and upgrade it.",
+				"slots": [
+					{
+						"k": "upgrade_pick",
+						"n": 1,
+						"skip": false,
+						"title": "The altar glows",
+						"sub": "Choose a domino to go up a level."
+					}
+				]
+			},
+			"altar_vigour": {
+				"name": "Bleed to grow",
+				"text": "Lose {grow_pct}% of your max HP ({hp} HP) and gain {grow} max HP for good.",
+				"slots": [
+					{
+						"k": "hurt",
+						"v": "{grow_pct}",
+						"pct": true,
+						"lethal": true
+					},
+					{
+						"k": "maxhp",
+						"v": "{grow}"
+					}
+				]
+			}
+		}
+	},
+	"domino_cache": {
+		"title": "The Forgotten Cache",
+		"splash": "spiny_treasure",
+		"text": "Behind a loose stone you find a cache of dominoes, stacked in neat rows and untouched for years. A faded sign leans against it: take what you need, or pay the keeper and take your pick of the rest.",
+		"npc": "",
+		"talk": [],
+		"pool": [
+			"cache_take",
+			"cache_pay"
+		],
+		"offer": 2,
+		"shuffle": false,
+		"rolls": {
+			"pay": [
+				3,
+				6
+			]
+		},
+		"chance": {},
+		"acts": [],
+		"options": {
+			"cache_take": {
+				"name": "Take what you need",
+				"text": "3 random dominoes are shown. Choose 1 to 3 of them to add to your stack. It is free.",
+				"slots": [
+					{
+						"k": "domino_many",
+						"of": 3,
+						"min": 1,
+						"max": 3,
+						"title": "The cache",
+						"sub": "Choose 1 to 3 dominoes to add to your stack, then press Choose."
+					}
+				]
+			},
+			"cache_pay": {
+				"name": "Pay the keeper",
+				"text": "Pay {pay} gems. 4 random dominoes are shown: choose 0 to 4 of them to add to your stack.",
+				"slots": [
+					{
+						"k": "gems_loss",
+						"v": "{pay}"
+					},
+					{
+						"k": "domino_many",
+						"of": 4,
+						"min": 0,
+						"max": 4,
+						"title": "The keeper's pick",
+						"sub": "Choose 0 to 4 dominoes to add to your stack, then press Choose, or skip."
+					}
+				]
+			}
+		}
+	},
+	"blessing": {
+		"title": "Blessing",
+		"splash": "blessing",
+		"text": "Pale light falls through a broken roof onto a stone altar. Soft voices offer to put your dominoes in a better order, if you let them.",
+		"npc": "",
+		"talk": [],
+		"pool": [
+			"bless_top",
+			"bless_bottom",
+			"bless_undo"
+		],
+		"offer": 3,
+		"shuffle": false,
+		"rolls": {},
+		"chance": {},
+		"acts": [],
+		"options": {
+			"bless_top": {
+				"name": "The top of the stack",
+				"text": "Choose 1 domino: it always starts your battle on top of the stack, drawn before any other (dominoes blessed this way come first).",
+				"slots": [
+					{
+						"k": "pin_pick",
+						"pin": "top",
+						"n": 1,
+						"skip": false
+					}
+				]
+			},
+			"bless_bottom": {
+				"name": "The bottom of the stack",
+				"text": "Choose up to 3 dominoes: they always start your battle at the bottom of the stack, drawn last.",
+				"slots": [
+					{
+						"k": "pin_pick",
+						"pin": "bottom",
+						"n": 3,
+						"upto": true,
+						"skip": false
+					}
+				]
+			},
+			"bless_undo": {
+				"name": "Give the blessings back",
+				"need_upgraded": 3,
+				"text": "Choose 3 dominoes you have upgraded: each goes down a level. Gain 35 gems.",
+				"slots": [
+					{
+						"k": "downgrade_pick",
+						"n": 3,
+						"min_level": 2,
+						"skip": false,
+						"title": "Give back a blessing",
+						"sub": "Choose an upgraded domino to go down a level."
+					},
+					{
+						"k": "gems",
+						"v": 35
+					}
+				]
+			}
+		}
+	}
+}

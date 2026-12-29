@@ -13,12 +13,13 @@ extends RefCounted
 ## list means any act). It is made from the run's seed, the act and the node: the same run always meets the same event with the
 ## same numbers there, including which of the 50% options appear.
 ##
-## To add an event: a row in LIST, its rolls and chances, its options in _option (a "match" on the option id), and its splash picture
-## images/event_art/<splash>.png (960 x 540, an NPC bust is images/event_art/<npc>_bust.png). An event with follow-up choices adds a branch
-## to _after. Numbers that must not change while you choose (percent of HP, gems) are rolled once, when the event is made.
+## The events are DATA: data/events.json. To add one, add an entry there and its splash picture
+## images/event_art/<splash>.png (960 x 540, an NPC bust is images/event_art/<npc>_bust.png). No code needed.
+## Numbers that must not change while you choose (percent of HP, gems) are rolled once, when the event is made.
 
 const Dominoes = preload("res://scripts/dominoes.gd")
 const Rewards = preload("res://scripts/rewards.gd")
+const Enemies = preload("res://scripts/enemies.gd")
 
 ## id -> the event.
 ##   pool     the option ids, in the order they are shown (or shuffled: "shuffle")
@@ -26,108 +27,100 @@ const Rewards = preload("res://scripts/rewards.gd")
 ##   rolls    {name: [lo, hi]} numbers rolled when the event starts (then stored in the event: event.rolls)
 ##   chance   {option id: chance} an option that only appears with this chance (0.5 = half of the time)
 ##   acts     the acts it can appear in ([] = all)
-const LIST := {
-	"woods_shrine": {
-		"title": "The Shrine in the Woods",
-		"splash": "woods_shrine",
-		"text": "You leave the path and walk into the woods. Between the trees you find an old shrine, covered in moss. A pale light glows inside it, and it feels as if it has been waiting for you.",
-		"npc": "",
-		"talk": [],
-		"pool": ["heal", "upgrade_one", "upgrade_two", "free_domino", "artifact_for_hp"],
-		"offer": 2,
-		"shuffle": true,
-		"rolls": {"heal_pct": [20, 30], "hurt_pct": [10, 20]},
-		"chance": {},
-		"acts": [],
-	},
-	"spiny_treasure": {
-		"title": "Search for Spiny Treasure",
-		"splash": "spiny_treasure",
-		"text": "A chest lies in a bed of thorns. Something glitters inside it, and every way in is lined with spines as long as your fingers. Getting what is in there is going to cost you blood.",
-		"npc": "",
-		"talk": [],
-		"pool": ["spiny_pain", "spiny_coins", "spiny_artifact", "spiny_probe"],
-		"offer": 4,
-		"shuffle": false,
-		"rolls": {"pain_pct": [20, 30], "big_gems": [7, 10], "small_gems": [2, 4], "maxhp_pct": [10, 15]},
-		"chance": {},
-		"acts": [],
-	},
-	"corrupted_waters": {
-		"title": "Corrupted Waters",
-		"splash": "corrupted_waters",
-		"text": "A pool of glowing, sickly water fills the clearing. It hums. When you lean over it your reflection does not move with you. It looks as if the water wants to trade.",
-		"npc": "",
-		"talk": [],
-		"pool": ["water_drink", "water_rare", "water_heal", "water_purge"],
-		"offer": 4,
-		"shuffle": false,
-		"rolls": {"rare_pct": [10, 20]},
-		"chance": {"water_heal": 0.5, "water_purge": 0.5},
-		"acts": [],
-	},
-	"madness": {
-		"title": "Madness",
-		"splash": "madness",
-		"text": "The room tilts. The walls breathe in and out. A voice that sounds exactly like yours offers to rearrange you, if you only ask nicely.",
-		"npc": "",
-		"talk": [],
-		"pool": ["mad_one", "mad_three", "mad_pay", "mad_gems"],
-		"offer": 4,
-		"shuffle": false,
-		"rolls": {"pay": [4, 6], "gain": [6, 8]},
-		"chance": {"mad_pay": 0.5, "mad_gems": 0.5},
-		"acts": [],
-	},
-	"sacrificial_altar": {
-		"title": "Sacrificial Altar",
-		"splash": "blessing",                  # (needs its own picture: images/event_art/sacrificial_altar.png)
-		"text": "A black stone altar stands in a ring of burnt-out candles. Old stains run down its sides. Something here still takes offerings, and still pays for them.",
-		"npc": "",
-		"talk": [],
-		"pool": ["altar_offer", "altar_trade", "altar_hone", "altar_vigour"],
-		"offer": 4,
-		"shuffle": false,
-		"rolls": {"scar": [0, 1], "offer_pct": [20, 25], "scar_pct": [8, 12], "trade_pct": [10, 15], "grow": [5, 8], "grow_pct": [20, 25]},
-		"chance": {},
-		"acts": [],
-	},
-	"domino_cache": {
-		"title": "The Forgotten Cache",
-		"splash": "spiny_treasure",           # (needs its own picture: images/event_art/domino_cache.png)
-		"text": "Behind a loose stone you find a cache of dominoes, stacked in neat rows and untouched for years. A faded sign leans against it: take what you need, or pay the keeper and take your pick of the rest.",
-		"npc": "",
-		"talk": [],
-		"pool": ["cache_take", "cache_pay"],
-		"offer": 2,
-		"shuffle": false,
-		"rolls": {"pay": [3, 6]},
-		"chance": {},
-		"acts": [],
-	},
-	"blessing": {
-		"title": "Blessing",
-		"splash": "blessing",
-		"text": "Pale light falls through a broken roof onto a stone altar. Soft voices offer to put your dominoes in a better order, if you let them.",
-		"npc": "",
-		"talk": [],
-		"pool": ["bless_top", "bless_bottom", "bless_undo"],
-		"offer": 3,
-		"shuffle": false,
-		"rolls": {},
-		"chance": {},
-		"acts": [],
-	},
-}
+##   holds_artifact  an artifact is chosen when the event starts ({artifact}, {artifact_title}, {artifact_text})
+##   follow   {name: {text, options}} what comes after an option with "then": name
+##   options  {option id (unique over all events): option}
+## An option: {name, text, slots} (slots: see rewards.gd, plus {"k": "gift", "what": domino, "title"}), and may have
+##   group "upgrade" (never two of these together), need (dominoes you must have), need_upgraded (upgraded dominoes),
+##   needs_artifact, then, and {by: roll name, variants: [{text, slots}, ...]} instead of text and slots.
+## In a name, a text or a slot: {roll name}, {hp} (what the first HP slot really costs or gives you), {hp*2},
+## {gift:domino}, {relic_title:id}, {relic_text:id}.
+const PATH := "res://data/events.json"
 
-const UPGRADES := ["upgrade_one", "upgrade_two"]   # two options that upgrade dominoes are never offered together
-const DRINK_COSTS := 7           # dominoes the corrupted waters take
-const DRINK_NEEDS := 14          # ... and you need at least this many (so 7 are left)
-const PURGE_NEEDS := 6           # dominoes you need for the waters to take 3 of them
-const BLESS_NEEDS := 3           # upgraded dominoes you need for the Blessing to take 3 back
-const BLESS_GEMS := 35
-const CACHE_FREE_OF := 3         # dominoes the cache shows for free (you take 1 to 3 of them)
-const CACHE_PAID_OF := 4         # ... and when you pay (you take 0 to 4 of them)
+static var LIST: Dictionary = load_file(PATH)
+static var UPGRADES: Array = _upgrade_ids()   # options that upgrade dominoes are never offered together
+
+
+static func load_file(path: String) -> Dictionary:
+	var out := {}
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		push_error("%s cannot be read (line %d: %s)" % [path, json.get_error_line(), json.get_error_message()])
+		return out
+	for id in json.data:
+		var def = Enemies._whole(json.data[id])
+		var wrong := errors(def)
+		if wrong.is_empty():
+			out[id] = def
+		else:
+			push_error("event '%s' left out: %s" % [id, ", ".join(wrong)])
+	return out
+
+
+## Mistakes that would break an event: such an event is left out.
+static func errors(def) -> Array:
+	if not def is Dictionary:
+		return ["not an object"]
+	var out := []
+	for key in ["title", "splash", "text", "npc"]:
+		if not def.get(key) is String:
+			out.append('"%s" must be text' % key)
+	for key in ["pool", "talk", "acts"]:
+		if not def.get(key) is Array:
+			out.append('"%s" must be a list' % key)
+	for key in ["rolls", "chance", "options"]:
+		if not def.get(key) is Dictionary:
+			out.append('"%s" must be an object' % key)
+	if not def.get("offer") is int or not def.get("shuffle") is bool:
+		out.append('"offer" must be a number and "shuffle" true or false')
+	if not out.is_empty():
+		return out
+	for k in def.rolls:
+		var r = def.rolls[k]
+		if not (r is Array and r.size() == 2 and r[0] is int and r[1] is int and r[0] <= r[1]):
+			out.append("roll '%s' must be [lo, hi]" % k)
+	var named: Array = def.pool.duplicate()
+	for f in def.get("follow", {}).values():
+		named.append_array(f.get("options", []))
+	for id in named:
+		if not def.options.has(id):
+			out.append("no option '%s'" % id)
+	for id in def.options:
+		var o: Dictionary = def.options[id]
+		if not o.get("name") is String:
+			out.append("option '%s' has no name" % id)
+		if o.has("then") and not def.get("follow", {}).has(o.then):
+			out.append("option '%s': no follow '%s'" % [id, o.then])
+		if o.has("by") and not def.rolls.has(o.by):
+			out.append("option '%s': no roll '%s'" % [id, o.by])
+		for v in o.get("variants", [o]):
+			if not v.get("text") is String or not v.get("slots") is Array or v.slots.is_empty():
+				out.append("option '%s' needs a text and slots" % id)
+				continue
+			for s in v.slots:
+				if not (s is Dictionary and s.get("k") is String):
+					out.append("option '%s': a slot without \"k\"" % id)
+				elif s.k in ["gift", "give_domino"] and not Dominoes.has_name(str(s.get("what", ""))):
+					out.append("option '%s': no domino '%s'" % [id, s.get("what", "")])
+				elif s.k == "give_relic" and s.get("what") != "{artifact}" and _relic(str(s.get("what", ""))) == null:
+					out.append("option '%s': no artifact '%s'" % [id, s.get("what", "")])
+	return out
+
+
+static func _upgrade_ids() -> Array:
+	var out := []
+	for def in LIST.values():
+		for id in def.options:
+			if def.options[id].get("group", "") == "upgrade":
+				out.append(id)
+	return out
+
+
+static func _find_option(id: String) -> Dictionary:
+	for def in LIST.values():
+		if def.options.has(id):
+			return def.options[id]
+	return {}
 
 
 ## Which event a node of the map is: one of the events of this act, chosen from the run's seed.
@@ -168,7 +161,7 @@ static func make(g, event_id: String, node_id: int) -> Dictionary:
 		appears[k] = rng.randf() < float(def.chance[k])
 	var ev := {"id": event_id, "title": def.title, "splash": def.splash, "text": def.text, "npc": def.npc,
 			"talk": def.talk.duplicate(true), "say": "", "rolls": rolls, "state": {}, "options": []}
-	if event_id == "spiny_treasure":                      # the artifact the chest holds is chosen now: the probe tells you which
+	if def.get("holds_artifact", false):                   # chosen now: a probe can tell you which
 		var pool: Array = Rewards._relic_pool(g, false, "", "")
 		if not pool.is_empty():
 			ev.state["artifact"] = pool[rng.randi() % pool.size()].id
@@ -195,161 +188,76 @@ static func make(g, event_id: String, node_id: int) -> Dictionary:
 
 
 ## One option: its slots are ready (their numbers rolled), its name and text say what you get and what it costs.
-## heal_pct and hurt_pct are the shrine's numbers; the other events read theirs from ev.rolls.
+## heal_pct and hurt_pct override the rolls of those names (the tests use this).
 static func _option(g, id: String, heal_pct: int, hurt_pct: int, ev: Dictionary = {}) -> Dictionary:
-	var slots := []
-	var name := ""
-	var text := ""
-	var then := ""                # an option with a follow-up: after it, _after() gives the next options
-	var need := 0                 # dominoes you must have for it
-	var rolls: Dictionary = ev.get("rolls", {})
+	var def := _find_option(id)
 	var state: Dictionary = ev.get("state", {})
-	match id:
-		"heal":
-			var s := Rewards.prepare(g, {"k": "heal", "v": heal_pct, "pct": true})
-			slots = [s]
-			name = "Rest by the light"
-			text = "Heal %d%% of your max HP (%d HP)." % [heal_pct, int(s.hp)]
-		"upgrade_one":
-			slots = [{"k": "upgrade_pick", "n": 1, "skip": false, "title": "The shrine hums", "sub": "Choose a domino to go up a level."}]
-			name = "Hone a domino"
-			text = "Choose 1 domino of your stack and upgrade it."
-		"upgrade_two":
-			slots = [{"k": "upgrade_random", "n": 2}]
-			name = "Bless your stack"
-			text = "2 random dominoes of your stack are upgraded."
-		"free_domino":
-			slots = [{"k": "domino", "n": 1, "of": 3, "skip": false, "title": "A gift", "sub": "Choose a domino to add to your stack."}]
-			name = "Take a gift"
-			text = "Choose 1 of 3 new dominoes. It is free."
-		"artifact_for_hp":
-			var h := Rewards.prepare(g, {"k": "hurt", "v": hurt_pct, "pct": true, "lethal": true})
-			slots = [h, {"k": "relic", "n": 1, "of": 1, "skip": false, "title": "The shrine's gift", "sub": "Take this artifact."}]
-			name = "Take the artifact"
-			text = "Gain a random artifact, but lose %d%% of your max HP (%d HP)." % [hurt_pct, int(h.hp)]
-		# ---- Search for Spiny Treasure
-		"spiny_pain":
-			var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.pain_pct), "pct": true, "lethal": true})
-			slots = [h, {"k": "gems", "v": int(rolls.big_gems)}]
-			name = "Reach in barehanded"
-			text = "Lose %d%% of your max HP (%d HP) and gain %d gems." % [int(rolls.pain_pct), int(h.hp), int(rolls.big_gems)]
-		"spiny_coins":
-			slots = [{"k": "gems", "v": int(rolls.small_gems)}]
-			name = "Grab the loose coins"
-			text = "Gain %d gems." % int(rolls.small_gems)
-		"spiny_artifact", "spiny_known":
-			if not state.has("artifact"):
-				return {"id": id, "name": "", "text": "", "slots": [], "lethal": false}
-			var m := Rewards.prepare(g, {"k": "maxhp_loss", "v": int(rolls.maxhp_pct), "pct": true})
-			slots = [m, {"k": "give_relic", "what": state.artifact, "skip": false, "title": "The chest's treasure", "sub": "Take it."}]
-			if id == "spiny_known":
-				var r = _relic(state.artifact)
-				name = "Take the %s" % r.title
-				text = "Lose %d%% of your max HP for good (%d HP) and gain the %s: %s" % [int(rolls.maxhp_pct), int(m.hp), r.title, _plain(r.text)]
-			else:
-				name = "Pull out the heavy thing"
-				text = "Lose %d%% of your max HP for good (%d HP) and gain a random artifact." % [int(rolls.maxhp_pct), int(m.hp)]
-		"spiny_probe":
-			if not state.has("artifact"):
-				return {"id": id, "name": "", "text": "", "slots": [], "lethal": false}
-			slots = [Rewards.prepare(g, {"k": "hurt", "v": 3, "lethal": true})]
-			name = "Poke around carefully"
-			text = "Lose 3 HP. You find out what the artifact is, and can take it or leave it."
-			then = "probe"
-		# ---- Corrupted Waters
-		"water_drink":
-			slots = [{"k": "remove_random", "n": DRINK_COSTS}, {"k": "give_relic", "what": "mark_of_valour", "skip": false, "title": "The waters answer", "sub": "Take it."}]
-			var r = _relic("mark_of_valour")
-			name = "Drink the waters"
-			text = "%d random dominoes leave your stack for good (you will see which). Gain %s: %s" % [DRINK_COSTS, r.title if r != null else "Mark of Valour", _plain(r.text) if r != null else ""]
-			need = DRINK_NEEDS
-		"water_rare":
-			var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.rare_pct), "pct": true, "lethal": true})
-			slots = [h, {"k": "domino", "n": 1, "of": 2, "rarity": "r", "skip": false, "title": "A gift from the water", "sub": "Choose a rare domino to add to your stack."}]
-			name = "Wade in"
-			text = "Lose %d%% of your max HP (%d HP). Choose 1 of 2 rare dominoes." % [int(rolls.rare_pct), int(h.hp)]
-		"water_heal":
-			slots = [Rewards.prepare(g, {"k": "maxhp_loss", "v": 3}), Rewards.prepare(g, {"k": "heal", "v": 20})]
-			name = "Sip a little"
-			text = "Lose 3 max HP for good, then heal 20 HP."
-		"water_purge":
-			slots = [{"k": "remove_pick", "n": 3, "skip": false, "title": "The waters take", "sub": "Choose a domino to lose for good."}, _gift(g, "Overpower", "The waters give")]
-			name = "Give three away"
-			text = "Choose 3 dominoes to lose for good. Gain %s." % ("an Overpower" if _can_use(g, "Overpower") else "a rare domino")
-			need = PURGE_NEEDS
-		# ---- Madness
-		"mad_one":
-			slots = [{"k": "reroll_pick", "n": 1, "skip": false}]
-			name = "Be rearranged"
-			text = "Choose 1 domino: its pips are rerolled for good."
-		"mad_three":
-			slots = [{"k": "reroll_random", "n": 3}]
-			name = "Let it choose"
-			text = "3 random dominoes have their pips rerolled for good."
-		"mad_pay":
-			slots = [{"k": "gems_loss", "v": int(rolls.pay)}, {"k": "reroll_pick", "n": 2, "skip": false}]
-			name = "Pay for a better roll"
-			text = "Pay %d gems. Choose 2 dominoes: their pips are rerolled for good." % int(rolls.pay)
-		"mad_gems":
-			slots = [{"k": "gems", "v": int(rolls.gain)}, {"k": "uptick_pick", "n": 1, "by": 2, "skip": false}]
-			name = "Take the payment"
-			text = "Gain %d gems. Choose 1 domino: every pip goes up by 2 for good (never past 6)." % int(rolls.gain)
-		# ---- Blessing
-		"bless_top":
-			slots = [{"k": "pin_pick", "pin": "top", "n": 1, "skip": false}]
-			name = "The top of the stack"
-			text = "Choose 1 domino: it always starts your battle on top of the stack, drawn before any other (dominoes blessed this way come first)."
-		"bless_bottom":
-			slots = [{"k": "pin_pick", "pin": "bottom", "n": 3, "upto": true, "skip": false}]
-			name = "The bottom of the stack"
-			text = "Choose up to 3 dominoes: they always start your battle at the bottom of the stack, drawn last."
-		"bless_undo":
-			slots = [{"k": "downgrade_pick", "n": 3, "min_level": 2, "skip": false, "title": "Give back a blessing", "sub": "Choose an upgraded domino to go down a level."}, {"k": "gems", "v": BLESS_GEMS}]
-			name = "Give the blessings back"
-			text = "Choose 3 dominoes you have upgraded: each goes down a level. Gain %d gems." % BLESS_GEMS
-		# ---- Sacrificial Altar
-		"altar_offer":
-			# the altar asks for one of two prices: HP now, or max HP for good (rolled with the event)
-			var gift := {"k": "give_domino", "what": "Sacrifice", "skip": false, "title": "The altar answers", "sub": "Take it."}
-			if int(rolls.scar) == 1:
-				var m := Rewards.prepare(g, {"k": "maxhp_loss", "v": int(rolls.scar_pct), "pct": true})
-				slots = [m, gift]
-				text = "Lose %d%% of your max HP for good (%d HP) and gain a Sacrifice domino." % [int(rolls.scar_pct), int(m.hp)]
-			else:
-				var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.offer_pct), "pct": true, "lethal": true})
-				slots = [h, gift]
-				text = "Lose %d%% of your max HP (%d HP) and gain a Sacrifice domino." % [int(rolls.offer_pct), int(h.hp)]
-			name = "Make the offering"
-		"altar_trade":
-			var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.trade_pct), "pct": true, "lethal": true})
-			slots = [h, {"k": "gems", "v": int(h.hp) * 2}]
-			name = "Sell your blood"
-			text = "Lose %d%% of your max HP (%d HP) and gain %d gems." % [int(rolls.trade_pct), int(h.hp), int(h.hp) * 2]
-		"altar_hone":
-			slots = [{"k": "upgrade_pick", "n": 1, "skip": false, "title": "The altar glows", "sub": "Choose a domino to go up a level."}]
-			name = "Lay a domino on the stone"
-			text = "Choose 1 domino of your stack and upgrade it."
-		"altar_vigour":
-			var h := Rewards.prepare(g, {"k": "hurt", "v": int(rolls.grow_pct), "pct": true, "lethal": true})
-			slots = [h, Rewards.prepare(g, {"k": "maxhp", "v": int(rolls.grow)})]
-			name = "Bleed to grow"
-			text = "Lose %d%% of your max HP (%d HP) and gain %d max HP for good." % [int(rolls.grow_pct), int(h.hp), int(rolls.grow)]
-		# ---- The Forgotten Cache
-		"cache_take":
-			slots = [{"k": "domino_many", "of": CACHE_FREE_OF, "min": 1, "max": CACHE_FREE_OF, "title": "The cache", "sub": "Choose 1 to %d dominoes to add to your stack, then press Choose." % CACHE_FREE_OF}]
-			name = "Take what you need"
-			text = "%d random dominoes are shown. Choose 1 to %d of them to add to your stack. It is free." % [CACHE_FREE_OF, CACHE_FREE_OF]
-		"cache_pay":
-			slots = [{"k": "gems_loss", "v": int(rolls.pay)}, {"k": "domino_many", "of": CACHE_PAID_OF, "min": 0, "max": CACHE_PAID_OF, "title": "The keeper's pick", "sub": "Choose 0 to %d dominoes to add to your stack, then press Choose, or skip." % CACHE_PAID_OF}]
-			name = "Pay the keeper"
-			text = "Pay %d gems. %d random dominoes are shown: choose 0 to %d of them to add to your stack." % [int(rolls.pay), CACHE_PAID_OF, CACHE_PAID_OF]
+	if def.is_empty() or (def.get("needs_artifact", false) and not state.has("artifact")):
+		return {"id": id, "name": "", "text": "", "slots": [], "lethal": false}
+	var values: Dictionary = ev.get("rolls", {}).duplicate()
+	if heal_pct > 0:
+		values["heal_pct"] = heal_pct
+	if hurt_pct > 0:
+		values["hurt_pct"] = hurt_pct
+	if state.has("artifact"):
+		values.merge(_artifact_words(state.artifact))
+	var body: Dictionary = def
+	if def.has("variants"):
+		body = def.variants[clampi(int(values.get(def.by, 0)), 0, def.variants.size() - 1)]
+	var slots := []
+	for raw in body.slots:
+		var s: Dictionary = raw.duplicate()
+		for key in s:
+			if s[key] is String:
+				s[key] = _fill(g, s[key], values)
+		if s.k == "gift":
+			s = _gift(g, s.what, s.title)
+		elif s.k in Rewards.VITALS:
+			s = Rewards.prepare(g, s)
+			if not values.has("hp"):
+				values["hp"] = int(s.hp)
+				values["hp*2"] = int(s.hp) * 2
+		slots.append(s)
+	var name := str(_fill(g, def.name, values))
+	var text := str(_fill(g, body.text, values))
 	var lethal := false           # taking it would kill you: the screen shows it in red, and the run ends if you do
 	for s in slots:
 		if s.k == "hurt" and int(s.hp) >= g.pl.hp:
 			lethal = true
 	if lethal:
 		text += " This will kill you."
-	return {"id": id, "name": name, "text": text, "slots": slots, "lethal": lethal, "then": then, "need": need}
+	return {"id": id, "name": name, "text": text, "slots": slots, "lethal": lethal, "then": def.get("then", ""), "need": def.get("need", 0)}
+
+
+## Fill the {words} of a string. A string that is exactly one {number} becomes that number.
+static func _fill(g, text: String, values: Dictionary):
+	if text.begins_with("{") and text.ends_with("}") and values.get(text.substr(1, text.length() - 2)) is int:
+		return values[text.substr(1, text.length() - 2)]
+	var re := RegEx.new()
+	re.compile("\\{([^{}]+)\\}")
+	var out := ""
+	var from := 0
+	for m in re.search_all(text):
+		var word := m.get_string(1)
+		var with: String = m.get_string()
+		if values.has(word):
+			with = str(values[word])
+		elif word.begins_with("gift:"):
+			var title := word.trim_prefix("gift:")
+			with = ("an %s" % title if title[0].to_lower() in "aeiou" else "a %s" % title) if _can_use(g, title) else "a rare domino"
+		elif word.begins_with("relic_"):
+			var r = _relic(word.get_slice(":", 1))
+			if r != null:
+				with = r.title if word.begins_with("relic_title:") else _plain(r.text)
+		out += text.substr(from, m.get_start() - from) + with
+		from = m.get_end()
+	return out + text.substr(from)
+
+
+## {artifact}, {artifact_title} and {artifact_text} of the artifact the event holds.
+static func _artifact_words(id: String) -> Dictionary:
+	var r = _relic(id)
+	return {"artifact": id, "artifact_title": r.title if r != null else "something", "artifact_text": _plain(r.text) if r != null else ""}
 
 
 static func _available(g, option: Dictionary) -> bool:
@@ -357,7 +265,8 @@ static func _available(g, option: Dictionary) -> bool:
 		return false
 	if g.collection.size() < int(option.get("need", 0)):
 		return false
-	if option.id == "bless_undo" and Rewards._eligible(g, false, 2).size() < BLESS_NEEDS:
+	var need_upgraded := int(_find_option(option.id).get("need_upgraded", 0))
+	if need_upgraded > 0 and Rewards._eligible(g, false, 2).size() < need_upgraded:
 		return false
 	for s in option.slots:
 		if not Rewards.available(g, s):
@@ -394,16 +303,18 @@ static func claim(g, option: Dictionary) -> Dictionary:
 ## What follows an option that has a "then": the words, and the options to choose from now.
 static func _after(g, option: Dictionary) -> Dictionary:
 	var ev: Dictionary = g.event
-	match str(option.then):
-		"probe":                      # the Spiny Treasure: now you know the artifact, and the others stay (the probe is gone)
-			var r = _relic(ev.state.get("artifact", ""))
-			var options := []
-			for id in ["spiny_pain", "spiny_coins", "spiny_known"]:
-				var o := _option(g, id, 0, 0, ev)
-				if _available(g, o):
-					options.append(o)
-			return {"text": "Under the thorns you see it: the %s. %s" % [r.title if r != null else "something", _plain(r.text) if r != null else ""], "options": options}
-	return {"text": "", "options": []}
+	var follow: Dictionary = LIST[ev.id].get("follow", {}).get(str(option.then), {})
+	if follow.is_empty():
+		return {"text": "", "options": []}
+	var values: Dictionary = ev.rolls.duplicate()
+	if ev.state.has("artifact"):
+		values.merge(_artifact_words(ev.state.artifact))
+	var options := []
+	for id in follow.options:
+		var o := _option(g, id, 0, 0, ev)
+		if _available(g, o):
+			options.append(o)
+	return {"text": str(_fill(g, follow.text, values)), "options": options}
 
 
 static func _relic(id: String):

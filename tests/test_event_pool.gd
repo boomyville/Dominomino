@@ -14,6 +14,7 @@ const TEST_SAVE := "user://test_event_pool_save.dat"
 
 
 func _initialize() -> void:
+	test_data()
 	test_pool()
 	test_domino_changes()
 	await test_pins()
@@ -567,3 +568,12 @@ func test_flow() -> void:
 	j.ui.event_picks = [-1]
 	await j._visit(id3, false)
 	expect(j.event.is_empty() and j.ui.log.has("event_end"), "leaving an event without a choice is fine")
+
+
+## data/events.json: every event in it loads, and a mistake is named.
+func test_data() -> void:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Events.PATH))
+	expect(Events.LIST.size() == raw.size(), "no event of data/events.json is left out")
+	var bad: Dictionary = Events.LIST["madness"].duplicate(true)
+	bad.pool.append("nothing")
+	expect(Events.errors(bad) == ["no option 'nothing'"], "a missing option is named")
