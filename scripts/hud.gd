@@ -175,6 +175,7 @@ func _ready() -> void:
 	for tag in [enemy_tag, player_tag]:
 		tag.status.get_parent().remove_child(tag.status)
 		tag.get_parent().add_child(tag.status)
+	info_window.set_compact()
 	_apply_ui_theme()
 	settings_b.pressed.connect(open_settings)
 	restart_b.pressed.connect(func(): restart_battle_pressed.emit())
@@ -671,6 +672,8 @@ func _place_under_tags() -> void:
 		energy_badge.position.x = column.position.x - energy_badge.size.x - 6.0
 	var info_y := foe_lives_view.position.y + (foe_lives_view.size.y + 6.0 if foe_lives_view.visible else 0.0)
 	info_window.position = Vector2(CORNER, info_y)
+	if info_window.visible:
+		info_window.set_room(tray.get_global_rect().position.y - 4.0)
 
 
 ## A click on a tag opens the cards of its statuses (again: closes them); a click anywhere else closes them. While a domino
