@@ -113,6 +113,18 @@ func _run() -> void:
 	var will := row("Willpower")
 	expect(Schema.validate(will).is_empty() and Schema.level_ids(will).size() == 4, "Willpower is valid, four levels")
 	talk.clear()
+	# counting questions are answered by code
+	var Count = load("res://scripts/ai/domino_count.gd")
+	var count := func(q: String) -> String: return Count.answer(q, Dominoes.CATALOGUE)
+	var six := Dominoes.CATALOGUE.filter(func(r): return DominoAI.level_one(r).pips.any(func(p): return not (p is String or p is Dictionary) and int(p) == 6)).size()
+	expect(count.call("how many 6 pip dominoes").begins_with("%d dominoes with a 6" % six), "dominoes with a 6")
+	var attacks := 0
+	for i in Dominoes.CATALOGUE.size():
+		attacks += int(Dominoes.make_data(i, Dominoes.TY[i]).type() == "attack")
+	expect(count.call("how many attack dominoe r there").begins_with("%d attack dominoes" % attacks), "attack dominoes, typos and all")
+	expect("Willpower" in count.call("which dominoes give shield?"), "lists by effect")
+	expect(count.call("how many dominoes need no shield to be played") == "", "a question it does not understand goes to the model")
+	expect(count.call("make a new attack domino") == "", "a request is not a question")
 	# conversation mode, with the model's answers put in by hand
 	var Talk = load("res://scripts/ai/domino_talk.gd")
 	var facts: String = Talk.facts(Dominoes.CATALOGUE)

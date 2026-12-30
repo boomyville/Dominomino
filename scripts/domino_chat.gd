@@ -5,6 +5,7 @@ extends CanvasLayer
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const DominoAI = preload("res://scripts/ai/domino_ai.gd")
 const Dialog = preload("res://scripts/ai/domino_dialog.gd")
+const Count = preload("res://scripts/ai/domino_count.gd")
 const Talk = preload("res://scripts/ai/domino_talk.gd")
 const Ollama = preload("res://scripts/ai/ollama_client.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
@@ -223,6 +224,12 @@ func submit() -> void:
 		return
 	input_e.clear()
 	say("You", text)
+	var counted := Count.answer(text, Dominoes.CATALOGUE)
+	if counted != "":
+		_history.append({"role": "user", "content": text})
+		_history.append({"role": "assistant", "content": JSON.stringify({"say": counted})})
+		say("Bot", counted)
+		return
 	if talk_c.button_pressed:
 		_converse(text)
 		return
