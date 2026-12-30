@@ -12,6 +12,7 @@ const DominoArt = preload("res://scripts/domino_art.gd")
 const DominoText = preload("res://scripts/domino_text.gd")
 const Glossary = preload("res://scripts/glossary.gd")
 const Settings = preload("res://scripts/settings.gd")
+const UiThemes = preload("res://scripts/ui_themes.gd")
 const DominoModal = preload("res://scripts/domino_modal.gd")
 
 ## Names of dominoes in the text (a weapon's) are links: a click opens a window with the cards of the dominoes the weapon adds
@@ -46,9 +47,9 @@ const CARD_WIDTH := 190
 ## Where there is room (the shop), an artifact or weapon (no picture, no title) can have a taller text box: its height in
 ## pixels, or 0 to keep the usual TEXT_LINES. Set it before the first show_item().
 var item_text_height := 0.0
-## The HUD's card (set_compact): a small picture, only as tall as its text, and keyword cards that wrap into columns.
+## The HUD's card (set_compact): little padding, wide, one column of thin keyword cards without the category ones.
 var compact := false
-const COMPACT_WIDTH := 160
+const COMPACT_WIDTH := 240
 var _domino_text_h := 0.0
 
 
@@ -69,25 +70,26 @@ func _ready() -> void:
 func set_compact() -> void:
 	compact = true
 	title.custom_minimum_size.y = 0.0
-	title.theme_type_variation = &""          # (the ordinary text size, not a heading)
-	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN      # (not as wide as the keyword columns)
-	flat.zoom = 1.0
-	$Card/Box.add_theme_constant_override("separation", 2)
+	flat.custom_minimum_size.y = 24.0 * flat.zoom + 2.0      # (no empty strip above and below the picture)
+	$Card/Box.add_theme_constant_override("separation", 0)
+	add_theme_constant_override("separation", 2)
+	cards.add_theme_constant_override("separation", 1)
+	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	text.custom_minimum_size.x = COMPACT_WIDTH
-	var flow := VFlowContainer.new()
-	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flow.add_theme_constant_override("h_separation", 4)
-	flow.add_theme_constant_override("v_separation", 2)
-	remove_child(cards)
-	cards.queue_free()
-	add_child(flow)
-	cards = flow
 
 
-## The height the keyword cards have before they start another column.
-func set_room(bottom: float) -> void:
-	cards.custom_minimum_size.y = maxf(bottom - global_position.y - card.size.y - get_theme_constant("separation"), 0.0)
-	reset_size()
+## A thin frame with hardly any padding, for the compact keyword cards.
+func _thin_box() -> StyleBoxFlat:
+	var p: Dictionary = UiThemes.pal()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = p.panel
+	sb.border_color = p.border
+	sb.set_border_width_all(1)
+	sb.content_margin_left = 4.0
+	sb.content_margin_right = 4.0
+	sb.content_margin_top = 1.0
+	sb.content_margin_bottom = 1.0
+	return sb
 
 
 ## A name of a domino in a weapon's text was clicked: the window with the cards of the dominoes the weapon adds.
@@ -166,6 +168,11 @@ func _border(kind: String) -> void:
 		sb.bg_color = Color(0.2, 0.22, 0.26)
 	sb.set_border_width_all(3)
 	sb.border_color = TYPE_BORDER[kind]
+	if compact:
+		sb.content_margin_left = 5.0
+		sb.content_margin_right = 5.0
+		sb.content_margin_top = 0.0
+		sb.content_margin_bottom = 2.0
 	card.add_theme_stylebox_override("panel", sb)
 
 
@@ -193,9 +200,13 @@ func _status_cards(ids: Array) -> void:
 		cards.remove_child(c)
 		c.queue_free()
 	for id in ids:
+		if compact and Glossary.CATEGORY_IDS.has(id):
+			continue      # (contact, non-contact, melee: not worth the room in battle)
 		if not Settings.show_status_cards and not Glossary.always(id):
 			continue
 		var card := PanelContainer.new()
+		if compact:
+			card.add_theme_stylebox_override("panel", _thin_box())
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var rt := RichTextLabel.new()
 		DominoText.setup(rt)

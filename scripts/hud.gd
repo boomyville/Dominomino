@@ -673,7 +673,7 @@ func _place_under_tags() -> void:
 	var info_y := foe_lives_view.position.y + (foe_lives_view.size.y + 6.0 if foe_lives_view.visible else 0.0)
 	info_window.position = Vector2(CORNER, info_y)
 	if info_window.visible:
-		info_window.set_room(tray.get_global_rect().position.y - 4.0)
+		info_window.reset_size()      # (shrink back after a longer card)
 
 
 ## A click on a tag opens the cards of its statuses (again: closes them); a click anywhere else closes them. While a domino
