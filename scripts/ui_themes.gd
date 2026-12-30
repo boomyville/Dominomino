@@ -290,14 +290,9 @@ static func _check_image(p: Dictionary, scheme: String, skin: String, on: bool) 
 	return img
 
 
+## A radio dot is the check box with a square in it instead of the tick.
 static func _radio_image(p: Dictionary, scheme: String, skin: String, on: bool) -> Image:
 	var img := _small_image(scheme, skin, p.field, 16, 16)
-	for y in 16:      # cut the corners off: a diamond-like round
-		for x in 16:
-			if mini(x, 15 - x) + mini(y, 15 - y) < 4:
-				img.set_pixel(x, y, Color(0, 0, 0, 0))
-			elif mini(x, 15 - x) + mini(y, 15 - y) == 4:
-				img.set_pixel(x, y, p.border)
 	if on:
 		img.fill_rect(Rect2i(5, 5, 6, 6), p.text)
 	return img
