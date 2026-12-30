@@ -31,7 +31,7 @@ func _initialize() -> void:
 			print("Stopped: ", failure)
 			quit(1)
 			return
-		var why := grade(t, JSON.parse_string(answer), target)
+		var why := grade(t, DominoAI.corrected(JSON.parse_string(answer), DominoAI.stated(t.request), target), target)
 		if why == "":
 			passed += 1
 		print("PASS  " if why == "" else "FAIL  ", t.request, "" if why == "" else "\n      %s\n      %s" % [why, answer])

@@ -43,6 +43,14 @@ func _run() -> void:
 	expect(DominoAI.apply(null, {}).has("error"), "bad JSON is an error")
 	expect(DominoAI.mentioned("make twin strike stronger", Dominoes.CATALOGUE).name == "Twin Strike", "finds the named domino")
 	expect(DominoAI.mentioned("a slashing idea", Dominoes.CATALOGUE).is_empty(), "whole words only")
+	# two messages, and a bad answer like a small model gives
+	var said := DominoAI.stated("can we make a skill called last resort?\nDeal 30/40/50 damage. It will be a rare domino. "
+			+ "It can only be played if draw pile is zero. pips will be 2 / 4")
+	var bad := {"action": "create", "name": "Jab", "effects": [{"type": "damage", "amount": 30}, {"type": "damage", "amount": 40}]}
+	var last: Dictionary = DominoAI.apply(DominoAI.corrected(bad, said, {}), {}).get("row", {})
+	expect(last.get("name") == "Last Resort" and last.rarity == "rare" and last.pips == [2, 4], "stated name, rarity and pips win")
+	expect(last.get("condition") == "stack_has_0_or_fewer", "stated condition wins")
+	expect(last.effects.size() == 1 and last.effects[0].amount == [30, 40, 50], "numbers per level are kept")
 	var chat = DominoChat.open_over(self)
 	expect(chat.visible, "the window opens")
 	chat.close()

@@ -30,6 +30,8 @@ var _draft := {}        # the last row the model made (not saved)
 var _replaces := ""     # the catalogue domino it changes ("" a new one)
 var _target := {}
 var _target_name := ""
+var _pending: Array = []      # requests that did not give a domino yet: they are sent along with the next one
+var _said := {}
 
 
 static func open_over(tree: SceneTree, game = null):
@@ -138,6 +140,7 @@ func clear() -> void:
 	_job = ""
 	_draft = {}
 	_replaces = ""
+	_pending = []
 	log_l.clear()
 	creator_b.disabled = true
 	send_b.disabled = false
@@ -185,6 +188,10 @@ func submit() -> void:
 		return
 	input_e.clear()
 	say("You", text)
+	_pending.append(text)
+	_pending = _pending.slice(-4)
+	text = "\n".join(PackedStringArray(_pending))
+	_said = DominoAI.stated(text)
 	# a domino named in the request, else the last one made here
 	var named := DominoAI.mentioned(text, Dominoes.CATALOGUE)
 	if named.is_empty() or str(named.name) == str(_draft.get("name", "")):
@@ -242,7 +249,7 @@ func _on_done(error: String) -> void:
 
 
 func _read_answer() -> void:
-	var reply = JSON.parse_string(_answer)
+	var reply = DominoAI.corrected(JSON.parse_string(_answer), _said, _target)
 	var got := DominoAI.apply(reply, _target)
 	var new_name: bool = got.has("row") and str(got.row.name) != _target_name and Dominoes.index_of(str(got.row.name)) >= 0
 	if new_name:
@@ -258,8 +265,10 @@ func _read_answer() -> void:
 		return
 	status_l.text = "Ready."
 	if got.has("unsupported"):
+		_pending.pop_back()
 		say("Bot", "Cannot do: " + got.unsupported)
 		return
+	_pending = []
 	_draft = got.row
 	_replaces = _target_name if reply.action == "modify" else ""
 	creator_b.disabled = false

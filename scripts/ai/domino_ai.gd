@@ -115,6 +115,55 @@ static func mentioned(request: String, rows: Array) -> Dictionary:
 	return best
 
 
+## What the request says in so many words. A small model often gets these wrong, so they are read here and win over
+## its answer. Later lines of the request win over earlier ones.
+static func stated(request: String) -> Dictionary:
+	var out := {}
+	var low := request.to_lower()
+	var m := _last("(?:called|named)[ \t]+([a-z][a-z' \\-]*?)(?=[ \t]+(?:that|which|with|and|it)\\b|[?.,!:;\\n]|$)", low)
+	if m != null:
+		out["name"] = " ".join(Array(m.get_string(1).split(" ", false)).map(func(w): return w.left(1).to_upper() + w.substr(1)))
+	m = _last("\\b(common|uncommon|rare|legendary)\\b", low)
+	if m != null:
+		out["rarity"] = m.get_string(1)
+	m = _last("pips?\\D{0,15}?([0-6])\\s*[/|]\\s*([0-6])(?![0-9])", low)
+	if m != null:
+		out["pips"] = [int(m.get_string(1)), int(m.get_string(2))]
+	if _last("(?:draw ?pile|stack)\\s+(?:is\\s+)?(?:empty|zero|0\\b)|empty\\s+(?:draw ?pile|stack)", low) != null:
+		out["condition"] = "stack_has_0_or_fewer"
+	# "30/40/50 damage": one number per level
+	var re := RegEx.create_from_string("(\\d+(?:\\s*/\\s*\\d+)+)\\s+(damage|shield|heal|fury|power)")
+	for found in re.search_all(low):
+		if not out.has("levels"):
+			out["levels"] = {}
+		out.levels[found.get_string(2)] = Array(found.get_string(1).split("/")).map(func(x): return int(x.strip_edges()))
+	return out
+
+
+static func _last(pattern: String, text: String) -> RegExMatch:
+	var all := RegEx.create_from_string(pattern).search_all(text)
+	return null if all.is_empty() else all.back()
+
+
+## The model's answer with what the request states put over it.
+static func corrected(reply, said: Dictionary, current: Dictionary):
+	if not (reply is Dictionary) or not reply.has("action") or reply.action == "unsupported":
+		return reply
+	var out: Dictionary = reply.duplicate(true)
+	if current.is_empty():
+		out["action"] = "create"
+	for k in ["name", "rarity", "pips", "condition"]:
+		if said.has(k) and (k != "name" or out.action == "create"):
+			out[k] = said[k]
+	if said.has("levels"):
+		var effects: Array = out.get("effects", []) if out.has("effects") or current.is_empty() else short_view(current).effects
+		for type in said.levels:
+			effects = effects.filter(func(e): return e.get("type") != type)
+			effects.append({"type": type, "amount": said.levels[type]})
+		out["effects"] = effects
+	return out
+
+
 ## {"row": full row} or {"error": text for the model and the chat} or {"unsupported": why}.
 static func apply(reply, current: Dictionary) -> Dictionary:
 	if not (reply is Dictionary) or not reply.has("action"):
@@ -198,7 +247,14 @@ static func _effect(e: Dictionary, old: Array, levels: int) -> Dictionary:
 			out.erase(k)
 	if out.has("amount"):
 		out["scaling"] = "fixed"
-		out["amount"] = level_amounts(int(out.amount), levels)
+		var amount = out.amount
+		if amount is Array:          # already one number per level: fit it to the number of levels
+			var fitted: Array = amount.slice(0, levels)
+			while fitted.size() < levels:
+				fitted.append(fitted.back())
+			out["amount"] = fitted
+		else:
+			out["amount"] = level_amounts(int(amount), levels)
 	return out
 
 
