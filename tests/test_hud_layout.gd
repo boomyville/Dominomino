@@ -52,7 +52,7 @@ func test_layout() -> void:
 	var c := 8.0
 	expect(hud.enemy_tag.position.is_equal_approx(Vector2(c, c)), "the enemy tag is in the top left corner")
 	expect(is_equal_approx(hud.player_tag.position.x + hud.player_tag.size.x, vp.x - c) and hud.player_tag.position.y == c, "your tag is in the top right corner")
-	expect(not hud.player_tag.title_l.visible and hud.enemy_tag.title_l.visible, "your tag has no YOU title, the enemy tag has its name")
+	expect(hud.enemy_tag.get_node_or_null("%Title") == null, "the tags have no name title")
 	expect(hud.foe_lives_view.position.x == c and hud.foe_lives_view.position.y >= hud.enemy_tag.position.y + hud.enemy_tag.size.y, "the enemy's lives are under the enemy tag")
 	expect(hud.foe_lives_view.hearts() == g.foe.lives and g.foe.lives == 1, "the enemy has 1 life: 1 heart")
 	expect(is_equal_approx(hud.lives_view.position.x + hud.lives_view.size.x, vp.x - c) and hud.lives_view.position.y >= hud.player_tag.position.y + hud.player_tag.size.y, "your lives are under your tag, on the right")

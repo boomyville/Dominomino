@@ -15,10 +15,10 @@ char id=42 x=85 y=1 width=13 height=31 xoffset=0 yoffset=0 xadvance=13 page=0 ch
 char id=45 x=98 y=1 width=10 height=31 xoffset=0 yoffset=0 xadvance=10 page=0 chnl=15
 char id=43 x=108 y=1 width=11 height=31 xoffset=0 yoffset=0 xadvance=11 page=0 chnl=15
 char id=61 x=119 y=1 width=10 height=31 xoffset=0 yoffset=0 xadvance=10 page=0 chnl=15
-char id=47 x=129 y=1 width=12 height=31 xoffset=0 yoffset=0 xadvance=12 page=0 chnl=15
-char id=35 x=141 y=1 width=12 height=31 xoffset=0 yoffset=0 xadvance=12 page=0 chnl=15
-char id=95 x=153 y=1 width=13 height=31 xoffset=0 yoffset=0 xadvance=13 page=0 chnl=15
-char id=37 x=166 y=1 width=10 height=31 xoffset=0 yoffset=0 xadvance=10 page=0 chnl=15
+char id=37 x=129 y=1 width=12 height=31 xoffset=0 yoffset=0 xadvance=12 page=0 chnl=15
+char id=47 x=141 y=1 width=12 height=31 xoffset=0 yoffset=0 xadvance=12 page=0 chnl=15
+char id=35 x=153 y=1 width=13 height=31 xoffset=0 yoffset=0 xadvance=13 page=0 chnl=15
+char id=95 x=166 y=1 width=10 height=31 xoffset=0 yoffset=0 xadvance=10 page=0 chnl=15
 char id=94 x=176 y=1 width=11 height=31 xoffset=0 yoffset=0 xadvance=11 page=0 chnl=15
 char id=64 x=187 y=1 width=14 height=31 xoffset=0 yoffset=0 xadvance=14 page=0 chnl=15
 char id=92 x=201 y=1 width=12 height=31 xoffset=0 yoffset=0 xadvance=12 page=0 chnl=15

@@ -169,6 +169,10 @@ func _ready() -> void:
 	toast_stack = ToastStack.new()
 	add_child(toast_stack)
 	move_child(toast_stack, floats.get_index() + 1)    # above the board and the tags, below the windows
+	# the statuses stand under their tag, not inside its box (_place_under_tags)
+	for tag in [enemy_tag, player_tag]:
+		tag.status.get_parent().remove_child(tag.status)
+		tag.get_parent().add_child(tag.status)
 	_apply_ui_theme()
 	settings_b.pressed.connect(open_settings)
 	restart_b.pressed.connect(func(): restart_battle_pressed.emit())
@@ -601,8 +605,9 @@ func update_tags(game, st: Dictionary = {}) -> void:
 		idx = st.get("pending_index", -1)
 	var picking: bool = idx >= 0 and idx < game.hand.size() and not game.ended and game.busy == 0
 	var fade := TAG_FADE if picking else 1.0
-	enemy_tag.modulate.a = fade
-	player_tag.modulate.a = fade
+	for tag in [enemy_tag, player_tag]:
+		tag.modulate.a = fade
+		tag.status.modulate.a = fade
 
 	var foe_loss := 0
 	var foe_note := ""
@@ -618,10 +623,10 @@ func update_tags(game, st: Dictionary = {}) -> void:
 	var pl_note := "(blocked)" if show_taken and plan.attacks > 0 and plan.loss == 0 and plan.absorbed > 0 else ""
 
 	var foe_status: Array = [{"id": "shield", "k": "shield", "text": "Shield %d" % foe.shield, "name": "Shield", "num": str(foe.shield)}] + foe.status_entries()
-	enemy_tag.show_combatant("%s  LV %d" % [foe.title.to_upper(), foe.lv], foe.hp, foe.max_hp, foe_status, plan.entries, foe_loss, foe_note)
+	enemy_tag.show_combatant(foe.hp, foe.max_hp, foe_status, plan.entries, foe_loss, foe_note)
 	var pl_status: Array = [{"id": "shield", "k": "shield", "text": "Shield %d/%d" % [pl.shield, pl.max_shield], "name": "Shield",
 			"num": "%d/%d" % [pl.shield, pl.max_shield]}] + pl.status_entries()
-	player_tag.show_combatant("", pl.hp, pl.max_hp, pl_status, [], pl_loss, pl_note)
+	player_tag.show_combatant(pl.hp, pl.max_hp, pl_status, [], pl_loss, pl_note)
 	if _cards_tag != null:
 		status_cards.show_entries(_cards_tag.entries)
 
@@ -635,14 +640,23 @@ func place_tags(enemy_anchor: Vector2, player_anchor: Vector2) -> void:
 	var vp := get_viewport_rect().size
 	enemy_tag.position = Vector2(CORNER, CORNER)
 	player_tag.position = Vector2(vp.x - player_tag.size.x - CORNER, CORNER)
-	var left_y := CORNER
-	if enemy_tag.visible:
-		left_y = enemy_tag.position.y + enemy_tag.size.y + 4.0
-	foe_lives_view.position = Vector2(CORNER, left_y)
-	var right_y := CORNER
-	if player_tag.visible:
-		right_y = player_tag.position.y + player_tag.size.y + 4.0
-	lives_view.position = Vector2(vp.x - lives_view.size.x - CORNER, right_y)
+	_place_under_tags()
+
+
+## Under each tag: its statuses, then its lives (yours then your energy). The info card goes under the enemy's lives.
+func _place_under_tags() -> void:
+	var vp := get_viewport_rect().size
+	var y := {}
+	for tag in [enemy_tag, player_tag]:
+		var row: Control = tag.status
+		row.visible = tag.visible
+		row.size = row.get_combined_minimum_size()
+		var under: float = tag.position.y + tag.size.y + 4.0 if tag.visible else CORNER
+		var x: float = CORNER + 4.0 if tag == enemy_tag else vp.x - row.size.x - CORNER - 4.0
+		row.position = Vector2(x, under)
+		y[tag] = under + row.size.y + 4.0 if tag.visible and row.get_child_count() > 0 else under
+	foe_lives_view.position = Vector2(CORNER, y[enemy_tag])
+	lives_view.position = Vector2(vp.x - lives_view.size.x - CORNER, y[player_tag])
 	energy_badge.position = Vector2(vp.x - energy_badge.size.x - CORNER, lives_view.position.y + lives_view.size.y + 4.0)
 	var info_y := foe_lives_view.position.y + (foe_lives_view.size.y + 6.0 if foe_lives_view.visible else 0.0)
 	info_window.position = Vector2(CORNER, info_y)
@@ -665,7 +679,7 @@ func _input(event: InputEvent) -> void:
 	var tag: Control = null
 	if not _window_open() and _last_st.get("sel", -1) < 0 and not _pending:
 		for t in [enemy_tag, player_tag]:
-			if t.is_visible_in_tree() and t.get_global_rect().has_point(at):
+			if t.is_visible_in_tree() and (t.get_global_rect().has_point(at) or t.status.get_global_rect().has_point(at)):
 				tag = t
 	if tag == null or tag == _cards_tag:
 		close_status_cards()
@@ -699,7 +713,8 @@ func _place_status_cards() -> void:
 	var x := CORNER
 	if _cards_tag == player_tag:
 		x = get_viewport_rect().size.x - status_cards.size.x - CORNER
-	status_cards.position = Vector2(x, _cards_tag.position.y + _cards_tag.size.y + 4.0)
+	var row: Control = _cards_tag.status
+	status_cards.position = Vector2(x, row.position.y + row.size.y + 4.0)
 
 
 ## Just above a character's head ("c" enemy, "p" player): where its floating numbers start.
@@ -1176,6 +1191,7 @@ func _process(delta: float) -> void:
 		_game.play_time += delta
 	var now := Time.get_ticks_msec()
 	_sync_hand_numbers(now)
+	_place_under_tags()        # (the statuses change size when the tags are filled)
 	if _cards_tag != null:
 		if _window_open():
 			close_status_cards()

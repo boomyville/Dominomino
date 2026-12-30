@@ -1913,6 +1913,18 @@ func intent_text(it: Dictionary) -> String:
 	return "Shuffle 3 Garbage into your stack"
 
 
+## The number beside an intent's icon ("" for one that has none).
+func _intent_number(it: Dictionary) -> String:
+	match it.k:
+		"atk", "lifeatk":
+			return str(DamageCmd.attack_value(self, foe, pl, it.v))
+		"discH", "mill":
+			return ""
+		"junk":
+			return "3"
+	return str(int(it.v))
+
+
 ## What the hand domino at index i would do to the enemy's HP if you played it now:
 ## {attack, hp (HP the enemy would lose), absorbed (damage its shield would soak)}. Statuses that
 ## the domino gives itself first (Fury before a hit ...) are counted, relics are not.
@@ -1954,6 +1966,8 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 	var out := {"entries": [], "loss": 0, "attacks": 0, "absorbed": 0}
 	for it in foe.intent:
 		var text := intent_text(it)
+		var num := _intent_number(it)
+		var blocked := false
 		if it.k == "atk" or it.k == "lifeatk":
 			var dmg: int = DamageCmd.attack_value(self, sim_foe, sim_pl, it.v)
 			var r: Dictionary = DamageCmd.deal(self, sim_foe, sim_pl, dmg, true)
@@ -1961,6 +1975,8 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 			out.attacks += 1
 			out.loss += r.taken
 			out.absorbed += r.absorbed
+			num = str(dmg)
+			blocked = with_loss and dmg > 0 and r.taken == 0
 			text = "Attack %d" % dmg
 			if not with_loss:
 				if it.k == "lifeatk":
@@ -1978,14 +1994,16 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 			var fx = EffectFactory.make({"k": it.k})
 			var row: Dictionary = StatusEffect.KINDS[fx.kind]
 			PowerCmd.apply(null, sim_pl if row.get("enemy", false) else sim_foe, row.status, row.sign * int(it.v), true)
+		var parts := [{"k": it.k, "num": num, "blocked": blocked}]
 		for part in it.get("extra", []):
+			parts.append({"k": part.k, "num": _intent_number(part), "blocked": false})
 			text += ", " + intent_text(part)
 			if StatusEffect.knows(part.k):
 				var row2: Dictionary = StatusEffect.KINDS[part.k]
 				PowerCmd.apply(null, sim_pl if row2.get("enemy", false) else sim_foe, row2.status, row2.sign * int(part.v), true)
 		if it.has("name"):
 			text = "%s: %s" % [it.name, text]
-		out.entries.append({"k": it.k, "text": text})
+		out.entries.append({"k": it.k, "text": text, "parts": parts})
 	return out
 
 

@@ -166,7 +166,7 @@ func _initialize() -> void:
 	main.sel = -1
 	main._refresh_ui()
 	expect(hud.enemy_tag.modulate.a == 1.0, "tags come back when nothing is selected")
-	expect(hud.enemy_tag.intent.get_parsed_text().contains("Attack 8: -5 HP"), "enemy intent line shows the HP you lose")
+	expect(hud.enemy_tag.intent.get_parsed_text().strip_edges() == "8", "the enemy intent is an icon and the attack number (%s)" % hud.enemy_tag.intent.get_parsed_text())
 	g.add_relic(Relics.by_id("obsidian"))
 	g.add_relic(Relics.by_id("ceramic_shield"))
 	main._refresh_ui()
@@ -250,7 +250,7 @@ func _initialize() -> void:
 	expect(not hud.status_cards.visible, "and they close")
 	Settings.show_damage_taken = false
 	main._refresh_ui()
-	expect(hud.player_tag.preview.loss == 0 and not hud.enemy_tag.intent.get_parsed_text().contains("HP"), "damage estimate off: no HP loss on the bar or the intent")
+	expect(hud.player_tag.preview.loss == 0, "damage estimate off: no HP loss on the bar")
 	Settings.show_damage_taken = true
 	hud.open_settings()
 	expect(hud.modal_layer.visible and hud.settings_window.visible and hud.settings_window.list.get_child_count() == Settings.KEYS.size(), "settings window opens on the modal layer with a toggle per setting")
