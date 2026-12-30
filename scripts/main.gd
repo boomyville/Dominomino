@@ -61,7 +61,6 @@ const SandboxBar = preload("res://scripts/sandbox_bar.gd")
 var game
 var versus = null          # replay/versus.gd while you play against the AI
 var sandbox_bar = null     # sandbox_bar.gd while a battle sandbox fight is on the screen
-var _sandbox_setup: Dictionary = {}
 var _library_was := true
 var hud
 var tile_tex: Texture2D
@@ -221,11 +220,12 @@ func camera_reset(at_once: bool = false) -> void:
 
 
 ## The opening of a battle (called by the game): on an empty screen your battler walks in from the right and the enemy from
-## the left, a message names the enemy, their squares light up and then the board appears. Instant animation speed skips it.
+## the left, a message names the enemy, their squares light up and then the board appears. Instant animation speed or the
+## "Skip the battle intro" setting skips it.
 func battle_intro() -> void:
 	_drop_selection()          # nothing stays picked from before, also when the opening is skipped
 	var scale_by := Settings.speed_scale() * time_scale
-	if scale_by <= 0.0:
+	if scale_by <= 0.0 or Settings.skip_battle_intro:
 		return
 	recentre(false)
 	intro = true
@@ -617,33 +617,21 @@ func start_sandbox(setup: Dictionary) -> void:
 	if sandbox_bar == null:
 		_library_was = Library.recording
 		sandbox_bar = SandboxBar.new()
-		sandbox_bar.restart_pressed.connect(_restart_sandbox)
+		sandbox_bar.restart_pressed.connect(_on_restart_battle)
 		sandbox_bar.setup_pressed.connect(_leave_sandbox)
-		add_child(sandbox_bar)
+		hud.add_child(sandbox_bar)
+		hud.move_child(sandbox_bar, hud.toast_stack.get_index() + 1)     # above the board, under the windows
 	Library.recording = false
 	run_active = false
-	_sandbox_setup = setup.duplicate(true)
 	_clear_input()
 	var fight = Game.new()
 	game = fight
 	game.ui = self
-	BattleSandbox.apply(game, _sandbox_setup)
-	for d in game.hand:
-		hud.queue_entry(d, "stack")
-	_refresh_ui()
-	game.busy = 1             # nothing can be played until the opening is over
-	await battle_intro()
-	fight.busy = 0
+	await BattleSandbox.begin(game, setup)      # (the run's own opening: intro, then the hand flies in)
 	if game != fight:
 		return
 	_refresh_ui()
 	game.stuck_check()
-
-
-func _restart_sandbox() -> void:
-	if game.busy != 0 and not game.ended:
-		return
-	start_sandbox(_sandbox_setup)
 
 
 ## Back from a sandbox fight to its setup window.
@@ -716,7 +704,7 @@ func _refresh_ui() -> void:
 		"move": pending if pending != null else {},
 	})
 	if sandbox_bar != null:
-		sandbox_bar.update(game)
+		sandbox_bar.update(game, intro)
 	if game.ended and not game.sandbox:
 		hud.show_game_over(_stats_rows())
 	else:
@@ -932,7 +920,7 @@ func _on_end_pressed() -> void:
 
 func _on_new_game() -> void:
 	if game.sandbox:
-		_restart_sandbox()
+		_on_restart_battle()      # (New game in Settings: the sandbox fight again)
 		return
 	hud.open_character_select(-1)      # (from the game over screen or Settings)
 

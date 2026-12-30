@@ -2723,11 +2723,12 @@ func _run_event(id: int) -> void:
 	event = {}
 
 
-func _begin_battle(first: bool = false) -> void:
+## Every battle opens through here. enemy: fight this one instead of picking one (the battle sandbox).
+func _begin_battle(first: bool = false, enemy = null) -> void:
 	if not first:
 		battle_no += 1
 	pl = fresh_player()      # again: you may have changed your artifacts since the reward
-	foe = make_foe()
+	foe = enemy if enemy != null else make_foe()
 	start_battle()
 	if ui.has_method("battle_intro"):       # the screen's opening: the battlers walk on, then the board appears
 		busy = 1                             # nothing can be played until it is over

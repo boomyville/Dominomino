@@ -1,5 +1,6 @@
-extends CanvasLayer
+extends Control
 ## Shown during a battle sandbox fight (battle_sandbox.gd): Restart and Setup buttons, and the result at the end.
+## It is part of the HUD, under its windows: Settings and the like cover it.
 
 signal restart_pressed
 signal setup_pressed
@@ -12,17 +13,14 @@ var result_l := Label.new()
 
 
 func _ready() -> void:
-	layer = 50
-	var root := Control.new()
-	root.theme = UiThemes.build()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
+	theme = UiThemes.build()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	shade.color = Color(0, 0, 0, 0.6)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.visible = false
-	root.add_child(shade)
+	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
@@ -39,14 +37,14 @@ func _ready() -> void:
 	_button(box, "Back to setup", setup_pressed)
 
 	bar.position = Vector2(370, 6)
-	root.add_child(bar)
+	add_child(bar)
 	_button(bar, "Restart fight", restart_pressed)
 	_button(bar, "Setup", setup_pressed)
 
 
-func update(game) -> void:
+func update(game, intro: bool = false) -> void:
 	shade.visible = game.ended
-	bar.visible = not game.ended
+	bar.visible = not game.ended and not intro       # (nothing but the battlers during the opening)
 	if game.ended:
 		result_l.text = "You win" if game.foe.hp <= 0 else "You lose"
 

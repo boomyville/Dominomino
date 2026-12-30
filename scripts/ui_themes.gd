@@ -302,9 +302,11 @@ static func _style(t: Theme, p: Dictionary, scheme: String, skin: String) -> voi
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color(p.field, 0.8)
 	track.set_corner_radius_all(int(p.radius))
+	track.set_content_margin_all(4.0)      # this is what gives the bar its width (8 px); with none it cannot be seen
 	var grab := StyleBoxFlat.new()
 	grab.bg_color = p.border
 	grab.set_corner_radius_all(int(p.radius))
+	grab.set_content_margin_all(4.0)       # ... and the handle a length you can see in a very long list
 	var grab_hi := grab.duplicate()
 	grab_hi.bg_color = p.border_hi
 	for type in ["VScrollBar", "HScrollBar"]:

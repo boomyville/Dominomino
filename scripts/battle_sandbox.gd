@@ -11,6 +11,7 @@ const Relics = preload("res://scripts/relics/relics.gd")
 const Characters = preload("res://scripts/characters.gd")
 const Foe = preload("res://scripts/foe.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
+const ScrollPager = preload("res://scripts/scroll_pager.gd")
 
 const NAME := "BattleSandbox"
 
@@ -108,8 +109,13 @@ static func save_setup(s: Dictionary) -> void:
 		f.store_string(JSON.stringify(s, "\t"))
 
 
-## Set a fresh Game up as the setup says and start the battle.
-static func apply(game, s: Dictionary) -> void:
+## Set a fresh Game up as the setup says and open the battle, the same way a run opens one.
+static func begin(game, s: Dictionary) -> void:
+	await game._begin_battle(true, prepare(game, s))
+
+
+## Your side of the battle goes into the game; the enemy is returned.
+static func prepare(game, s: Dictionary):
 	game.sandbox = true
 	game.character = s["class"]
 	game.new_game(maxi(0, int(s.seed)), false)
@@ -128,19 +134,19 @@ static func apply(game, s: Dictionary) -> void:
 	game.stored_relics.clear()
 	for id in s.artifacts:
 		game.add_relic(Relics.by_id(id))
-	game.pl = game.fresh_player()
-	game.pl.hp = game.pl.max_hp if int(s.hp) <= 0 else mini(int(s.hp), game.pl.max_hp)
+	game.pl.hp = int(s.hp) if int(s.hp) > 0 else 1000000      # (the battle caps it at your max HP)
+	var foe
 	if s.enemy == "":
-		game.foe = Foe.new(clampi(int(s.hare_level), 1, Foe.NAMES.size()))
+		foe = Foe.new(clampi(int(s.hare_level), 1, Foe.NAMES.size()))
 	else:
 		var r := RandomNumberGenerator.new()
 		r.seed = hash("foe:%d:1" % game.seed_value)
-		game.foe = Foe.new(1, s.enemy)
-		game.foe.build_pool(r)
+		foe = Foe.new(1, s.enemy)
+		foe.build_pool(r)
 	if int(s.enemy_hp) > 0:
-		game.foe.max_hp = int(s.enemy_hp)
-		game.foe.hp = game.foe.max_hp
-	game.start_battle()
+		foe.max_hp = int(s.enemy_hp)
+		foe.hp = foe.max_hp
+	return foe
 
 
 func close() -> void:
@@ -252,6 +258,7 @@ func _build_dominoes(columns: Control) -> void:
 	found.custom_minimum_size.y = 110
 	found.item_clicked.connect(func(i, _pos, button): add_domino(found.get_item_text(i)) if button == MOUSE_BUTTON_LEFT else null)
 	box.add_child(found)
+	ScrollPager.attach(found)
 	box.add_child(deck_count)
 	var scroll := _scroll(box)
 	deck_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -427,6 +434,7 @@ func _scroll(parent: Control) -> ScrollContainer:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	parent.add_child(scroll)
+	ScrollPager.attach(scroll)         # page up / down buttons and scroll bar, as Settings says
 	return scroll
 
 

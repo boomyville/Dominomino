@@ -34,7 +34,10 @@ static var pan_on_action := false
 ## Frames per second at the top of the screen.
 static var show_fps := false
 
-const KEYS := ["show_damage_taken", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars", "slant_hand", "quick_select", "show_fps"]
+## Skip the opening of a battle (the battlers walking on): the board is there at once.
+static var skip_battle_intro := false
+
+const KEYS := ["show_damage_taken", "show_status_cards", "pan_on_action", "show_domino_names", "show_scroll_buttons", "show_scrollbars", "slant_hand", "quick_select", "show_fps", "skip_battle_intro"]
 
 ## The hint window's Foresight switch: the hint knows the real draws, random numbers and enemy plans (solver/sim_game.gd).
 ## It lives in the hint window, not in the Settings window, so it is not one of KEYS.
@@ -83,6 +86,8 @@ static func get_value(key: String) -> bool:
 	match key:
 		"show_fps":
 			return show_fps
+		"skip_battle_intro":
+			return skip_battle_intro
 		"show_damage_taken":
 			return show_damage_taken
 		"show_status_cards":
@@ -107,6 +112,8 @@ static func set_value(key: String, value: bool) -> void:
 	match key:
 		"show_fps":
 			show_fps = value
+		"skip_battle_intro":
+			skip_battle_intro = value
 		"show_damage_taken":
 			show_damage_taken = value
 		"show_status_cards":

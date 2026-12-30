@@ -7,6 +7,7 @@ const Sandbox = preload("res://scripts/battle_sandbox.gd")
 const Enemies = preload("res://scripts/enemies.gd")
 const Library = preload("res://scripts/library.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
+const Settings = preload("res://scripts/settings.gd")
 
 
 func _initialize() -> void:
@@ -19,6 +20,7 @@ func _initialize() -> void:
 	test_setup()
 	test_apply()
 	await test_screen()
+	await test_opening()
 	finish()
 
 
@@ -46,7 +48,7 @@ func test_apply() -> void:
 	if not Enemies.LIST.is_empty():
 		s.enemy = Enemies.LIST.keys()[0]
 	var g := Game.new()
-	Sandbox.apply(g, s)
+	Sandbox.begin(g, s)
 	expect(g.sandbox and g.in_battle and not g.ended, "the battle has started")
 	expect(g.battle_deck.size() == 4 and g.collection.filter(func(x): return x.data.title == "Strike" and x.level() == 2).size() == 3,
 			"the stack is the chosen dominoes at the chosen levels")
@@ -80,8 +82,9 @@ func test_screen() -> void:
 			"winning ends the fight with the sandbox result, no rewards")
 	expect(not main.hud.game_over.visible, "the run's game over screen stays away")
 	var old = main.game
-	main._restart_sandbox()
-	await _until(func(): return main.game != old and main.game.busy == 0)
+	main._on_restart_battle()
+	await _until(func(): return main.game.busy == 0 and not main.game.ended)
+	expect(main.game == old and main.game.foe.hp == main.game.foe.max_hp, "Restart is the battle's own restart")
 	expect(main.game.in_battle and not main.game.ended and not main.sandbox_bar.shade.visible, "Restart fights it again")
 	main._open_menu()
 	await process_frame
@@ -90,8 +93,35 @@ func test_screen() -> void:
 	expect(not SaveGame.exists() and not FileAccess.file_exists(Library.path), "your files are untouched")
 
 
-func _until(done: Callable) -> void:
-	for i in 600:
+## The hand waits for the opening, as in a run; the setting skips the opening; a custom fight restarts.
+func test_opening() -> void:
+	var main: Node = current_scene
+	var old_speed: String = Settings.anim_speed
+	var old_skip := Settings.skip_battle_intro
+	Settings.anim_speed = "medium"
+	Settings.skip_battle_intro = false
+	main.time_scale = 1.0
+	var s := Sandbox.defaults()
+	s.hare_level = 3
+	s.enemy_hp = 90
+	s.hp = 11
+	main.start_sandbox(s)
+	expect(main.intro and main.game.busy == 1 and not main.hud.tray.visible and main.hud._flying.is_empty(),
+			"the hand is not on screen while the opening plays")
+	expect(not main.sandbox_bar.bar.visible, "nor are the sandbox buttons")
+	await _until(func(): return not main.intro and main.game.busy == 0, 3000)
+	expect(main.hud.tray.visible, "then it is")
+	main.game.finish("test")
+	Settings.skip_battle_intro = true
+	main._on_restart_battle()
+	expect(not main.intro and not main.game.ended and main.game.foe.hp == 90 and main.game.foe.title == "Iron Hare"
+			and main.game.pl.hp == 11, "a lost fight restarts as it began, with no opening when it is switched off")
+	Settings.skip_battle_intro = old_skip
+	Settings.anim_speed = old_speed
+
+
+func _until(done: Callable, frames: int = 600) -> void:
+	for i in frames:
 		if done.call():
 			return
 		await process_frame

@@ -32,6 +32,7 @@ const LABELS := {
 	"show_scroll_buttons": "Show page up / down buttons on long lists",
 	"show_scrollbars": "Show scroll bars",
 	"show_fps": "Show FPS counter",
+	"skip_battle_intro": "Skip the battle intro",
 }
 
 ## id, text of the tab. The pages are the nodes of the same name in the scene.
