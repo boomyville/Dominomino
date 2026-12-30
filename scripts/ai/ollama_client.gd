@@ -66,7 +66,8 @@ func _process(delta: float) -> void:
 				_idle = 0.0
 				_buffer.append_array(chunk)
 				_emit_lines(false)
-				if _http == null:
+				# the last chunk ends the body: reading again would be an error
+				if _http == null or _http.get_status() != HTTPClient.STATUS_BODY:
 					return
 				chunk = _http.read_response_body_chunk()
 		_:
