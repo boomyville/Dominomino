@@ -125,6 +125,12 @@ func _run() -> void:
 	expect("Willpower" in count.call("which dominoes give shield?"), "lists by effect")
 	expect(count.call("how many dominoes need no shield to be played") == "", "a question it does not understand goes to the model")
 	expect(count.call("make a new attack domino") == "", "a request is not a question")
+	var listed: Array = []
+	Count.answer("how many attack dominoes are there", Dominoes.CATALOGUE, listed)
+	Count.answer("how many of those are rare", Dominoes.CATALOGUE, listed)
+	var rare_attacks: String = count.call("how many rare attack dominoes")
+	expect(rare_attacks.begins_with("%d " % listed.size()), "a follow-up narrows the last answer")
+	expect(Count.answer("how many of the rare ones have 6 pip in it", Dominoes.CATALOGUE, listed).begins_with("1 "), "and again")
 	# conversation mode, with the model's answers put in by hand
 	var Talk = load("res://scripts/ai/domino_talk.gd")
 	var facts: String = Talk.facts(Dominoes.CATALOGUE)
@@ -145,6 +151,13 @@ func _run() -> void:
 	expect(talk._history.size() == 4 and talk._history[0].content == "i want a new domino", "the chat is remembered")
 	answer.call("make it draw 3", {"say": "Done.", "domino": {"action": "modify", "effects": [{"type": "draw", "amount": 3}]}})
 	expect(DominoAI.level_one(talk._draft).effects[0].amount == 3 and talk._draft.name == "Test Talk", "the draft is changed")
+	talk.clear()
+	answer.call("its called supernova. 1|6. it is a light category domino. rare attack", {"say": "What should it do?"})
+	answer.call("ok the effect will be deal 3/6/9 damage for every 6 pip on the board", {"say": "The game cannot track pips."})
+	var nova: Dictionary = talk._draft
+	expect(nova.get("name") == "Supernova" and nova.pips == [1, 6] and nova.rarity == "rare" and "light" in nova.categories, "Supernova from two messages")
+	var per_pip: Dictionary = nova.get("effects", [{}])[0]
+	expect(per_pip.get("amount") == [3, 6, 9] and per_pip.get("per") == "pips" and per_pip.get("pip_number") == 6 and per_pip.get("where") == "board", "per 6 pip on the board")
 	talk.clear()
 	talk.talk_c.set_pressed_no_signal(false)
 	var chat = DominoChat.open_over(self)

@@ -37,6 +37,7 @@ var _target := {}
 var _target_name := ""
 var _pending: Array = []      # requests that did not give a domino yet: they are sent along with the next one
 var _said := {}
+var _listed: Array = []       # the dominoes of the last counting answer
 var _dialog = Dialog.new()
 
 
@@ -155,6 +156,7 @@ func clear() -> void:
 	_pending = []
 	_dialog.cancel()
 	_history = []
+	_listed = []
 	log_l.clear()
 	creator_b.disabled = true
 	send_b.disabled = false
@@ -224,7 +226,7 @@ func submit() -> void:
 		return
 	input_e.clear()
 	say("You", text)
-	var counted := Count.answer(text, Dominoes.CATALOGUE)
+	var counted := Count.answer(text, Dominoes.CATALOGUE, _listed)
 	if counted != "":
 		_history.append({"role": "user", "content": text})
 		_history.append({"role": "assistant", "content": JSON.stringify({"say": counted})})
@@ -267,7 +269,10 @@ func _converse(text: String) -> void:
 	else:
 		_target = named
 		_target_name = str(named.name)
-	_said = DominoAI.stated(text)
+	# what was stated since the last domino counts, not only this message
+	_pending.append(text)
+	_pending = _pending.slice(-4)
+	_said = DominoAI.stated("\n".join(PackedStringArray(_pending)))
 	_history.append({"role": "user", "content": text})
 	_messages = Talk.messages(_history, Dominoes.CATALOGUE, _target)
 	_tries = 0
@@ -280,6 +285,13 @@ func _read_talk() -> void:
 	var words := str(reply.get("say", "")) if reply is Dictionary else ""
 	var wanted = reply.get("domino") if reply is Dictionary else null
 	var got := {}
+	# everything was stated but the model sent no domino (it wrongly thinks the game cannot do it): build it from that
+	if not (wanted is Dictionary and not wanted.is_empty()) and _said.has("levels") and _said.has("name") \
+			and str(_said.name) != str(_draft.get("name", "")):
+		wanted = {"action": "create"}
+		_target = {}
+		_target_name = ""
+		words = "Here it is."
 	if wanted is Dictionary and not wanted.is_empty():
 		wanted = DominoAI.corrected(wanted, _said, _target)
 		got = DominoAI.apply(wanted, _target)
@@ -304,6 +316,7 @@ func _read_talk() -> void:
 
 
 func _show(row: Dictionary, modified: bool) -> void:
+	_pending = []
 	_draft = row
 	_replaces = _target_name if modified else ""
 	creator_b.disabled = false

@@ -15,13 +15,16 @@ const EFFECTS := {
 ## Words that do not change what is asked. Any other word left over means the question is not understood.
 const FILLER := ["how", "many", "much", "which", "what", "list", "show", "me", "all", "the", "a", "an", "are", "is", "there", "r",
 		"do", "does", "we", "i", "have", "has", "with", "that", "of", "in", "game", "give", "gives", "grant", "grants", "gain", "gains",
-		"deal", "deals", "apply", "applies", "domino", "dominos", "dominoe", "dominoes", "card", "cards", "total", "currently"]
+		"deal", "deals", "apply", "applies", "of", "those", "these", "them", "ones", "it", "domino", "dominos", "dominoe", "dominoes", "card", "cards", "total", "currently"]
 
 
-static func answer(question: String, catalogue: Array) -> String:
+## listed: the names of the last answer, so "how many of those are rare" narrows it down. It is filled with this answer's.
+static func answer(question: String, catalogue: Array, listed: Array = []) -> String:
 	var low := question.to_lower().strip_edges()
-	if RegEx.create_from_string("^(how many|which|what|list|show)\\b").search(low) == null \
-			or RegEx.create_from_string("domino|cards?\\b|attacks?\\b|skills?\\b").search(low) == null:
+	if RegEx.create_from_string("^(how many|which|what|list|show)\\b").search(low) == null:
+		return ""
+	var follow := not listed.is_empty() and RegEx.create_from_string("\\b(those|these|them|ones)\\b").search(low) != null
+	if not follow and RegEx.create_from_string("domino|cards?\\b|attacks?\\b|skills?\\b").search(low) == null:
 		return ""
 	var pip := -1
 	var double := []
@@ -51,6 +54,8 @@ static func answer(question: String, catalogue: Array) -> String:
 	var sums := PackedStringArray()
 	for i in catalogue.size():
 		var r: Dictionary = catalogue[i]
+		if follow and not listed.has(str(r.name)):
+			continue
 		var one := DominoAI.level_one(r)
 		var pips: Array = one.get("pips", [])
 		if type != "" and Dominoes.make_data(Dominoes.index_of(str(r.name)), Dominoes.TY[Dominoes.index_of(str(r.name))]).type() != type:
@@ -75,6 +80,7 @@ static func answer(question: String, catalogue: Array) -> String:
 		what += " with a %d on either half" % pip
 	if not double.is_empty():
 		what += " with pips %d|%d" % double
+	listed.assign(Array(names))
 	var out := "%d %s%s" % [names.size(), what, ": " + ", ".join(names) if not names.is_empty() else "."]
 	if pip >= 0:
 		out += "\nIf you meant pips adding up to %d: %d%s" % [pip, sums.size(), ": " + ", ".join(sums) if not sums.is_empty() else "."]

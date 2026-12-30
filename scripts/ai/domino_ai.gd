@@ -25,6 +25,7 @@ effects: list of {"type", "amount"}. multi_hit also has "hits". discard reroll u
 (all random choose up_to any) and "count". "per" repeats an effect for every: shield fury hand hand_skill hand_attack
 played_attack played_skill hp_lost,
 missing_X_hp, missing_X_percent_hp (every X HP, or X% of max HP, you are missing).
+The game CAN count pips: "per":"pips" with "pip_number" 1-6 and "where":"board" or "hand".
 Common types: damage multi_hit shield max_shield heal draw draw_attacks fury power boost_next_attack gain_energy
 lose_energy self_damage end_turn discard reroll upgrade uptick impair_enemy apply_vulnerable_enemy apply_stun_enemy
 apply_burn_enemy apply_poison_enemy break_shield gain_thorns."""
@@ -135,6 +136,15 @@ static func stated(request: String) -> Dictionary:
 		out["pips"] = [int(m.get_string(1)), int(m.get_string(2))]
 	if _last("(?:draw ?pile|stack)\\s+(?:is\\s+)?(?:empty|zero|0\\b)|empty\\s+(?:draw ?pile|stack)", low) != null:
 		out["condition"] = "stack_has_0_or_fewer"
+	m = _last("(?<![0-9/|])([0-6])\\s*\\|\\s*([0-6])(?![0-9/|])", low)      # a bare "1|6"
+	if m != null:
+		out["pips"] = [int(m.get_string(1)), int(m.get_string(2))]
+	m = _last("\\b(light|dark|fire|ice|lightning|terrain|magic|melee|sword|spear|axe|bow)\\s+(?:category|domino|type)", low)
+	if m != null:
+		out["categories"] = [m.get_string(1)]
+	m = _last("(?:for|per)\\s+(?:every|each)?\\s*([1-6])[ -]?pips?\\b(?:\\s+(?:on|in)\\s+(?:the |my )?(board|hand))?", low)
+	if m != null:
+		out["pip_count"] = {"per": "pips", "pip_number": int(m.get_string(1)), "where": m.get_string(2) if m.get_string(2) != "" else "board"}
 	# "30/40/50 damage": one number per level
 	var re := RegEx.create_from_string("(\\d+(?:\\s*/\\s*\\d+)+)\\s+(damage|shield|heal|fury|power)")
 	for found in re.search_all(low):
@@ -165,6 +175,10 @@ static func corrected(reply, said: Dictionary, current: Dictionary):
 			effects = effects.filter(func(e): return e.get("type") != type)
 			effects.append({"type": type, "amount": said.levels[type]})
 		out["effects"] = effects
+	if said.has("pip_count") and out.get("effects") is Array and not out.effects.is_empty() and out.effects[0] is Dictionary:
+		out.effects[0].merge(said.pip_count, true)
+	if said.has("categories"):
+		out["categories"] = said.categories
 	return out
 
 
@@ -206,6 +220,8 @@ static func apply(reply, current: Dictionary) -> Dictionary:
 	if not modify:
 		var attack: bool = row.effects.any(func(e): return ATTACKS.has(str(e.get("type"))))
 		row["categories"] = ["contact"] if attack else []
+		if reply.get("categories") is Array:
+			row["categories"] = reply.categories + ([] if not attack else ["non-contact" if reply.categories.has("light") else "contact"])
 		row["animation"] = {"template": "melee", "hit": "Slash1"} if attack else {"template": "spell"}
 	var errs: Array = Schema.validate(row)
 	if not errs.is_empty():
