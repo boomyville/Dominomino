@@ -111,8 +111,9 @@ mouse_filter = 2
 size_flags_vertical = 8
 theme_override_constants/separation = 6
 
-[node name="MenuRow" type="HBoxContainer" parent="Layout/BottomMargin/BottomBar/Buttons"]
+[node name="MenuRow" type="VBoxContainer" parent="Layout/BottomMargin/BottomBar/Buttons"]
 layout_mode = 2
+size_flags_horizontal = 8
 mouse_filter = 2
 theme_override_constants/separation = 6
 

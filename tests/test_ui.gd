@@ -245,7 +245,7 @@ func _initialize() -> void:
 	var badges: Array = hud.player_tag.status.get_children().map(func(c): return [c.kind, c.num])
 	expect(badges.has(["impair", "2"]), "the tag shows an icon and a number per status (%s)" % str(badges))
 	hud._open_status_cards(hud.player_tag)
-	expect(hud.status_cards.visible and hud.status_cards.get_child_count() == badges.size(), "a card for every status on the tag")
+	expect(hud.status_cards.visible and hud.status_cards.list.get_child_count() == badges.size(), "a card for every status on the tag")
 	hud.close_status_cards()
 	expect(not hud.status_cards.visible, "and they close")
 	Settings.show_damage_taken = false

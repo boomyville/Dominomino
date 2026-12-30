@@ -11,7 +11,7 @@ const BLOCKED_COLOR := Color(1.0, 0.86, 0.3)      # an attack your shield stops 
 @onready var hp_bar: ProgressBar = %HpBar
 @onready var hp_text: Label = %HpText
 @onready var preview = %Preview
-@onready var status: HBoxContainer = %Status
+@onready var status: GridContainer = %Status      # 8 to a row
 @onready var intent: RichTextLabel = %Intent
 
 

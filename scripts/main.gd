@@ -29,7 +29,7 @@ const VIEW := Vector2(960, 540)
 ## screen, so it can be dragged (an empty part of the screen) up to PAN_LIMIT pixels away. recentre() brings it back: a
 ## double click, the round button, or (Settings.camera_recentre) when a domino is played or a turn starts.
 const ZOOM := 2.0
-const BOARD_CENTRE := Vector2(450.0, 212.0)      # where the middle of the board is on the screen
+const BOARD_CENTRE := Vector2(450.0, 228.0)      # where the middle of the board is on the screen
 const PAN_LIMIT := Vector2(260.0, 200.0)
 const ORIGIN := Vector2(256.0, 0.0)   # top vertex of the board diamond, in board coordinates (16 tiles * 16 = 256)
 const HW := 16.0                   # half tile width  (tile is 32x16)
@@ -42,7 +42,7 @@ const FINGER := 28.0               # aim this many px above the pointer so a fin
 const FONT_SIZE := 14
 ## Settings.pan_on_action: the camera pans so a character's middle is at FOCUS_SCREEN (as far as PAN_LIMIT allows) while an action
 ## is played and pans back afterwards.
-const FOCUS_SCREEN := Vector2(480.0, 235.0)
+const FOCUS_SCREEN := Vector2(480.0, 251.0)
 const FOCUS_SEC := 0.25
 ## The opening of a battle (battle_intro), in seconds at medium speed.
 const INTRO_SLIDE_SEC := 0.9       # the battlers walk on

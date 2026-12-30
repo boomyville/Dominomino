@@ -1,9 +1,11 @@
-extends GridContainer
+extends ScrollContainer
 ## The cards of a combatant's statuses, like the ones under a domino card. Opened by clicking their tag.
+## One column; past MAX_HEIGHT it scrolls.
 
 const DominoText = preload("res://scripts/domino_text.gd")
 const Glossary = preload("res://scripts/glossary.gd")
 const WIDTH := 190
+const MAX_HEIGHT := 300.0        # game px (600 on a 1080p screen)
 ## Statuses the glossary has no entry for (an entry there would also turn their names into keywords in every description).
 const OWN := {
 	"fidgety": "Cannot play two dominoes of the same kind in one turn",
@@ -11,12 +13,22 @@ const OWN := {
 	"quiver": "A Phantom Arrow goes into the hand each turn for every stack",
 }
 
+var list := VBoxContainer.new()
 var _key := []
 
 
 func _init() -> void:
 	visible = false
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(list)
+
+
+## As tall as the cards, up to MAX_HEIGHT. (Card heights are only known after layout, so the HUD calls this while open.)
+func fit() -> void:
+	var need := list.get_combined_minimum_size()
+	var scrolls := need.y > MAX_HEIGHT
+	size = Vector2(need.x + (get_v_scroll_bar().get_combined_minimum_size().x if scrolls else 0.0), minf(need.y, MAX_HEIGHT))
 
 
 ## entries as on the tag (see combatant_tag.gd).
@@ -25,14 +37,16 @@ func show_entries(entries: Array) -> void:
 	if key == _key and visible:
 		return
 	_key = key
-	for c in get_children():
-		remove_child(c)
+	scroll_vertical = 0
+	for c in list.get_children():
+		list.remove_child(c)
 		c.queue_free()
-	columns = 2 if entries.size() > 4 else 1
 	for e in entries:
 		var card := PanelContainer.new()
+		card.mouse_filter = Control.MOUSE_FILTER_PASS      # (dragging a card scrolls the list)
 		var rt := RichTextLabel.new()
 		DominoText.setup(rt)
+		rt.mouse_filter = Control.MOUSE_FILTER_PASS
 		rt.custom_minimum_size = Vector2(WIDTH, 0)
 		if Glossary.ENTRIES.has(e.id):
 			DominoText.fill_status(rt, e.id)
@@ -43,6 +57,6 @@ func show_entries(entries: Array) -> void:
 		if e.get("num", "") != "":
 			rt.append_text("\nNow: %s" % e.num)
 		card.add_child(rt)
-		add_child(card)
+		list.add_child(card)
 	visible = true
-	reset_size()
+	fit()

@@ -658,6 +658,10 @@ func _place_under_tags() -> void:
 	foe_lives_view.position = Vector2(CORNER, y[enemy_tag])
 	lives_view.position = Vector2(vp.x - lives_view.size.x - CORNER, y[player_tag])
 	energy_badge.position = Vector2(vp.x - energy_badge.size.x - CORNER, lives_view.position.y + lives_view.size.y + 4.0)
+	# many statuses push the energy down to the column of round buttons: it steps left of them
+	var column: Rect2 = settings_b.get_parent().get_global_rect()
+	if settings_b.visible and energy_badge.position.y + energy_badge.size.y > column.position.y:
+		energy_badge.position.x = column.position.x - energy_badge.size.x - 6.0
 	var info_y := foe_lives_view.position.y + (foe_lives_view.size.y + 6.0 if foe_lives_view.visible else 0.0)
 	info_window.position = Vector2(CORNER, info_y)
 
@@ -710,11 +714,14 @@ func close_status_cards() -> void:
 
 ## Under the tag, on its side of the screen.
 func _place_status_cards() -> void:
+	status_cards.fit()
 	var x := CORNER
 	if _cards_tag == player_tag:
 		x = get_viewport_rect().size.x - status_cards.size.x - CORNER
 	var row: Control = _cards_tag.status
-	status_cards.position = Vector2(x, row.position.y + row.size.y + 4.0)
+	var y: float = row.position.y + row.size.y + 4.0
+	# (a lot of cards: up over the tag rather than off the bottom of the screen)
+	status_cards.position = Vector2(x, maxf(minf(y, get_viewport_rect().size.y - status_cards.size.y - CORNER), CORNER))
 
 
 ## Just above a character's head ("c" enemy, "p" player): where its floating numbers start.
