@@ -166,7 +166,7 @@ func _initialize() -> void:
 	main.sel = -1
 	main._refresh_ui()
 	expect(hud.enemy_tag.modulate.a == 1.0, "tags come back when nothing is selected")
-	expect(hud.enemy_tag.intent.get_parsed_text().strip_edges() == "8", "the enemy intent is an icon and the attack number (%s)" % hud.enemy_tag.intent.get_parsed_text())
+	expect(hud.enemy_tag.intent.get_parsed_text().strip_edges() == "8", "the enemy intent is the attack number and an icon (%s)" % hud.enemy_tag.intent.get_parsed_text())
 	g.add_relic(Relics.by_id("obsidian"))
 	g.add_relic(Relics.by_id("ceramic_shield"))
 	main._refresh_ui()

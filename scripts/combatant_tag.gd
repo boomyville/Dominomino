@@ -73,7 +73,7 @@ func _pop(badge: Control, gained: bool) -> void:
 
 
 ## statuses is [{id, k, text, name, num}] (shield first), shown as icons with a subscript number. intents is [{parts}] (see
-## Game.preview_intents), shown side by side as icon and number.
+## Game.preview_intents), shown side by side as number and icon.
 ## loss is the HP this combatant is about to lose (shown as a dark block on the bar); note is
 ## shown after the HP when nothing would be lost (for example "blocked").
 func show_combatant(hp: int, max_hp: int, statuses: Array, intents: Array = [], loss: int = 0, note: String = "") -> void:
@@ -87,7 +87,10 @@ func show_combatant(hp: int, max_hp: int, statuses: Array, intents: Array = [], 
 	preview.set_preview(hp, max_hp, loss)
 	_pop_changes(statuses)
 	entries = statuses
-	intent_entries = intents.map(func(it): return {"id": "intent", "k": it.k, "text": it.text})
+	# one card for the whole plan, names only: the numbers are already on the tag
+	intent_entries = []
+	if not intents.is_empty():
+		intent_entries = [{"id": "intent", "k": intents[0].k, "text": ", ".join(intents.map(func(it): return it.name))}]
 	for c in status.get_children():
 		status.remove_child(c)
 		c.queue_free()
@@ -103,14 +106,14 @@ func show_combatant(hp: int, max_hp: int, statuses: Array, intents: Array = [], 
 			if not first:
 				intent.append_text("   ")
 			first = false
+			# number, then icon, as under your dominoes
+			if part.num != "":
+				var attack: bool = part.k == "atk" or part.k == "lifeatk"
+				if attack:
+					intent.push_color(BLOCKED_COLOR if part.blocked else ATTACK_COLOR)
+				intent.append_text(part.num + " ")
+				if attack:
+					intent.pop()
 			intent.add_image(Icons.texture(part.k), Icons.size_of(part.k), Icons.size_of(part.k), Color.WHITE, INLINE_ALIGNMENT_CENTER)
-			if part.num == "":
-				continue
-			var attack: bool = part.k == "atk" or part.k == "lifeatk"
-			if attack:
-				intent.push_color(BLOCKED_COLOR if part.blocked else ATTACK_COLOR)
-			intent.append_text(" " + part.num)
-			if attack:
-				intent.pop()
 	# let the container shrink to fit the new text
 	reset_size()

@@ -1910,7 +1910,21 @@ func intent_text(it: Dictionary) -> String:
 			"maxs": "Max shield +%d", "heal": "Heal %d"}.get(it.k, "")
 	if more != "":
 		return more % int(it.v)
-	return "Shuffle 3 Garbage into your stack"
+	if it.k == "junk":
+		return "Shuffle 3 Garbage into your stack"
+	return _sentence(plan_text(it))
+
+
+func _sentence(t: String) -> String:
+	return t.left(1).to_upper() + t.substr(1)
+
+
+## What the intent card calls a plan: its domino's name (a plain enemy has no dominoes: what it does).
+func intent_name(it: Dictionary) -> String:
+	if it.has("name"):
+		return str(it.name)
+	return {"atk": "Attack", "lifeatk": "Life Attack", "blk": "Block", "discH": "Discard", "mill": "Mill",
+			"junk": "Garbage"}.get(it.k, str(it.k).capitalize())
 
 
 ## The number beside an intent's icon ("" for one that has none).
@@ -2003,7 +2017,7 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 				PowerCmd.apply(null, sim_pl if row2.get("enemy", false) else sim_foe, row2.status, row2.sign * int(part.v), true)
 		if it.has("name"):
 			text = "%s: %s" % [it.name, text]
-		out.entries.append({"k": it.k, "text": text, "parts": parts})
+		out.entries.append({"k": it.k, "name": intent_name(it), "text": text, "parts": parts})
 	return out
 
 

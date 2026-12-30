@@ -256,7 +256,7 @@ static func card_ids(game, d) -> Array:
 
 
 ## A glossary card, on as few lines as it can: "[icon] Name - what it does".
-static func fill_status(rt: RichTextLabel, id: String) -> void:
+static func fill_status(rt: RichTextLabel, id: String, num: String = "") -> void:
 	var e: Dictionary = Glossary.entry(id)
 	rt.clear()
 	rt.add_theme_font_override("normal_font", GLOSSARY_FONT)
@@ -264,7 +264,7 @@ static func fill_status(rt: RichTextLabel, id: String) -> void:
 	add_icon(rt, e.icon)
 	rt.push_bold()
 	rt.push_color(Color(Glossary.KEYWORD_COLOR))
-	rt.append_text(" " + e.name)
+	rt.append_text(" " + e.name + ("" if num == "" else " (%s)" % num))
 	rt.pop()
 	rt.pop()
 	rt.append_text(" - " + e.text)
