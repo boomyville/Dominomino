@@ -24,7 +24,7 @@ func _initialize() -> void:
 		answer = ""
 		var target := DominoAI.mentioned(t.request, Dominoes.CATALOGUE)
 		client.send("/api/chat", {"model": model, "messages": DominoAI.messages(t.request, target), "stream": false,
-				"format": DominoAI.reply_schema(), "think": false, "options": {"temperature": 0.2, "num_ctx": 4096}})
+				"format": DominoAI.reply_schema(), "think": false, "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 600}})
 		while client.busy():
 			await process_frame
 		if failure != "":

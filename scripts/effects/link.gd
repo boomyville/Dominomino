@@ -29,13 +29,31 @@ const READS := {
 
 const Elements = preload("res://scripts/elements.gd")
 
+## Two more ids carry their own number: "missing_X_hp" (once for every X HP you are missing) and "missing_X_percent_hp"
+## (once for every X% of your max HP that is missing). Both round down.
+const MISSING := "^missing_([1-9][0-9]*)(_percent)?_hp$"
+
+
+static func _missing(id: String) -> RegExMatch:
+	return RegEx.create_from_string(MISSING).search(id) if id.begins_with("missing_") else null
+
 
 static func knows(id: String) -> bool:
-	return READS.has(id)
+	return READS.has(id) or _missing(id) != null
 
 
 static func enhanced(id: String) -> bool:
+	if _missing(id) != null:
+		return false
 	return id == "" or READS.get(id, {}).get("enhance", true)
+
+
+## How many times balance.gd can expect it to count.
+static func expect(id: String) -> float:
+	var m := _missing(id)
+	if m != null:              # about a third of your HP missing
+		return (33.0 if m.get_string(2) != "" else 25.0) / int(m.get_string(1))
+	return READS[id].expect
 
 
 ## "for every skill in your hand" (e is the effect, for the pips of a "pips" read).
@@ -46,6 +64,9 @@ static func phrase(id: String, e) -> String:
 		var kind: String = "%s domino" % e.link_ty if e.link_ty != "" else "domino"
 		var pile: String = {"hand": "in your hand", "stack": "in your draw pile", "discard": "in your discard pile"}.get(e.link_where, "in your hand")
 		return "for every %s with a :%s: pip %s" % [kind, Elements.icon(e.link_pip), pile]
+	var m := _missing(id)
+	if m != null:
+		return "for every %s%s HP you are missing" % [m.get_string(1), "% of" if m.get_string(2) != "" else ""]
 	return READS.get(id, {}).get("phrase", "")
 
 
@@ -54,6 +75,11 @@ static func count(id: String, game, domino, sim, e, placed: bool = false) -> int
 	if game == null or not game.in_battle:
 		return 0
 	var pl = sim.pl if sim != null else game.pl
+	var m := _missing(id)
+	if m != null:
+		var lost := maxi(0, pl.max_hp - pl.hp)
+		var step := int(m.get_string(1))
+		return (lost * 100) / (pl.max_hp * step) if m.get_string(2) != "" else lost / step      # whole numbers: rounds down
 	match id:
 		"shield":
 			return pl.shield

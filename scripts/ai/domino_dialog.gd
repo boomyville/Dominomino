@@ -67,10 +67,10 @@ func feed(text: String, catalogue: Array) -> Dictionary:
 			pass
 	# words about what it does count whenever they come, whatever was asked
 	if _is(low, "\\b(%s)" % EFFECT_WORDS) or (asking == "effect" and found.is_empty() and low != ""):
-		if _is(low, "\\bmissing\\b|\\bper \\d+ ?%|for (every|each) \\d+ ?%"):
+		if _is(low, "(per|every|each) \\d+ ?%") and not _is(low, "missing"):
 			effect = ""
 			asking = "effect"
-			return {"say": "The game has no effect that grows with missing HP or a percentage: that needs new code. Give another effect, or cancel."}
+			return {"say": "The only percentage the game can count is missing HP: anything else: that needs new code. Give another effect, or cancel."}
 		effect = text
 	if said.has("name") and catalogue.any(func(r): return str(r.name).to_lower() == str(said.name).to_lower()):
 		var taken: String = said.name
@@ -117,7 +117,13 @@ func simple_reply() -> Dictionary:
 			continue
 		var type := ""
 		var amount := ""
-		for pair in [["damage", "^(?:deals? |hits? for )?([\\d/]+) ?(?:damage|dmg)$"], ["shield", "^(?:gains? )?([\\d/]+) (?:shield|block)$"],
+		var per := ""
+		var tail := RegEx.create_from_string("\\s*\\b(?:for|per)(?: every| each)? (\\d+) ?(%)?(?: of)?(?: your)?(?: max)? "
+				+ "(?:missing (?:hp|health)|(?:hp|health)(?: that is| you are| you're)? missing)$").search(clause)
+		if tail != null:
+			per = "missing_%s%s_hp" % [tail.get_string(1), "_percent" if tail.get_string(2) != "" else ""]
+			clause = clause.left(tail.get_start())
+		for pair in [["damage", "^(?:deals? |hits? for )?([\\d/]+) ?(?:damage|dmg)$"], ["shield", "^(?:(?:gains?|grants?) )?([\\d/]+) (?:shields?|block)$"],
 				["draw", "^draws? ([\\d/]+)(?: dominoe?s?)?$"], ["heal", "^(?:heals?|restores?) ([\\d/]+)(?: hp| health)?$"]]:
 			var m := RegEx.create_from_string(pair[1]).search(clause)
 			if m != null:
@@ -127,6 +133,8 @@ func simple_reply() -> Dictionary:
 			return {}
 		var numbers: Array = Array(amount.split("/", false)).map(func(x): return int(x))
 		effects.append({"type": type, "amount": numbers[0] if numbers.size() == 1 else numbers})
+		if per != "":
+			effects.back()["per"] = per
 	return {} if effects.is_empty() else {"action": "create", "effects": effects}
 
 

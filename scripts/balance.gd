@@ -58,7 +58,7 @@ static func _linked_score(e, d, a: int, b: int, s: int) -> float:
 		var own: int = (1 if a == e.link_pip else 0) + (1 if b == e.link_pip else 0)
 		times = own + 2.0
 	elif e.per != "":
-		times = Link.READS[e.per].expect if e.per != "fury" else 5.6
+		times = Link.expect(e.per) if e.per != "fury" else 5.6
 	else:
 		var src = d.data.effects[e.link]
 		match src.kind:

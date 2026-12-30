@@ -13,6 +13,11 @@ The model box takes any Ollama name, e.g. `llama3.2:3b` or `qwen3.5:2b`.
 For a new domino ("make a new attack") it asks for what is missing: effect, name, rarity, pips. "cancel" stops.
 Plain effects (damage, shield, draw, heal) are read by the game itself; other wording goes to the model.
 
+## Conversation mode
+Tick "Conversation": a bigger model (default `qwen3:8b`, about 5 GB, press "Download model" once) gets the whole chat, asks
+what is missing and answers questions such as "which dominoes give shield?". The counts come from code, not the model.
+It needs more GPU memory and is slower. Untick to go back to the small model.
+
 It can use effects the game already has. A new mechanic still needs a new script in scripts/effects/.
 It does not edit the animation or card text of a domino; do that in the creator.
 

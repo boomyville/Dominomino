@@ -1506,5 +1506,16 @@
 		],
 		"categories": ["contact"],
 		"animation": {"template": "melee", "hit": "Slash1"}
+	},
+	{
+		"name": "Willpower",
+		"rarity": "uncommon",
+		"pips": [2, 3],
+		"condition": "always",
+		"effects": [
+			{"type": "shield", "scaling": "fixed", "amount": 1, "per": ["missing_5_percent_hp", "missing_3_percent_hp", "missing_2_percent_hp", "missing_1_percent_hp"]}
+		],
+		"categories": [],
+		"animation": {"template": "spell"}
 	}
 ]

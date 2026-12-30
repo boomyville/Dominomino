@@ -31,7 +31,7 @@ Pair a strong effect with a cost (a discard, losing a life, ending your turn) or
 Type extras into the "extras" box of that effect (its [b]...[/b] button) as key=value, separated by commas:
 [table=2]
 [cell][b]effect type[/b]  [/cell][cell][b]extras[/b][/cell]
-[cell]any effect with a number  [/cell][cell]per=what to count (shield, fury, hand_skill, hand_attack, played_attack, played_skill, hp_lost, hp_lost_turn, attacked_or_lost, pips with pip_number and where): the effect is done for every one. Or from=the number of an earlier effect (0 = the first) that produces something (a discard, lose_fury): done for every point of it[/cell]
+[cell]any effect with a number  [/cell][cell]per=what to count (shield, fury, hand_skill, hand_attack, played_attack, played_skill, hp_lost, hp_lost_turn, attacked_or_lost, missing_X_hp, missing_X_percent_hp, pips with pip_number and where): the effect is done for every one. Or from=the number of an earlier effect (0 = the first) that produces something (a discard, lose_fury): done for every point of it[/cell]
 [cell]multi_hit  [/cell][cell]hits (the "hits" box): how many times it hits[/cell]
 [cell]add_to_hand  [/cell][cell]domino=Name of an existing domino, and the amount (fixed) for how many[/cell]
 [cell]replay_from_hand  [/cell][cell]pick=equipment or random, count=how many dominoes, times=how many times each is played[/cell]

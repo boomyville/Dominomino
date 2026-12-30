@@ -98,6 +98,7 @@ EFFECT: {"type": ..., "scaling": ..., plus the numbers that scaling needs, plus 
     "per": what to count now: shield, fury, hand, hand_skill, hand_attack, played_attack, played_skill, hp_lost, hp_lost_turn,
            attacked_or_lost, or pips (with "pip_number" 1-6 and "where": board or hand)
            {"type": "damage", "scaling": "fixed", "amount": 2, "per": "hand_skill"}   2 damage for every skill in your hand
+    Missing HP: "missing_X_hp" (once for every X HP you are missing) or "missing_X_percent_hp" (every X% of max HP), rounded down.
     "from": the number of an EARLIER effect of the domino (0 is the first) that produces something: discard, reroll, uptick, upgrade or mark
            (the dominoes it did it to) and lose_fury (the Fury lost)
            {"type": "discard", "pick": "up_to", "count": 3}, {"type": "shield", "scaling": "fixed", "amount": 4, "from": 0}

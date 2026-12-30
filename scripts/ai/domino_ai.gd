@@ -23,7 +23,8 @@ stack_has_X_or_fewer (draw pile; empty draw pile is stack_has_0_or_fewer), disca
 A change to the condition only: give action and condition, NOT effects.
 effects: list of {"type", "amount"}. multi_hit also has "hits". discard reroll upgrade uptick have "pick"
 (all random choose up_to any) and "count". "per" repeats an effect for every: shield fury hand hand_skill hand_attack
-played_attack played_skill hp_lost.
+played_attack played_skill hp_lost,
+missing_X_hp, missing_X_percent_hp (every X HP, or X% of max HP, you are missing).
 Common types: damage multi_hit shield max_shield heal draw draw_attacks fury power boost_next_attack gain_energy
 lose_energy self_damage end_turn discard reroll upgrade uptick impair_enemy apply_vulnerable_enemy apply_stun_enemy
 apply_burn_enemy apply_poison_enemy break_shield gain_thorns."""

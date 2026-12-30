@@ -5,6 +5,7 @@ extends CanvasLayer
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const DominoAI = preload("res://scripts/ai/domino_ai.gd")
 const Dialog = preload("res://scripts/ai/domino_dialog.gd")
+const Talk = preload("res://scripts/ai/domino_talk.gd")
 const Ollama = preload("res://scripts/ai/ollama_client.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 
@@ -14,6 +15,8 @@ const TRIES := 3
 
 var client
 var model_e: LineEdit
+var talk_c: CheckBox
+var _history: Array = []      # the chat so far, for conversation mode
 var status_l: Label
 var download_b: Button
 var bar: ProgressBar
@@ -75,11 +78,17 @@ func _init() -> void:
 	model_e = LineEdit.new()
 	model_e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	model_e.tooltip_text = "Any Ollama model name. Press Enter to use it."
-	model_e.text = _load_model()
 	model_e.text_submitted.connect(func(_t):
 		_save_model()
 		check())
 	model_row.add_child(model_e)
+	talk_c = CheckBox.new()
+	talk_c.text = "Conversation"
+	talk_c.tooltip_text = "A bigger model leads the chat: it asks questions and answers yours. Slower."
+	talk_c.button_pressed = bool(_setting("talk", false))
+	talk_c.toggled.connect(_set_mode)
+	model_row.add_child(talk_c)
+	model_e.text = _load_model()
 	model_row.add_child(_button("Check", check))
 	download_b = _button("Download model", download)
 	download_b.visible = false
@@ -144,6 +153,7 @@ func clear() -> void:
 	_replaces = ""
 	_pending = []
 	_dialog.cancel()
+	_history = []
 	log_l.clear()
 	creator_b.disabled = true
 	send_b.disabled = false
@@ -153,16 +163,38 @@ func say(who: String, text: String) -> void:
 	log_l.add_text("%s: %s\n" % [who, text])
 
 
-func _load_model() -> String:
+func _setting(key: String, fallback):
 	var cfg := ConfigFile.new()
 	cfg.load(SETTINGS)
-	return str(cfg.get_value("chat", "model", DEFAULT_MODEL))
+	return cfg.get_value("chat", key, fallback)
+
+
+## Each mode remembers its own model.
+func _model_key() -> String:
+	return "talk_model" if talk_c.button_pressed else "model"
+
+
+func _load_model() -> String:
+	return str(_setting(_model_key(), Talk.DEFAULT_MODEL if talk_c.button_pressed else DEFAULT_MODEL))
 
 
 func _save_model() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("chat", "model", model_e.text.strip_edges())
+	cfg.load(SETTINGS)
+	cfg.set_value("chat", _model_key(), model_e.text.strip_edges())
+	cfg.set_value("chat", "talk", talk_c.button_pressed)
 	cfg.save(SETTINGS)
+
+
+func _set_mode(_on: bool) -> void:
+	client.cancel()
+	_job = ""
+	send_b.disabled = false
+	bar.visible = false
+	model_e.text = _load_model()
+	_save_model()
+	clear()
+	check()
 
 
 ## Is Ollama running, and does it have the model?
@@ -191,6 +223,9 @@ func submit() -> void:
 		return
 	input_e.clear()
 	say("You", text)
+	if talk_c.button_pressed:
+		_converse(text)
+		return
 	var turn: Dictionary = _dialog.feed(text, Dominoes.CATALOGUE)
 	if turn.has("say"):
 		_pending = []
@@ -216,6 +251,61 @@ func submit() -> void:
 	_ask()
 
 
+## Conversation mode: the whole chat goes to the model.
+func _converse(text: String) -> void:
+	var named := DominoAI.mentioned(text, Dominoes.CATALOGUE)
+	if named.is_empty() or str(named.name) == str(_draft.get("name", "")):
+		_target = _draft
+		_target_name = _replaces
+	else:
+		_target = named
+		_target_name = str(named.name)
+	_said = DominoAI.stated(text)
+	_history.append({"role": "user", "content": text})
+	_messages = Talk.messages(_history, Dominoes.CATALOGUE, _target)
+	_tries = 0
+	_ask()
+
+
+## {"say"} is shown; a "domino" goes through the same checks as in the other mode.
+func _read_talk() -> void:
+	var reply = JSON.parse_string(_answer)
+	var words := str(reply.get("say", "")) if reply is Dictionary else ""
+	var wanted = reply.get("domino") if reply is Dictionary else null
+	var got := {}
+	if wanted is Dictionary and not wanted.is_empty():
+		wanted = DominoAI.corrected(wanted, _said, _target)
+		got = DominoAI.apply(wanted, _target)
+		if got.has("row") and str(got.row.name) != _target_name and Dominoes.index_of(str(got.row.name)) >= 0:
+			got = {"error": "A domino called \"%s\" already exists: pick another name." % got.row.name}
+	elif words == "":
+		got = {"error": "Reply with a JSON object that has \"say\"."}
+	if got.has("error"):
+		if _tries < TRIES:
+			_messages.append({"role": "assistant", "content": _answer})
+			_messages.append({"role": "user", "content": "That domino was not accepted: %s. Fix it, or ask me." % got.error})
+			_ask()
+			return
+		words = "I could not make that domino. Problem: " + got.error
+		got = {}
+	status_l.text = "Ready."
+	_history.append({"role": "assistant", "content": JSON.stringify({"say": words})})
+	if words != "":
+		say("Bot", words)
+	if got.has("row"):
+		_show(got.row, wanted.action == "modify")
+
+
+func _show(row: Dictionary, modified: bool) -> void:
+	_draft = row
+	_replaces = _target_name if modified else ""
+	creator_b.disabled = false
+	say("Bot", "%s %s (not saved yet)\n%s" % ["Changed" if _replaces != "" else "New domino", _draft.name,
+			JSON.stringify(DominoAI.short_view(_draft))])
+	if DominoAI.level_text(_draft) != "":
+		say("Bot", DominoAI.level_text(_draft))
+
+
 ## The dialog has everything for a new domino. Plain effects need no model.
 func _build() -> void:
 	_pending = []
@@ -239,8 +329,11 @@ func _ask() -> void:
 	_tries += 1
 	send_b.disabled = true
 	status_l.text = "Thinking..." if _tries == 1 else "Fixing a mistake (try %d of %d)..." % [_tries, TRIES]
+	var talking := talk_c.button_pressed
 	client.send("/api/chat", {"model": model_e.text.strip_edges(), "messages": _messages, "stream": false,
-			"format": DominoAI.reply_schema(), "think": false, "options": {"temperature": 0.2, "num_ctx": 4096}})
+			"format": Talk.reply_schema() if talking else DominoAI.reply_schema(), "think": false,
+			"options": {"temperature": 0.4 if talking else 0.2, "num_ctx": 8192 if talking else 4096,
+					"num_predict": 900 if talking else 600}})
 
 
 func _on_line(data: Dictionary) -> void:
@@ -273,7 +366,10 @@ func _on_done(error: String) -> void:
 		"pull":
 			check()
 		"chat":
-			_read_answer()
+			if talk_c.button_pressed:
+				_read_talk()
+			else:
+				_read_answer()
 
 
 func _read_answer() -> void:
@@ -303,13 +399,7 @@ func _read_answer() -> void:
 		return
 	_pending = []
 	_dialog.cancel()
-	_draft = got.row
-	_replaces = _target_name if reply.action == "modify" else ""
-	creator_b.disabled = false
-	say("Bot", "%s %s (not saved yet)\n%s" % ["Changed" if _replaces != "" else "New domino", _draft.name,
-			JSON.stringify(DominoAI.short_view(_draft))])
-	if DominoAI.level_text(_draft) != "":
-		say("Bot", DominoAI.level_text(_draft))
+	_show(got.row, reply.action == "modify")
 
 
 func open_in_creator() -> void:
