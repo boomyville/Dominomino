@@ -27,6 +27,7 @@ const CONDITIONS := {
 	"hp_50_percent_or_less": ["only below half hp", "when I'm at half health or less"],
 	"shield_below_1": ["only with no shield", "when I have no block"],
 	"enemy_intends_1_or_more_damage": ["only if the enemy is attacking"],
+	"stack_has_0_or_fewer": ["only if my draw pile is empty", "when there is nothing left to draw"],
 }
 const UNSUPPORTED := ["add a fishing minigame", "let me ride a horse", "change the music", "swap decks with the enemy",
 		"rewind time by a turn", "add multiplayer", "make the enemy tell a joke", "delete my save file",
@@ -112,7 +113,11 @@ func create() -> Array:
 func modify() -> Array:
 	var current: Dictionary = pick(Dominoes.CATALOGUE)
 	var name_: String = current.name
-	match rng.randi() % 3:
+	match rng.randi() % 4:
+		3:
+			var condition: String = pick(CONDITIONS.keys())
+			return [pick(CHANGES) % [name_, "can be played " + pick(CONDITIONS[condition])], current,
+					{"action": "modify", "condition": condition}]
 		0:
 			var rarity: String = pick(["common", "uncommon", "rare"])
 			return [pick(CHANGES) % [name_, "is " + rarity], current, {"action": "modify", "rarity": rarity}]

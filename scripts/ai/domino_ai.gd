@@ -18,7 +18,9 @@ For create give name, rarity, pips, effects. For modify give ONLY what changes. 
 rarity: common uncommon rare legendary weapon token junk. pips: two numbers 0-6, stronger dominoes have higher pips.
 condition (leave out if none), X is a number: played_0_or_fewer_this_turn (first play), played_X_or_more_this_turn,
 hp_X_percent_or_less, shield_below_1 (no shield), shield_X_or_more, hand_has_X_or_fewer, turn_X_or_later,
-enemy_shield_X_or_more, enemy_intends_1_or_more_damage, 0_or_fewer_attacks_in_hand.
+enemy_shield_X_or_more, enemy_intends_1_or_more_damage, 0_or_fewer_attacks_in_hand,
+stack_has_X_or_fewer (draw pile; empty draw pile is stack_has_0_or_fewer), discard_has_X_or_more.
+A change to the condition only: give action and condition, NOT effects.
 effects: list of {"type", "amount"}. multi_hit also has "hits". discard reroll upgrade uptick have "pick"
 (all random choose up_to any) and "count". "per" repeats an effect for every: shield fury hand hand_skill hand_attack
 played_attack played_skill hp_lost.
@@ -35,6 +37,8 @@ const EXAMPLES := [
 		"effects": [{"type": "heal", "amount": 8}, {"type": "draw", "amount": 2}]}],
 	["make it hit 9 instead", "{\"name\":\"Jab\",\"rarity\":\"common\",\"pips\":[1,1],\"effects\":[{\"type\":\"damage\",\"amount\":4}]}",
 		{"action": "modify", "effects": [{"type": "damage", "amount": 9}]}],
+	["only playable when my draw pile is empty", "{\"name\":\"Jab\",\"rarity\":\"common\",\"pips\":[1,1],\"effects\":[{\"type\":\"damage\",\"amount\":4}]}",
+		{"action": "modify", "condition": "stack_has_0_or_fewer"}],
 ]
 
 

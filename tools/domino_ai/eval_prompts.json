@@ -20,6 +20,7 @@
   {"request": "make Guard rare", "action": "modify", "rarity": "rare"},
   {"request": "Surveillance should draw 3", "action": "modify", "effects": {"draw": 3}},
   {"request": "War Cry gives 5 power now", "action": "modify", "effects": {"power": 5}},
+  {"request": "make Guard only playable when the draw pile is empty", "action": "modify", "condition": "stack_has_0_or_fewer"},
   {"request": "add a domino that opens a fishing minigame", "action": "unsupported"},
   {"request": "make the enemy swap decks with me", "action": "unsupported"},
   {"request": "change the title screen music", "action": "unsupported"}
