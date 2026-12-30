@@ -49,7 +49,7 @@ hud.gd           the HUD       scenes/hud.tscn: containers for the top bar, bott
                               floating numbers, toast and the windows. main.gd calls hud.refresh()
 icons.gd         icons: your PNG from images/effect_icons (or indicator_icons, element_icons, domino_pips)/<name>.png if it exists, else a built-in 8x8 pixel icon
 elements.gd      pip number -> element (1 light, 2 earth, 3 water, 4 fire, 5 lightning, 6 darkness)
-relics/          relics.gd = the 50 artifacts and 8 weapons (two tables), relic.gd = what a relic does (hook, condition, action)
+relics/          relics.gd = the artifacts and weapons (data/relics.json, keys in relic_schema.gd), relic.gd = what a relic does (hook, condition, action)
 hp_preview.gd    the dark block on an HP bar that shows HP about to be lost
 ```
 

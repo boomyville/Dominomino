@@ -161,7 +161,7 @@
 		"effects": [
 			{"type": "heal", "scaling": "fixed", "amount": [2, 4, 7]}
 		],
-		"animation": {"template": "spell", "fx": "GainHealth"}
+		"animation": {"template": "spell", "fx": "GainHealth", "at": "center", "y": -16}
 	},
 	{
 		"name": "Battle Trance",

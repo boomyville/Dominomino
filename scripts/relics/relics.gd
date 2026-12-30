@@ -1,178 +1,24 @@
 extends RefCounted
-## The relic catalogue: 51 artifacts (the weapons are in WEAPONS below). Edit the table to rebalance or add one (see relic.gd for what
-## "on", "if" and "do" can be). Each row: {n: name, r: rarity (c, u, r), on: hook, if: condition,
-## do: action, v: amount, pip: pip number for the "pip" condition, once: once per turn, breaks: true to crumble
-## after doing its action once, text}.
+## The relic catalogue: the artifacts (TABLE) and the weapons (WEAPONS), read from data/relics.json. Edit that file to
+## rebalance or add one (its keys are listed in relic_schema.gd; what "when", "condition" and "action" can be is in relic.gd).
 ## categories: who can find it, with the same names and rules as dominoes (CATEGORIES in domino_schema.gd), such as
-## ["swordmaster"], ["ranger"] or ["bow"]. Leave it out for everyone. A weapon's type ("wtype") is one of its categories
-## by itself, so only a class with that category finds it.
+## ["swordmaster"], ["ranger"] or ["bow"]. Leave it out for everyone. A weapon's type ("weapon_type") is one of its
+## categories by itself, so only a class with that category finds it.
 ## starter: true means you begin the run with it (it is never offered or sold). event_only: true means only an event gives it.
-## WEAPONS (below) are relics that add dominoes; you have exactly one equipped.
+## WEAPONS are relics that add dominoes; you have exactly one equipped. You own as many as you find but only ONE is equipped:
+## they are never unequipped, only replaced by another weapon.
 ## In text, :name: shows that icon (:energy: :shield: :fury: :power: :impair: :heal: :draw: ...).
 ## A relic's own picture is images/artifact_icons/<its name in lowercase with underscores>.png (a weapon: images/weapon_icons/), for example
 ## images/artifact_icons/iced_coffee.png (a gem is drawn when there is no file).
 
 const Relic = preload("res://scripts/relics/relic.gd")
 const Icons = preload("res://scripts/icons.gd")
+const RelicSchema = preload("res://scripts/relics/relic_schema.gd")
 
-const TABLE := [
-	# ---- energy
-	{"n": "Iced Coffee", "r": "r", "on": "turn", "do": "energy", "v": 1,
-		"text": "Gain 1 extra :energy: at the start of every turn."},
-	{"n": "Atropine", "r": "u", "on": "battle", "do": "energy", "v": 3,
-		"text": "Gain 3 extra :energy: on the first turn of every battle."},
-	{"n": "Reserve Tank", "r": "u", "on": "play", "if": "spentAll", "once": true, "do": "energy", "v": 2,
-		"text": "Once per turn, if you use up all your :energy:, gain 2 :energy:."},
-	{"n": "Equaliser", "r": "r", "on": "battle", "do": "equalisation", "v": 1,
-		"text": "Start every battle with Equalisation: every domino costs 3 energy to play, however many of its pips match the board. Pips still have to match to place it, and Paralysis still applies."},
-	{"n": "Dynamo", "r": "r", "on": "battle", "do": "induction", "v": 1,
-		"text": "Start every battle with 1 Induction: gain 1 energy for every attack domino you play."},
-	{"n": "Quiet Bell", "r": "u", "on": "turn", "if": "noAtkLast", "do": "energy", "v": 2,
-		"text": "At the start of your turn, gain 2 :energy: if you played no attacks last turn."},
-	{"n": "Empty Flask", "r": "u", "on": "passive", "do": "max_energy", "v": 2,
-		"text": "Gain 2 max :energy: (you start every turn with 2 more)."},
-	{"n": "Hidden Ace", "r": "u", "on": "turn", "if": "emptyLast", "do": "energy", "v": 3, "also": {"do": "draw", "v": 2},
-		"text": "If you ended your last turn with no dominoes in hand, gain 3 :energy: and draw 2 extra dominoes at the start of this turn."},
-	# ---- shield
-	{"n": "Energy Shield", "r": "u", "on": "turn_end", "if": "energy4", "do": "shield", "v": 10,
-		"text": "If you end your turn with 4 or more :energy:, gain 10 :shield:."},
-	{"n": "Safety Glasses", "r": "c", "on": "battle", "do": "shield", "v": 6,
-		"text": "Gain 6 :shield: at the start of every battle."},
-	{"n": "Harness", "r": "c", "on": "turn_end", "if": "n:sh:lt:1", "do": "shield", "v": 4,
-		"text": "If you end your turn with no :shield:, gain 4 :shield:."},
-	{"n": "Spirit Level", "r": "c", "on": "turn", "if": "fullShield", "do": "draw", "v": 1,
-		"text": "At the start of your turn, if your :shield: equals your max shield, draw 1 extra domino."},
-	{"n": "Brigadine", "r": "r", "on": "battle", "do": "max_shield", "v": 8,
-		"text": "Gain 8 max :shield: at the start of every battle."},
-	{"n": "Exposed Armour", "r": "u", "on": "turn", "if": "n:sh:lt:1", "do": "max_shield", "v": 1,
-		"text": "At the start of your turn, if you have no :shield:, gain 1 max :shield:."},
-	{"n": "Adamantine", "r": "u", "on": "turn", "if": "excessShield", "do": "draw", "v": 1,
-		"text": "At the start of your turn, if your :shield: is above your max shield, draw 1 extra domino."},
-	# ---- start of battle
-	{"n": "Savage Bugle", "r": "u", "on": "battle", "do": "fury", "v": 3,
-		"text": "Start every battle with 3 :fury:."},
-	{"n": "Obsidian", "r": "c", "on": "battle", "do": "power", "v": 1,
-		"text": "Start every battle with 1 :power:."},
-	{"n": "Mark of Valour", "r": "r", "on": "battle", "do": "power", "v": 3, "event_only": true,
-		"text": "Start every battle with 3 :power:. It was paid for with dominoes you will not see again."},
-	{"n": "Spiked Pauldron", "r": "u", "on": "battle", "do": "impE", "v": 3,
-		"text": "Apply 3 :impair: to the enemy at the start of every battle."},
-	{"n": "Talisman", "r": "u", "on": "passive", "do": "rewards", "v": 1,
-		"text": "Battle rewards offer 1 extra domino."},
-	{"n": "Ruby", "r": "c", "on": "passive", "do": "max_hp", "v": 5,
-		"text": "Gain 5 max HP (it does not heal you)."},
-	{"n": "Whetstone", "r": "c", "on": "battle", "do": "boost", "v": 5,
-		"text": "Start every battle with 5 :boost:."},
-	{"n": "Phoenix Feather", "r": "r", "on": "battle", "do": "endurance", "v": 1,
-		"text": "Start every battle with 1 Endurance: when your HP or your lives run out, it is used up to leave you with 1 HP or give you 1 life instead."},
-	# ---- when you play a domino
-	{"n": "Ceramic Shield", "r": "c", "on": "play", "do": "shield", "v": 1,
-		"text": "Whenever you play a domino, gain 1 :shield:."},
-	{"n": "Claw Machine", "r": "u", "on": "play", "if": "pip", "pip": 1, "do": "restack", "v": 1,
-		"text": "Whenever you play a domino with a 1 pip (:light:), shuffle a random discarded domino back into your stack."},
-	{"n": "Abrasive Sand", "r": "c", "on": "play", "if": "pip", "pip": 2, "do": "damage", "v": 1,
-		"text": "Whenever you play a domino with a 2 pip (:earth:), deal 1 damage to the enemy."},
-	{"n": "Ice Shield", "r": "c", "on": "play", "if": "pip", "pip": 3, "do": "shield", "v": 1,
-		"text": "Whenever you play a domino with a 3 pip (:water:), gain 1 :shield:."},
-	{"n": "Pyrite", "r": "c", "on": "play", "if": "pip", "pip": 4, "do": "energy", "v": 1,
-		"text": "Whenever you play a domino with a 4 pip (:fire:), gain 1 :energy:."},
-	{"n": "Black Opal", "r": "c", "on": "play", "if": "pip", "pip": 5, "do": "fury", "v": 1,
-		"text": "Whenever you play a domino with a 5 pip (:lightning:), gain 1 :fury:."},
-	{"n": "Ambrosia", "r": "c", "on": "play", "if": "pip", "pip": 6, "do": "heal", "v": 1,
-		"text": "Whenever you play a domino with a 6 pip (:darkness:), heal 1 HP."},
-	{"n": "Prism Glasses", "r": "u", "on": "play", "if": "double", "do": "draw", "v": 1,
-		"text": "Whenever you play a double (the same pip on both halves), draw 1 domino."},
-	{"n": "Blank Slate", "r": "c", "on": "play", "if": "pip", "pip": 0, "do": "shield", "v": 2,
-		"text": "Whenever you play a domino with a blank (0) half, gain 2 :shield:."},
-	# ---- end of turn
-	{"n": "Tourniquet", "r": "u", "on": "victory", "if": "n:hpPct:le:50", "do": "heal", "v": 4,
-		"text": "If you win a battle with half your HP or less, heal 4 HP."},
-	# ---- lives, cards, gems and the shop
-	{"n": "Piece of Time", "r": "r", "starter": true, "on": "passive", "do": "rewind", "v": 1,
-		"text": "Adds a Rewind turn button: restart the current turn for the cost of 1 life (not with only 1 life left)."},
-	{"n": "Second Heart", "r": "r", "on": "victory", "if": "every3", "do": "life", "v": 1,
-		"text": "Gain 1 life after every 3rd battle you win."},
-	{"n": "Defibrillator", "r": "u", "on": "victory", "if": "oneLife", "do": "life", "v": 1,
-		"text": "If you win a battle with only 1 life, gain 1 life."},
-	{"n": "Backpack", "r": "r", "on": "turn", "do": "draw", "v": 1,
-		"text": "Draw 1 extra domino at the start of every turn."},
-	{"n": "Jeweler's Loupe", "r": "r", "on": "passive", "do": "gems", "v": 1,
-		"text": "Gain 1 more gem after every battle."},
-	{"n": "Loyalty Card", "r": "u", "on": "passive", "do": "shop_discount", "v": 1,
-		"text": "Everything in the shop costs 1 gem less (never below 1)."},
-	# ---- boons (heal / max HP rewards and the bad events: see rewards.gd "tiers")
-	{"n": "Panacea", "r": "u", "on": "passive", "do": "boon_up", "v": 1,
-		"text": "Boons that heal you or give max HP are one level stronger."},
-	{"n": "Pendulum", "r": "r", "on": "passive", "do": "bargain", "v": 1,
-		"text": "Boons are one level stronger, and so are the bad things that happen to you (lost HP, lost max HP)."},
-	# ---- rule benders and doubled turns
-	{"n": "Mysterious Box", "r": "r", "on": "passive", "do": "free_wild", "v": 1,
-		"text": "Your ? dominoes no longer need their ? to touch another domino."},
-	{"n": "Eye Patch", "r": "u", "on": "passive", "do": "ignore_hand", "v": 1,
-		"text": "Ignore every \"you must hold N dominoes\" condition on your dominoes."},
-	{"n": "Vambrace", "r": "u", "on": "battle", "do": "stalwart", "v": 1,
-		"text": "Start every battle with 1 Stalwart: every :shield: you gain is doubled until the end of your first turn."},
-	# ---- artifacts that break: they do their job once and are gone
-	{"n": "Jade Pendant", "r": "r", "on": "death", "do": "revive", "v": 3, "breaks": true,
-		"text": "Does nothing until you would lose the run. Then gain 3 lives, heal half your max HP, and the Jade Pendant crumbles."},
-	{"n": "Peanut Butter", "r": "c", "on": "turn", "if": "n:hpPct:le:50", "do": "heal", "v": 8, "breaks": true,
-		"text": "At the start of your turn, if you have half your HP or less, heal 8 HP. Then it is eaten and gone."},
-	{"n": "Umbrella", "r": "c", "on": "battle", "do": "shield", "v": 5, "vc": true, "count": {"mode": "down", "start": 3},
-		"text": "Start every battle with 5 :shield: for each point on its counter (15, then 10, then 5). The counter goes down by 1 every time and it breaks at 0."},
-	{"n": "Incense Stick", "r": "u", "on": "battle", "do": "power", "v": 1, "vc": true, "count": {"mode": "down", "start": 3},
-		"text": "Start every battle with :power: equal to its counter (3, then 2, then 1). The counter goes down by 1 every time and it breaks at 0."},
-	{"n": "Charcoal", "r": "c", "on": "battle", "do": "fury", "v": 1, "vc": true, "count": {"mode": "down", "start": 4},
-		"text": "Start every battle with :fury: equal to its counter (4, 3, 2, 1). The counter goes down by 1 every time and it breaks at 0."},
-	{"n": "Tonic", "r": "c", "on": "battle", "do": "heal", "v": 1, "vc": true, "count": {"mode": "down", "start": 5},
-		"text": "Start every battle by healing HP equal to its counter (5, 4, 3, 2, 1). The counter goes down by 1 every time and it breaks at 0."},
-	# ---- counters that count up and never break
-	{"n": "War Gloves", "r": "c", "on": "play", "do": "shield", "v": 3, "count": {"mode": "up", "every": 3, "event": "attack", "reset": "turn"},
-		"text": "Every 3 attack dominoes you play, gain 3 :shield:. The counter starts again at 0 every turn."},
-	{"n": "Enchanted Quill", "r": "u", "on": "play", "do": "draw", "v": 1, "count": {"mode": "up", "every": 3, "event": "skill", "reset": "turn"},
-		"text": "Every 3 skill dominoes you play, draw 1 domino. The counter starts again at 0 every turn."},
-	# ---- enemy gear (only an event could give these to you)
-	{"n": "Unique Armour", "r": "u", "on": "battle", "do": "shield", "v": 8, "also": {"do": "fidgety", "v": 1}, "event_only": true,
-		"text": "Gain 8 :shield: at the start of every battle. Fidgety: you cannot play the same domino twice in a turn."},
-	{"n": "Iron Shackles", "r": "u", "on": "battle", "do": "restraint", "v": 1, "event_only": true,
-		"text": "Restraint 1: you can only play 1 attack each turn."},
-]
-
-## The weapons. You own as many as you find but only ONE is equipped: it adds its dominoes to the
-## stack or your hand (see relic.gd). They are never unequipped, only replaced by another weapon.
-const WEAPONS := [
-	{"n": "Wooden Spear", "r": "c", "weapon": true, "wtype": "spear",
-		"adds": [{"t": "Stab", "n": 1, "when": "turn", "pos": "top", "unless_played": true}],
-		"text": "At the start of your turn, if you did not play Stab last turn, puts a temporary Stab on top of your stack."},
-	{"n": "Short Sword", "r": "c", "weapon": true, "starter": true,
-		"adds": [{"t": "Slash", "n": 3, "when": "battle", "pos": "stack"},
-				{"t": "Quick Strike", "n": 2, "when": "battle", "pos": "stack"}],
-		"text": "Adds 3 Slash and 2 Quick Strike to your stack at the start of every battle."},
-	{"n": "Wooden Bow", "r": "c", "weapon": true, "starter": true, "wtype": "bow",
-		"adds": [{"t": "Wooden Arrow", "n": 3, "when": "battle", "pos": "stack"},
-				{"t": "Shoot", "n": 2, "when": "battle", "pos": "stack"}],
-		"text": "Adds 3 Wooden Arrow and 2 Shoot to your stack at the start of every battle."},
-	{"n": "Long Sword", "r": "u", "weapon": true,
-		"adds": [{"t": "Heavy Blade", "n": 2, "when": "battle", "pos": "bottom"}],
-		"text": "Adds 2 Heavy Blade to the BOTTOM of your stack at the start of every battle."},
-	{"n": "Rapier", "r": "c", "weapon": true,
-		"adds": [{"t": "Piercing Strike", "n": 3, "when": "battle", "pos": "stack"}],
-		"text": "Adds 3 Piercing Strike to your stack at the start of every battle. A Piercing Strike strips some of the enemy's shield, then hits."},
-	{"n": "Machete", "r": "c", "weapon": true,
-		"adds": [{"t": "Chop Chop", "n": 3, "when": "battle", "pos": "stack"}],
-		"text": "Adds 3 Chop Chop to your stack at the start of every battle. Chop Chop hits twice, and its hits do double damage if the enemy has no shield."},
-	{"n": "Swift Sword", "r": "c", "weapon": true,
-		"adds": [{"t": "Swift Strike", "n": 1, "when": "battle", "pos": "top"}, {"t": "Quick Strike", "n": 2, "when": "battle", "pos": "stack"}],
-		"text": "Adds a Swift Strike to the TOP of your stack and 2 Quick Strike to the stack at the start of every battle. Swift Strike hits hard, but deals less damage for every domino you played before it this turn."},
-	{"n": "Killing Edge", "r": "u", "weapon": true,
-		"adds": [{"t": "Death Blow", "n": 1, "when": "battle", "pos": "stack"}],
-		"text": "Adds a Death Blow to the BOTTOM of your stack at the start of every battle. Death Blow kills the enemy instantly, but only if the enemy has less HP than you."},
-	{"n": "Sawtooth Blade", "r": "u", "weapon": true,
-		"adds": [{"t": "Rip and Shred", "n": 2, "when": "battle", "pos": "stack"}],
-		"text": "Adds 2 Rip and Shred to your stack at the start of every battle."},
-	{"n": "Shining Blade", "r": "r", "weapon": true,
-		"adds": [{"t": "Cutting Edge", "n": 1, "when": "battle", "pos": "top"}],
-		"text": "Adds a Cutting Edge to the TOP of your stack at the start of every battle."},
-]
+static var _file: Dictionary = RelicSchema.load_file()      # (declared first: the two lists are made from it)
+## The rows in the engine's short keys (n, r, on, if, do, v ...).
+static var TABLE: Array = RelicSchema.rows(_file, "artifacts")
+static var WEAPONS: Array = RelicSchema.rows(_file, "weapons")
 
 
 ## Build the Relic for one row of TABLE or WEAPONS.
