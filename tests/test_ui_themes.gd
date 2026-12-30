@@ -28,6 +28,9 @@ func test_palettes() -> void:
 	for sk in UiThemes.SKIN_ORDER:
 		expect(UiThemes.SKIN_NAMES.has(sk) and UiThemes.SKINS.has(sk), "%s skin has a name and a row" % sk)
 		expect(UiThemes._skin_source(sk) != null, "%s skin PNG can be read" % sk)
+		var small: Image = UiThemes._sheet(UiThemes.SKINS[sk].control)
+		expect(small != null and small.get_width() >= 2 * UiThemes.CONTROL_MARGIN + 1, "%s small sheet can be read" % sk)
+		expect(UiThemes.build("felt", sk).get_icon("checked", "CheckBox").get_width() == 16, "%s: check boxes are made from it" % sk)
 		for id in UiThemes.ORDER:
 			var t := UiThemes.build(id, sk)
 			expect(t.get_stylebox("normal", "Button") is StyleBoxTexture, "%s + %s: buttons have the border art" % [id, sk])

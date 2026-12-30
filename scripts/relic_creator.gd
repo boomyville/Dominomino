@@ -613,14 +613,10 @@ func _choice(options: Dictionary, value, changed: Callable) -> OptionButton:
 
 
 func _tick(parent: Control, text: String, on: bool, changed: Callable) -> void:
-	var c := Button.new()      # ("[x]": the theme's empty check box cannot be seen on this background)
-	c.toggle_mode = true
+	var c := CheckBox.new()
+	c.text = text
 	c.button_pressed = on
-	c.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	c.text = "%s %s" % ["[x]" if on else "[  ]", text]
-	c.toggled.connect(func(now):
-		c.text = "%s %s" % ["[x]" if now else "[  ]", text]
-		changed.call(now))
+	c.toggled.connect(changed)
 	parent.add_child(c)
 
 

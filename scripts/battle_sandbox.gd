@@ -27,7 +27,7 @@ var weapon_o := OptionButton.new()
 var weapon_level_s := SpinBox.new()
 var hp_s := SpinBox.new()
 var seed_s := SpinBox.new()
-var relic_boxes := {}              # artifact id -> toggle Button ("[x] Name" when equipped)
+var relic_boxes := {}              # artifact id -> CheckBox
 var relic_count := Label.new()
 var find_e := LineEdit.new()
 var found := ItemList.new()
@@ -272,10 +272,8 @@ func _build_artifacts(columns: Control) -> void:
 	var all: Array = Relics.build()
 	all.sort_custom(func(a, b): return a.title.naturalnocasecmp_to(b.title) < 0)
 	for r in all:
-		var check := Button.new()
-		check.toggle_mode = true
-		check.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		check.set_meta("title", r.title)
+		var check := CheckBox.new()
+		check.text = r.title
 		check.tooltip_text = r.text
 		check.clip_text = true
 		check.toggled.connect(func(_on): _count_artifacts())
@@ -417,9 +415,7 @@ func _count_dominoes() -> void:
 func _count_artifacts() -> void:
 	var n := 0
 	for id in relic_boxes:
-		var on: bool = relic_boxes[id].button_pressed
-		relic_boxes[id].text = "%s %s" % ["[x]" if on else "[  ]", relic_boxes[id].get_meta("title")]
-		if on:
+		if relic_boxes[id].button_pressed:
 			n += 1
 	relic_count.text = "Equipped: %d of 8" % n
 

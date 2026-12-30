@@ -9,7 +9,11 @@ extends RefCounted
 ## A skin PNG is a sheet like the RPG Maker windowskin: only the frame is used (the picture inside is transparent). The frame is cut
 ## in 9 and every transparent pixel of it gets the fill colour of the box (panel, button, hovered button ...), so one skin works with
 ## every palette. A skin can also be colour swapped (the palette has "skin_ramp": dark, middle, light) to match the scheme.
-## To add a skin: the PNG in images/window_skins, a row in SKINS, its id in SKIN_ORDER and a name in SKIN_NAMES.
+## Small parts (check boxes, switches, drop-down and spin arrows, lists, tabs, scroll bars, sliders) are made from a second,
+## small sheet: images/window_skins/<name>_small.png, 16 x 16, a frame 3 pixels wide (CONTROL_MARGIN), transparent inside.
+## Draw over it to change them all. It follows the same rules (the inside takes the box's colour, "swap" recolours it).
+## To add a skin: the PNG and its _small PNG in images/window_skins, a row in SKINS, its id in SKIN_ORDER and a name in
+## SKIN_NAMES.
 ## To add a colour scheme: a row in PALETTES, its id in ORDER and a name in NAMES.
 
 const BASE: Theme = preload("res://themes/main_theme.tres")
@@ -29,15 +33,19 @@ const SKIN_NAMES := {
 ## file: the PNG. frame / margin / band: the window frame (a rectangle of the PNG, the size of its corners, the width of its line).
 ## small / small_margin / small_band: the same for buttons, text fields and small panels. swap: use the palette's skin_ramp.
 ## tile: repeat the edges of the frame (they have a pattern) instead of stretching them.
+const CONTROL_MARGIN := 3       # the width of the frame of a _small sheet
+
 const SKINS := {
 	"walnut": {
 		"file": "res://images/window_skins/walnut.png",
+		"control": "res://images/window_skins/walnut_small.png",
 		"frame": Rect2i(96, 0, 96, 96), "margin": 8, "band": 8,
 		"small": Rect2i(96, 0, 96, 96), "small_margin": 8, "small_band": 8,
 		"swap": true, "tile": false,
 	},
 	"regal": {
 		"file": "res://images/window_skins/regal.png",
+		"control": "res://images/window_skins/regal_small.png",
 		"frame": Rect2i(96, 0, 96, 96), "margin": 32, "band": 9,
 		"small": Rect2i(96, 96, 48, 48), "small_margin": 10, "small_band": 6,
 		"swap": false, "tile": true,
@@ -182,25 +190,34 @@ static func _skin_texture(skin: String, scheme: String, small: bool, fill: Color
 		var rect: Rect2i = s.small if small else s.frame
 		var img := Image.create(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8)
 		img.blit_rect(src, rect, Vector2i.ZERO)
-		var ramp = PALETTES[scheme].get("skin_ramp") if s.swap else null
-		for y in rect.size.y:
-			for x in rect.size.x:
-				var c := img.get_pixel(x, y)
-				if c.a < 0.5:
-					img.set_pixel(x, y, fill)
-				elif ramp != null:
-					var l := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
-					var sw: Color = ramp[0].lerp(ramp[1], l * 2.0) if l < 0.5 else ramp[1].lerp(ramp[2], (l - 0.5) * 2.0)
-					img.set_pixel(x, y, Color(sw, c.a))
+		_paint(img, scheme if s.swap else "", fill)
 		tex = ImageTexture.create_from_image(img)
 	_tex_cache[key] = tex
 	return tex
 
 
+## Fill the transparent pixels of a frame, and swap its colours for a scheme that has a skin_ramp ("" = keep them).
+static func _paint(img: Image, scheme: String, fill: Color) -> void:
+	var ramp = PALETTES[scheme].get("skin_ramp") if scheme != "" else null
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5:
+				img.set_pixel(x, y, fill)
+			elif ramp != null:
+				var l := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+				var sw: Color = ramp[0].lerp(ramp[1], l * 2.0) if l < 0.5 else ramp[1].lerp(ramp[2], (l - 0.5) * 2.0)
+				img.set_pixel(x, y, Color(sw, c.a))
+
+
 static func _skin_source(skin: String) -> Image:
-	if _src_cache.has(skin):
-		return _src_cache[skin]
-	var path: String = SKINS[skin].file
+	return _sheet(SKINS[skin].file)
+
+
+## A skin PNG as an image (null when it cannot be read), read once.
+static func _sheet(path: String) -> Image:
+	if _src_cache.has(path):
+		return _src_cache[path]
 	var img: Image = null
 	if ResourceLoader.exists(path):
 		var res = load(path)
@@ -213,8 +230,125 @@ static func _skin_source(skin: String) -> Image:
 		img.convert(Image.FORMAT_RGBA8)
 	else:
 		img = null
-	_src_cache[skin] = img
+	_src_cache[path] = img
 	return img
+
+
+# ---------- small parts, from the _small sheet ----------------------------
+
+## The small frame at w x h with fill inside (corners as drawn, edges and middle stretched). A plain box without the sheet.
+static func _small_image(scheme: String, skin: String, fill: Color, w: int, h: int) -> Image:
+	var s: Dictionary = SKINS[skin]
+	var src := _sheet(s.control)
+	var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	if src == null:
+		out.fill(PALETTES[scheme].border)
+		out.fill_rect(Rect2i(2, 2, w - 4, h - 4), fill)
+		return out
+	var sheet: Image = src.duplicate()
+	_paint(sheet, scheme if s.swap else "", fill)
+	var m := CONTROL_MARGIN
+	for y in h:
+		for x in w:
+			var from_x := x if x < m else (sheet.get_width() - (w - x) if x >= w - m else clampi(x, m, sheet.get_width() - m - 1))
+			var from_y := y if y < m else (sheet.get_height() - (h - y) if y >= h - m else clampi(y, m, sheet.get_height() - m - 1))
+			out.set_pixel(x, y, sheet.get_pixel(from_x, from_y))
+	return out
+
+
+## A stretchable box of the small frame. pad: the space inside, left / right and top / bottom.
+static func _small_box(scheme: String, skin: String, fill: Color, pad := Vector2(6, 4), bright := 1.0) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = ImageTexture.create_from_image(_small_image(scheme, skin, fill, 16, 16))
+	sb.set_texture_margin_all(CONTROL_MARGIN)
+	sb.content_margin_left = pad.x
+	sb.content_margin_right = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_bottom = pad.y
+	sb.modulate_color = Color(bright, bright, bright, 1.0)
+	return sb
+
+
+## The image as an icon; dim: the greyed look of a disabled one.
+static func _icon(img: Image, dim := false) -> ImageTexture:
+	if dim:
+		img = img.duplicate()
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				img.set_pixel(x, y, Color(c.r, c.g, c.b, c.a * 0.45))
+	return ImageTexture.create_from_image(img)
+
+
+static func _check_image(p: Dictionary, scheme: String, skin: String, on: bool) -> Image:
+	var img := _small_image(scheme, skin, p.field, 16, 16)
+	if on:      # a tick, 3 pixels thick
+		var at := [Vector2i(4, 7), Vector2i(5, 8), Vector2i(6, 9), Vector2i(7, 8), Vector2i(8, 7), Vector2i(9, 6), Vector2i(10, 5), Vector2i(11, 4)]
+		for point in at:
+			for down in 3:
+				img.set_pixel(point.x, point.y + down, p.text)
+	return img
+
+
+static func _radio_image(p: Dictionary, scheme: String, skin: String, on: bool) -> Image:
+	var img := _small_image(scheme, skin, p.field, 16, 16)
+	for y in 16:      # cut the corners off: a diamond-like round
+		for x in 16:
+			if mini(x, 15 - x) + mini(y, 15 - y) < 4:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+			elif mini(x, 15 - x) + mini(y, 15 - y) == 4:
+				img.set_pixel(x, y, p.border)
+	if on:
+		img.fill_rect(Rect2i(5, 5, 6, 6), p.text)
+	return img
+
+
+static func _switch_image(p: Dictionary, scheme: String, skin: String, on: bool, mirrored := false) -> Image:
+	var img := _small_image(scheme, skin, p.fill if on else p.field, 30, 16)
+	var knob := _small_image(scheme, skin, p.text if on else p.border, 12, 12)
+	img.blit_rect(knob, Rect2i(0, 0, 12, 12), Vector2i(16 if on != mirrored else 2, 2))
+	return img
+
+
+## A solid triangle, w wide (odd) pointing down, or up.
+static func _arrow_image(color: Color, w: int, up := false) -> Image:
+	var h := (w + 1) / 2
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		var row := h - 1 - y if up else y
+		for x in range(y, w - y):
+			img.set_pixel(x, row, color)
+	return img
+
+
+static func _style_small(t: Theme, p: Dictionary, scheme: String, skin: String) -> void:
+	for on in [true, false]:
+		var check := _check_image(p, scheme, skin, on)
+		var radio := _radio_image(p, scheme, skin, on)
+		var state := "checked" if on else "unchecked"
+		for type in ["CheckBox", "PopupMenu"]:
+			t.set_icon(state, type, _icon(check))
+			t.set_icon(state + "_disabled", type, _icon(check, true))
+			t.set_icon("radio_" + state, type, _icon(radio))
+			t.set_icon("radio_" + state + "_disabled", type, _icon(radio, true))
+		for mirrored in [false, true]:
+			var switch := _switch_image(p, scheme, skin, on, mirrored)
+			var name := state + ("_mirrored" if mirrored else "")
+			t.set_icon(name, "CheckButton", _icon(switch))
+			t.set_icon(state + "_disabled" + ("_mirrored" if mirrored else ""), "CheckButton", _icon(switch, true))
+	t.set_icon("arrow", "OptionButton", _icon(_arrow_image(p.border_hi, 11)))
+	for way in ["up", "down"]:
+		var arrow := _arrow_image(p.border_hi, 9, way == "up")
+		t.set_icon(way, "SpinBox", _icon(arrow))
+		t.set_icon(way + "_hover", "SpinBox", _icon(_arrow_image(p.text, 9, way == "up")))
+		t.set_icon(way + "_pressed", "SpinBox", _icon(_arrow_image(p.text, 9, way == "up")))
+		t.set_icon(way + "_disabled", "SpinBox", _icon(arrow, true))
+		t.set_stylebox(way + "_background", "SpinBox", _small_box(scheme, skin, p.bg, Vector2.ZERO))
+		t.set_stylebox(way + "_background_hovered", "SpinBox", _small_box(scheme, skin, p.hover, Vector2.ZERO, 1.2))
+		t.set_stylebox(way + "_background_pressed", "SpinBox", _small_box(scheme, skin, p.press, Vector2.ZERO, 0.9))
+		t.set_stylebox(way + "_background_disabled", "SpinBox", _small_box(scheme, skin, p.dis, Vector2.ZERO, 0.6))
+	t.set_stylebox("field_and_buttons_separator", "SpinBox", StyleBoxEmpty.new())
+	t.set_stylebox("up_down_buttons_separator", "SpinBox", StyleBoxEmpty.new())
 
 
 static func _style(t: Theme, p: Dictionary, scheme: String, skin: String) -> void:
@@ -250,7 +384,7 @@ static func _style(t: Theme, p: Dictionary, scheme: String, skin: String) -> voi
 	t.set_stylebox("panel", "WindowPanel", window)
 	t.set_stylebox("panel", "PopupPanel", panel)
 	t.set_stylebox("panel", "PopupMenu", panel)
-	t.set_stylebox("hover", "PopupMenu", box(p, p.hover, p.border_hi, -1, false))
+	t.set_stylebox("hover", "PopupMenu", _small_box(scheme, skin, p.hover))
 	t.set_stylebox("separator", "PopupMenu", _line(p.border, 1))
 	for c in ["font_color", "font_hover_color", "font_accelerator_color"]:
 		t.set_color(c, "PopupMenu", p.text)
@@ -266,49 +400,28 @@ static func _style(t: Theme, p: Dictionary, scheme: String, skin: String) -> voi
 	t.set_color("font_placeholder_color", "LineEdit", Color(p.text, 0.45))
 	t.set_color("caret_color", "LineEdit", p.text)
 	t.set_color("selection_color", "LineEdit", Color(p.fill, 0.55))
-	var field := box(p, p.field, p.border, -1, false)
+	var field := _small_box(scheme, skin, p.field)
 	t.set_stylebox("normal", "TextEdit", field)
-	t.set_stylebox("focus", "TextEdit", box(p, p.field, p.border_hi, -1, false))
+	t.set_stylebox("focus", "TextEdit", _small_box(scheme, skin, p.field, Vector2(6, 4), 1.2))
+	t.set_stylebox("read_only", "TextEdit", _small_box(scheme, skin, p.dis, Vector2(6, 4), 0.6))
 	t.set_color("font_color", "TextEdit", p.text)
 	# bars
-	var bar_bg := box(p, p.bar_bg, p.border, -1, false)
-	bar_bg.set_border_width_all(maxi(1, int(p.bw) - 1))
-	bar_bg.content_margin_left = 0.0
-	bar_bg.content_margin_right = 0.0
-	bar_bg.content_margin_top = 0.0
-	bar_bg.content_margin_bottom = 0.0
-	var bar_fill := box(p, p.fill, p.fill, maxi(0, int(p.radius) - 2), false)
-	bar_fill.set_border_width_all(0)
-	t.set_stylebox("background", "ProgressBar", bar_bg)
-	t.set_stylebox("fill", "ProgressBar", bar_fill)
+	t.set_stylebox("background", "ProgressBar", _small_box(scheme, skin, p.bar_bg, Vector2.ZERO))
+	t.set_stylebox("fill", "ProgressBar", _small_box(scheme, skin, p.fill, Vector2.ZERO))
 	t.set_color("font_color", "ProgressBar", p.text)
 	# sliders (volume): a groove, the part to the left of the knob in the bar colour, and a small knob
-	var groove := box(p, p.bar_bg, p.border, 3, false)
-	groove.set_border_width_all(1)
-	var filled := box(p, p.fill, p.fill, 3, false)
-	filled.set_border_width_all(1)
-	for sb in [groove, filled]:
-		sb.content_margin_left = 0.0
-		sb.content_margin_right = 0.0
-		sb.content_margin_top = 4.0
-		sb.content_margin_bottom = 4.0
+	var groove := _small_box(scheme, skin, p.bar_bg, Vector2(0, 4))
+	var filled := _small_box(scheme, skin, p.fill, Vector2(0, 4))
 	t.set_stylebox("slider", "HSlider", groove)
 	t.set_stylebox("grabber_area", "HSlider", filled)
 	t.set_stylebox("grabber_area_highlight", "HSlider", filled)
-	t.set_icon("grabber", "HSlider", _knob(p, false))
-	t.set_icon("grabber_highlight", "HSlider", _knob(p, true))
-	t.set_icon("grabber_disabled", "HSlider", _knob(p, false))
-	# scroll bars
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(p.field, 0.8)
-	track.set_corner_radius_all(int(p.radius))
-	track.set_content_margin_all(4.0)      # this is what gives the bar its width (8 px); with none it cannot be seen
-	var grab := StyleBoxFlat.new()
-	grab.bg_color = p.border
-	grab.set_corner_radius_all(int(p.radius))
-	grab.set_content_margin_all(4.0)       # ... and the handle a length you can see in a very long list
-	var grab_hi := grab.duplicate()
-	grab_hi.bg_color = p.border_hi
+	t.set_icon("grabber", "HSlider", _knob(p, scheme, skin, false))
+	t.set_icon("grabber_highlight", "HSlider", _knob(p, scheme, skin, true))
+	t.set_icon("grabber_disabled", "HSlider", _knob(p, scheme, skin, false))
+	# scroll bars (the content margins give the bar its width, 8 px, and the handle a length you can see)
+	var track := _small_box(scheme, skin, p.field, Vector2(4, 4))
+	var grab := _small_box(scheme, skin, p.border, Vector2(4, 4))
+	var grab_hi := _small_box(scheme, skin, p.border_hi, Vector2(4, 4), 1.2)
 	for type in ["VScrollBar", "HScrollBar"]:
 		t.set_stylebox("scroll", type, track)
 		t.set_stylebox("scroll_focus", type, track)
@@ -322,36 +435,27 @@ static func _style(t: Theme, p: Dictionary, scheme: String, skin: String) -> voi
 	t.set_color("default_color", "RichTextLabel", p.text)
 	t.set_color("font_color", "ItemList", p.text)
 	t.set_color("font_selected_color", "ItemList", p.text_press)
-	t.set_stylebox("selected", "ItemList", box(p, p.press, p.border_press, -1, false))
-	t.set_stylebox("selected_focus", "ItemList", box(p, p.press, p.border_press, -1, false))
+	t.set_stylebox("selected", "ItemList", _small_box(scheme, skin, p.press))
+	t.set_stylebox("selected_focus", "ItemList", _small_box(scheme, skin, p.press, Vector2(6, 4), 1.2))
 	t.set_stylebox("panel", "ItemList", field)
 	t.set_color("font_selected_color", "TabBar", p.text)
 	t.set_color("font_unselected_color", "TabBar", p.text_dis)
-	t.set_stylebox("tab_selected", "TabBar", box(p, p.panel, p.border_hi, -1, false))
-	t.set_stylebox("tab_unselected", "TabBar", box(p, p.bg, p.border, -1, false))
-	t.set_stylebox("tab_hovered", "TabBar", box(p, p.hover, p.border_hi, -1, false))
+	for type in ["TabBar", "TabContainer"]:
+		t.set_stylebox("tab_selected", type, _small_box(scheme, skin, p.panel, Vector2(8, 5), 1.2))
+		t.set_stylebox("tab_unselected", type, _small_box(scheme, skin, p.bg, Vector2(8, 5)))
+		t.set_stylebox("tab_hovered", type, _small_box(scheme, skin, p.hover, Vector2(8, 5), 1.2))
 	for type in ["CounterText", "SmallHeadingText"]:
 		t.set_color("font_color", type, p.text)
 	for type in ["HeadingText", "DisplayHeading"]:
 		t.set_color("font_color", type, p.heading)
+	_style_small(t, p, scheme, skin)
 
 
-## The knob of a slider: 12 x 20, a dark edge, the border colour inside, two grip lines.
-static func _knob(p: Dictionary, hot: bool) -> Texture2D:
-	var w := 12
-	var h := 20
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var fill: Color = p.border_hi if hot else p.border
-	for y in h:
-		for x in w:
-			if (x == 0 or x == w - 1) and (y == 0 or y == h - 1):
-				continue
-			if x == 0 or y == 0 or x == w - 1 or y == h - 1:
-				img.set_pixel(x, y, p.clear)
-			elif (x == 4 or x == 7) and y >= 5 and y <= h - 6:
-				img.set_pixel(x, y, Color(p.clear, 0.55))
-			else:
-				img.set_pixel(x, y, fill)
+## The knob of a slider: 12 x 20, the small frame filled with the border colour, two grip lines.
+static func _knob(p: Dictionary, scheme: String, skin: String, hot: bool) -> Texture2D:
+	var img := _small_image(scheme, skin, p.border_hi if hot else p.border, 12, 20)
+	for x in [4, 7]:
+		img.fill_rect(Rect2i(x, 5, 1, 10), p.clear)
 	return ImageTexture.create_from_image(img)
 
 
