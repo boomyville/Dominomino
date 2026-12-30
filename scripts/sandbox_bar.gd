@@ -10,6 +10,7 @@ const UiThemes = preload("res://scripts/ui_themes.gd")
 var bar := HBoxContainer.new()
 var shade := ColorRect.new()
 var result_l := Label.new()
+var back_buttons: Array = []      # "Setup" on the bar and "Back to setup" on the result
 
 
 func _ready() -> void:
@@ -34,12 +35,19 @@ func _ready() -> void:
 	result_l.theme_type_variation = &"DisplayHeading"
 	box.add_child(result_l)
 	_button(box, "Restart", restart_pressed)
-	_button(box, "Back to setup", setup_pressed)
+	var again := _button(box, "Back to setup", setup_pressed)
 
 	bar.position = Vector2(370, 6)
 	add_child(bar)
 	_button(bar, "Restart fight", restart_pressed)
-	_button(bar, "Setup", setup_pressed)
+	var small := _button(bar, "Setup", setup_pressed)
+	back_buttons = [small, again]
+
+
+## The fight was started from a creator: the way back goes there.
+func name_back(from_creator: bool) -> void:
+	back_buttons[0].text = "Back" if from_creator else "Setup"
+	back_buttons[1].text = "Back to creator" if from_creator else "Back to setup"
 
 
 func update(game, intro: bool = false) -> void:
@@ -49,9 +57,10 @@ func update(game, intro: bool = false) -> void:
 		result_l.text = "You win" if game.foe.hp <= 0 else "You lose"
 
 
-func _button(parent: Control, text: String, sig: Signal) -> void:
+func _button(parent: Control, text: String, sig: Signal) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func(): sig.emit())
 	parent.add_child(b)
+	return b

@@ -129,6 +129,7 @@ var cards_flow: HFlowContainer
 var similar_l: RichTextLabel
 var _similar := DominoSimilar.new()
 var sim_b: Button
+var try_b: Button
 var sim_window = null        # domino_bench_window.gd
 # "Edit as text": the whole entry (with "levels") written like dominoes.json, to read or change in one go.
 var text_b: Button              # shows / hides the text box
@@ -202,11 +203,14 @@ func _init() -> void:
 	sim_b = _button("Sim", open_sim)
 	sim_b.tooltip_text = "Let the computer play with this domino, and compare with earlier versions (it need not be saved)"
 	head.add_child(sim_b)
+	try_b = _button("Try it", try_it)
+	try_b.tooltip_text = "Fight with this domino in your hand, in the battle sandbox (it need not be saved)"
+	head.add_child(try_b)
 	head.add_child(_button("Help", _open_help))
 	head.add_child(_button("Close", close))
 	for c in head.get_children():
 		if c is Button:
-			c.custom_minimum_size.x = 78
+			c.custom_minimum_size.x = 64
 	result_l = Label.new()
 	result_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_l.visible = false
@@ -270,6 +274,7 @@ func open(game = null, edit_name: String = "") -> void:
 	undo_b.disabled = true
 	_similar.reset()
 	_fill_load_list()
+	visible = true            # (it is hidden while a domino is being tried)
 	holder.visible = true
 	start(edit_name)
 	name_e.grab_focus()
@@ -338,6 +343,8 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not visible:
+		return
 	# Ctrl+Z, unless a text box has the keyboard (it undoes its own typing)
 	if holder.visible and event.is_action_pressed("ui_undo"):
 		var focus := get_viewport().gui_get_focus_owner()
@@ -1755,6 +1762,19 @@ func open_sim() -> void:
 		return
 	_commit_view()
 	sim_window.show_for(read_row(), _view)
+
+
+## Play with the domino on screen: the battle sandbox, then back here with your changes as they were.
+func try_it() -> void:
+	var errs := _refresh()
+	if not errs.is_empty() and not (errs.size() == 1 and "already exists" in str(errs[0])):
+		_say("Fix the problems shown under the card first.")
+		return
+	_commit_view()
+	var main = get_tree().current_scene
+	if main == null or not main.has_method("try_domino"):
+		return
+	main.try_domino(read_row(), _view, self)
 
 
 # ---------- preview, copy, save ----------

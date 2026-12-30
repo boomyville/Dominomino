@@ -57,11 +57,15 @@ const Keyboard = preload("res://scripts/keyboard.gd")
 const Keybinds = preload("res://scripts/keybinds.gd")
 const BattleSandbox = preload("res://scripts/battle_sandbox.gd")
 const SandboxBar = preload("res://scripts/sandbox_bar.gd")
+const DominoBench = preload("res://scripts/domino_bench.gd")
+const TRY_ENEMY := "_try"     # the unsaved enemy of the Enemy creator's "Try it", in Enemies.LIST while it is fought
 
 var game
 var versus = null          # replay/versus.gd while you play against the AI
 var sandbox_bar = null     # sandbox_bar.gd while a battle sandbox fight is on the screen
 var _library_was := true
+var _sandbox_back := Callable()      # where leaving the sandbox goes, when not to its setup window (a creator)
+var _sandbox_cleanup := Callable()   # takes the unsaved thing being tried out again
 var hud
 var tile_tex: Texture2D
 var player_tex: Texture2D
@@ -604,13 +608,55 @@ func open_sandbox() -> void:
 	var window := BattleSandbox.open_over(get_tree())
 	window.start_requested.connect(func(s):
 		window.close()
+		_drop_try()
 		start_sandbox(s))
+
+
+## "Try it" of the Domino creator: fight with the domino as it is on screen. Leaving goes back to the creator.
+func try_domino(row: Dictionary, level: int, creator) -> void:
+	_drop_try()
+	var title: String = DominoBench.register_draft(row)      # (into the catalogue of this process only)
+	_sandbox_cleanup = func(): DominoBench.unregister_draft(title)
+	_sandbox_back = func():
+		if is_instance_valid(creator):
+			creator.visible = true
+			creator.holder.visible = true
+	creator.visible = false
+	start_sandbox(BattleSandbox.setup_for_domino(title, level, DominoBench.character_for(row.get("categories", []))))
+
+
+## "Try it" of the Enemy creator: fight the enemy as it is on screen.
+func try_enemy(def: Dictionary, creator) -> void:
+	_drop_try()
+	Enemies.LIST[TRY_ENEMY] = def.duplicate(true)
+	_sandbox_cleanup = func(): Enemies.LIST.erase(TRY_ENEMY)
+	_sandbox_back = func():
+		if is_instance_valid(creator):
+			creator.get_parent().visible = true
+	creator.get_parent().visible = false
+	var setup := BattleSandbox.load_setup()
+	setup.enemy = TRY_ENEMY
+	setup.enemy_hp = 0
+	start_sandbox(setup)
+
+
+## Forget the last thing tried: it leaves the catalogue, and leaving the sandbox goes to the setup window again.
+func _drop_try() -> void:
+	if _sandbox_cleanup.is_valid():
+		_sandbox_cleanup.call()
+	_sandbox_cleanup = Callable()
+	_sandbox_back = Callable()
 
 
 ## Fight the setup's battle. Your run is not touched: this is another Game that is never saved.
 func start_sandbox(setup: Dictionary) -> void:
 	if versus != null:
 		versus.close()
+	if run_active and not game.sandbox:
+		autosave_point()              # (tried from Settings in a battle: Load game brings you back to it)
+	for window in [hud.settings_window, hud.library_window]:
+		if window.visible:
+			window.close()
 	hud.hide_title()
 	if game.recorder != null and not game.recorder.entries.is_empty():
 		game.recorder.save()          # the run you leave behind stays watchable
@@ -621,6 +667,7 @@ func start_sandbox(setup: Dictionary) -> void:
 		sandbox_bar.setup_pressed.connect(_leave_sandbox)
 		hud.add_child(sandbox_bar)
 		hud.move_child(sandbox_bar, hud.toast_stack.get_index() + 1)     # above the board, under the windows
+	sandbox_bar.name_back(_sandbox_back.is_valid())
 	Library.recording = false
 	run_active = false
 	_clear_input()
@@ -642,12 +689,17 @@ func _leave_sandbox() -> void:
 	Library.recording = _library_was
 	sandbox_bar.queue_free()
 	sandbox_bar = null
+	var back := _sandbox_back
+	_drop_try()
 	game = Game.new()
 	game.ui = self
 	game.leave_battle()
 	_refresh_ui()
 	hud.show_title(SaveGame.exists())
-	open_sandbox()
+	if back.is_valid():
+		back.call()
+	else:
+		open_sandbox()
 
 
 ## Menu button: save and go back to the title screen.

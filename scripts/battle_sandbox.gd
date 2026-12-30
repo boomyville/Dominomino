@@ -52,6 +52,17 @@ static func defaults(character: String = Characters.DEFAULT) -> Dictionary:
 			"weapon_level": 1, "hp": 0, "artifacts": ["piece_of_time"], "deck": starter_deck(character), "seed": 1}
 
 
+## The last setup with a domino being worked on in it: two copies on top of the stack, so they are in the first hand.
+static func setup_for_domino(title: String, level: int, character: String) -> Dictionary:
+	var s := load_setup()
+	if s["class"] != character:
+		var mine := defaults(character)
+		for key in ["class", "weapon", "weapon_level", "deck"]:
+			s[key] = mine[key]
+	s["try"] = [title, level, 2]
+	return s
+
+
 ## [[name, level, copies]] of the class's starting dominoes.
 static func starter_deck(character: String) -> Array:
 	var game = load("res://scripts/game.gd").new()
@@ -125,6 +136,12 @@ static func prepare(game, s: Dictionary):
 		for i in int(row[2]):
 			var d = game.make_domino(Dominoes.index_of(row[0]))
 			d.set_level(int(row[1]))
+			game.collection.append(d)
+	if s.has("try"):
+		for i in int(s["try"][2]):
+			var d = game.make_domino(Dominoes.index_of(s["try"][0]))
+			d.set_level(int(s["try"][1]))
+			d.pin = "top"
 			game.collection.append(d)
 	game.weapon = null
 	if s.weapon != "":

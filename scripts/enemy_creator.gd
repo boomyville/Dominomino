@@ -95,6 +95,8 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if get_parent() is CanvasLayer and not get_parent().visible:
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		close()
@@ -147,6 +149,7 @@ func _ready() -> void:
 	right.add_child(pose_o)
 	rating_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(rating_l)
+	_button(right, "Try it", try_it)
 	rate_b = _button(right, "Rate difficulty", rate)
 	add_child(runner)
 	runner.progress.connect(func(n): status.text = "Fight %d of %d" % [n, runner.config.max_cycles])
@@ -195,6 +198,18 @@ func delete_enemy() -> void:
 	fresh.erase(current)
 	_changed()
 	select(list.keys()[0] if not list.is_empty() else "")
+
+
+## Fight the enemy on screen in the battle sandbox (it need not be saved), then come back here.
+func try_it() -> void:
+	if current == "":
+		return
+	if not Enemies.errors(list[current]).is_empty():
+		status.text = "Fix the errors first."
+		return
+	var main = get_tree().current_scene
+	if main != null and main.has_method("try_enemy"):
+		main.try_enemy(list[current], self)
 
 
 ## Let the simulator fight the enemy on screen; press again to stop.

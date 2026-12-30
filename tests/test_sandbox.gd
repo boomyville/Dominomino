@@ -8,6 +8,10 @@ const Enemies = preload("res://scripts/enemies.gd")
 const Library = preload("res://scripts/library.gd")
 const SaveGame = preload("res://scripts/save_game.gd")
 const Settings = preload("res://scripts/settings.gd")
+const Dominoes = preload("res://scripts/dominoes.gd")
+const DominoBench = preload("res://scripts/domino_bench.gd")
+const DominoCreator = preload("res://scripts/domino_creator.gd")
+const EnemyCreator = preload("res://scripts/enemy_creator.gd")
 
 
 func _initialize() -> void:
@@ -21,6 +25,8 @@ func _initialize() -> void:
 	test_apply()
 	await test_screen()
 	await test_opening()
+	await test_try_domino()
+	await test_try_enemy()
 	finish()
 
 
@@ -118,6 +124,48 @@ func test_opening() -> void:
 			and main.game.pl.hp == 11, "a lost fight restarts as it began, with no opening when it is switched off")
 	Settings.skip_battle_intro = old_skip
 	Settings.anim_speed = old_speed
+
+
+## "Try it" in the Domino creator: the unsaved domino is in the first hand; Back returns to the creator.
+func test_try_domino() -> void:
+	var main: Node = current_scene
+	main._leave_sandbox()
+	root.find_child(Sandbox.NAME, true, false).close()
+	main.time_scale = 0.0
+	var size := Dominoes.TY.size()
+	var creator = DominoCreator.of(self)
+	creator.open(null, "Strike")
+	await process_frame
+	creator.try_b.pressed.emit()
+	await _until(func(): return main.game.sandbox and main.game.busy == 0)
+	var mine := "Strike" + DominoBench.DRAFT
+	expect(main.game.hand.filter(func(d): return d.data.title == mine).size() == 2, "two of the domino are in the first hand")
+	expect(not creator.visible and main.sandbox_bar.back_buttons[0].text == "Back", "the creator waits behind the fight")
+	main._on_restart_battle()
+	expect(main.game.hand.any(func(d): return d.data.title == mine), "Restart keeps it")
+	main._leave_sandbox()
+	expect(creator.visible and creator.holder.visible and creator.name_e.text == "Strike", "Back returns to the creator")
+	expect(Dominoes.TY.size() == size and root.find_child(Sandbox.NAME, true, false) == null,
+			"the tried domino leaves the catalogue")
+	creator.close()
+
+
+func test_try_enemy() -> void:
+	var main: Node = current_scene
+	var creator = EnemyCreator.open_over(self)
+	await process_frame
+	creator.add_enemy(EnemyCreator.NEW_ENEMY)
+	creator.list[creator.current].max_hp = 61
+	creator.list[creator.current].hp = 61
+	creator.try_it()
+	await _until(func(): return main.game.sandbox and main.game.busy == 0)
+	expect(main.game.foe.title == "New Enemy" and main.game.foe.hp == 61 and not creator.get_parent().visible,
+			"the unsaved enemy is fought")
+	main._leave_sandbox()
+	expect(creator.get_parent().visible and creator.dirty and not Enemies.LIST.has(main.TRY_ENEMY),
+			"and Back returns to the creator, nothing left behind")
+	creator.close()
+	creator.close()
 
 
 func _until(done: Callable, frames: int = 600) -> void:
