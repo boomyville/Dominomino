@@ -64,9 +64,14 @@ func feed(text: String, catalogue: Array) -> Dictionary:
 			elif any:
 				said["pips"] = DEFAULT_PIPS.get(said.get("rarity"), [1, 2])
 		_:
-			# the first message, or the answer to "what should it do?"
-			if _is(low, "\\b(%s)" % EFFECT_WORDS) or asking == "effect":
-				effect = text
+			pass
+	# words about what it does count whenever they come, whatever was asked
+	if _is(low, "\\b(%s)" % EFFECT_WORDS) or (asking == "effect" and found.is_empty() and low != ""):
+		if _is(low, "\\bmissing\\b|\\bper \\d+ ?%|for (every|each) \\d+ ?%"):
+			effect = ""
+			asking = "effect"
+			return {"say": "The game has no effect that grows with missing HP or a percentage: that needs new code. Give another effect, or cancel."}
+		effect = text
 	if said.has("name") and catalogue.any(func(r): return str(r.name).to_lower() == str(said.name).to_lower()):
 		var taken: String = said.name
 		said.erase("name")
