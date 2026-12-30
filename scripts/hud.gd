@@ -104,6 +104,7 @@ var _select_seed := -1
 var rotate_b: Button = null
 var status_cards := StatusCards.new()
 var _cards_tag: Control = null       # the tag whose status cards are open
+var _pop_foe = null                  # the enemy the status flashes are about
 var _eat_release := false            # the click that opened the cards is not for the board
 var _status_queue: Array = []   # [{who, icon, text, plain}] popups waiting for their turn (queue_status, queue_text)
 var _status_next := {}          # who -> the time (ms) the next one may pop up
@@ -625,12 +626,16 @@ func update_tags(game, st: Dictionary = {}) -> void:
 	var pl_note := "(blocked)" if show_taken and plan.attacks > 0 and plan.loss == 0 and plan.absorbed > 0 else ""
 
 	var foe_status: Array = [{"id": "shield", "k": "shield", "text": "Shield %d" % foe.shield, "name": "Shield", "num": str(foe.shield)}] + foe.status_entries()
+	if foe != _pop_foe or not game.in_battle:
+		_pop_foe = foe
+		enemy_tag.reset_pops()
+		player_tag.reset_pops()
 	enemy_tag.show_combatant(foe.hp, foe.max_hp, foe_status, plan.entries, foe_loss, foe_note)
 	var pl_status: Array = [{"id": "shield", "k": "shield", "text": "Shield %d/%d" % [pl.shield, pl.max_shield], "name": "Shield",
 			"num": "%d/%d" % [pl.shield, pl.max_shield]}] + pl.status_entries()
 	player_tag.show_combatant(pl.hp, pl.max_hp, pl_status, [], pl_loss, pl_note)
 	if _cards_tag != null:
-		status_cards.show_entries(_cards_tag.entries)
+		status_cards.show_entries(_cards_tag.card_entries())
 
 
 ## The enemy tag is in the top left corner with its lives (hearts) under it and the info card under those. Your tag is in the
@@ -704,7 +709,7 @@ func _window_open() -> bool:
 func _open_status_cards(tag: Control) -> void:
 	_cards_tag = tag
 	status_cards.visible = false
-	status_cards.show_entries(tag.entries)
+	status_cards.show_entries(tag.card_entries())
 	info_window.visible = false
 	_place_status_cards()
 

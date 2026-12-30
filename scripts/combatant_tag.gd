@@ -3,6 +3,8 @@ extends PanelContainer
 
 const DominoText = preload("res://scripts/domino_text.gd")
 const Icons = preload("res://scripts/icons.gd")
+const StatusPop = preload("res://scripts/status_pop.gd")
+const Settings = preload("res://scripts/settings.gd")
 const StatusBadge = preload("res://scripts/status_badge.gd")
 const FONT = preload("res://fonts/White.fnt")
 const ATTACK_COLOR := Color(1.0, 0.4, 0.35)
@@ -23,6 +25,51 @@ func _ready() -> void:
 
 
 var entries: Array = []      # the statuses shown now (the HUD makes their cards from these)
+var intent_entries: Array = []      # what the enemy will do (cards too)
+var _seen = null                    # ids of the statuses last shown; null: nothing to compare with yet
+
+
+## A new fight: what it starts with does not flash.
+func reset_pops() -> void:
+	_seen = null
+
+
+## The cards a click on this tag opens: what is coming first, then the statuses.
+func card_entries() -> Array:
+	return intent_entries + entries
+
+
+## Flashes for statuses that came or went since the last time (call before the old icons are thrown away).
+func _pop_changes(statuses: Array) -> void:
+	var now := statuses.map(func(e): return e.id)
+	var before = _seen
+	_seen = now
+	if before == null or not is_visible_in_tree() or Settings.anim_speed == "instant":
+		return
+	var badges := status.get_children()
+	for i in mini(entries.size(), badges.size()):
+		if not now.has(entries[i].id):
+			_pop(badges[i], false)
+	var added := now.filter(func(id): return not before.has(id))
+	if not added.is_empty():
+		_pop_added.call_deferred(added)
+
+
+## (Two frames later: the row is laid out, then the HUD moves it, so only then has a new icon its place.)
+func _pop_added(added: Array) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var badges := status.get_children()
+	for i in mini(entries.size(), badges.size()):
+		if added.has(entries[i].id):
+			_pop(badges[i], true)
+
+
+func _pop(badge: Control, gained: bool) -> void:
+	var fx := StatusPop.new()
+	fx.setup(gained)
+	status.get_parent().add_child(fx)
+	fx.global_position = badge.global_position + Vector2(Icons.SIZE, Icons.SIZE) / 2.0
 
 
 ## statuses is [{id, k, text, name, num}] (shield first), shown as icons with a subscript number. intents is [{parts}] (see
@@ -38,7 +85,9 @@ func show_combatant(hp: int, max_hp: int, statuses: Array, intents: Array = [], 
 	elif note != "":
 		hp_text.text += "  " + note
 	preview.set_preview(hp, max_hp, loss)
+	_pop_changes(statuses)
 	entries = statuses
+	intent_entries = intents.map(func(it): return {"id": "intent", "k": it.k, "text": it.text})
 	for c in status.get_children():
 		status.remove_child(c)
 		c.queue_free()
