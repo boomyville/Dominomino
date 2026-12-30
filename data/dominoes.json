@@ -1495,5 +1495,16 @@
 			{"type": [null, null, null, "apply_vulnerable_enemy", "apply_vulnerable_enemy"], "scaling": "fixed", "amount": [0, 0, 0, 1, 2]}
 		],
 		"animation": {"template": "melee", "hit": "Stab1"}
+	},
+	{
+		"name": "Last Resort",
+		"rarity": "rare",
+		"pips": [1, 2],
+		"condition": "stack_has_0_or_fewer",
+		"effects": [
+			{"type": "damage", "amount": [30, 40, 50], "scaling": "fixed"}
+		],
+		"categories": ["contact"],
+		"animation": {"template": "melee", "hit": "Slash1"}
 	}
 ]

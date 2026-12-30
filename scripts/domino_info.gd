@@ -71,7 +71,7 @@ func set_compact() -> void:
 	compact = true
 	title.custom_minimum_size.y = 0.0
 	flat.custom_minimum_size.y = 24.0 * flat.zoom + 2.0      # (no empty strip above and below the picture)
-	$Card/Box.add_theme_constant_override("separation", 0)
+	$Card/Box.add_theme_constant_override("separation", 4)
 	add_theme_constant_override("separation", 2)
 	cards.add_theme_constant_override("separation", 1)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -169,10 +169,7 @@ func _border(kind: String) -> void:
 	sb.set_border_width_all(3)
 	sb.border_color = TYPE_BORDER[kind]
 	if compact:
-		sb.content_margin_left = 5.0
-		sb.content_margin_right = 5.0
-		sb.content_margin_top = 0.0
-		sb.content_margin_bottom = 2.0
+		sb.set_content_margin_all(sb.border_width_left + 4.0)      # (4 px inside the border)
 	card.add_theme_stylebox_override("panel", sb)
 
 
