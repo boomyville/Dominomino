@@ -85,9 +85,12 @@ var mark_kind: OptionButton
 var mark_n: SpinBox
 var _debug_game = null
 
+const SIZE := Vector2(620, 520)      # the tallest tab (Game) and the widest (Debug, in a battle) fit
+
 
 func _ready() -> void:
 	visible = false
+	custom_minimum_size = SIZE
 	_pages = {"general": %General, "game": %Game, "graphics": %Graphics, "run": %Run, "debug": %Debug}
 	battle_l = Label.new()
 	battle_l.modulate.a = 0.75
@@ -110,9 +113,24 @@ func _ready() -> void:
 	_build_keys_page()
 	_build_run_row(_pages["run"])
 	_build_debug_page(_pages["debug"])
+	_build_page_scroll()
 	_build_tabs()
 	close_b.pressed.connect(close)
 	_last_window_size = get_window().size
+
+
+## The window has one size whatever tab is open: the page fills the room between the tabs and Close, and scrolls.
+func _build_page_scroll() -> void:
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var pages: Control = _pages["general"].get_parent()
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var margin := pages.get_parent()
+	margin.add_child(scroll)
+	pages.reparent(scroll)
+	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ScrollPager.attach(scroll)
 
 
 # ---- the keys ----
@@ -126,7 +144,9 @@ func _build_keys_page() -> void:
 	pages.move_child(page, _pages["graphics"].get_index() + 1)
 	_pages["keys"] = page
 	var scroll := ScrollContainer.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.custom_minimum_size = Vector2(0, 260)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page.add_child(scroll)
 	var rows := VBoxContainer.new()
