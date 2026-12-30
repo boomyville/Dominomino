@@ -4,6 +4,7 @@ extends PanelContainer
 
 signal closed
 
+const BigWindow = preload("res://scripts/big_window.gd")
 const InfoTabs = preload("res://scripts/info_tabs.gd")
 var info_tabs := InfoTabs.new()
 signal show_pressed(steps: Array)
@@ -35,7 +36,7 @@ var results := {}      # horizon -> {answers, quick}
 
 func _ready() -> void:
 	visible = false
-	custom_minimum_size = Vector2(920, 480)
+	custom_minimum_size = BigWindow.SIZE
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 10)

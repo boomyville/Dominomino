@@ -20,6 +20,7 @@ extends PanelContainer
 
 signal closed
 
+const BigWindow = preload("res://scripts/big_window.gd")
 const FlatScene = preload("res://scenes/flat_domino.tscn")
 const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const InfoScene = preload("res://scenes/domino_info.tscn")
@@ -42,7 +43,7 @@ const OTHER_SORTS := ["Name", "Rarity"]
 const CARD := 220           # the narrowest a card of the list is
 const COLUMN := 84          # width of a tick box column
 const LEAD := 250           # columns mode: the room for the picture and the name, left of the columns
-const WIDTH := 900
+const WIDTH := BigWindow.SIZE.x
 ## The columns shown the first time ("c:" a category, "e:" an effect), a category next to the effect that goes with it.
 const DEFAULT_COLUMNS := ["c:melee", "c:magic", "c:buff", "e:fury", "c:debuff", "e:damage", "e:shield", "e:draw", "e:discard",
 		"e:thorns", "t:ephemeral", "t:condition"]
@@ -112,6 +113,7 @@ var _headings := {}           # section name -> its Label in the list
 
 func _ready() -> void:
 	visible = false
+	custom_minimum_size = BigWindow.SIZE
 	var margin := MarginContainer.new()
 	for side in ["left", "top", "right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 10)

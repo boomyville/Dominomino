@@ -12,6 +12,7 @@ extends PanelContainer
 
 signal chosen(index)
 
+const BigWindow = preload("res://scripts/big_window.gd")
 const FlatScene = preload("res://scenes/flat_domino.tscn")
 const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const DominoArt = preload("res://scripts/domino_art.gd")
@@ -47,13 +48,24 @@ var multi_verb := "Choose"
 var _game = null
 var _items: Array = []
 var _touch := false
+var card_scroll: ScrollContainer     # holds the card row: tall cards scroll, the window keeps its size
 
 
 func _ready() -> void:
 	visible = false
+	custom_minimum_size = BigWindow.SIZE
 	_touch = DisplayServer.is_touchscreen_available()
 	ScrollPager.attach(list_scroll)
 	ScrollPager.attach(info_scroll)
+	card_scroll = ScrollContainer.new()
+	card_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var box := card_row.get_parent()
+	box.add_child(card_scroll)
+	box.move_child(card_scroll, card_row.get_index())
+	card_row.reparent(card_scroll)
+	card_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ScrollPager.attach(card_scroll)
 	skip_b.pressed.connect(_choose.bind(-1))
 	choose_b.pressed.connect(_confirm)
 	choose_b.visible = false
@@ -82,6 +94,9 @@ func ask(game, title: String, sub: String, items: Array, skip_text: String = "",
 			cards_mode = false
 	body.visible = not cards_mode
 	card_row.visible = cards_mode
+	card_scroll.visible = cards_mode
+	card_scroll.scroll_vertical = 0
+	card_scroll.scroll_horizontal = 0
 	for i in items.size():
 		if cards_mode:
 			_card(i, items[i])
@@ -148,6 +163,9 @@ func ask_many(game, title: String, sub: String, items: Array, max_count: int, wh
 			cards_mode = false
 	body.visible = not cards_mode
 	card_row.visible = cards_mode
+	card_scroll.visible = cards_mode
+	card_scroll.scroll_vertical = 0
+	card_scroll.scroll_horizontal = 0
 	for i in items.size():
 		if cards_mode:
 			_card(i, items[i])

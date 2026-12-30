@@ -4,6 +4,7 @@ extends PanelContainer
 
 signal closed
 
+const BigWindow = preload("res://scripts/big_window.gd")
 const InfoTabs = preload("res://scripts/info_tabs.gd")
 var tabs := InfoTabs.new()
 
@@ -22,6 +23,7 @@ var read_only := false             # during a battle: look, but do not change wh
 
 func _ready() -> void:
 	visible = false
+	custom_minimum_size = BigWindow.SIZE
 	var box := close_b.get_parent()
 	box.add_child(tabs)
 	box.move_child(tabs, 0)

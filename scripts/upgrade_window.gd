@@ -8,6 +8,7 @@ extends PanelContainer
 
 signal closed
 
+const BigWindow = preload("res://scripts/big_window.gd")
 const FlatScene = preload("res://scenes/flat_domino.tscn")
 const ScrollPager = preload("res://scripts/scroll_pager.gd")
 const InfoScene = preload("res://scenes/domino_info.tscn")
@@ -34,6 +35,7 @@ var shown_index := -1
 
 func _ready() -> void:
 	visible = false
+	custom_minimum_size = BigWindow.SIZE
 	var margin := MarginContainer.new()
 	for side in ["left", "top", "right", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 12)
@@ -49,9 +51,11 @@ func _ready() -> void:
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
 	body.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(body)
 	list_scroll = ScrollContainer.new()
 	list_scroll.custom_minimum_size = Vector2(240, 300)
+	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(list_scroll)
 	ScrollPager.attach(list_scroll)
@@ -80,6 +84,7 @@ func _ready() -> void:
 func _side(parent: Control, heading: String) -> VBoxContainer:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
+	col.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	parent.add_child(col)
 	var l := Label.new()
 	l.text = heading
@@ -87,6 +92,7 @@ func _side(parent: Control, heading: String) -> VBoxContainer:
 	col.add_child(l)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(230, 300)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	ScrollPager.attach(scroll)
