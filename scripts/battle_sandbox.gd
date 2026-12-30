@@ -63,6 +63,26 @@ static func setup_for_domino(title: String, level: int, character: String) -> Di
 	return s
 
 
+## The last setup with an artifact or weapon being worked on equipped, as a class that can find it.
+static func setup_for_relic(id: String, weapon: bool) -> Dictionary:
+	var s := load_setup()
+	var relic = Relics.by_id(id)
+	if not relic.usable_by(s["class"]):
+		for class_id in Characters.LIST:
+			if relic.usable_by(class_id):
+				var mine := defaults(class_id)
+				for key in ["class", "weapon", "weapon_level", "deck"]:
+					s[key] = mine[key]
+				break
+	if weapon:
+		s.weapon = id
+		s.weapon_level = 1
+	else:
+		s.artifacts.erase(id)
+		s.artifacts = [id] + s.artifacts.slice(0, 7)
+	return s
+
+
 ## [[name, level, copies]] of the class's starting dominoes.
 static func starter_deck(character: String) -> Array:
 	var game = load("res://scripts/game.gd").new()

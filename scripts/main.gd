@@ -58,6 +58,9 @@ const Keybinds = preload("res://scripts/keybinds.gd")
 const BattleSandbox = preload("res://scripts/battle_sandbox.gd")
 const SandboxBar = preload("res://scripts/sandbox_bar.gd")
 const DominoBench = preload("res://scripts/domino_bench.gd")
+const Relics = preload("res://scripts/relics/relics.gd")
+const Icons = preload("res://scripts/icons.gd")
+const RelicSchema = preload("res://scripts/relics/relic_schema.gd")
 const TRY_ENEMY := "_try"     # the unsaved enemy of the Enemy creator's "Try it", in Enemies.LIST while it is fought
 
 var game
@@ -638,6 +641,33 @@ func try_enemy(def: Dictionary, creator) -> void:
 	setup.enemy = TRY_ENEMY
 	setup.enemy_hp = 0
 	start_sandbox(setup)
+
+
+## "Try it" of the Artifact creator: fight with the artifact or weapon as it is on screen (row: relics.json keys).
+func try_relic(row: Dictionary, weapon: bool, creator) -> void:
+	_drop_try()
+	var short := RelicSchema.to_row(row, weapon)
+	var id := Icons.slug(short.n)
+	var artifacts: Array = Relics.TABLE
+	var weapons: Array = Relics.WEAPONS
+	var list: Array = (weapons if weapon else artifacts).duplicate()
+	var at := list.map(func(r): return Icons.slug(r.n)).find(id)
+	if at < 0:
+		list.append(short)
+	else:
+		list[at] = short
+	if weapon:
+		Relics.WEAPONS = list
+	else:
+		Relics.TABLE = list
+	_sandbox_cleanup = func():
+		Relics.TABLE = artifacts
+		Relics.WEAPONS = weapons
+	_sandbox_back = func():
+		if is_instance_valid(creator):
+			creator.get_parent().visible = true
+	creator.get_parent().visible = false
+	start_sandbox(BattleSandbox.setup_for_relic(id, weapon))
 
 
 ## Forget the last thing tried: it leaves the catalogue, and leaving the sandbox goes to the setup window again.

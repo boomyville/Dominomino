@@ -2,7 +2,8 @@ extends RefCounted
 ## data/relics.json: the artifacts and weapons as readable rows, turned here into the short rows relics.gd works with.
 ## {"artifacts": [...], "weapons": [...]}, in the order they are rolled from (keep it: the same seed finds the same things).
 ## Every key a row can have is in KEYS (weapons: adds, ADD_KEYS); what they mean is in relic.gd.
-## errors() says what is wrong with a row.
+## errors() says what is wrong with a row, warnings() what is allowed but will not do what it seems to; to_text() writes
+## the file (one line per row, keys in KEYS order).
 
 const Dominoes = preload("res://scripts/dominoes.gd")
 const ConditionFactory = preload("res://scripts/conditions/condition_factory.gd")
@@ -101,6 +102,61 @@ static func errors(r: Dictionary, weapon: bool) -> Array:
 		if not known:
 			out.append("unknown action: %s" % act)
 	return out
+
+
+## Allowed, but probably not what was meant.
+static func warnings(r: Dictionary, weapon: bool) -> Array:
+	var out := []
+	if weapon:
+		return out
+	var hook := str(r.get("when", ""))
+	var condition := str(r.get("condition", ""))
+	if condition in ["pip", "double", "spentAll"] and hook != "play":
+		out.append("that condition asks about the domino just played: it needs \"when\": play")
+	if condition == "pip" and not r.has("pip"):
+		out.append("pick which pip")
+	var mode := str(r.get("counter", {}).get("mode", ""))
+	if mode == "up" and hook != "play":
+		out.append("a counter that counts up counts dominoes played: it needs \"when\": play")
+	if hook == "passive" and (mode != "" or condition != "" or r.has("also") or r.get("breaks", false)):
+		out.append("a passive is always on: condition, counter, second action and breaking do nothing")
+	if r.get("scales_with_counter", false) and mode != "down":
+		out.append("only a counter that counts down can scale the amount")
+	return out
+
+
+## The whole file as it is written to disk.
+static func to_text(file: Dictionary) -> String:
+	var parts := []
+	for list in ["artifacts", "weapons"]:
+		var lines: Array = file.get(list, []).map(func(r): return "\t\t" + _line(r))
+		parts.append("\t\"%s\": [\n%s\n\t]" % [list, ",\n".join(lines)])
+	return "{\n%s\n}\n" % ",\n".join(parts)
+
+
+static func _line(r: Dictionary) -> String:
+	var order := ["name", "rarity", "weapon_type", "categories", "starter", "event_only", "when", "condition", "pip",
+			"once_per_turn", "priority", "action", "amount", "also", "counter", "scales_with_counter", "breaks", "adds", "text"]
+	for key in r:
+		if not order.has(key):
+			order.append(key)
+	var out := []
+	for key in order:
+		if r.has(key):
+			out.append("%s: %s" % [JSON.stringify(key), _value(r[key])])
+	return "{%s}" % ", ".join(out)
+
+
+static func _value(v) -> String:
+	if v is Dictionary:
+		var out := []
+		for k in v:
+			out.append("%s: %s" % [JSON.stringify(k), _value(v[k])])
+		return "{%s}" % ", ".join(out)
+	if v is Array:
+		var items: Array = v.map(_value)
+		return "[%s]" % ("," if not v.is_empty() and v[0] is Dictionary else ", ").join(items)
+	return JSON.stringify(v)
 
 
 static func _rename(d: Dictionary, names: Dictionary) -> Dictionary:

@@ -21,6 +21,13 @@ static var TABLE: Array = RelicSchema.rows(_file, "artifacts")
 static var WEAPONS: Array = RelicSchema.rows(_file, "weapons")
 
 
+## Read the file again (the Artifact creator has written it).
+static func reload() -> void:
+	_file = RelicSchema.load_file()
+	TABLE = RelicSchema.rows(_file, "artifacts")
+	WEAPONS = RelicSchema.rows(_file, "weapons")
+
+
 ## Build the Relic for one row of TABLE or WEAPONS.
 static func make(row: Dictionary):
 	var r = Relic.new()
