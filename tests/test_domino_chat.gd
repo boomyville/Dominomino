@@ -51,6 +51,11 @@ func _run() -> void:
 	expect(last.get("name") == "Last Resort" and last.rarity == "rare" and last.pips == [2, 4], "stated name, rarity and pips win")
 	expect(last.get("condition") == "stack_has_0_or_fewer", "stated condition wins")
 	expect(last.effects.size() == 1 and last.effects[0].amount == [30, 40, 50], "numbers per level are kept")
+	expect(DominoAI.stated("it will do 30/40/50 damage and have 2 | 4 pips").get("pips") == [2, 4], "pips before the word")
+	var many: Array = []
+	for i in 25:
+		many.append({"type": "damage", "amount": 1})
+	expect(DominoAI.apply({"action": "create", "name": "Y", "effects": many}, {}).row.effects.size() == 1, "repeats are dropped")
 	var chat = DominoChat.open_over(self)
 	expect(chat.visible, "the window opens")
 	chat.close()

@@ -129,6 +129,9 @@ static func stated(request: String) -> Dictionary:
 	m = _last("pips?\\D{0,15}?([0-6])\\s*[/|]\\s*([0-6])(?![0-9])", low)
 	if m != null:
 		out["pips"] = [int(m.get_string(1)), int(m.get_string(2))]
+	m = _last(r"(?<![0-9/])([0-6])\s*[/|]\s*([0-6])\s*pips?", low)      # "2 | 4 pips"
+	if m != null:
+		out["pips"] = [int(m.get_string(1)), int(m.get_string(2))]
 	if _last("(?:draw ?pile|stack)\\s+(?:is\\s+)?(?:empty|zero|0\\b)|empty\\s+(?:draw ?pile|stack)", low) != null:
 		out["condition"] = "stack_has_0_or_fewer"
 	# "30/40/50 damage": one number per level
@@ -193,7 +196,7 @@ static func apply(reply, current: Dictionary) -> Dictionary:
 		var old: Array = level_one(current).get("effects", []) if modify else []
 		var same: bool = modify and not rarity_changed and _same_effects(reply.effects, short_view(current).effects)
 		if not same:
-			row["effects"] = reply.effects.filter(func(e): return e is Dictionary).map(
+			row["effects"] = _first_of_each(reply.effects).map(
 					func(e): return _effect(e, old, levels))
 	elif rarity_changed:
 		row["effects"] = row.get("effects", []).map(func(e): return _effect(e, [e], levels))
@@ -207,6 +210,31 @@ static func apply(reply, current: Dictionary) -> Dictionary:
 	if not errs.is_empty():
 		return {"error": "; ".join(PackedStringArray(errs))}
 	return {"row": row}
+
+
+## A small model can repeat one effect over and over: only the first of each kind is kept.
+static func _first_of_each(effects: Array) -> Array:
+	var seen := {}
+	var out := []
+	for e in effects:
+		if not (e is Dictionary):
+			continue
+		var kind: Dictionary = e.duplicate()
+		kind.erase("amount")
+		var key := JSON.stringify(_ints(kind), "", true)
+		if not seen.has(key):
+			seen[key] = true
+			out.append(e)
+	return out
+
+
+## "damage 30/40/50" for every effect, so all levels are seen in the chat.
+static func level_text(row: Dictionary) -> String:
+	var out := PackedStringArray()
+	for e in row.get("effects", []):
+		if e is Dictionary and e.get("amount") is Array:
+			out.append("%s %s" % [e.type, "/".join(PackedStringArray(e.amount.map(func(a): return str(a))))])
+	return "" if out.is_empty() else "All levels: " + ", ".join(out)
 
 
 static func _same_effects(a: Array, b: Array) -> bool:

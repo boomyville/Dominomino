@@ -274,6 +274,8 @@ func _read_answer() -> void:
 	creator_b.disabled = false
 	say("Bot", "%s %s (not saved yet)\n%s" % ["Changed" if _replaces != "" else "New domino", _draft.name,
 			JSON.stringify(DominoAI.short_view(_draft))])
+	if DominoAI.level_text(_draft) != "":
+		say("Bot", DominoAI.level_text(_draft))
 
 
 func open_in_creator() -> void:
