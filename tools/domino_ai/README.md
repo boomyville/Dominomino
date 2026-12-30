@@ -10,6 +10,9 @@ where you can Try it and Save it (saving only works when the game runs from the 
 
 The model box takes any Ollama name, e.g. `llama3.2:3b` or `qwen3.5:2b`.
 
+For a new domino ("make a new attack") it asks for what is missing: effect, name, rarity, pips. "cancel" stops.
+Plain effects (damage, shield, draw, heal) are read by the game itself; other wording goes to the model.
+
 It can use effects the game already has. A new mechanic still needs a new script in scripts/effects/.
 It does not edit the animation or card text of a domino; do that in the creator.
 

@@ -56,6 +56,28 @@ func _run() -> void:
 	for i in 25:
 		many.append({"type": "damage", "amount": 1})
 	expect(DominoAI.apply({"action": "create", "name": "Y", "effects": many}, {}).row.effects.size() == 1, "repeats are dropped")
+	# the conversation, with no model at all
+	var talk = DominoChat.open_over(self)
+	talk.clear()
+	var lines := func(t: String):
+		talk.input_e.text = t
+		talk.submit()
+		return talk.log_l.get_parsed_text().strip_edges().split("\n")
+	expect("What should it do?" in lines.call("can we make a attack called test blow")[-1], "asks for the effect")
+	expect("rarity" in lines.call("the effect would be deal 30 damage")[-1], "then the rarity")
+	expect("pips" in lines.call("rare")[-1], "then the pips")
+	lines.call("2 | 4")
+	expect(talk._draft.get("name") == "Test Blow" and talk._draft.pips == [2, 4] and talk._draft.rarity == "rare", "the domino is built")
+	expect(DominoAI.level_one(talk._draft).effects[0].amount == 30 and talk._replaces == "", "a new one with the damage asked for")
+	expect("already exists" in lines.call("make a new attack called Slash that deals 5 damage")[-1], "a taken name is asked again")
+	expect("Cancelled" in lines.call("cancel")[-1], "cancel")
+	expect("What should" in lines.call("make a new skill")[-1], "a bare request asks")
+	lines.call("gain 6 shield and draw 2")
+	lines.call("call it Test Wall")
+	lines.call("any")
+	lines.call("any")
+	expect(talk._draft.name == "Test Wall" and talk._draft.effects.size() == 2 and talk._draft.pips == [1, 2], "defaults for any")
+	talk.clear()
 	var chat = DominoChat.open_over(self)
 	expect(chat.visible, "the window opens")
 	chat.close()

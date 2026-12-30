@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const DominoAI = preload("res://scripts/ai/domino_ai.gd")
+const Dialog = preload("res://scripts/ai/domino_dialog.gd")
 const Ollama = preload("res://scripts/ai/ollama_client.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 
@@ -32,6 +33,7 @@ var _target := {}
 var _target_name := ""
 var _pending: Array = []      # requests that did not give a domino yet: they are sent along with the next one
 var _said := {}
+var _dialog = Dialog.new()
 
 
 static func open_over(tree: SceneTree, game = null):
@@ -141,6 +143,7 @@ func clear() -> void:
 	_draft = {}
 	_replaces = ""
 	_pending = []
+	_dialog.cancel()
 	log_l.clear()
 	creator_b.disabled = true
 	send_b.disabled = false
@@ -188,6 +191,14 @@ func submit() -> void:
 		return
 	input_e.clear()
 	say("You", text)
+	var turn: Dictionary = _dialog.feed(text, Dominoes.CATALOGUE)
+	if turn.has("say"):
+		_pending = []
+		say("Bot", turn.say)
+		return
+	if turn.has("build"):
+		_build()
+		return
 	_pending.append(text)
 	_pending = _pending.slice(-4)
 	text = "\n".join(PackedStringArray(_pending))
@@ -203,6 +214,23 @@ func submit() -> void:
 	_messages = DominoAI.messages(text, _target)
 	_tries = 0
 	_ask()
+
+
+## The dialog has everything for a new domino. Plain effects need no model.
+func _build() -> void:
+	_pending = []
+	_target = {}
+	_target_name = ""
+	_said = _dialog.said.duplicate(true)
+	var reply: Dictionary = _dialog.simple_reply()
+	_tries = 0
+	if reply.is_empty():
+		_messages = DominoAI.messages(_dialog.model_request(), {})
+		_ask()
+		return
+	_tries = TRIES             # there is no model to ask again
+	_answer = JSON.stringify(reply)
+	_read_answer()
 
 
 func _ask() -> void:
@@ -262,13 +290,19 @@ func _read_answer() -> void:
 			return
 		status_l.text = "Ready."
 		say("Bot", "I could not make that. Last problem: " + got.error)
+		if _dialog.active:
+			_dialog.effect = ""
+			_dialog.asking = "effect"
+			say("Bot", Dialog.ASK.effect)
 		return
 	status_l.text = "Ready."
 	if got.has("unsupported"):
 		_pending.pop_back()
+		_dialog.cancel()
 		say("Bot", "Cannot do: " + got.unsupported)
 		return
 	_pending = []
+	_dialog.cancel()
 	_draft = got.row
 	_replaces = _target_name if reply.action == "modify" else ""
 	creator_b.disabled = false
