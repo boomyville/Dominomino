@@ -280,6 +280,13 @@ func open(game = null, edit_name: String = "") -> void:
 	name_e.grab_focus()
 
 
+## Open with a row that is not saved yet (Domino chatbot). replaces: the domino it changes ("" a new one).
+func open_draft(game, row: Dictionary, replaces: String = "") -> void:
+	open(game, replaces)
+	_load_whole(DominoSchema.expand(row).duplicate(true))
+	_refresh()
+
+
 ## Start a new domino ("") or the editing of one (its name).
 func start(edit_name: String = "") -> void:
 	_say("")

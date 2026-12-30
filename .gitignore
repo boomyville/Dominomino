@@ -4,3 +4,9 @@
 
 # Switch exporter addon (bavvtm/godot-platform-switch): large downloaded binaries, kept out of git
 addons/switch_exporter/
+
+# Domino chatbot training output
+domino-lora/
+domino_train.jsonl
+*.gguf
+.venv/

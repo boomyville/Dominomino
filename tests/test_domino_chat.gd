@@ -1,0 +1,59 @@
+extends "res://tests/harness.gd"
+## Tests for the Domino chatbot (scripts/ai/domino_ai.gd and the window). No model needed. Run:
+##   godot --headless -s tests/test_domino_chat.gd
+
+const DominoAI = preload("res://scripts/ai/domino_ai.gd")
+const Schema = preload("res://scripts/domino_schema.gd")
+const Dominoes = preload("res://scripts/dominoes.gd")
+const DominoChat = preload("res://scripts/domino_chat.gd")
+
+
+func _initialize() -> void:
+	_run()
+
+
+func row(name_: String) -> Dictionary:
+	return Dominoes.CATALOGUE.filter(func(r): return r.name == name_)[0]
+
+
+func _run() -> void:
+	await process_frame
+	for ex in DominoAI.EXAMPLES:
+		var cur: Dictionary = {} if ex[1] == "" else DominoAI.apply(DominoAI.EXAMPLES[0][2], {}).row
+		expect(DominoAI.apply(ex[2], cur).has("row"), "example '%s' gives a valid row" % ex[0])
+	var made: Dictionary = DominoAI.apply(DominoAI.EXAMPLES[0][2], {}).row
+	expect(made.effects[0].amount == [3, 4, 5, 6, 8], "a common domino gets five levels")
+	expect(made.categories == ["contact"], "an attack is contact")
+	var slash := row("Slash")
+	var hit: Dictionary = DominoAI.apply({"action": "modify", "effects": [{"type": "damage", "amount": 9}]}, slash).row
+	expect(hit.effects[0].amount[1] == 9 and hit.animation == slash.animation, "a change keeps the rest")
+	var same: Dictionary = DominoAI.apply({"action": "modify", "name": "Slice", "effects": DominoAI.short_view(slash).effects}, slash).row
+	expect(same.effects == slash.effects, "unchanged effects keep their hand-made levels")
+	expect(DominoAI.apply({"action": "modify", "rarity": "rare"}, row("Guard")).has("row"), "a rarity change refits the levels")
+	var all_ok := true
+	for r in Dominoes.CATALOGUE:
+		var got := DominoAI.apply({"action": "modify", "pips": [3, 3]}, r)
+		if not got.has("row"):
+			all_ok = false
+			print("      ", r.name, ": ", got)
+	expect(all_ok, "every domino of the game can be modified")
+	expect(DominoAI.apply({"action": "create", "name": "X"}, {}).has("error"), "no effects is an error")
+	expect(DominoAI.apply({"action": "modify"}, {}).has("error"), "modify needs a domino")
+	expect(DominoAI.apply({"action": "unsupported", "note": "no"}, {}).has("unsupported"), "unsupported is passed on")
+	expect(DominoAI.apply(null, {}).has("error"), "bad JSON is an error")
+	expect(DominoAI.mentioned("make twin strike stronger", Dominoes.CATALOGUE).name == "Twin Strike", "finds the named domino")
+	expect(DominoAI.mentioned("a slashing idea", Dominoes.CATALOGUE).is_empty(), "whole words only")
+	var chat = DominoChat.open_over(self)
+	expect(chat.visible, "the window opens")
+	chat.close()
+	chat._draft = made
+	chat.open_in_creator()
+	await process_frame
+	var creator = root.get_node("DominoCreator")
+	expect(str(creator.read_row().name) == "Jab", "the creator shows the draft")
+	chat._draft = hit
+	chat._replaces = "Slash"
+	chat.open_in_creator()
+	await process_frame
+	expect(creator._editing == "Slash", "a change edits the domino it came from")
+	finish()
