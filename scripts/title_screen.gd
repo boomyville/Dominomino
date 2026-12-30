@@ -57,16 +57,23 @@ func _ready() -> void:
 	main_box = _column(box)
 	dev_box = _column(box)
 	dev_box.visible = false
-	_button(dev_box, "Battle sandbox", battle_sandbox_pressed)
-	_button(dev_box, "Simulator", simulator_pressed)
-	_button(dev_box, "Animation studio", anim_studio_pressed)
-	_button(dev_box, "Effect viewer", fx_viewer_pressed)
-	_button(dev_box, "Create a domino", create_domino_pressed)
-	_button(dev_box, "Domino chatbot", domino_chat_pressed)
-	_button(dev_box, "Enemy creator", enemy_creator_pressed)
-	_button(dev_box, "Artifact creator", relic_creator_pressed)
-	_button(dev_box, "Event editor", event_editor_pressed)
-	_plain_button(dev_box, "Back").pressed.connect(show_developer.bind(false))
+	var tools := GridContainer.new()       # two columns: one is too tall
+	tools.columns = 2
+	tools.add_theme_constant_override("h_separation", 10)
+	tools.add_theme_constant_override("v_separation", 10)
+	dev_box.add_child(tools)
+	_button(tools, "Battle sandbox", battle_sandbox_pressed)
+	_button(tools, "Simulator", simulator_pressed)
+	_button(tools, "Animation studio", anim_studio_pressed)
+	_button(tools, "Effect viewer", fx_viewer_pressed)
+	_button(tools, "Create a domino", create_domino_pressed)
+	_button(tools, "Domino chatbot", domino_chat_pressed)
+	_button(tools, "Enemy creator", enemy_creator_pressed)
+	_button(tools, "Artifact creator", relic_creator_pressed)
+	_button(tools, "Event editor", event_editor_pressed)
+	var back := _plain_button(dev_box, "Back")
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(show_developer.bind(false))
 	visibility_changed.connect(func(): if not visible: show_developer(false))
 	box = main_box
 	_button(box, "New game", new_game_pressed)
