@@ -288,9 +288,18 @@ static func apply_display(startup := false) -> void:
 		win.mode = Window.MODE_FULLSCREEN
 		return
 	_settle_until = Time.get_ticks_msec() + 500
-	if win.mode != Window.MODE_WINDOWED:
+	var leaving := win.mode == Window.MODE_FULLSCREEN or win.mode == Window.MODE_EXCLUSIVE_FULLSCREEN
+	# Windows can come out of fullscreen into a maximised window, which looks just the same: ask again until it is a window
+	for attempt in 3:
+		if win.mode == Window.MODE_WINDOWED:
+			break
 		win.mode = Window.MODE_WINDOWED
 		await tree.process_frame
+	if leaving:
+		await tree.process_frame
+		win.borderless = false
+	if window_mode != "windowed":       # (changed again while we waited)
+		return
 	win.unresizable = false
 	if not size_supported():
 		return
@@ -299,14 +308,17 @@ static func apply_display(startup := false) -> void:
 	frame.y = maxi(frame.y, TITLE_BAR)      # (just out of fullscreen there may be no title bar to measure yet)
 	var keep := resolution == "scale" or resolution == "scalable"       # these take any window size
 	var wanted: Vector2i = win.size if keep else BASE_SIZE * (2 if resolution == "2x" else 1)
+	if leaving and keep:
+		wanted = BASE_SIZE * 2           # the size it had is no use: it may still be the whole screen
 	var fitted := fit_size(wanted, area.size - frame)
-	if keep and fitted == wanted:
+	if keep and fitted == wanted and not leaving:
 		return
 	win.size = fitted
 	# put the whole window, title bar included, on the screen (position is where the picture starts, below the title bar)
 	var pos := area.position + (area.size - win.size - frame) / 2 + Vector2i(frame.x / 2, frame.y)
 	win.position = Vector2i(maxi(pos.x, area.position.x + frame.x / 2), maxi(pos.y, area.position.y + frame.y))
 	_settle_until = Time.get_ticks_msec() + 500
+	print("Window: mode %d, size %s, screen %s" % [win.mode, win.size, area.size])
 
 
 ## wanted, or when that does not fit in room the biggest 16:9 size that does with some desktop left around it. A window as
