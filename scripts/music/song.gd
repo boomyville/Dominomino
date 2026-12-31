@@ -10,6 +10,9 @@ const SCALES := {"Major": [0, 2, 4, 5, 7, 9, 11], "Minor": [0, 2, 3, 5, 7, 8, 10
 	"Phrygian": [0, 1, 3, 5, 7, 8, 10], "Pentatonic": [0, 2, 4, 7, 9]}
 const KEYS := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
+## Sound name: General MIDI program (for the export)
+const SOUNDS := {"Flute": 73, "Soft": 89, "Pluck": 24, "Bell": 14, "Organ": 16, "Bass": 33, "Beep": 80}
+
 ## Premade bars per track: [start, length, scale step]
 const BARS := [
 	{"Climb": [[0,4,0],[4,4,2],[8,4,4],[12,4,7]], "Hop": [[0,2,4],[2,2,4],[6,2,2],[8,4,4],[12,4,0]],
@@ -25,6 +28,8 @@ var bpm := 110
 var key := 0
 var scale := "Major"
 var bars := 4
+var sounds: Array = ["Flute", "Soft", "Bass"]     # lead, chords, bass
+var volumes: Array = [80, 60, 80, 80]            # percent, per track
 var notes: Array = []
 
 
@@ -54,7 +59,8 @@ func shuffle() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"bpm": bpm, "key": key, "scale": scale, "bars": bars, "notes": notes}
+	return {"bpm": bpm, "key": key, "scale": scale, "bars": bars, "notes": notes,
+		"sounds": sounds, "volumes": volumes}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -62,6 +68,15 @@ func from_dict(d: Dictionary) -> void:
 	key = int(d.get("key", 0))
 	scale = d.get("scale", "Major") if SCALES.has(d.get("scale", "")) else "Major"
 	bars = int(d.get("bars", 4))
+	sounds = ["Flute", "Soft", "Bass"]
+	var wanted: Array = d.get("sounds", sounds)
+	for i in mini(wanted.size(), 3):
+		if SOUNDS.has(wanted[i]):
+			sounds[i] = wanted[i]
+	volumes = [80, 60, 80, 80]
+	var loud: Array = d.get("volumes", volumes)
+	for i in mini(loud.size(), 4):
+		volumes[i] = clampi(int(loud[i]), 0, 100)
 	notes = []
 	for n in d.get("notes", []):
 		notes.append({"t": int(n.t), "s": int(n.s), "l": int(n.l), "d": int(n.d)})
@@ -74,11 +89,13 @@ func to_midi() -> PackedByteArray:
 		if n.s >= bars * STEPS:
 			continue
 		var ch: int = 9 if n.t == 3 else n.t
-		events.append([n.s * 120, 1, 0x90 | ch, midi_note(n), 96])
+		events.append([n.s * 120, 1, 0x90 | ch, midi_note(n), roundi(volumes[n.t] * 1.2)])
 		events.append([(n.s + n.l) * 120, 0, 0x80 | ch, midi_note(n), 0])
 	events.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	var us := 60000000 / bpm
 	var data := PackedByteArray([0, 0xFF, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255])
+	for t in 3:
+		data.append_array(PackedByteArray([0, 0xC0 | t, SOUNDS[sounds[t]]]))
 	var last := 0
 	for e in events:
 		var delta: int = e[0] - last

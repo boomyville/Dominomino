@@ -16,6 +16,8 @@ var length := SpinBox.new()
 var key := OptionButton.new()
 var scales := OptionButton.new()
 var target := SpinBox.new()
+var sound := OptionButton.new()
+var volume := HSlider.new()
 var bar_row := HFlowContainer.new()
 var status := Label.new()
 
@@ -74,6 +76,20 @@ func _ready() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == 0
+	for name in Song.SOUNDS:
+		sound.add_item(name)
+	sound.item_selected.connect(func(i):
+		player.song.sounds[roll.track] = sound.get_item_text(i)
+		_hear())
+	tracks.add_child(sound)
+	var loud := Label.new()
+	loud.text = "Volume"
+	tracks.add_child(loud)
+	volume.max_value = 100
+	volume.custom_minimum_size = Vector2(100, 24)
+	volume.value_changed.connect(func(v): player.song.volumes[roll.track] = int(v))
+	volume.drag_ended.connect(func(_changed): _hear())
+	tracks.add_child(volume)
 	_spin(tracks, "Put premade in bar", target, 1, 4, func(_v): pass)
 	page.add_child(bar_row)
 
@@ -91,6 +107,7 @@ func _ready() -> void:
 
 func show_track(i: int) -> void:
 	roll.track = i
+	_sync_sound()
 	for c in bar_row.get_children():
 		c.queue_free()
 	for bar_name in Song.BARS[i]:
@@ -98,6 +115,19 @@ func show_track(i: int) -> void:
 			player.song.put_bar(i, int(target.value) - 1, bar_name)
 			roll.refresh())
 	roll.refresh()
+
+
+## One note, to try the track's sound (not while the song plays).
+func _hear() -> void:
+	if not player.playing:
+		player.sound({"t": roll.track, "s": 0, "l": 4, "d": 0})
+
+
+func _sync_sound() -> void:
+	sound.disabled = roll.track == 3
+	if roll.track < 3:
+		sound.select(Song.SOUNDS.keys().find(player.song.sounds[roll.track]))
+	volume.set_value_no_signal(player.song.volumes[roll.track])
 
 
 func save_song() -> void:
@@ -149,6 +179,7 @@ func _list_songs() -> void:
 
 
 func _sync() -> void:
+	_sync_sound()
 	var song: Song = player.song
 	bpm.value = song.bpm
 	length.value = song.bars

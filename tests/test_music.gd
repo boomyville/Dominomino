@@ -27,6 +27,9 @@ func _initialize() -> void:
 	await process_frame
 	for i in 4:
 		studio.show_track(i)
+	for s in Song.SOUNDS:
+		studio.player.song.sounds[0] = s
+		studio.player.sound({"t": 0, "s": 0, "l": 4, "d": 0})
 	studio.player.song.shuffle()
 	studio.player.play()
 	studio.player._process(1.0)
