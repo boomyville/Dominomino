@@ -222,7 +222,7 @@ func test_pins() -> void:
 	SaveGame.delete()
 	# the info panel tells it
 	var Glossary = load("res://scripts/glossary.gd")
-	expect(Glossary.for_domino(g.collection[0]).has("pin_top") and Glossary.entry("pin_top").text.contains("drawn first"), "the info cards under the domino say it starts on top of the stack")
+	expect(Glossary.for_domino(g.collection[0]).has("pin_top") and Glossary.entry("pin_top").text.contains("top of the draw pile"), "the info cards under the domino say it starts on top of the draw pile")
 
 
 func test_spiny() -> void:

@@ -618,7 +618,6 @@
 		"categories": [],
 		"effects": [
 			{"type": "gain_energy", "scaling": "fixed", "amount": [7, 10, 14]},
-			{"type": "reroll", "pick": "all"},
 			{"type": "uptick", "scaling": "fixed", "amount": [3, 2, 2], "pick": "all"}
 		],
 		"animation": {"template": "spell", "fx": "ChargeUp3"}
