@@ -1,0 +1,98 @@
+extends RefCounted
+## Song data. Notes are stored as SCALE STEPS, not pitches, so changing key or scale moves the whole song.
+## note = {t: track, s: start step, l: length, d: scale step (drums: 0 kick, 1 snare, 2 hat)}
+
+const STEPS := 16
+const TRACKS := ["Lead", "Chords", "Bass", "Drums"]
+const BASE := [60, 60, 36, 0]
+const SCALES := {"Major": [0, 2, 4, 5, 7, 9, 11], "Minor": [0, 2, 3, 5, 7, 8, 10],
+	"Harmonic minor": [0, 2, 3, 5, 7, 8, 11], "Dorian": [0, 2, 3, 5, 7, 9, 10],
+	"Phrygian": [0, 1, 3, 5, 7, 8, 10], "Pentatonic": [0, 2, 4, 7, 9]}
+const KEYS := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+## Premade bars per track: [start, length, scale step]
+const BARS := [
+	{"Climb": [[0,4,0],[4,4,2],[8,4,4],[12,4,7]], "Hop": [[0,2,4],[2,2,4],[6,2,2],[8,4,4],[12,4,0]],
+	"Wave": [[0,3,2],[3,3,3],[6,2,4],[8,3,3],[11,3,2],[14,2,1]], "Run": [[0,2,7],[2,2,6],[4,2,5],[6,2,4],[8,2,3],[10,2,2],[12,4,0]],
+	"Call": [[0,6,4],[8,2,5],[10,6,4]]},
+	{"Hold": [[0,16,0],[0,16,2],[0,16,4]], "Stabs": [[0,2,0],[0,2,2],[0,2,4],[8,2,0],[8,2,2],[8,2,4]],
+	"Arp": [[0,4,0],[4,4,2],[8,4,4],[12,4,2]]},
+	{"Root": [[0,8,0],[8,8,0]], "Bounce": [[0,2,0],[4,2,7],[8,2,0],[12,2,7]], "Walk": [[0,4,0],[4,4,2],[8,4,4],[12,4,5]]},
+	{"Rock": [[0,1,0],[4,1,1],[8,1,0],[12,1,1],[0,1,2],[2,1,2],[4,1,2],[6,1,2],[8,1,2],[10,1,2],[12,1,2],[14,1,2]],
+	"Four": [[0,1,0],[4,1,0],[8,1,0],[12,1,0],[2,1,2],[6,1,2],[10,1,2],[14,1,2]], "March": [[0,1,0],[4,1,1],[8,1,0],[10,1,1],[12,1,1],[14,1,1]]}]
+
+var bpm := 110
+var key := 0
+var scale := "Major"
+var bars := 4
+var notes: Array = []
+
+
+func midi_note(n: Dictionary) -> int:
+	if n.t == 3:
+		return [36, 38, 42][n.d]
+	var steps: Array = SCALES[scale]
+	return BASE[n.t] + key + 12 * floori(float(n.d) / steps.size()) + steps[posmod(n.d, steps.size())]
+
+
+## Swap one bar of one track for a premade bar, moved up by `shift` scale steps.
+func put_bar(track: int, bar: int, bar_name: String, shift := 0) -> void:
+	var from := bar * STEPS
+	notes = notes.filter(func(n): return n.t != track or n.s < from or n.s >= from + STEPS)
+	for p in BARS[track][bar_name]:
+		notes.append({"t": track, "s": from + p[0], "l": p[1], "d": p[2] + (0 if track == 3 else shift)})
+
+
+## A whole new song from the premade bars, over a random chord progression.
+func shuffle() -> void:
+	var progression: Array = [[0, 4, 5, 3], [0, 5, 3, 4], [0, 3, 4, 0], [5, 3, 0, 4]].pick_random()
+	var picks := BARS.map(func(b): return b.keys().pick_random())
+	var tunes := [BARS[0].keys().pick_random(), BARS[0].keys().pick_random()]
+	for bar in bars:
+		for t in 4:
+			put_bar(t, bar, tunes[bar % 2] if t == 0 else picks[t], progression[bar % 4])
+
+
+func to_dict() -> Dictionary:
+	return {"bpm": bpm, "key": key, "scale": scale, "bars": bars, "notes": notes}
+
+
+func from_dict(d: Dictionary) -> void:
+	bpm = int(d.get("bpm", 110))
+	key = int(d.get("key", 0))
+	scale = d.get("scale", "Major") if SCALES.has(d.get("scale", "")) else "Major"
+	bars = int(d.get("bars", 4))
+	notes = []
+	for n in d.get("notes", []):
+		notes.append({"t": int(n.t), "s": int(n.s), "l": int(n.l), "d": int(n.d)})
+
+
+## Standard MIDI file, one channel per track, drums on channel 10.
+func to_midi() -> PackedByteArray:
+	var events := []       # [tick, order, status, a, b]
+	for n in notes:
+		if n.s >= bars * STEPS:
+			continue
+		var ch: int = 9 if n.t == 3 else n.t
+		events.append([n.s * 120, 1, 0x90 | ch, midi_note(n), 96])
+		events.append([(n.s + n.l) * 120, 0, 0x80 | ch, midi_note(n), 0])
+	events.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var us := 60000000 / bpm
+	var data := PackedByteArray([0, 0xFF, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255])
+	var last := 0
+	for e in events:
+		var delta: int = e[0] - last
+		last = e[0]
+		var v := [delta & 127]
+		while delta >= 128:
+			delta >>= 7
+			v.push_front((delta & 127) | 128)
+		data.append_array(PackedByteArray(v + [e[2], e[3], e[4]]))
+	data.append_array(PackedByteArray([0, 0xFF, 0x2F, 0]))
+	var head := "MThd".to_ascii_buffer()
+	head.append_array(PackedByteArray([0, 0, 0, 6, 0, 0, 0, 1, 1, 0xE0]))     # 480 ticks a beat
+	head.append_array("MTrk".to_ascii_buffer())
+	var size := data.size()
+	head.append_array(PackedByteArray([(size >> 24) & 255, (size >> 16) & 255, (size >> 8) & 255, size & 255]))
+	head.append_array(data)
+	return head

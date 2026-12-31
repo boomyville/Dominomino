@@ -13,6 +13,7 @@ signal create_domino_pressed
 signal domino_chat_pressed
 signal anim_studio_pressed
 signal fx_viewer_pressed
+signal music_studio_pressed
 signal enemy_creator_pressed
 signal relic_creator_pressed
 signal event_editor_pressed
@@ -66,6 +67,7 @@ func _ready() -> void:
 	_button(tools, "Simulator", simulator_pressed)
 	_button(tools, "Animation studio", anim_studio_pressed)
 	_button(tools, "Effect viewer", fx_viewer_pressed)
+	_button(tools, "Music studio", music_studio_pressed)
 	_button(tools, "Create a domino", create_domino_pressed)
 	_button(tools, "Domino chatbot", domino_chat_pressed)
 	_button(tools, "Enemy creator", enemy_creator_pressed)

@@ -1,0 +1,35 @@
+extends SceneTree
+
+const Song = preload("res://scripts/music/song.gd")
+
+var checks := 0
+var failures := 0
+
+
+func check(ok: bool, what: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		print("FAIL ", what)
+
+
+func _initialize() -> void:
+	var song := Song.new()
+	song.shuffle()
+	var note := {"t": 0, "d": 2}
+	check(song.midi_note(note) == 64, "major third")
+	song.scale = "Minor"
+	check(song.midi_note(note) == 63, "minor third")
+	var copy := Song.new()
+	copy.from_dict(JSON.parse_string(JSON.stringify(song.to_dict())))
+	check(copy.to_midi() == song.to_midi(), "save and load")
+	var studio = load("res://scripts/music/music_studio.gd").open_over(self)
+	await process_frame
+	for i in 4:
+		studio.show_track(i)
+	studio.player.song.shuffle()
+	studio.player.play()
+	studio.player._process(1.0)
+	check(studio.player.position > 0.0, "plays")
+	print("CHECKS: %d  FAILURES: %d" % [checks, failures])
+	quit(1 if failures else 0)
