@@ -303,6 +303,10 @@ static func apply_display(startup := false) -> void:
 	win.unresizable = false
 	if not size_supported():
 		return
+	if resolution == "2x" and not fits_2x():      # its button is greyed out: what is left is Custom
+		resolution = "scale"
+		save()
+		_apply_scaling(win)
 	var area := DisplayServer.screen_get_usable_rect(win.current_screen)
 	var frame := win.get_size_with_decorations() - win.size
 	frame.y = maxi(frame.y, TITLE_BAR)      # (just out of fullscreen there may be no title bar to measure yet)
@@ -319,6 +323,18 @@ static func apply_display(startup := false) -> void:
 	win.position = Vector2i(maxi(pos.x, area.position.x + frame.x / 2), maxi(pos.y, area.position.y + frame.y))
 	_settle_until = Time.get_ticks_msec() + 500
 	print("Window: mode %d, size %s, screen %s" % [win.mode, win.size, area.size])
+
+
+## Is there room on this screen for a 2x window, title bar and all? (True where the game does not size its window.)
+static func fits_2x() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or not size_supported():
+		return true
+	var win := tree.root
+	var frame := win.get_size_with_decorations() - win.size
+	frame.y = maxi(frame.y, TITLE_BAR)
+	var room := DisplayServer.screen_get_usable_rect(win.current_screen).size - frame
+	return room.x >= BASE_SIZE.x * 2 and room.y >= BASE_SIZE.y * 2
 
 
 ## wanted, or when that does not fit in room the biggest 16:9 size that does with some desktop left around it. A window as

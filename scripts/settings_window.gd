@@ -660,6 +660,10 @@ func _refresh_display() -> void:
 			shown = "scale"
 		_res_buttons[id].set_pressed_no_signal(id == shown)
 		_res_buttons[id].disabled = fullscreen and id != "scalable" and id != "scale"
+	var no_2x: bool = not fullscreen and not Settings.fits_2x()
+	if no_2x:
+		_res_buttons["2x"].disabled = true
+	_res_buttons["2x"].tooltip_text = "A 1920 x 1080 window does not fit on this screen. Fullscreen fills it." if no_2x else ""
 	pixel_b.set_pressed_no_signal(Settings.pixel_perfect)
 	pixel_b.disabled = not Settings.is_scaling()
 	pixel_b.text = "Pixel perfect: %s" % ("ON" if Settings.pixel_perfect else "OFF")
