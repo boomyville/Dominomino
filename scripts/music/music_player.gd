@@ -84,7 +84,7 @@ func stop() -> void:
 func _process(delta: float) -> void:
 	if not playing:
 		return
-	position += delta * song.bpm / 60.0 * 4.0
+	position += delta / maxf(Engine.time_scale, 0.01) * song.bpm / 60.0 * 4.0
 	var total := song.bars * Song.STEPS
 	if position >= total:
 		position = fmod(position, total)

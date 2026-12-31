@@ -46,6 +46,7 @@ const DominoCreator = preload("res://scripts/domino_creator.gd")
 const DominoChat = preload("res://scripts/domino_chat.gd")
 const AnimStudio = preload("res://scripts/anim_studio.gd")
 const FxViewer = preload("res://scripts/fx_viewer.gd")
+const GameMusic = preload("res://scripts/music/game_music.gd")
 const MusicStudio = preload("res://scripts/music/music_studio.gd")
 const RelicCreator = preload("res://scripts/relic_creator.gd")
 const EnemyCreator = preload("res://scripts/enemy_creator.gd")
@@ -159,6 +160,9 @@ var _flying := {}                    # Domino -> its FlyingDomino
 
 
 func _ready() -> void:
+	var music := GameMusic.new()
+	music.hud = self
+	add_child(music)
 	Settings.load_settings()
 	Settings.apply_display(true)
 	# the container puts the tray back in its place whenever it sorts, so the drop is applied again after that

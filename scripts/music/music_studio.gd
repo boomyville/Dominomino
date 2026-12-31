@@ -3,6 +3,7 @@ extends Control
 
 const Song = preload("res://scripts/music/song.gd")
 const MusicPlayer = preload("res://scripts/music/music_player.gd")
+const GameMusic = preload("res://scripts/music/game_music.gd")
 const PianoRoll = preload("res://scripts/music/piano_roll.gd")
 const UiThemes = preload("res://scripts/ui_themes.gd")
 const DIR := "user://songs"
@@ -11,6 +12,7 @@ var player := MusicPlayer.new()
 var roll := PianoRoll.new()
 var title := LineEdit.new()
 var saved := OptionButton.new()
+var theme_slot := OptionButton.new()
 var bpm := SpinBox.new()
 var length := SpinBox.new()
 var key := OptionButton.new()
@@ -32,6 +34,7 @@ static func open_over(tree: SceneTree) -> Control:
 
 
 func _ready() -> void:
+	add_to_group("music_studio")
 	theme = UiThemes.build()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -52,6 +55,13 @@ func _ready() -> void:
 	_button(files, "Load", func(): load_song(saved.get_item_text(saved.selected) if saved.selected >= 0 else ""))
 	_button(files, "Export MIDI", export_midi)
 	_button(files, "Close", func(): get_parent().queue_free())
+
+	var themes := _row(page)
+	for id in GameMusic.SLOTS:
+		theme_slot.add_item(GameMusic.SLOTS[id])
+	themes.add_child(theme_slot)
+	_button(themes, "Use this song", use_as_theme)
+	_button(themes, "Remove theme", remove_theme)
 
 	var controls := _row(page)
 	_button(controls, "Play", player.play)
@@ -152,6 +162,19 @@ func load_song(song_name: String) -> void:
 	title.text = song_name
 	_sync()
 	roll.refresh()
+
+
+## The song as it is now (saved or not) becomes the theme of the picked slot.
+func use_as_theme() -> void:
+	var id: String = GameMusic.SLOTS.keys()[theme_slot.selected]
+	var ok := GameMusic.assign(id, player.song.to_dict())
+	status.text = ("%s theme set." if ok else "Could not set the %s theme.") % GameMusic.SLOTS[id]
+
+
+func remove_theme() -> void:
+	var id: String = GameMusic.SLOTS.keys()[theme_slot.selected]
+	GameMusic.clear(id)
+	status.text = "%s theme removed." % GameMusic.SLOTS[id]
 
 
 func export_midi() -> void:
