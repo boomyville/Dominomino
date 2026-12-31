@@ -41,6 +41,7 @@ const TYPE_BORDER :={"attack": Color(0.9, 0.3, 0.3), "skill": Color(0.35, 0.8, 0
 ## The card is small and always the same size: TEXT_LINES lines of text, CARD_WIDTH wide. A domino that needs more than
 ## that to say what it does is too complicated.
 const TEXT_LINES := 5
+const BORDER_WIDTH := 3.0
 const CARD_WIDTH := 190
 
 
@@ -51,9 +52,12 @@ var item_text_height := 0.0
 var compact := false
 const COMPACT_WIDTH := 240
 var _domino_text_h := 0.0
+var border_color := Color.TRANSPARENT
 
 
 func _ready() -> void:
+	card.theme_type_variation = &"WindowPanel"
+	card.draw.connect(_draw_border)
 	DominoText.setup(text)
 	text.fit_content = false                 # (setup makes it as tall as its text: the card must not change size)
 	text.scroll_active = true
@@ -157,20 +161,15 @@ func show_item(game, item, index: int = -1, compare = null, cost: int = -1) -> v
 	_status_cards(Glossary.for_relic(item, Glossary.keywords(DominoText.linked_text(item))) if _relic != null else [])
 
 
-## Colour the card's border ("" = the theme's own).
+## Outline the card in the colour of its type ("" = no outline). The panel underneath stays the theme's own window.
 func _border(kind: String) -> void:
-	if kind == "":
-		card.remove_theme_stylebox_override("panel")
-		return
-	var base = card.get_theme_stylebox("panel")
-	var sb: StyleBoxFlat = base.duplicate() if base is StyleBoxFlat else StyleBoxFlat.new()
-	if not (base is StyleBoxFlat):
-		sb.bg_color = Color(0.2, 0.22, 0.26)
-	sb.set_border_width_all(3)
-	sb.border_color = TYPE_BORDER[kind]
-	if compact:
-		sb.set_content_margin_all(sb.border_width_left + 4.0)      # (4 px inside the border)
-	card.add_theme_stylebox_override("panel", sb)
+	border_color = TYPE_BORDER.get(kind, Color.TRANSPARENT)
+	card.queue_redraw()
+
+
+func _draw_border() -> void:
+	if border_color.a > 0.0:
+		card.draw_rect(Rect2(Vector2.ZERO, card.size).grow(-BORDER_WIDTH / 2.0), border_color, false, BORDER_WIDTH)
 
 
 func _cost(cost: int) -> void:

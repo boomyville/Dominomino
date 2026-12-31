@@ -76,6 +76,7 @@ const WINDOW_ORDER := ["windowed", "fullscreen"]
 const RESOLUTIONS := {"1x": "1x", "2x": "2x", "scale": "Custom"}
 const RESOLUTION_ORDER := ["1x", "2x", "scale"]
 const BASE_SIZE := Vector2i(960, 540)
+const TITLE_BAR := 32
 static var window_mode := "windowed"
 static var resolution := "scale"
 static var pixel_perfect := false
@@ -286,15 +287,29 @@ static func apply_display(startup := false) -> void:
 		win.mode = Window.MODE_WINDOWED
 		await tree.process_frame
 	win.unresizable = false
-	if not size_supported() or resolution == "scale":
+	if not size_supported():
 		return
-	win.size = BASE_SIZE * (2 if resolution == "2x" else 1)
-	# put the whole window, title bar included, on the screen (position is where the picture starts, below the title bar)
 	var area := DisplayServer.screen_get_usable_rect(win.current_screen)
 	var frame := win.get_size_with_decorations() - win.size
+	frame.y = maxi(frame.y, TITLE_BAR)      # (just out of fullscreen there may be no title bar to measure yet)
+	var wanted: Vector2i = win.size if resolution == "scale" else BASE_SIZE * (2 if resolution == "2x" else 1)
+	var fitted := fit_size(wanted, area.size - frame)
+	if resolution == "scale" and fitted == wanted:
+		return
+	win.size = fitted
+	# put the whole window, title bar included, on the screen (position is where the picture starts, below the title bar)
 	var pos := area.position + (area.size - win.size - frame) / 2 + Vector2i(frame.x / 2, frame.y)
 	win.position = Vector2i(maxi(pos.x, area.position.x + frame.x / 2), maxi(pos.y, area.position.y + frame.y))
 	_settle_until = Time.get_ticks_msec() + 500
+
+
+## wanted, or when that does not fit in room the biggest 16:9 size that does with some desktop left around it. A window as
+## big as the screen cannot be told from fullscreen.
+static func fit_size(wanted: Vector2i, room: Vector2i) -> Vector2i:
+	if wanted.x <= room.x and wanted.y <= room.y:
+		return wanted
+	var k := minf(float(room.x) / BASE_SIZE.x, float(room.y) / BASE_SIZE.y) * 0.9
+	return Vector2i(Vector2(BASE_SIZE) * k)
 
 
 ## The window was resized (by the player dragging it, maximising it ...). Exactly 960 x 540 is 1x, exactly 1920 x 1080 is 2x, any

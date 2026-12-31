@@ -71,15 +71,15 @@ func test_borders(g: Game) -> void:
 	var attack = g.make_named("Slash")
 	var skill = g.make_named("Guard")
 	info.show_domino(g, attack)
-	expect(info.card.get_theme_stylebox("panel").border_color == info.TYPE_BORDER.attack, "an attack card has a red border")
+	expect(info.border_color == info.TYPE_BORDER.attack, "an attack card has a red border")
 	info.show_domino(g, skill)
-	expect(info.card.get_theme_stylebox("panel").border_color == info.TYPE_BORDER.skill, "a skill card has a green border")
+	expect(info.border_color == info.TYPE_BORDER.skill, "a skill card has a green border")
 	var junk = first_of(g, "g")
 	if junk != null:
 		info.show_domino(g, junk)
-		expect(info.card.get_theme_stylebox("panel").border_color == info.TYPE_BORDER.none, "a domino that does nothing has a grey border")
+		expect(info.border_color == info.TYPE_BORDER.none, "a domino that does nothing has a grey border")
 	info.show_item(g, Relics.by_id("safety_glasses"))
-	expect(not info.card.has_theme_stylebox_override("panel"), "an artifact card has the theme's own border")
+	expect(info.border_color.a == 0.0, "an artifact card has no type border")
 	info.queue_free()
 
 
