@@ -646,7 +646,7 @@ func _on_pixel_perfect(on: bool) -> void:
 	changed.emit()
 
 
-## Show what is set. The size buttons are greyed out in fullscreen (it always scales) and Pixel perfect when the size is fixed.
+## Show what is set. 1x and 2x are greyed out in fullscreen (they are window sizes) and Pixel perfect when the size is fixed.
 func _refresh_display() -> void:
 	display_box.visible = Settings.display_supported()
 	res_row.visible = Settings.size_supported()
@@ -654,8 +654,12 @@ func _refresh_display() -> void:
 		_mode_buttons[id].set_pressed_no_signal(id == Settings.window_mode)
 	var fullscreen := Settings.window_mode == "fullscreen"
 	for id in _res_buttons:
-		_res_buttons[id].set_pressed_no_signal(id == Settings.resolution and not fullscreen)
-		_res_buttons[id].disabled = fullscreen
+		# fullscreen always fills the screen: by scaling the picture (Custom) or by showing more of it (1x Scalable)
+		var shown: String = Settings.resolution
+		if fullscreen and shown != "scalable":
+			shown = "scale"
+		_res_buttons[id].set_pressed_no_signal(id == shown)
+		_res_buttons[id].disabled = fullscreen and id != "scalable" and id != "scale"
 	pixel_b.set_pressed_no_signal(Settings.pixel_perfect)
 	pixel_b.disabled = not Settings.is_scaling()
 	pixel_b.text = "Pixel perfect: %s" % ("ON" if Settings.pixel_perfect else "OFF")

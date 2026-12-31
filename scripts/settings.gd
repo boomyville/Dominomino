@@ -73,8 +73,8 @@ static var camera_recentre := "turn"
 ## The defaults ("windowed", "scale", off) are how the game behaved before these options existed.
 const WINDOW_MODES := {"windowed": "Windowed", "fullscreen": "Fullscreen"}
 const WINDOW_ORDER := ["windowed", "fullscreen"]
-const RESOLUTIONS := {"1x": "1x", "2x": "2x", "scale": "Custom"}
-const RESOLUTION_ORDER := ["1x", "2x", "scale"]
+const RESOLUTIONS := {"1x": "1x", "scalable": "1x Scalable", "2x": "2x", "scale": "Custom"}
+const RESOLUTION_ORDER := ["1x", "scalable", "2x", "scale"]
 const BASE_SIZE := Vector2i(960, 540)
 const TITLE_BAR := 32
 static var window_mode := "windowed"
@@ -224,7 +224,7 @@ static func set_pixel_perfect(on: bool) -> void:
 
 ## True when the picture is stretched to the window (fullscreen, or a window set to "scale"): the only time Pixel perfect counts.
 static func is_scaling() -> bool:
-	return window_mode == "fullscreen" or resolution == "scale"
+	return resolution != "scalable" and (window_mode == "fullscreen" or resolution == "scale")
 
 
 ## True when the picture grows in whole steps only.
@@ -257,8 +257,13 @@ static func _apply_scaling(win: Window) -> void:
 	# Pixel perfect (or a fixed 1x / 2x window): the game is drawn at 960 x 540 and the result is enlarged with nearest filtering, in
 	# whole steps when scaling. Smooth: the game is drawn at the window's own resolution with linear filtering, so any size is smooth.
 	# Window.content_scale_stretch: 0 = fractional, 1 = integer (set by name, so an engine without it only logs an error)
+	# 1x Scalable: no stretching at all. One game pixel is one screen pixel and a bigger window shows more of the game.
 	var smooth := smooth_scale()
+	var scalable := resolution == "scalable"
 	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if smooth else Window.CONTENT_SCALE_MODE_VIEWPORT
+	if scalable:
+		win.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	win.min_size = BASE_SIZE if scalable and size_supported() else Vector2i.ZERO     # (smaller would cut the screen off)
 	win.set("content_scale_stretch", 1 if integer_scale() else 0)
 	win.canvas_item_default_texture_filter = \
 		Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR if smooth else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
@@ -292,9 +297,10 @@ static func apply_display(startup := false) -> void:
 	var area := DisplayServer.screen_get_usable_rect(win.current_screen)
 	var frame := win.get_size_with_decorations() - win.size
 	frame.y = maxi(frame.y, TITLE_BAR)      # (just out of fullscreen there may be no title bar to measure yet)
-	var wanted: Vector2i = win.size if resolution == "scale" else BASE_SIZE * (2 if resolution == "2x" else 1)
+	var keep := resolution == "scale" or resolution == "scalable"       # these take any window size
+	var wanted: Vector2i = win.size if keep else BASE_SIZE * (2 if resolution == "2x" else 1)
 	var fitted := fit_size(wanted, area.size - frame)
-	if resolution == "scale" and fitted == wanted:
+	if keep and fitted == wanted:
 		return
 	win.size = fitted
 	# put the whole window, title bar included, on the screen (position is where the picture starts, below the title bar)
@@ -317,7 +323,7 @@ static func fit_size(wanted: Vector2i, room: Vector2i) -> Vector2i:
 static func note_window_resized(win: Window) -> void:
 	if not size_supported() or window_mode != "windowed" or win.mode == Window.MODE_FULLSCREEN:
 		return
-	if Time.get_ticks_msec() < _settle_until:
+	if Time.get_ticks_msec() < _settle_until or resolution == "scalable":
 		return
 	var id := "scale"
 	if win.size == BASE_SIZE:

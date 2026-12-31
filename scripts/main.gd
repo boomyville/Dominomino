@@ -164,6 +164,7 @@ func _ready() -> void:
 	hud.sandbox_requested.connect(open_sandbox)
 	hud.watch_requested.connect(watch_run)
 	hud.versus_requested.connect(play_versus)
+	get_viewport().size_changed.connect(_place_board)
 	keyboard = Keyboard.new()
 	keyboard.main = self
 	add_child(keyboard)
@@ -171,14 +172,20 @@ func _ready() -> void:
 	hud.show_title(SaveGame.exists())      # the game starts at the title screen (the run begins with New game or Load game)
 
 
+## How far the middle of the screen is from where it is on a 960 x 540 one (1x Scalable shows more).
+func _extra() -> Vector2:
+	return ((get_viewport_rect().size - VIEW) / 2.0).round()
+
+
 ## Put the board at its place plus whatever it was dragged.
 func _place_board() -> void:
 	var middle := Vector2(ORIGIN.x, ORIGIN.y + Game.N * HH)       # the middle of the board, in board coordinates
-	var rest := BOARD_CENTRE - middle * ZOOM + pan
+	var extra := _extra()
+	var rest := BOARD_CENTRE + extra - middle * ZOOM + pan
 	if _focus_t <= 0.0:
 		position = rest
 		return
-	var off := (FOCUS_SCREEN - _focus_point() * ZOOM) - rest      # what it takes to put the character at FOCUS_SCREEN
+	var off := (FOCUS_SCREEN + extra - _focus_point() * ZOOM) - rest      # what it takes to put the character at FOCUS_SCREEN
 	position = rest + off.clamp(-PAN_LIMIT, PAN_LIMIT) * _focus_t
 
 
@@ -243,7 +250,7 @@ func battle_intro() -> void:
 	var tw := create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	for who in Game.CH:
 		var at: float = to_global(char_center(who)).x
-		var from := (VIEW.x - at) / ZOOM + INTRO_MARGIN if who == "p" else -at / ZOOM - INTRO_MARGIN
+		var from := (get_viewport_rect().size.x - at) / ZOOM + INTRO_MARGIN if who == "p" else -at / ZOOM - INTRO_MARGIN
 		chor.actors[who].offset = Vector2(from, 0.0)
 		tw.tween_property(chor.actors[who], "offset", Vector2.ZERO, INTRO_SLIDE_SEC * scale_by)
 	await tw.finished
@@ -1408,7 +1415,7 @@ func _draw() -> void:
 func _draw_board_cover() -> void:
 	if chor.board_alpha < 1.0:
 		var cover := Color(RenderingServer.get_default_clear_color(), 1.0 - chor.board_alpha)
-		draw_rect(Rect2(to_local(Vector2.ZERO), VIEW / ZOOM).grow(8.0), cover)
+		draw_rect(Rect2(to_local(Vector2.ZERO), get_viewport_rect().size / ZOOM).grow(8.0), cover)
 
 
 func _cell_points(cell: Vector2) -> PackedVector2Array:
