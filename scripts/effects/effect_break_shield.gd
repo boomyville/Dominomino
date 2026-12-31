@@ -11,7 +11,7 @@ func caption(_game, s: int) -> String:
 
 
 func icon() -> String:
-	return "shield"
+	return "break_shield"
 
 
 func targets_enemy() -> bool:

@@ -53,6 +53,7 @@ The game finds a helper icon by its name in any of these folders (`Icons.ICON_DI
 - `reroll.png` — Reroll a domino of your choice.
 - `reroll_all.png` — Reroll every domino in your hand.
 - `self_damage.png` — Lose your own HP.
+- `break_shield.png` — Remove shield from the enemy (a cracked shield).
 - `shield.png` — Gain shield, which absorbs damage; also marks defensive statuses and effects.
 - `tutor.png` — Find a domino in your stack and add it to your hand.
 - `uptick.png` — Improve dominoes: raise pip values or upgrade cards.

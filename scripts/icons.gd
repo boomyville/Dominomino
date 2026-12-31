@@ -34,6 +34,7 @@ const ELEMENTS := ["light", "earth", "water", "fire", "lightning", "darkness"]
 const SWORD := ["......##", ".....###", "....###.", ".#.###..", "..###...", "..##....", ".#.#....", "#......."]
 const SHIELD := ["########", "########", "########", "########", ".######.", "..####..", "...##...", "........"]
 const MAX_SHIELD := ["...##...", "..####..", ".######.", "########", "########", ".######.", "..####..", "...##..."]
+const BROKEN_SHIELD := ["####.###", "###.####", "####.###", "#####.##", ".###.##.", "..#.##..", "...#....", "........"]
 const CARD := [".######.", ".#....#.", ".#.##.#.", ".#.##.#.", ".#....#.", ".#....#.", ".######.", "........"]
 const TRASH := ["..####..", "########", ".#.##.#.", ".#.##.#.", ".#.##.#.", ".#.##.#.", ".######.", "........"]
 const LENS := ["..####..", ".##..##.", ".#....#.", ".#....#.", ".##..##.", "..####..", "......#.", ".......#"]
@@ -61,7 +62,7 @@ const GEM_RARE := ["...##...", "..####..", ".######.", "########", ".######.", "
 
 ## icon name -> built-in bitmap (used when there is no PNG for that name)
 const PIXEL := {
-	"damage": SWORD, "multi_hit": SWORD, "shield": SHIELD, "max_shield": MAX_SHIELD, "draw": CARD,
+	"damage": SWORD, "multi_hit": SWORD, "shield": SHIELD, "max_shield": MAX_SHIELD, "break_shield": BROKEN_SHIELD, "draw": CARD,
 	"discard_random": TRASH, "discard": TRASH, "tutor": LENS, "power": POWER, "boost": BOLT, "sharp": ARROWHEAD, "heal": HEART,
 	"reroll_all": DIE, "reroll": DIE, "fury": FLAME, "impair": DOWN, "self_damage": DROP, "generate": PLUS,
 	"life": HEART_LINE, "lose_life": CRACKED, "energy": ENERGY, "uptick": UP, "end_turn": STOP, "first": FIRST,
