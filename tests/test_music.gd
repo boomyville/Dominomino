@@ -30,6 +30,10 @@ func _initialize() -> void:
 	for s in Song.SOUNDS:
 		studio.player.song.sounds[0] = s
 		studio.player.sound({"t": 0, "s": 0, "l": 4, "d": 0})
+	for t in 4:
+		for bar_name in Song.BARS[t]:
+			studio.player.song.put_bar(t, 0, bar_name)
+			check(studio.player.song.notes.all(func(n): return n.t != t or n.s >= 16 or n.s + n.l <= 16), bar_name + " fits its bar")
 	studio.player.song.shuffle()
 	studio.player.play()
 	studio.player._process(1.0)

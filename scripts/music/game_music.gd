@@ -35,6 +35,8 @@ static func clear(name: String) -> void:
 
 func _ready() -> void:
 	add_child(player)
+	for v in player._voices:
+		v[0].bus = "Music"     # Settings > General > Music
 
 
 ## Which theme belongs to what is on screen ("" = silence, also while the Music studio is open).
