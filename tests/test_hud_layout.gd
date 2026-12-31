@@ -59,7 +59,7 @@ func test_layout() -> void:
 	expect(hud.lives_view.hearts() == 3, "3 lives are 3 hearts")
 	expect(is_equal_approx(hud.energy_badge.position.x + hud.energy_badge.size.x, vp.x - c) and hud.energy_badge.position.y >= hud.lives_view.position.y + hud.lives_view.size.y, "your energy is under your lives, on the right")
 	expect(hud.energy_badge.value == 7, "the energy circle shows your energy")
-	expect(hud.info_window.position.y >= hud.foe_lives_view.position.y + hud.foe_lives_view.size.y, "the domino info is under the enemy's lives")
+	expect(hud.info_window.get_index() >= 0 and hud.info_window.cards.get_index() == 0, "the domino info has its keyword cards on top")
 	expect(hud.hint_l.get_parent().name == "BottomBar" and hud.hint_l.visible, "the hint is in the bottom bar (bottom left)")
 	expect(hud.get("gems_l") == null and hud.get("stats_l") == null and hud.get("energy_l") == null and hud.get("lives_l") == null, "no gems, stats, energy or lives text on the HUD")
 	hud.place_tags(Vector2(100, 200), Vector2(300, 400))

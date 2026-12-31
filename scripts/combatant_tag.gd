@@ -8,6 +8,11 @@ const Settings = preload("res://scripts/settings.gd")
 const StatusBadge = preload("res://scripts/status_badge.gd")
 const FONT = preload("res://fonts/White.fnt")
 const ATTACK_COLOR := Color(1.0, 0.4, 0.35)
+const HP_SAFE := Color(0.45, 1.0, 0.5)          # HP text: nothing gets through
+const HP_HURT := Color(1.0, 0.92, 0.25)         # your shield stops some of it
+const HP_OPEN := Color(1.0, 0.3, 0.3)           # nothing of it is stopped
+const HP_SHIELDED := Color(0.72, 0.72, 0.76)    # the enemy has shield
+const HP_PLAIN := Color.BLACK                   # the enemy has none
 const BLOCKED_COLOR := Color(1.0, 0.86, 0.3)      # an attack your shield stops completely
 
 @onready var hp_bar: ProgressBar = %HpBar
@@ -18,6 +23,11 @@ const BLOCKED_COLOR := Color(1.0, 0.86, 0.3)      # an attack your shield stops 
 
 
 func _ready() -> void:
+	hp_text.add_theme_font_override("font", FONT)
+	hp_text.add_theme_font_size_override("font_size", 31)
+	hp_text.add_theme_constant_override("shadow_offset_x", 2)
+	hp_text.add_theme_constant_override("shadow_offset_y", 2)
+	tint_hp(Color.WHITE)
 	DominoText.setup(intent)
 	intent.autowrap_mode = TextServer.AUTOWRAP_OFF
 	intent.add_theme_font_override("normal_font", FONT)
@@ -70,6 +80,12 @@ func _pop(badge: Control, gained: bool) -> void:
 	fx.setup(gained)
 	status.get_parent().add_child(fx)
 	fx.global_position = badge.global_position + Vector2(Icons.SIZE, Icons.SIZE) / 2.0
+
+
+## The colour of the HP numbers, with a shadow that sets them off the bar (light under black text, dark under the rest).
+func tint_hp(color: Color) -> void:
+	hp_text.add_theme_color_override("font_color", color)
+	hp_text.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.5) if color == HP_PLAIN else Color.BLACK)
 
 
 ## statuses is [{id, k, text, name, num}] (shield first), shown as icons with a subscript number. intents is [{parts}] (see

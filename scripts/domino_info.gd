@@ -80,6 +80,8 @@ func set_compact() -> void:
 	cards.add_theme_constant_override("separation", 1)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	text.custom_minimum_size.x = COMPACT_WIDTH
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE      # (the card lies over the board: clicks go through)
+	move_child(cards, 0)          # the keyword cards above, the domino card next to its domino
 
 
 ## A thin frame with hardly any padding, for the compact keyword cards.

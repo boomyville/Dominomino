@@ -70,6 +70,7 @@ const SLANT_GAP_MAX := 8.0
 const SLANT_GAP_MIN := 2.0
 const HAND_EDGE := 2.0         # kept free at each side of the screen
 const HAND_SLIDE_SEC := 0.15   # lowering / raising the tray at medium speed
+const INFO_GAP := 12.0         # between a domino of the hand and its card
 const TAG_FADE := 0.3          # tags are this opaque while a domino is selected
 
 @onready var hint_l: Label = %HintLabel
@@ -108,6 +109,7 @@ var _pop_foe = null                  # the enemy the status flashes are about
 var _eat_release := false            # the click that opened the cards is not for the board
 var _status_queue: Array = []   # [{who, icon, text, plain}] popups waiting for their turn (queue_status, queue_text)
 var _status_next := {}          # who -> the time (ms) the next one may pop up
+var _info_index := -1          # the domino of the hand the card is about
 var _tray_zoom := 2.0         # how big the hand's dominoes are drawn (the dragged one follows suit)
 @onready var cancel_b: Button = %CancelButton
 @onready var ok_b: Button = %OkButton
@@ -352,10 +354,25 @@ func hide_banner() -> void:
 ## The info panel shows the domino the pointer is over, else the selected one.
 func _sync_info(game, st: Dictionary) -> void:
 	var idx: int = _hover if _hover >= 0 and st.drag_index < 0 else st.sel
-	var show_info: bool = idx >= 0 and idx < game.hand.size() and not game.ended and game.can_queue()
+	# (not while a domino is dragged or waits on the board: the card would be in the way)
+	var show_info: bool = idx >= 0 and idx < game.hand.size() and not game.ended and game.can_queue() \
+			and st.drag_index < 0 and not st.pending
 	info_window.visible = show_info
+	_info_index = idx if show_info else -1
 	if show_info:
 		info_window.show_domino(game, game.hand[idx], idx)
+		_place_info()
+
+
+## The domino card stands on its domino, its keyword cards above it, and stays on the screen.
+func _place_info() -> void:
+	if not info_window.visible or _info_index < 0 or _info_index >= views.size():
+		return
+	info_window.reset_size()      # (as small as the card is now)
+	var domino: Rect2 = views[_info_index].get_global_rect()
+	var vp := get_viewport_rect().size
+	var x := clampf(domino.get_center().x - info_window.size.x / 2.0, CORNER, vp.x - info_window.size.x - CORNER)
+	info_window.global_position = Vector2(x, maxf(domino.position.y - info_window.size.y - INFO_GAP, CORNER)).round()
 
 
 func _hover_view(v) -> void:
@@ -632,9 +649,14 @@ func update_tags(game, st: Dictionary = {}) -> void:
 		enemy_tag.reset_pops()
 		player_tag.reset_pops()
 	enemy_tag.show_combatant(foe.hp, foe.max_hp, foe_status, plan.entries, foe_loss, foe_note)
+	enemy_tag.tint_hp(enemy_tag.HP_SHIELDED if foe.shield > 0 else enemy_tag.HP_PLAIN)
 	var pl_status: Array = [{"id": "shield", "k": "shield", "text": "Shield %d/%d" % [pl.shield, pl.max_shield], "name": "Shield",
 			"num": "%d/%d" % [pl.shield, pl.max_shield]}] + pl.status_entries()
 	player_tag.show_combatant(pl.hp, pl.max_hp, pl_status, [], pl_loss, pl_note)
+	var coming: Color = player_tag.HP_SAFE
+	if pl_loss > 0:
+		coming = player_tag.HP_HURT if plan.absorbed > 0 else player_tag.HP_OPEN
+	player_tag.tint_hp(coming if show_taken else Color.WHITE)     # (the setting is off: what is coming is not told)
 	if _cards_tag != null:
 		status_cards.show_entries(_cards_tag.card_entries())
 
@@ -670,10 +692,7 @@ func _place_under_tags() -> void:
 	var column: Rect2 = settings_b.get_parent().get_global_rect()
 	if settings_b.visible and energy_badge.position.y + energy_badge.size.y > column.position.y:
 		energy_badge.position.x = column.position.x - energy_badge.size.x - 6.0
-	var info_y := foe_lives_view.position.y + (foe_lives_view.size.y + 6.0 if foe_lives_view.visible else 0.0)
-	info_window.position = Vector2(CORNER, info_y)
-	if info_window.visible:
-		info_window.reset_size()      # (shrink back after a longer card)
+	_place_info()
 
 
 ## A click on a tag opens the cards of its statuses (again: closes them); a click anywhere else closes them. While a domino
@@ -1204,6 +1223,7 @@ func _sync_hand_numbers(now: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_place_info()      # (the hand moves, and the text takes a frame to find its height)
 	if _game != null and not title_screen.visible and not game_over.visible and not character_select.visible:
 		_game.play_time += delta
 	var now := Time.get_ticks_msec()
