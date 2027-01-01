@@ -66,7 +66,21 @@ func sound(n: Dictionary) -> void:
 	p.volume_db = linear_to_db(song.volumes[n.t] / 100.0 * 0.3)
 	p.pitch_scale = 1.0 if n.t == 3 else pow(2.0, (song.midi_note(n) - 60) / 12.0)
 	v[1] = n.s + n.l if playing else 1000000
+	if v.size() > 2 and v[2] != null:
+		v[2].kill()
+		v[2] = null
 	p.play()
+
+
+func _release(v: Array) -> void:
+	v[1] = 1000000
+	var fade := create_tween()
+	fade.tween_property(v[0], "volume_db", -60.0, 0.12)
+	fade.tween_callback(v[0].stop)
+	if v.size() > 2:
+		v[2] = fade
+	else:
+		v.append(fade)
 
 
 func play() -> void:
@@ -94,7 +108,7 @@ func _process(delta: float) -> void:
 	for step in range(_last + 1, int(position) + 1):
 		for v in _voices:
 			if v[1] <= step:
-				v[0].stop()
+				_release(v)
 		for n in song.notes:
 			if n.s == step:
 				sound(n)

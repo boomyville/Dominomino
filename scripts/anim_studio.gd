@@ -3,6 +3,7 @@ extends Control
 ## Pick a domino, build its steps (see anim/actions.gd), Play, then Save: only the domino's "animation" line
 ## in dominoes.json is changed. "Browse" next to Effect shows every effect and who uses it (fx_gallery.gd).
 
+const SfxLibrary = preload("res://scripts/sfx/sfx_library.gd")
 const Actions = preload("res://scripts/anim/actions.gd")
 const Choreographer = preload("res://scripts/anim/choreographer.gd")
 const FxLibrary = preload("res://scripts/anim/fx_library.gd")
@@ -120,6 +121,7 @@ var list := ItemList.new()
 var step_o := OptionButton.new()
 var num := SpinBox.new()
 var fx_o := OptionButton.new()
+var sound_o := OptionButton.new()
 var who_o := OptionButton.new()
 var size_s := SpinBox.new()
 var hits_s := SpinBox.new()
@@ -218,12 +220,15 @@ func _ready() -> void:
 	box.add_child(list)
 
 	for s in ["move_to_enemy", "advance", "jump", "return_to_base", "slash", "stab", "lunge", "cast", "summon", "defend",
-			"evade", "damage", "fall", "rise", "fx", "damage_enemy", "effects", "push", "lift", "target_to_base", "hold"] + SCREEN_STEPS + STAGE_STEPS:
+			"evade", "damage", "fall", "rise", "fx", "sound", "damage_enemy", "effects", "push", "lift", "target_to_base", "hold"] + SCREEN_STEPS + STAGE_STEPS:
 		step_o.add_item(s)
 	fx_o.add_item("(none, tint only)")
 	for f in FxGallery.effects():
 		fx_o.add_item(f)
 	fx_o.item_selected.connect(func(_i): _show_usage())
+	for n in SfxLibrary.EventSounds.EVENTS + SfxLibrary.names():
+		sound_o.add_item(n)
+	sound_o.item_selected.connect(func(i): SfxLibrary.play(self, sound_o.get_item_text(i)))
 	for w in WHO:
 		who_o.add_item(w)
 	num.min_value = -300
@@ -249,6 +254,7 @@ func _ready() -> void:
 	box.add_child(editor)
 	_row(editor, "Step", step_o)
 	rows["num"] = _row(editor, "Pixels / frames", num)
+	rows["sound"] = _row(editor, "Sound", sound_o)
 	var pick := HBoxContainer.new()
 	fx_o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fx_o.clip_text = true
@@ -351,9 +357,9 @@ func _show_rows() -> void:
 	var fx := sname == "fx"
 	var shaking := sname.begins_with("shake")
 	var flashing := sname.begins_with("flash")
-	var shown := {"num": NUMBERED.has(sname), "effect": fx, "spot": fx, "size": fx, "tint": fx,
-			"on": not (["shake", "flash_screen", "effects", "damage_enemy", "hold"] + STAGE_STEPS).has(sname) or sname == "camera_target",
-			"wait": fx or shaking or flashing, "each": fx or shaking or flashing, "then": sname == "damage_enemy",
+	var shown := {"sound": sname == "sound", "num": NUMBERED.has(sname), "effect": fx, "spot": fx, "size": fx, "tint": fx,
+			"on": not (["shake", "flash_screen", "effects", "damage_enemy", "hold", "sound"] + STAGE_STEPS).has(sname) or sname == "camera_target",
+			"wait": fx or shaking or flashing, "each": fx or shaking or flashing or sname == "sound", "then": sname == "damage_enemy",
 			"sec": shaking or flashing, "power": shaking, "dir": shaking, "color": flashing, "fade": sname == "flash_screen"}
 	for key in shown:
 		rows[key].visible = shown[key]
@@ -606,6 +612,7 @@ func _show_step(i: int) -> void:
 	var arg = Actions.step_arg(s)
 	num.value = float(arg) if NUMBERED.has(sname) and arg != null else float(NUMBERED.get(sname, 0))
 	_select(fx_o, str(arg) if sname == "fx" else "")
+	_select(sound_o, str(arg) if sname == "sound" else "")
 	_select(who_o, str(o.get("on", "")))
 	var at := str(o.get("at", SPOTS_AT[0]))
 	_select(at_o, str(FxLibrary.OLD_NAMES.get(at, at)))
@@ -698,7 +705,7 @@ func _make_step(old = null):
 			o.erase("then")
 		else:
 			o["then"] = then
-	if sname == "fx" or SCREEN_STEPS.has(sname):
+	if sname == "fx" or sname == "sound" or SCREEN_STEPS.has(sname):
 		if each_c.button_pressed == Actions.repeats_by_default(sname, str(o.get("on", ""))):
 			o.erase("each_hit")
 		else:
@@ -706,6 +713,8 @@ func _make_step(old = null):
 	var step: Array = [sname]
 	if sname == "fx":
 		step.append("" if fx_o.selected == 0 else fx_o.get_item_text(fx_o.selected))
+	elif sname == "sound":
+		step.append(sound_o.get_item_text(sound_o.selected) if sound_o.selected >= 0 else "")
 	elif NUMBERED.has(sname):
 		step.append(int(num.value))
 	if not o.is_empty():

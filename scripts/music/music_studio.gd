@@ -17,6 +17,7 @@ var bpm := SpinBox.new()
 var length := SpinBox.new()
 var key := OptionButton.new()
 var scales := OptionButton.new()
+var mood := OptionButton.new()
 var target := SpinBox.new()
 var sound := OptionButton.new()
 var volume := HSlider.new()
@@ -76,7 +77,14 @@ func _ready() -> void:
 		scales.add_item(s)
 	scales.item_selected.connect(func(i): player.song.scale = scales.get_item_text(i); roll.refresh())
 	controls.add_child(scales)
-	_button(controls, "Shuffle", func(): player.song.shuffle(); roll.refresh())
+	for name in Song.MOODS:
+		mood.add_item(name)
+	controls.add_child(mood)
+	_button(controls, "Shuffle", func():
+		player.stop()
+		player.song.shuffle(mood.get_item_text(mood.selected))
+		_sync()
+		roll.refresh())
 	_button(controls, "Clear", func(): player.song.notes = []; roll.refresh())
 
 	var tracks := _row(page)
