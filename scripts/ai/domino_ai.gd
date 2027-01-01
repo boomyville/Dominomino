@@ -50,12 +50,19 @@ static func user_text(request: String, current: Dictionary) -> String:
 	return "CURRENT: %s\n%s" % [JSON.stringify(short_view(current)), request]
 
 
+## An answer written in the order Ollama makes the model write it: "type" first in every effect. Trained any
+## other way, the model closes the effect early and leaves the amount out.
+static func answer_text(answer: Dictionary) -> String:
+	var re := RegEx.create_from_string("\\{([^{}]*?),\"type\":(\"[a-z_]+\")")
+	return re.sub(JSON.stringify(_ints(answer)), "{\"type\":$2,$1", true)
+
+
 static func messages(request: String, current: Dictionary) -> Array:
 	var out := [{"role": "system", "content": SYSTEM}]
 	for ex in EXAMPLES:
 		var text: String = ex[0] if ex[1] == "" else "CURRENT: %s\n%s" % [ex[1], ex[0]]
 		out.append({"role": "user", "content": text})
-		out.append({"role": "assistant", "content": JSON.stringify(ex[2])})
+		out.append({"role": "assistant", "content": answer_text(ex[2])})
 	out.append({"role": "user", "content": user_text(request, current)})
 	return out
 
@@ -107,11 +114,18 @@ static func mentioned(request: String, rows: Array) -> Dictionary:
 	var best := {}
 	var low := request.to_lower()
 	var re := RegEx.new()
+	var given := _last("(?:called|named)[ \t]+([a-z][a-z' \\-]*?)(?=[ \t]+(?:that|which|with|and|it)\\b|[?.,!:;\\n]|$)", low)
+	if given != null and _last("rename|\\bbe (?:called|named)\\b", low) == null \
+			and not rows.any(func(r): return str(r.get("name", "")).to_lower() == given.get_string(1)):
+		return {}       # "a skill called Turtle, 12 block" is a new domino, not Block
 	for r in rows:
 		var n := str(r.get("name", "")).to_lower()
 		if n == "" or n.length() <= str(best.get("name", "")).length():
 			continue
-		re.compile("\\b\\Q" + n + "\\E\\b")
+		# "12 block" is an amount and "uptick up to 2" is an effect, not a domino's name
+		var before := "(?<![0-9] )"
+		var after := "(?! (?:up to|one|two|a domino|[0-9]+ (?:random|domino)))" if n in ["uptick", "reroll", "discard", "upgrade"] else ""
+		re.compile(before + "\\b\\Q" + n + "\\E\\b" + after)
 		if re.search(low) != null:
 			best = r
 	return best
@@ -136,6 +150,11 @@ static func stated(request: String) -> Dictionary:
 		out["pips"] = [int(m.get_string(1)), int(m.get_string(2))]
 	if _last("(?:draw ?pile|stack)\\s+(?:is\\s+)?(?:empty|zero|0\\b)|empty\\s+(?:draw ?pile|stack)", low) != null:
 		out["condition"] = "stack_has_0_or_fewer"
+	m = _last("\\bfrom turn ([0-9]+)\\b", low)
+	if m != null:
+		out["condition"] = "turn_%s_or_later" % m.get_string(1)
+	if _last("\\b(?:remove|drop|delete|clear)\\s+(?:the |its )?condition\\b", low) != null:
+		out["condition"] = "always"
 	m = _last("(?<![0-9/|])([0-6])\\s*\\|\\s*([0-6])(?![0-9/|])", low)      # a bare "1|6"
 	if m != null:
 		out["pips"] = [int(m.get_string(1)), int(m.get_string(2))]

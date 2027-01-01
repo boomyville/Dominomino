@@ -43,6 +43,12 @@ func _run() -> void:
 	expect(DominoAI.apply(null, {}).has("error"), "bad JSON is an error")
 	expect(DominoAI.mentioned("make twin strike stronger", Dominoes.CATALOGUE).name == "Twin Strike", "finds the named domino")
 	expect(DominoAI.mentioned("a slashing idea", Dominoes.CATALOGUE).is_empty(), "whole words only")
+	expect(DominoAI.answer_text({"effects": [{"type": "damage", "amount": 4}]}) == '{"effects":[{"type":"damage","amount":4}]}', "type is written first")
+	expect(DominoAI.mentioned("a skill called turtle, 12 block", Dominoes.CATALOGUE).is_empty(), "a new name wins over a stat word")
+	expect(DominoAI.mentioned("rising tide uptick up to 2", Dominoes.CATALOGUE).is_empty(), "uptick as an effect")
+	expect(DominoAI.mentioned("make block better", Dominoes.CATALOGUE).name == "Block", "Block by name still works")
+	expect(DominoAI.stated("strike from turn 3 only").condition == "turn_3_or_later", "from turn N")
+	expect(DominoAI.stated("remove the condition on strike").condition == "always", "remove the condition")
 	# two messages, and a bad answer like a small model gives
 	var said := DominoAI.stated("can we make a skill called last resort?\nDeal 30/40/50 damage. It will be a rare domino. "
 			+ "It can only be played if draw pile is zero. pips will be 2 / 4")

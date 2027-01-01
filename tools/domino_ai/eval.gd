@@ -53,7 +53,7 @@ func grade(t: Dictionary, reply, target: Dictionary) -> String:
 	var one := DominoAI.short_view(got.row)
 	if t.has("rarity") and one.get("rarity") != t.rarity:
 		return "rarity should be " + t.rarity
-	if t.has("condition") and one.get("condition") != t.condition:
+	if t.has("condition") and one.get("condition", "always") != t.condition:
 		return "condition should be " + t.condition
 	if t.has("effects"):
 		var have := {}

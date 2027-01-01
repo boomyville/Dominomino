@@ -1,0 +1,219 @@
+[
+	{
+		"action": "create",
+		"effects": {
+			"shield": 12
+		},
+		"rarity": "common",
+		"request": "skill called Turtle, 12 block"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"multi_hit": 3
+		},
+		"rarity": "common",
+		"request": "common Twin Jab that stabs twice for 3"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"discard": null,
+			"draw": 2
+		},
+		"rarity": "rare",
+		"request": "Spring Clean rare: ditch any number i want, then draw 2"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"upgrade": null
+		},
+		"rarity": "uncommon",
+		"request": "uncommon Whetstone, upgrade a domino of my choice"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"uptick": 1
+		},
+		"rarity": "uncommon",
+		"request": "uncommon Rising Tide uptick up to 2"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"damage": 1
+		},
+		"rarity": "rare",
+		"request": "rare Shield Bash that does 1 dmg for each point of shield"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"heal": 2
+		},
+		"rarity": "uncommon",
+		"request": "uncommon Calm Mind, heal 2 for every skill played"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"shield": 3
+		},
+		"rarity": "uncommon",
+		"request": "uncommon Desperation: +3 shield per 10% hp missing"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"damage": 5
+		},
+		"rarity": "rare",
+		"request": "rare Thunder Tally: 5 dmg each 5 pip on board"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"max_shield": 5
+		},
+		"rarity": "common",
+		"request": "common skill Girder +5 max shield"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"apply_poison_enemy": 5,
+			"damage": 3
+		},
+		"rarity": "uncommon",
+		"request": "uncommon Venom Dart 3 dmg + 5 poison"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"fury": 2,
+			"power": 2
+		},
+		"rarity": "rare",
+		"request": "rare Hoarse Shout: +2 fury +2 power"
+	},
+	{
+		"action": "create",
+		"condition": "played_0_or_fewer_this_turn",
+		"effects": {
+			"damage": 18
+		},
+		"rarity": "rare",
+		"request": "rare Ambush 18 dmg but only as my first play"
+	},
+	{
+		"action": "create",
+		"condition": "shield_below_1",
+		"effects": {
+			"damage": 9
+		},
+		"rarity": "common",
+		"request": "common Naked Charge 9 dmg if i have no shield"
+	},
+	{
+		"action": "create",
+		"condition": "turn_4_or_later",
+		"effects": {
+			"shield": 16
+		},
+		"rarity": "uncommon",
+		"request": "uncommon Slow Burn Wall: 16 block from turn 4"
+	},
+	{
+		"action": "create",
+		"condition": "stack_has_0_or_fewer",
+		"effects": {
+			"draw": 3
+		},
+		"rarity": "rare",
+		"request": "rare Bottom Feeder draw 3 when draw pile empty"
+	},
+	{
+		"action": "modify",
+		"request": "buff Strike pips to 3|5"
+	},
+	{
+		"action": "modify",
+		"condition": "hp_50_percent_or_less",
+		"request": "Strike needs me below half hp"
+	},
+	{
+		"action": "modify",
+		"rarity": "uncommon",
+		"request": "make Block uncommon"
+	},
+	{
+		"action": "modify",
+		"effects": {
+			"damage": 2
+		},
+		"request": "Slash does 2 damage per fury instead"
+	},
+	{
+		"action": "modify",
+		"condition": "hand_has_3_or_fewer",
+		"request": "Slash only when hand is 3 or fewer"
+	},
+	{
+		"action": "modify",
+		"condition": "always",
+		"request": "remove the condition on Strike"
+	},
+	{
+		"action": "unsupported",
+		"request": "play a fart sound when i draw"
+	},
+	{
+		"action": "unsupported",
+		"request": "make Strike look purple"
+	},
+	{
+		"action": "unsupported",
+		"request": "change the font"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"shield": 24
+		},
+		"rarity": "rare",
+		"request": "I want Rampart Nine. rare. 24 block"
+	},
+	{
+		"action": "create",
+		"effects": {
+			"heal": 4
+		},
+		"rarity": "common",
+		"request": "common Lick Wounds gimme back 4 hp"
+	},
+	{
+		"action": "create",
+		"condition": "played_0_or_fewer_this_turn",
+		"effects": {
+			"power": 2
+		},
+		"rarity": "uncommon",
+		"request": "uncommon Opening Act, 2 power, first play only"
+	},
+	{
+		"action": "modify",
+		"rarity": "uncommon",
+		"request": "Strike is uncommon now"
+	},
+	{
+		"action": "modify",
+		"condition": "turn_3_or_later",
+		"request": "Strike from turn 3 only"
+	},
+	{
+		"action": "unsupported",
+		"request": "make it rain in the background"
+	}
+]

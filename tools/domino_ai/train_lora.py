@@ -1,6 +1,9 @@
 """Fine-tune a small model on the file make_data.gd writes, then merge the LoRA into the model.
 NOT YET RUN ON A REAL MODEL: expect to adjust it. See README.md."""
-import argparse, json, random
+import argparse, json, os, random
+
+if os.name == "nt":  # the hub kernels need triton, which Windows does not have
+    os.environ.setdefault("USE_HUB_KERNELS", "NO")
 
 import torch
 from peft import LoraConfig, get_peft_model
@@ -44,10 +47,11 @@ model = AutoModelForCausalLM.from_pretrained(args.base, dtype=torch.bfloat16)
 model = get_peft_model(model, LoraConfig(r=16, lora_alpha=32, lora_dropout=0.05,
                                          target_modules="all-linear", task_type="CAUSAL_LM"))
 model.print_trainable_parameters()
+model.enable_input_require_grads()  # needed by gradient checkpointing with LoRA
 Trainer(model=model, data_collator=collate, train_dataset=rows,
         args=TrainingArguments(output_dir=args.out + "/checkpoints", num_train_epochs=args.epochs,
                                per_device_train_batch_size=args.batch, gradient_accumulation_steps=4,
-                               learning_rate=2e-4, bf16=True, logging_steps=20, save_strategy="epoch",
+                               learning_rate=2e-4, bf16=True, gradient_checkpointing=True, logging_steps=20, save_strategy="epoch",
                                report_to="none", remove_unused_columns=False)).train()
 model.save_pretrained(args.out + "/adapter")
 model.merge_and_unload().save_pretrained(args.out + "/merged")

@@ -35,7 +35,7 @@ const UNSUPPORTED := ["add a fishing minigame", "let me ride a horse", "change t
 const A := ["Iron", "Ember", "Frost", "Quick", "Grim", "Gold", "Storm", "Hollow", "Silent", "Wild", "Blood", "Stone"]
 const B := ["Fang", "Wall", "Breath", "Step", "Oath", "Spike", "Veil", "Roar", "Coil", "Spark", "Root", "Tide"]
 const STARTS := ["make a %s called %s that %s", "new %s %s: %s", "add %s domino %s, %s", "i want a %s one named %s. %s",
-		"%s %s - %s"]
+		"%s %s - %s", "%s skill called %s, %s", "%s %s, %s", "I want %s %s. %s"]
 const CHANGES := ["%s should %s", "make %s %s", "change %s so it %s", "update %s: %s"]
 
 var rng := RandomNumberGenerator.new()
@@ -60,7 +60,7 @@ func _initialize() -> void:
 		if ex[2].action != "unsupported" and not DominoAI.apply(ex[2], current).has("row"):
 			continue
 		var messages := DominoAI.messages(request, current)
-		messages.append({"role": "assistant", "content": JSON.stringify(ex[2])})
+		messages.append({"role": "assistant", "content": DominoAI.answer_text(ex[2])})
 		file.store_line(JSON.stringify({"messages": messages}))
 		written += 1
 	print("Wrote %d examples to %s" % [written, ProjectSettings.globalize_path(path)])
@@ -92,10 +92,36 @@ func some_effects() -> Array:
 	return [effects, pick([" and ", ", ", ", then "]).join(PackedStringArray(words))]
 
 
+## The effects the bot got wrong most: picking dominoes, and amounts that repeat.
+func hard_effect() -> Array:
+	if rng.randf() < 0.5:
+		var type: String = pick(["discard", "reroll", "upgrade", "uptick"])
+		var how: String = pick(["random", "choose", "up_to", "any"])
+		var n := rng.randi_range(1, 3)
+		var verb: String = pick({"discard": ["discard", "ditch", "throw away"], "reroll": ["reroll"],
+				"upgrade": ["upgrade"], "uptick": ["uptick"]}[type])
+		var e := {"type": type, "pick": how, "count": n}
+		if type == "uptick":
+			e["amount"] = 1
+		var words: String = {"random": "%s %d random" % [verb, n], "choose": "%s %d I choose" % [verb, n],
+				"up_to": "%s up to %d" % [verb, n], "any": "%s any number I want" % verb}[how]
+		if how == "any":
+			e.erase("count")
+		return [[e], words]
+	var per: String = pick(["shield", "fury", "hand", "hand_skill", "hand_attack", "played_attack", "played_skill", "hp_lost"])
+	var what: String = {"shield": "point of shield", "fury": "fury", "hand": "domino in hand", "hand_skill": "skill in hand",
+			"hand_attack": "attack in hand", "played_attack": "attack played", "played_skill": "skill played",
+			"hp_lost": "time I lost hp"}[per]
+	var type: String = pick(["damage", "shield", "heal"])
+	var n := rng.randi_range(1, 6)
+	return [[{"type": type, "amount": n, "per": per}],
+			pick(["%d %s for every %s", "%d %s per %s", "does %d %s for each %s"]) % [n, type, what]]
+
+
 func create() -> Array:
 	var rarity: String = pick(["common", "common", "uncommon", "rare", "legendary"])
 	var name_: String = pick(A) + " " + pick(B)
-	var fx := some_effects()
+	var fx := some_effects() if rng.randf() < 0.65 else hard_effect()
 	var total := 0
 	for e in fx[0]:
 		total += int(e.get("amount", 3))
@@ -124,10 +150,14 @@ func modify() -> Array:
 		1:
 			var pips := [rng.randi_range(0, 6), rng.randi_range(0, 6)]
 			return [pick(CHANGES) % [name_, "costs %d|%d pips" % pips], current, {"action": "modify", "pips": pips}]
-	var fx := some_effects()
+	var fx := some_effects() if rng.randf() < 0.65 else hard_effect()
 	return [pick(CHANGES) % [name_, "does this instead: " + fx[1]], current, {"action": "modify", "effects": fx[0]}]
 
 
 func unsupported() -> Array:
+	if rng.randf() < 0.4:       # art requests that name a domino
+		var current: Dictionary = pick(Dominoes.CATALOGUE)
+		return [pick(["make %s look %s", "paint %s %s", "give %s %s art"]) % [current.name, pick(["red", "green", "gold", "shiny"])],
+				current, {"action": "unsupported", "note": "The chat cannot change art."}]
 	return [pick(["", "can you ", "please "]) + pick(UNSUPPORTED), {},
 			{"action": "unsupported", "note": "The game has no effect for that."}]
