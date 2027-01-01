@@ -1984,7 +1984,7 @@ func preview_intents(with_loss: bool = true) -> Dictionary:
 		var blocked := false
 		if it.k == "atk" or it.k == "lifeatk":
 			var dmg: int = DamageCmd.attack_value(self, sim_foe, sim_pl, it.v)
-			var r: Dictionary = DamageCmd.deal(self, sim_foe, sim_pl, dmg, true)
+			var r: Dictionary = DamageCmd.deal(self, sim_foe, sim_pl, dmg, true, "attack")     # ("attack": Invincibility counts)
 			DamageCmd.finish_attack(self, sim_foe, true)
 			out.attacks += 1
 			out.loss += r.taken

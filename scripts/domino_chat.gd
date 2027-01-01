@@ -11,7 +11,6 @@ const Ollama = preload("res://scripts/ai/ollama_client.gd")
 const Dominoes = preload("res://scripts/dominoes.gd")
 
 const DEFAULT_MODEL := "domino-bot"     # the LoRA from tools/domino_ai (see its README)
-const OLD_MODEL := "hf.co/qvac/BotPsy-0.8B-GGUFs:Q8_0"      # the default before it, maybe still saved
 const SETTINGS := "user://domino_chat.cfg"
 const TRIES := 3
 
@@ -180,7 +179,8 @@ func _model_key() -> String:
 
 func _load_model() -> String:
 	var saved := str(_setting(_model_key(), Talk.DEFAULT_MODEL if talk_c.button_pressed else DEFAULT_MODEL))
-	return DEFAULT_MODEL if saved == OLD_MODEL else saved
+	# any BotPsy left in the settings ("botpsy" made by hand too) gives way to the LoRA
+	return DEFAULT_MODEL if _model_key() == "model" and saved.to_lower().contains("botpsy") else saved
 
 
 func _save_model() -> void:

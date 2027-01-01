@@ -82,10 +82,10 @@ func _pop(badge: Control, gained: bool) -> void:
 	fx.global_position = badge.global_position + Vector2(Icons.SIZE, Icons.SIZE) / 2.0
 
 
-## The colour of the HP numbers, with a shadow that sets them off the bar (light under black text, dark under the rest).
+## The colour of the HP numbers. Only black text gets a (light) shadow, to set it off the bar.
 func tint_hp(color: Color) -> void:
 	hp_text.add_theme_color_override("font_color", color)
-	hp_text.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.5) if color == HP_PLAIN else Color.BLACK)
+	hp_text.add_theme_color_override("font_shadow_color", Color(1, 1, 1, 0.5) if color == HP_PLAIN else Color.TRANSPARENT)
 
 
 ## statuses is [{id, k, text, name, num}] (shield first), shown as icons with a subscript number. intents is [{parts}] (see

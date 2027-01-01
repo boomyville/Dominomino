@@ -1527,5 +1527,17 @@
 			{"type": "draw_discard_non_attack", "scaling": "fixed", "amount": [3, 4, 5, 6], "kept_damage": [4, 5, 6, 7]}
 		],
 		"animation": {"template": "melee", "hit": "Slash1", "sound": "damage"}
+	},
+	{
+		"name": "Mortal Shell",
+		"rarity": "rare",
+		"pips": [3, 4],
+		"condition": "always",
+		"effects": [
+			{"type": "gain_invincibility", "amount": 1, "scaling": "fixed"},
+			{"type": "self_damage", "amount": [9, 6, 3], "scaling": "fixed"}
+		],
+		"categories": [],
+		"animation": {"template": "spell"}
 	}
 ]
