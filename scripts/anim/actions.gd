@@ -44,6 +44,7 @@ extends RefCounted
 ##                          Without a name ["fx", "", {"tint": "#6060ff"}] it only flashes.
 ##              "tint_sec": how long the flash lasts (default 0.25)
 ##            A sequence waits for its effect animations to finish before the next domino starts.
+##   SOUND    ["sound", "sword_hit"]    a sound from the Sound studio. Does not wait; plays again at each hit of a multi-hit
 ##   SCREEN   ["shake", {"sec": 0.3, "power": 4, "dir": "both"}]        the whole screen shakes. power: board pixels at the
 ##                          start (it dies away). dir: "x" | "y" | "both" | degrees (0 = left-right, 90 = up-down)
 ##            ["shake_target", {"sec": 0.3, "power": 4, "dir": "x"}]   only a character ("on" as for fx, default "target")
@@ -85,7 +86,7 @@ const FOE_SUMMONERS := ["mill", "junk"]
 ## Every step name a sequence may use.
 const STEPS := ["slash", "lunge", "summon", "cast", "damage", "stab", "defend", "evade", "fall", "rise", "jump", "move_to_enemy", "move_to_target", "advance",
 		"return_to_base", "target_to_base", "push", "knockback", "lift", "move", "hold", "wait", "damage_enemy", "damage_player", "hit",
-		"effects", "fx", "shake", "shake_target", "flash_screen", "flash_target",
+		"effects", "fx", "sound", "shake", "shake_target", "flash_screen", "flash_target",
 		"hide_board", "show_board", "camera_target", "camera_reset", "wait_fx"]
 ## The shake and flash steps: how long each takes when it does not say ("sec"), and the colour of the flashes.
 const SCREEN_SEC := {"shake": 0.3, "shake_target": 0.3, "flash_screen": 0.25, "flash_target": 0.25}

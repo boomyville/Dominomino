@@ -52,6 +52,17 @@ static func steps_of(value, quick: bool = false) -> Array:
 		if filled is Array and filled.size() > 2 and filled[2] is Dictionary and filled[2].get("offset") == [0, 0]:
 			filled[2].erase("offset")
 		out.append(filled)
+	var sound := str(value.get("sound", ""))
+	if sound != "":
+		# a damage sound goes with the hit, any other as the animation starts
+		var at := 0
+		if sound == "damage":
+			at = out.size()
+			for i in out.size():
+				if str(out[i][0] if out[i] is Array else out[i]) in ["damage_enemy", "damage_player", "hit"]:
+					at = i
+					break
+		out.insert(at, ["sound", sound])
 	return out
 
 
@@ -65,7 +76,7 @@ static func errors(ref: Dictionary) -> Array:
 		params[p.key] = p
 	var out := []
 	for key in ref:
-		if key == "template":
+		if key == "template" or key == "sound":
 			continue
 		if not params.has(key):
 			out.append("animation template \"%s\" has no \"%s\"" % [id, key])

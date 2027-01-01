@@ -34,7 +34,9 @@ func _initialize() -> void:
 		for bar_name in Song.BARS[t]:
 			studio.player.song.put_bar(t, 0, bar_name)
 			check(studio.player.song.notes.all(func(n): return n.t != t or n.s >= 16 or n.s + n.l <= 16), bar_name + " fits its bar")
-	studio.player.song.shuffle()
+	for mood_name in Song.MOODS:
+		studio.player.song.shuffle(mood_name)
+		check(studio.player.song.notes.all(func(n): return n.d >= 0 and n.d < (3 if n.t == 3 else 15)), mood_name + " stays on the roll")
 	studio.player.play()
 	studio.player._process(1.0)
 	check(studio.player.position > 0.0, "plays")

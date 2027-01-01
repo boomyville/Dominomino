@@ -9,6 +9,7 @@ extends Node
 ## A Godot 4.1 to 4.4 gotcha (see docs/architecture.md): arithmetic after an `await` can read a stale value, so every
 ## step works things out before it waits and only calls a function after.
 
+const SfxLibrary = preload("res://scripts/sfx/sfx_library.gd")
 const Actions = preload("res://scripts/anim/actions.gd")
 const Actor = preload("res://scripts/anim/actor.gd")
 const ActCursor = preload("res://scripts/anim/act_cursor.gd")
@@ -176,6 +177,10 @@ func _step(who: String, step, cursor) -> void:
 			await cursor.run_rest()
 		"fx":
 			await _fx(who, step)
+		"sound":
+			SfxLibrary.play(self if is_inside_tree() else host, str(arg))
+			if repeats(step):
+				hit_steps.append(step)
 		"hide_board":
 			await _fade_board(0.0, opts)
 		"show_board":

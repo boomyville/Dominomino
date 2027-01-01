@@ -47,6 +47,15 @@ const BARS := [
 	"Break": [[0,1,0],[3,1,0],[10,1,0],[4,1,1],[12,1,1],[0,1,2],[2,1,2],[4,1,2],[6,1,2],[8,1,2],[10,1,2],[12,1,2],[14,1,2]],
 	"Fill": [[0,1,0],[8,1,0],[4,1,1],[10,1,1],[12,1,1],[13,1,1],[14,1,1],[15,1,1],[2,1,2],[6,1,2]]}]
 
+## What Shuffle writes with, so the parts suit each other.
+const MOODS := {
+	"Adventure": {"bpm": 118, "scale": "Major", "lead": ["Climb", "Call", "Fanfare", "Skip", "Echo"], "chords": ["Stabs", "Arp", "Pulse"],
+		"bass": ["Bounce", "Walk"], "drums": ["Rock", "March"], "progressions": [[0, 3, 4, 4, 0, 3, 4, 0], [0, 5, 3, 4, 0, 5, 4, 0]]},
+	"Battle": {"bpm": 150, "scale": "Harmonic minor", "lead": ["Clash", "Charge", "Rush", "Zigzag", "Run"], "chords": ["Stabs", "Offbeat", "Pulse"],
+		"bass": ["Siege", "Drive", "Gallop"], "drums": ["Break", "Four"], "progressions": [[0, 0, 5, 4, 0, 3, 4, 0], [0, 5, 6, 4, 0, 5, 4, 0]]},
+	"Calm": {"bpm": 84, "scale": "Major", "lead": ["Lazy", "Wave", "Fall", "Call"], "chords": ["Hold", "Arp", "Roll"],
+		"bass": ["Root", "Slide"], "drums": ["Half"], "progressions": [[0, 5, 3, 4, 0, 5, 3, 0], [0, 2, 3, 4, 5, 3, 4, 0]]}}
+
 var bpm := 110
 var key := 0
 var scale := "Major"
@@ -68,17 +77,48 @@ func put_bar(track: int, bar: int, bar_name: String, shift := 0) -> void:
 	var from := bar * STEPS
 	notes = notes.filter(func(n): return n.t != track or n.s < from or n.s >= from + STEPS)
 	for p in BARS[track][bar_name]:
-		notes.append({"t": track, "s": from + p[0], "l": p[1], "d": p[2] + (0 if track == 3 else shift)})
+		var d: int = p[2] + (0 if track == 3 else shift)
+		if track == 1:
+			d = posmod(d, SCALES[scale].size())     # chords stay close together instead of leaping about
+		notes.append({"t": track, "s": from + p[0], "l": p[1], "d": d})
 
 
-## A whole new song from the premade bars, over a random chord progression.
-func shuffle() -> void:
-	var progression: Array = [[0, 4, 5, 3], [0, 5, 3, 4], [0, 3, 4, 0], [5, 3, 0, 4]].pick_random()
-	var picks := BARS.map(func(b): return b.keys().pick_random())
-	var tunes := [BARS[0].keys().pick_random(), BARS[0].keys().pick_random()]
+## A whole new 8 bar tune: one idea, an answer, the idea again, then an ending.
+func shuffle(mood := "Adventure") -> void:
+	var m: Dictionary = MOODS[mood]
+	bpm = m.bpm
+	scale = m.scale
+	bars = 8
+	notes = []
+	var progression: Array = m.progressions.pick_random()
+	var ideas: Array = m.lead.duplicate()
+	ideas.shuffle()
+	var chords: String = m.chords.pick_random()
+	var bass: String = m.bass.pick_random()
+	var drums: String = m.drums.pick_random()
 	for bar in bars:
-		for t in 4:
-			put_bar(t, bar, tunes[bar % 2] if t == 0 else picks[t], progression[bar % 4])
+		var chord: int = progression[bar]
+		put_bar(0, bar, ideas[[0, 1, 0, 2][bar % 4]])
+		put_bar(1, bar, chords, chord)
+		put_bar(2, bar, bass, chord)
+		put_bar(3, bar, "Fill" if bar == 3 else drums)
+		_fit_lead(bar, chord)
+	notes = notes.filter(func(n): return n.t != 0 or n.s < 7 * STEPS)
+	for p in [[0, 4, 2], [4, 4, 1], [8, 8, 0]]:
+		notes.append({"t": 0, "s": 7 * STEPS + p[0], "l": p[1], "d": p[2]})
+
+
+## Move the lead's on-beat notes to the nearest note of the chord under them, so they don't clash.
+func _fit_lead(bar: int, chord: int) -> void:
+	var size: int = SCALES[scale].size()
+	var tones := [posmod(chord, size), posmod(chord + 2, size), posmod(chord + 4, size)]
+	for n in notes:
+		if n.t != 0 or n.s < bar * STEPS or n.s >= (bar + 1) * STEPS or n.s % 4 != 0:
+			continue
+		for off in [0, 1, -1, 2, -2]:
+			if n.d + off >= 0 and posmod(n.d + off, size) in tones:
+				n.d += off
+				break
 
 
 func to_dict() -> Dictionary:
