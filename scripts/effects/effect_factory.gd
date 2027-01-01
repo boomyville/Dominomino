@@ -57,6 +57,10 @@ const KINDS := {
 	"drawPip": preload("res://scripts/effects/effect_draw_pip.gd"),
 	"drawGamble": preload("res://scripts/effects/effect_draw_gamble.gd"),
 	"execute": preload("res://scripts/effects/effect_execute.gd"),
+	"ddAtk": preload("res://scripts/effects/effect_draw_discard.gd"),
+	"ddSkl": preload("res://scripts/effects/effect_draw_discard.gd"),
+	"ddNonAtk": preload("res://scripts/effects/effect_draw_discard.gd"),
+	"ddNonSkl": preload("res://scripts/effects/effect_draw_discard.gd"),
 	"shoot": preload("res://scripts/effects/effect_shoot.gd"),
 	"arrow": preload("res://scripts/effects/effect_arrow.gd"),
 }

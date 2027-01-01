@@ -210,6 +210,8 @@ const EFFECT := {
 	"draw_until": "drawUntil", "look_pick": "lookPick", "shuffle_hand_into_draw_pile": "shuffleHand",
 	"shuffle_into_draw_pile": "stackIn", "draw_matching_pip": "drawPip", "draw_gamble": "drawGamble",
 	"kill_enemy": "execute",
+	"draw_discard_attack": "ddAtk", "draw_discard_skill": "ddSkl", "draw_discard_non_attack": "ddNonAtk",
+	"draw_discard_non_skill": "ddNonSkl",
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
@@ -317,7 +319,7 @@ const EFFECT_KEYS := {
 	"pip_number": "p", "where": "w", "from": "fr", "per": "per", "mark_kind": "mk",
 	"hits_from": "hf", "double_if_no_shield": "dbl", "double_if_doubles": "dd",
 	"has_pip": "hp", "level": "lv", "temporary_ephemeral": "txe", "else_damage": "ed", "else_vulnerable": "ev", "equal_damage": "eq",
-	"upgrade_first": "upf",
+	"upgrade_first": "upf", "kept_damage": "kd",
 }
 
 ## Readable row key -> engine row key, for keys that are copied across as they are.

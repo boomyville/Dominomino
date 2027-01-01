@@ -12,7 +12,7 @@ const TAGS := [
 	["max_shield", "Max shield", ["maxs"]],
 	["break_shield", "Break shield", ["breakshield"]],
 	["lose_shield", "Lose shield", ["loseShield"]],
-	["draw", "Draw", ["draw", "drawattack", "drawUntil", "drawPip", "drawGamble", "drawDown", "risky", "lookPick"]],
+	["draw", "Draw", ["draw", "drawattack", "drawUntil", "drawPip", "drawGamble", "drawDown", "ddAtk", "ddSkl", "ddNonAtk", "ddNonSkl", "risky", "lookPick"]],
 	["search", "Search pile", ["tutor", "playPile", "backToStack"]],
 	["discard", "Discard", ["discard", "stackOut"]],
 	["shuffle", "Shuffle in", ["shuffleHand", "stackIn"]],

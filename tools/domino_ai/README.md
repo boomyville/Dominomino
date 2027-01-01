@@ -6,7 +6,8 @@ where you can Try it and Save it (saving only works when the game runs from the 
 ## Use it
 1. Install Ollama (https://ollama.com/download) and leave it running.
 2. Run the game from the Godot editor, open the chat page.
-3. If it says the model is missing, press "Download model" (BotPsy 0.8B Q8, under 1 GB, once).
+3. The default model is `domino-bot`, the LoRA trained below. Without it, type `hf.co/qvac/BotPsy-0.8B-GGUFs:Q8_0` in the model box and press "Download model".
+   Ollama has no `domino-bot` to download: train and create it first.
 
 The model box takes any Ollama name, e.g. `llama3.2:3b` or `qwen3.5:2b`.
 

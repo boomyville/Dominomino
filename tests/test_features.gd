@@ -232,7 +232,7 @@ func _tests() -> void:
 	var mismatch := 0
 	var tested := 0
 	for t in cat.size():
-		if not cat[t].has_attack() or cat[t].title == "Cutting Edge":     # (Cutting Edge draws at random: no preview)
+		if not cat[t].has_attack() or cat[t].title in ["Cutting Edge", "Aggression"]:     # (they draw at random: no preview)
 			continue
 		for pips in [[0, 0], [1, 2], [3, 3], [6, 5], [6, 6]]:
 			var d := Domino.new(cat[t], pips[0], pips[1])

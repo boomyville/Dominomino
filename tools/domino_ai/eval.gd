@@ -13,7 +13,7 @@ var failure := ""
 func _initialize() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
-	var model: String = args[0] if not args.is_empty() else "hf.co/qvac/BotPsy-0.8B-GGUFs:Q8_0"
+	var model: String = args[0] if not args.is_empty() else "domino-bot"
 	var client = Ollama.new()
 	root.add_child(client)
 	client.line.connect(func(d): answer += str(d.get("message", {}).get("content", "")))

@@ -1516,5 +1516,16 @@
 		],
 		"categories": [],
 		"animation": {"template": "spell", "sound": "guard"}
+	},
+	{
+		"name": "Aggression",
+		"rarity": "uncommon",
+		"pips": [2, 4],
+		"condition": "always",
+		"categories": ["contact"],
+		"effects": [
+			{"type": "draw_discard_non_attack", "scaling": "fixed", "amount": [3, 4, 5, 6], "kept_damage": [4, 5, 6, 7]}
+		],
+		"animation": {"template": "melee", "hit": "Slash1", "sound": "damage"}
 	}
 ]
