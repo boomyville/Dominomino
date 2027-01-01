@@ -9,6 +9,7 @@ const Dominoes = preload("res://scripts/dominoes.gd")
 ## Level 0..4 as a share of the level 1 number the model gives.
 const LEVEL_FACTORS := [0.75, 1.0, 1.3, 1.6, 2.0]
 const ATTACKS := ["damage", "multi_hit", "damage_double_vs_no_shield", "damage_from_played_pips", "damage_percent_of_enemy_hp"]
+const STATUS_WORDS := {"invincibility": "gain_invincibility", "regen": "gain_regen", "haste": "gain_haste", "echo": "gain_echo"}
 const EFFECT_STRINGS := ["pick", "per", "domino", "domino_type", "mark_kind", "where"]
 const EFFECT_NUMBERS := ["hits", "count", "times", "pip_number", "from"]
 
@@ -170,6 +171,15 @@ static func stated(request: String) -> Dictionary:
 		if not out.has("levels"):
 			out["levels"] = {}
 		out.levels[found.get_string(2)] = Array(found.get_string(1).split("/")).map(func(x): return int(x.strip_edges()))
+	# "loses 9/6/3 HP": one number per level
+	var lose := _last("\\blos(?:e|es|ing) (\\d+(?:\\s*/\\s*\\d+)+)\\s*(?:hp|health)\\b", low)
+	if lose != null:
+		out.get_or_add("levels", {})["self_damage"] = Array(lose.get_string(1).split("/")).map(func(x): return int(x.strip_edges()))
+	# statuses a small model mistakes for something it knows better
+	for word in STATUS_WORDS:
+		var status := _last("(\\d+)\\s+%s\\b" % word, low)
+		if status != null:
+			out.get_or_add("statuses", {})[STATUS_WORDS[word]] = int(status.get_string(1))
 	return out
 
 
@@ -193,6 +203,20 @@ static func corrected(reply, said: Dictionary, current: Dictionary):
 		for type in said.levels:
 			effects = effects.filter(func(e): return e.get("type") != type)
 			effects.append({"type": type, "amount": said.levels[type]})
+		out["effects"] = effects
+	if said.has("statuses"):
+		var effects: Array = out.get("effects", []) if out.has("effects") or current.is_empty() else short_view(current).effects
+		for type in said.statuses:
+			var n: int = said.statuses[type]
+			var at := -1
+			for i in effects.size():
+				if effects[i] is Dictionary and (effects[i].get("type") == type \
+						or (at < 0 and effects[i].get("type") == "shield" and int(effects[i].get("amount", -1)) == n)):
+					at = i
+			if at < 0:
+				effects.append({"type": type, "amount": n})
+			else:
+				effects[at] = {"type": type, "amount": n}
 		out["effects"] = effects
 	if said.has("pip_count") and out.get("effects") is Array and not out.effects.is_empty() and out.effects[0] is Dictionary:
 		out.effects[0].merge(said.pip_count, true)

@@ -12,7 +12,7 @@ const ASK := {
 	"rarity": "What rarity: common, uncommon, rare or legendary? (or: any)",
 	"pips": "Which pips, e.g. 2 | 4? (or: any)",
 }
-const EFFECT_WORDS := "damage|dmg|shield|block|draw|heal|fury|power|energy|poison|burn|vulnerable|stun|thorns|discard|reroll|upgrade|lose \\d"
+const EFFECT_WORDS := "damage|dmg|shield|block|draw|heal|fury|power|energy|poison|burn|vulnerable|stun|thorns|discard|reroll|upgrade|invincibility|regen|haste|echo|loses? \\d"
 
 var active := false
 var said := {}              # what is known so far (the keys DominoAI.stated() gives)

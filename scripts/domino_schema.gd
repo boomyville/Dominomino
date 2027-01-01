@@ -961,11 +961,14 @@ static func parse_text(text: String) -> Dictionary:
 		t = t.substr(0, t.length() - 1).strip_edges()
 	if not t.begins_with("{") or not t.ends_with("}"):
 		return {"error": "The text must be one domino entry, from its opening { to its closing }."}
-	var script := GDScript.new()
-	script.source_code = "extends RefCounted\nconst V = " + t + "\n"
-	if script.reload() != OK:
-		return {"error": "That is not valid GDScript (a missing comma, quote or bracket?). The Godot output panel says where."}
-	var v = script.get_script_constant_map().get("V")
+	# JSON, not a GDScript compile: a script error stops the game in the Godot debugger, over one missing comma
+	t = RegEx.create_from_string("(\"(?:\\\\.|[^\"\\\\])*\")|#[^\n]*").sub(t, "$1", true)     # comments
+	t = RegEx.create_from_string("([{,]\\s*)(\\d+)\\s*:").sub(t, "$1\"$2\":", true)           # {2: ...}
+	t = RegEx.create_from_string(",(?=\\s*[}\\]])").sub(t, "", true)                           # trailing commas
+	var json := JSON.new()
+	if json.parse(t) != OK:
+		return {"error": "Line %d: %s (a missing comma, quote or bracket?)." % [json.get_error_line() + 1, json.get_error_message()]}
+	var v = _whole(json.data)
 	if not (v is Dictionary):
 		return {"error": "The text must be one domino entry: { \"name\": ..., \"rarity\": ..., \"pips\": [...] }"}
 	var row: Dictionary = v.duplicate(true)

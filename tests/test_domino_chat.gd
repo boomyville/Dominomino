@@ -1,4 +1,5 @@
 extends "res://tests/harness.gd"
+const DominoSchema = preload("res://scripts/domino_schema.gd")
 ## Tests for the Domino chatbot (scripts/ai/domino_ai.gd and the window). No model needed. Run:
 ##   godot --headless -s tests/test_domino_chat.gd
 
@@ -43,6 +44,12 @@ func _run() -> void:
 	expect(DominoAI.apply(null, {}).has("error"), "bad JSON is an error")
 	expect(DominoAI.mentioned("make twin strike stronger", Dominoes.CATALOGUE).name == "Twin Strike", "finds the named domino")
 	expect(DominoAI.mentioned("a slashing idea", Dominoes.CATALOGUE).is_empty(), "whole words only")
+	var shell := DominoAI.stated("It grants 1 invincibility and user loses 9/6/3 HP")
+	var fixed: Dictionary = DominoAI.corrected({"action": "create", "name": "Mortal Shell", "effects": [
+			{"type": "shield", "amount": 1}, {"type": "self_damage", "amount": 9}]}, shell, {})
+	expect(fixed.effects.map(func(e): return e.type) == ["gain_invincibility", "self_damage"], "invincibility is not shield")
+	expect(fixed.effects[1].amount == [9, 6, 3], "HP lost per level as written")
+	expect(DominoSchema.parse_text('{"name": "X"\n"rarity": "rare"}').has("error"), "a missing comma is an error, not a crash")
 	expect(DominoAI.answer_text({"effects": [{"type": "damage", "amount": 4}]}) == '{"effects":[{"type":"damage","amount":4}]}', "type is written first")
 	expect(DominoAI.mentioned("a skill called turtle, 12 block", Dominoes.CATALOGUE).is_empty(), "a new name wins over a stat word")
 	expect(DominoAI.mentioned("rising tide uptick up to 2", Dominoes.CATALOGUE).is_empty(), "uptick as an effect")
