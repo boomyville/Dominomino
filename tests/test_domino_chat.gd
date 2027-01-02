@@ -44,6 +44,12 @@ func _run() -> void:
 	expect(DominoAI.apply(null, {}).has("error"), "bad JSON is an error")
 	expect(DominoAI.mentioned("make twin strike stronger", Dominoes.CATALOGUE).name == "Twin Strike", "finds the named domino")
 	expect(DominoAI.mentioned("a slashing idea", Dominoes.CATALOGUE).is_empty(), "whole words only")
+	var Counting = preload("res://scripts/ai/domino_phrases.gd")
+	for pair in [["deals damage equal to 1 / 2/ 3 x number of dominoes in hand", "hand"], ["gain 2 shield for each skill in hand", "hand_skill"],
+			["5 damage per fury", "fury"], ["deals damage equal to your shield", "shield"], ["deals damage equal to shield", "shield"],
+			["deals 3/4/5 damage for every attack played this turn", "played_attack"]]:
+		var effects: Array = Counting.read(pair[0]).get("effects", [])
+		expect(("" if effects.is_empty() else str(effects[0].get("per"))) == pair[1], "counted by: %s" % pair[0])
 	var Words = preload("res://scripts/ai/domino_phrases.gd")
 	for pair in [["gain 1/2/3/4/5 fury. gain 1/2/3/4/5 fortitude. 4|5", ["fury", "gain_fortitude"]],
 			["apply 5/7/9 fury to user and target. 1/6 pips.", ["fury", "apply_fury_enemy"]],

@@ -52,8 +52,7 @@
 				"20": 11
 			},
 			"stamp": "bfc184b8-5eb0fc3c"
-		},
-		"sprite": "zycorian_spearfighter.tscn"
+		}
 	},
 	"injured_zycorian_halberdier": {
 		"name": "Injured Zycorian Halberdier",
@@ -113,7 +112,76 @@
 				"20": 16
 			},
 			"stamp": "18492f11-609d6264"
-		},
-		"sprite": "zycorian_halberdier.tscn"
+		}
+	},
+	"zycorian_glaivemaster": {
+		"name": "Zycorian Glaivemaster",
+		"sprite": "zycorian_glaivemaster.tscn",
+		"acts": [
+			1,
+			3
+		],
+		"hp": 90,
+		"max_hp": 90,
+		"lives": 5,
+		"player_lives": true,
+		"energy": 8,
+		"plays": 2,
+		"opening": 2,
+		"draw": 2,
+		"hand": 8,
+		"primary": "top_first",
+		"secondary": "attack_first",
+		"death": "dust",
+		"pool": [
+			[
+				"Strike",
+				2,
+				6
+			],
+			[
+				"Block",
+				2,
+				6
+			],
+			[
+				"All Out Attack",
+				1,
+				4
+			],
+			[
+				"Lunge",
+				1,
+				4
+			],
+			[
+				"Heavy Blade",
+				1,
+				1
+			],
+			[
+				"Razor Edge",
+				2,
+				1
+			]
+		],
+		"relics": [
+			"wooden_spear",
+			"unique_armour",
+			"iron_shackles"
+		],
+		"rating": {
+			"score": 69,
+			"wins": 44,
+			"turns": 6.6,
+			"fights": 80,
+			"by_deck": {
+				"0": 100,
+				"5": 87,
+				"10": 55,
+				"20": 33
+			},
+			"stamp": "846241c5-e8a6f36b"
+		}
 	}
 }

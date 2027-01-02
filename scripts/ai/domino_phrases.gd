@@ -39,6 +39,7 @@ static var unknown := ""
 
 ## Sentences that only explain what a word means, and things said over several words that the splitting would cut.
 static func _whole(low: String, effects: Array) -> String:
+	low = _re("(\\d)\\s*/\\s*(?=\\d)").sub(low, "$1/", true)       # "1 / 2/ 3" is one list
 	low = low.replace("strike power", "strikepower").replace("palce", "place")
 	for explain in ["free is a new status[^.]*\\.?", "once this domino is played[^.()]*(?:\\([^)]*\\))?\\.?",
 			"it grants a new status called [a-z]+\\.?", "increases? (?:the )?damage done by [^.]*strike[^.]*\\.?", "\\([^)]*make themselves[^)]*\\)"]:
@@ -114,6 +115,10 @@ static func read(text: String) -> Dictionary:
 			continue
 		if _find("^(?:is )?volatile$", c) != null:       # said by the pip ranges
 			continue
+		var per := _per(c)
+		if not per.is_empty():
+			effects.append(per)
+			continue
 		var m := _find("^(?:deals? )?" + N + "(?: ?x)? (lowest|highest) pip damage$", c)
 		if m != null:
 			effects.append(_by_pip("damage", m.get_string(2), _numbers(m.get_string(1))))
@@ -163,6 +168,38 @@ static func read(text: String) -> Dictionary:
 		unknown = c
 		return {}
 	return {} if effects.is_empty() else {"effects": effects, "ephemeral": ephemeral}
+
+
+## What an amount can be counted by. The first pattern that fits wins, so the narrower ones come first.
+const PER := [["attacks? (?:cards? |dominoe?s? )?(?:in (?:your |my |the )?hand)", "hand_attack"],
+		["skills? (?:cards? |dominoe?s? )?(?:in (?:your |my |the )?hand)", "hand_skill"],
+		["(?:dominoe?s?|cards?) (?:in (?:your |my |the )?hand)", "hand"],
+		["attacks?(?: dominoe?s?)? (?:you(?:'ve| have)? |i(?:'ve| have)? )?played(?: this turn)?", "played_attack"],
+		["skills?(?: dominoe?s?)? (?:you(?:'ve| have)? |i(?:'ve| have)? )?played(?: this turn)?", "played_skill"],
+		["(?:points? of )?fury", "fury"], ["(?:points? of )?(?:shield|block)", "shield"],
+		["times? (?:you(?:'ve| have)? |i(?:'ve| have)? )?(?:lost|lose) (?:hp|health)", "hp_lost"]]
+
+
+## "deals damage equal to 1/2/3 x number of dominoes in hand", "gain 2 shield for each skill in hand", "5 damage per fury"
+static func _per(c: String) -> Dictionary:
+	for entry in PER:
+		var thing: String = "(?:(?:the )?(?:number|amount) of )?(?:your |my )?(?:" + entry[0] + ")"
+		var type := ""
+		var amount := ""
+		var m := _find("^(?:deals? |gains? )?(damage|shield|block) equal to (?:" + N + " ?(?:x|\\*|times) ?)?" + thing + "$", c)
+		if m != null:
+			type = m.get_string(1)
+			amount = m.get_string(2) if m.get_string(2) != "" else "1"
+		else:
+			m = _find("^(?:deals? |gains? )?" + N + " (damage|shields?|block) (?:per|for each|for every|x|times) " + thing + "$", c)
+			if m == null:
+				continue
+			amount = m.get_string(1)
+			type = m.get_string(2)
+		var e := _fixed("damage" if type == "damage" else "shield", _numbers(amount))
+		e["per"] = entry[1]
+		return e
+	return {}
 
 
 static func _fixed(type: String, amount) -> Dictionary:
