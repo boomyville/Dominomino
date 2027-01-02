@@ -4,7 +4,7 @@ extends RefCounted
 
 const STATUS := {"invincibility": "gain_invincibility", "impair": "impair_enemy", "vulnerable": "apply_vulnerable_enemy",
 		"poison": "apply_poison_enemy", "burn": "apply_burn_enemy", "stun": "apply_stun_enemy", "fury": "fury", "power": "power",
-		"thorns": "gain_thorns", "regen": "gain_regen", "haste": "gain_haste", "echo": "gain_echo", "energy": "gain_energy"}
+		"thorns": "gain_thorns", "fortitude": "gain_fortitude", "strikepower": "gain_strikepower", "regen": "gain_regen", "haste": "gain_haste", "echo": "gain_echo", "energy": "gain_energy"}
 const N := "(\\d+(?:/\\d+)*)"
 const PIP := "(\\d\\s*-\\s*\\d|[0-6]|\\?|wild|x)"
 
@@ -33,16 +33,81 @@ static func is_ephemeral(text: String) -> bool:
 	return _find("\\b[ae]phemeral\\b(?!(?: temporary)? (?:copy|copies|version))", text.to_lower()) != null
 
 
+## The parts of the request that were not understood ("" if all were). Filled by read().
+static var unknown := ""
+
+
+## Sentences that only explain what a word means, and things said over several words that the splitting would cut.
+static func _whole(low: String, effects: Array) -> String:
+	low = low.replace("strike power", "strikepower").replace("palce", "place")
+	for explain in ["free is a new status[^.]*\\.?", "once this domino is played[^.()]*(?:\\([^)]*\\))?\\.?",
+			"it grants a new status called [a-z]+\\.?", "increases? (?:the )?damage done by [^.]*strike[^.]*\\.?", "\\([^)]*make themselves[^)]*\\)"]:
+		low = _re(explain).sub(low, "", true)
+	var m := _find("makes? (all attacks?(?: ?\\| ?all)*)(?: dominoe?s?)?(?: in (?:your )?hand)? free", low)
+	if m != null:
+		var picks: Array = Array(m.get_string(1).split("|")).map(func(x): return "type" if x.contains("attack") else "all")
+		effects.append({"type": "make_free", "pick": picks[0] if picks.size() == 1 else picks, "domino_type": "attack"})
+		low = low.replace(m.get_string(), "")
+	m = _find("pick " + N + " attack dominoe?s? from (?:your )?discard pile and (?:place|put)s? (?:them|it) (?:in|into) (?:your )?((?:stack|hand)(?:/(?:stack|hand))*)", low)
+	if m != null:
+		var where: Array = Array(m.get_string(2).split("/"))
+		effects.append({"type": "recall_attacks", "count": _numbers(m.get_string(1)), "pick": where[0] if where.size() == 1 else where})
+		low = low.replace(m.get_string(), "")
+	m = _find("downtick ([a-z0-9 /]+?) dominoe?s? ?in ?your hand by (\\d)", low)
+	if m != null:
+		var picks := []
+		var counts := []
+		for word in m.get_string(1).split("/"):
+			var w := word.strip_edges()
+			picks.append("random" if w.contains("random") else ("any" if w == "any" else "choose"))
+			counts.append(int(w) if w.is_valid_int() else 1)
+		effects.append({"type": "downtick", "scaling": "fixed", "amount": int(m.get_string(2)),
+				"pick": picks[0] if picks.size() == 1 else picks, "count": counts[0] if counts.size() == 1 else counts})
+		low = low.replace(m.get_string(), "")
+	m = _find("appl(?:y|ies) " + N + " fury to (?:the )?(?:user|self) and (?:the )?(?:target|enemy)", low)
+	if m != null:
+		effects.append(_fixed("fury", _numbers(m.get_string(1))))
+		effects.append(_fixed("apply_fury_enemy", _numbers(m.get_string(1))))
+		low = low.replace(m.get_string(), "")
+	m = _find("the upgraded version is not ephemeral,? (?:and )?all other versions are ephemeral", low)
+	if m != null:
+		low = low.replace(m.get_string(), "ephemeral until upgraded")
+	return low
+
+
+## A list with one number per level, made to fit the levels of the rarity: extra numbers are dropped, missing ones repeat.
+static func fit(effects: Array, levels: int) -> bool:
+	var changed := false
+	for e in effects:
+		for k in e:
+			if e[k] is Array and e[k].size() != levels:
+				changed = true
+				var out: Array = e[k].slice(0, levels)
+				while out.size() < levels:
+					out.append(out.back())
+				e[k] = out
+	return changed
+
+
 ## {"effects": [...], "ephemeral": bool} when EVERY part of the text is understood, else {}.
 static func read(text: String) -> Dictionary:
 	var low := text.to_lower().replace("dmg", "damage")
 	var effects := []
-	var ephemeral := false
+	var ephemeral = false        # true, false or one per level
+	unknown = ""
+	low = _whole(low, effects)
 	for part in _re("\\s*(?:[.,;:]|\\band\\b|\\bthen\\b)\\s*").sub(low, "\n", true).split("\n", false):
 		var c := _re("^(?:(?:it|which|that|user|also|will|should|the effect is)\\s+)+").sub(part.strip_edges(), "")
 		if c == "" or _find("^" + PIP + "\\s*\\|\\s*" + PIP + "$", c) != null or _find("^(?:can you )?(?:please )?(?:make|create|add|design|want|build|new)\\b[^0-9]*\\b(?:domino|attack|skill|card)(?: (?:called|named) .+)?$", c) != null \
 				or _find("^(?:called|named) ", c) != null or _find("^pips?\\b", c) != null \
 				or _find("^(?:(?:it )?is |its |it's )?(?:an? )?(?:common|uncommon|rare|legendary)(?: domino| attack| skill)?$", c) != null:
+			continue
+		c = _re("^(?:so|new attack|new skill) ").sub(c, "")
+		if c in ["skill", "attack"] or _find("^(?:\\d|\\?) ?[/|] ?(?:\\d|\\?)(?: pips?)?$", c) != null \
+				or _find("^(?:create|make) (?:a )?new domino called ", c) != null or _find("^new (?:domino|attack|skill) called ", c) != null:
+			continue
+		if c == "ephemeral until upgraded":      # every level but the last
+			ephemeral = [true]
 			continue
 		if _find("^(?:is )?[ae]phemeral$", c) != null:
 			ephemeral = true
@@ -95,6 +160,7 @@ static func read(text: String) -> Dictionary:
 		if m != null and not effects.is_empty() and effects.back().type == "copy_self":
 			effects.back()["amount"] = int(m.get_string(1))
 			continue
+		unknown = c
 		return {}
 	return {} if effects.is_empty() else {"effects": effects, "ephemeral": ephemeral}
 

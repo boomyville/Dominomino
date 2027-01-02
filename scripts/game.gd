@@ -126,6 +126,7 @@ var pl                 # Combatant: you
 var foe                # Foe: the enemy
 var history = CombatLog.new()   # what has happened this battle: query it instead of keeping counters
 var contact_attack := true      # is the domino being played a contact attack? (Thorns, see DominoData.contact)
+var strike_played := false      # is the domino resolving (or previewed) one with "Strike" in its name?
 var bat := {}          # only state that is not history: {extra_draw}
 var energy := MAXE
 ## Your lives. They are also copied into pl.lives, so you and the enemy are both read the same way.
@@ -1629,6 +1630,8 @@ func check(m: Dictionary, free := false, who := "p") -> Dictionary:
 			elec_in += pm.n
 	if who == "p" and pl.value("equalisation") > 0:
 		cost = StatusEqualisation.COST       # Equalisation: every domino costs the same, whatever it touches (the pips still had to match above)
+	if who == "p" and m.get("i", -1) >= 0 and m.i < hand.size() and hand[m.i].made_free:
+		cost = 0
 	var unlock := mark_n if mark == "electrified" else 0     # electrified: this much extra energy to play it
 	cost += unlock
 	if cost > energy and not free:
@@ -1944,6 +1947,13 @@ func _intent_number(it: Dictionary) -> String:
 ## the domino gives itself first (Fury before a hit ...) are counted, relics are not.
 ## m: where it is waiting to be placed ({} if nowhere yet), so that the tiles under it count.
 func preview_player_attack(i: int, m: Dictionary = {}) -> Dictionary:
+	strike_played = i >= 0 and i < hand.size() and "strike" in hand[i].data.title.to_lower()
+	var out := _preview_player_attack(i, m)
+	strike_played = false
+	return out
+
+
+func _preview_player_attack(i: int, m: Dictionary) -> Dictionary:
 	var out := {"attack": false, "hp": 0, "absorbed": 0}
 	if i < 0 or i >= hand.size():
 		return out
@@ -2223,6 +2233,7 @@ func play_domino(m: Dictionary) -> void:
 	# the played domino stays on the board: it does not go to the discard pile
 	var d = hand[m.i]
 	hand.remove_at(m.i)
+	d.made_free = false
 	_play_marks(d, ck)
 	d.played_first = history.count("domino_played", {"turn": history.turn}) == 0       # the first domino of the turn?
 	say("p", "Player plays %s (%s|%s) for %d energy (%d left)." % [d.display_name(), PipSpec.symbol(m.a), PipSpec.symbol(m.b), ck.cost, energy])
@@ -2293,6 +2304,7 @@ func _resolve_play(job: Dictionary) -> void:
 	var effect_script = load("res://scripts/effects/effect.gd")       # (load, not preload: effect.gd uses cmd scripts that use Game)
 	effect_script.enhance = int(ctx.get("enhance", 0))     # Enhance: every number of this domino is higher
 	contact_attack = d.data.contact
+	strike_played = "strike" in d.data.title.to_lower()
 	var echoes: bool = pl.value("echo") > 0                # Echo: this domino is played twice (it is used up before the effects run)
 	if echoes:
 		pl.add("echo", -1)
@@ -2302,6 +2314,7 @@ func _resolve_play(job: Dictionary) -> void:
 		await run_fx(d)
 	effect_script.enhance = 0
 	contact_attack = true
+	strike_played = false
 	if bonus.get("fortitude", 0) > 0:        # the Fortitude of a green tile is for this skill only
 		pl.add("fortitude", -bonus.fortitude)
 

@@ -137,6 +137,7 @@ static func mentioned(request: String, rows: Array) -> Dictionary:
 static func stated(request: String) -> Dictionary:
 	var out := {}
 	var low := request.to_lower()
+	low = RegEx.create_from_string("status (?:called|named) [a-z]+").sub(low, "status", true)     # not the domino's name
 	var m := _last("(?:called|named)[ \t]+([a-z][a-z' \\-]*?)(?=[ \t]+(?:that|which|with|and|it)\\b|[?.,!:;\\n]|$)", low)
 	if m != null:
 		out["name"] = " ".join(Array(m.get_string(1).split(" ", false)).map(func(w): return w.left(1).to_upper() + w.substr(1)))

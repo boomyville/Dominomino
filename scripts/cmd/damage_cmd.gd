@@ -36,7 +36,8 @@ static func calculate(models: Array, base: int, ctx: Dictionary) -> int:
 static func attack_value(game, source, target, base: int) -> int:
 	var models: Array = game.active_models(source, target) if game != null \
 			else source.models() + target.models()
-	return calculate(models, base, {"source": source, "target": target, "base": base})
+	return calculate(models, base, {"source": source, "target": target, "base": base,
+			"strike": game != null and game.strike_played})
 
 
 ## Work out the damage of an attack and deal it. Returns {absorbed, taken}.

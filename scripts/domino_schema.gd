@@ -212,12 +212,14 @@ const EFFECT := {
 	"kill_enemy": "execute",
 	"draw_discard_attack": "ddAtk", "draw_discard_skill": "ddSkl", "draw_discard_non_attack": "ddNonAtk",
 	"draw_discard_non_skill": "ddNonSkl",
+	"make_free": "makeFree", "downtick": "downtick", "recall_attacks": "recall",
+	"gain_strikepower": "strikepower", "apply_fury_enemy": "furyE",
 }
 
 ## Effect types that have no number of their own (everything else needs a "scaling" or an "amount", or it does nothing).
 const NO_NUMBER := ["find_in_stack", "reroll", "discard", "upgrade", "replay_from_hand", "break_shield",
 		"discard_enemy", "end_turn", "return_on", "lose_all_shield", "lose_fury", "discard_draw_pile", "play_from_pile", "return_from_discard", "risky_draw",
-		"shuffle_hand_into_draw_pile", "shuffle_into_draw_pile", "draw_matching_pip"]
+		"shuffle_hand_into_draw_pile", "shuffle_into_draw_pile", "draw_matching_pip", "make_free", "recall_attacks"]
 
 ## The categories a domino can have (the row key "categories"). One list on the domino; the GROUP a category is in decides
 ## what it does to where the domino turns up (Dominoes.can_offer). A character's own list is in scripts/classes/.

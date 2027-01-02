@@ -13,7 +13,7 @@ const ASK := {
 	"rarity": "What rarity: common, uncommon, rare or legendary? (or: any)",
 	"pips": "Which pips, e.g. 2 | 4? (or: any)",
 }
-const EFFECT_WORDS := "damage|dmg|shield|block|draw|heal|fury|power|energy|poison|burn|vulnerable|stun|thorns|discard|reroll|upgrade|invincibility|regen|haste|echo|impair|uptick|copy|version|loses? \\d"
+const EFFECT_WORDS := "damage|dmg|shield|block|draw|heal|fury|power|energy|poison|burn|vulnerable|stun|thorns|discard|reroll|upgrade|invincibility|regen|haste|echo|impair|uptick|copy|version|free|fortitude|strike ?power|downtick|discard pile|loses? \\d"
 
 var active := false
 var said := {}              # what is known so far (the keys DominoAI.stated() gives)
@@ -74,7 +74,7 @@ func feed(text: String, catalogue: Array) -> Dictionary:
 			effect = ""
 			asking = "effect"
 			return {"say": "The only percentage the game can count is missing HP: anything else: that needs new code. Give another effect, or cancel."}
-		effect = text
+		effect = _amend(effect, text)
 	if said.has("name") and catalogue.any(func(r): return str(r.name).to_lower() == str(said.name).to_lower()):
 		var taken: String = said.name
 		said.erase("name")
@@ -87,6 +87,16 @@ func feed(text: String, catalogue: Array) -> Dictionary:
 			return {"say": ASK[slot]}
 	asking = ""
 	return {"build": true}
+
+
+## "so apply 5/7/9/12 fury" after the request corrects that list and keeps the rest of what was said.
+static func _amend(before: String, now: String) -> String:
+	var m := RegEx.create_from_string("^(?:[a-z]+\\W+)?so (?:apply |deal |gain )?(\\d+(?:/\\d+)+) (\\w+)").search(now.to_lower())
+	if m != null:
+		var old := RegEx.create_from_string("\\d+(?:/\\d+)+(?= %s)" % m.get_string(2))
+		if old.search(before.to_lower()) != null:
+			return old.sub(before.to_lower(), m.get_string(1))
+	return now
 
 
 ## Is this asking for a new domino (and not a change to one that is there)?

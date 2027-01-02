@@ -15,6 +15,8 @@ const KINDS := {
 	"fidgety": {"status": "fidgety", "sign": 1, "icon": "reroll", "text": "Become Fidgety %d (no domino twice in a turn)"},
 	"restraint": {"status": "restraint", "sign": 1, "icon": "end_turn", "text": "Gain %d Restraint (attacks you may play each turn)"},
 	"quiver": {"status": "quiver", "sign": 1, "icon": "draw", "text": "Gain %d Magic Quiver (a Phantom Arrow at the start of every turn)"},
+	"strikepower": {"status": "strikepower", "sign": 1, "icon": "damage", "text": "Gain %d Strikepower (your Strike attacks deal more)"},
+	"furyE": {"status": "fury", "sign": 1, "enemy": true, "icon": "fury", "text": "The enemy gains %d Fury"},
 	"fury": {"status": "fury", "sign": 1, "text": "Gain %d Fury"},
 	"power": {"status": "power", "sign": 1, "text": "Gain %d Power"},
 	"boost": {"status": "boost", "sign": 1, "text": "Gain %d Boost"},

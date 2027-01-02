@@ -33,6 +33,7 @@ var mark := ""
 var mark_n := 0
 var uptick_total := 0      # how much this domino's pips have been raised for good by events (shown in its info; the pips themselves hold the change)
 var extra_ephemeral := false   # a copy made ephemeral by an effect (Rampage): discarded if it is in your hand when the turn ends
+var made_free := false          # Unleash: costs no energy until it is played (a copy does not inherit it)
 ## Which pips are not the natural ones: tmp[i] = this half was changed for this battle only (Uptick, reroll), perm[i] = its core
 ## pip was changed for good by an event. The art colours them orange (this battle) and green (for good).
 var tmp := [false, false]

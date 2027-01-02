@@ -365,12 +365,23 @@ func _build() -> void:
 		var base := DominoAI.apply(DominoAI.corrected({"action": "create", "name": _said.name, "rarity": _said.rarity,
 				"effects": [{"type": "damage" if hits else "shield", "amount": 1}]}, {"pips": _said.get("pips", [1, 1])}, {}), {})
 		if base.has("row"):
+			var levels: int = DominoSchema.level_ids(base.row).size()
+			var trimmed: bool = Phrases.fit(direct.effects, levels)
 			base.row["effects"] = direct.effects
+			if direct.ephemeral is Array:         # ephemeral at every level but the last
+				base.row["ephemeral"] = range(levels).map(func(i): return i < levels - 1)
+				_special.erase("ephemeral")
+			if trimmed:
+				say("Bot", "%s dominoes have %d levels: I cut or repeated numbers to fit." % [str(_said.rarity).capitalize(), levels])
 			_show(base.row, false)
 			status_l.text = "Ready."
 			return
 	var reply: Dictionary = _dialog.simple_reply()
 	_tries = 0
+	if reply.is_empty() and Phrases.unknown != "":
+		say("Bot", "I do not understand \"%s\", so I will not guess. Say it another way, or the game may need new code for it." % Phrases.unknown)
+		status_l.text = "Ready."
+		return
 	if reply.is_empty():
 		_messages = DominoAI.messages(_dialog.model_request(), {})
 		_ask()

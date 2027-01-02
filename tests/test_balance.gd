@@ -29,7 +29,9 @@ const EXEMPT := ["Garbage", "Soul Tithe", "Beginner's Luck",
 
 ## Outliers that are known and still to be tuned (tools/balance_report.gd shows them). Listed so that the test stays green
 ## and a NEW outlier shows up. Take a domino out when its numbers have been changed.
-const TO_TUNE := ["Razor Edge", "Lash Out", "Sacrifice", "Final Cut"]
+const TO_TUNE := ["Razor Edge", "Lash Out", "Sacrifice", "Final Cut",
+		# numbers as asked for in the chat, not balanced yet
+		"Disaster Cycle", "Unleash", "Strikepower", "Summon Blade", "Echo Slash"]
 
 ## The table has no weight for arrows (their bonus, shooting them, the quiver), so it cannot score these.
 const UNSCORED := ["arrow", "shoot", "quiver"]

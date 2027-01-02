@@ -61,6 +61,9 @@ const KINDS := {
 	"ddSkl": preload("res://scripts/effects/effect_draw_discard.gd"),
 	"ddNonAtk": preload("res://scripts/effects/effect_draw_discard.gd"),
 	"ddNonSkl": preload("res://scripts/effects/effect_draw_discard.gd"),
+	"makeFree": preload("res://scripts/effects/effect_make_free.gd"),
+	"downtick": preload("res://scripts/effects/effect_downtick.gd"),
+	"recall": preload("res://scripts/effects/effect_recall.gd"),
 	"shoot": preload("res://scripts/effects/effect_shoot.gd"),
 	"arrow": preload("res://scripts/effects/effect_arrow.gd"),
 }

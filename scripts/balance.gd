@@ -133,6 +133,12 @@ static func effect_score(e, d, a: int, b: int) -> float:
 		"ddAtk", "ddSkl", "ddNonAtk", "ddNonSkl":
 			# about half of what is drawn is kept: each is worth a draw, plus the damage it deals
 			return e.value(s) * 0.5 * (WEIGHT["draw"] + e.kept_damage)
+		"makeFree":
+			return 5.0            # a few energy saved
+		"downtick":
+			return 0.0            # neither help nor harm by itself
+		"recall":
+			return e.count * WEIGHT["draw"]
 		"shieldFirst":
 			return e.value(s) * WEIGHT["shield"] * 0.6                    # the first domino of the turn about 60% of the time it is played
 		"handDmg":
