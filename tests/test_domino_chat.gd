@@ -44,6 +44,9 @@ func _run() -> void:
 	expect(DominoAI.apply(null, {}).has("error"), "bad JSON is an error")
 	expect(DominoAI.mentioned("make twin strike stronger", Dominoes.CATALOGUE).name == "Twin Strike", "finds the named domino")
 	expect(DominoAI.mentioned("a slashing idea", Dominoes.CATALOGUE).is_empty(), "whole words only")
+	var Reader = preload("res://scripts/ai/domino_phrases.gd")
+	expect(Reader.pips("4/6", true) == [4, 6], "4/6 answers the pips question")
+	expect(Reader.read("deals 5 damage. ? | 1").get("effects", []).size() == 1, "pips repeated at the end do not lose the reader")
 	var Phrases = preload("res://scripts/ai/domino_phrases.gd")
 	var Rules = preload("res://scripts/domino_schema.gd")
 	var asks := {

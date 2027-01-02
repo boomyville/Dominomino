@@ -12,7 +12,7 @@ const PIP := "(\\d\\s*-\\s*\\d|[0-6]|\\?|wild|x)"
 ## The two pips in the text ("3|4", "? | 1", "wild then 1", "1-3|4-6" for volatile ones), or [] if there are none.
 ## "bare": the text is the answer to "which pips?", so any separator will do.
 static func pips(text: String, bare: bool = false) -> Array:
-	var sep := "\\s*(?:\\||then|and|,|\\s)\\s*" if bare else "\\s*\\|\\s*"
+	var sep := "\\s*(?:\\||then|and|,|/|&|-|\\s)\\s*" if bare else "\\s*\\|\\s*"
 	var m := _find("(?<![\\w/])" + PIP + sep + PIP + "(?![\\w/])", text.to_lower())
 	if m == null:
 		return []
@@ -40,7 +40,7 @@ static func read(text: String) -> Dictionary:
 	var ephemeral := false
 	for part in _re("\\s*(?:[.,;:]|\\band\\b|\\bthen\\b)\\s*").sub(low, "\n", true).split("\n", false):
 		var c := _re("^(?:(?:it|which|that|user|also|will|should|the effect is)\\s+)+").sub(part.strip_edges(), "")
-		if c == "" or _find("^(?:can you )?(?:please )?(?:make|create|add|design|want|build|new)\\b[^0-9]*\\b(?:domino|attack|skill|card)(?: (?:called|named) .+)?$", c) != null \
+		if c == "" or _find("^" + PIP + "\\s*\\|\\s*" + PIP + "$", c) != null or _find("^(?:can you )?(?:please )?(?:make|create|add|design|want|build|new)\\b[^0-9]*\\b(?:domino|attack|skill|card)(?: (?:called|named) .+)?$", c) != null \
 				or _find("^(?:called|named) ", c) != null or _find("^pips?\\b", c) != null \
 				or _find("^(?:(?:it )?is |its |it's )?(?:an? )?(?:common|uncommon|rare|legendary)(?: domino| attack| skill)?$", c) != null:
 			continue

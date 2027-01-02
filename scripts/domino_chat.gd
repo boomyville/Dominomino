@@ -322,6 +322,7 @@ func _read_talk() -> void:
 
 
 func _show(row: Dictionary, modified: bool) -> void:
+	var _pending_words := Array(_pending)
 	_pending = []
 	if not modified:
 		if _special.get("ephemeral", false):
@@ -330,7 +331,11 @@ func _show(row: Dictionary, modified: bool) -> void:
 			row["pips"] = _special.pips
 		_special = {}
 		var wrong: Array = DominoSchema.validate(row)
-		if row.get("effects", []).size() > 5 or not wrong.is_empty():
+		# a lost model also throws in statuses that nobody asked for
+		var asked := "\n".join(PackedStringArray([_dialog.effect] + _pending_words)).to_lower()
+		var invented: int = row.get("effects", []).filter(func(e): return Phrases.STATUS.values().has(str(e.get("type"))) \
+				and Phrases.STATUS.find_key(str(e.get("type"))) not in asked).size()
+		if row.get("effects", []).size() > 5 or invented >= 2 or not wrong.is_empty():
 			say("Bot", "I got muddled and will not offer that one. Say what it does in short parts, e.g. deal 5 damage, draw 1."
 					+ ("" if wrong.is_empty() else " (%s)" % wrong[0]))
 			return

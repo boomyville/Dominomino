@@ -292,9 +292,24 @@ static func _first_of_each(effects: Array) -> Array:
 static func level_text(row: Dictionary) -> String:
 	var out := PackedStringArray()
 	for e in row.get("effects", []):
-		if e is Dictionary and e.get("amount") is Array:
-			out.append("%s %s" % [e.type, "/".join(PackedStringArray(e.amount.map(func(a): return str(a))))])
-	return "" if out.is_empty() else "All levels: " + ", ".join(out)
+		if not e is Dictionary:
+			continue
+		var bits := PackedStringArray()
+		for k in ["amount", "count", "per_pip"]:
+			if e.get(k) is Array:
+				bits.append("/".join(PackedStringArray(e[k].map(func(a): return str(a)))))
+		if e.get("pips_used") is String:
+			bits.append("x %s pip" % e.pips_used)
+		if str(e.get("pick", "")) == "hand_ephemeral":
+			bits.append("(ephemeral, in hand)")
+		if not bits.is_empty():
+			out.append("%s %s" % [e.type, " ".join(bits)])
+	var lines := PackedStringArray()
+	if row.get("ephemeral") is bool and row.ephemeral:
+		lines.append("Ephemeral.")
+	if not out.is_empty():
+		lines.append("All levels: " + ", ".join(out))
+	return " ".join(lines)
 
 
 static func _same_effects(a: Array, b: Array) -> bool:
