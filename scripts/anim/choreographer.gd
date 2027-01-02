@@ -37,6 +37,7 @@ var combo := []                # the poses the hits of this damage step take tur
 var _combo_i := 0              # which of them the last hit used
 var fx_list := []              # the effect animations playing now (fx.gd), main.gd draws them with draw_fx()
 var enemy_still: Texture2D = null   # the enemy's still image, for the enemies that have no scene of their own
+const FOE_STOP_EXTRA := 8.0    # the enemy stops this much further from you (isometric view looks too close)
 var _enemy := ""               # the enemy whose sprite the "c" actor has
 var _who := "p"                # whose sequence is running
 var _depth := 0                # sequences inside sequences (Dual Wield replays a domino inside a domino)
@@ -100,12 +101,14 @@ func play_domino(d, cursor) -> void:
 
 
 ## One of the enemy's actions: act is the Callable that does it (game.gd _run_enemy_effect).
-func play_foe(intent: Dictionary, act: Callable) -> void:
+func play_foe(intent: Dictionary, act: Callable, data = null) -> void:
 	var cursor = ActCursor.new(act)
 	if scale_now() <= 0.0:
 		await cursor.run_rest()
 		return
-	var steps: Array = Actions.for_foe(str(intent.k), _quick())
+	# an attack with a real domino plays that domino's own animation (Stab stabs), anything else the plain one
+	var steps: Array = Actions.for_domino(data, _quick()) if data != null and data.has_attack() \
+			else Actions.for_foe(str(intent.k), _quick())
 	await perform("c", steps, cursor)
 
 
@@ -409,6 +412,8 @@ func _end_tween(tw: Tween, total_sec: float, wait: bool) -> void:
 ## whatever diagonal the two bases are on, never just left or right). stop_short true: stop px away from their base.
 ## false: move px toward it.
 func _approach(who: String, px: float, stop_short: bool, opts: Dictionary) -> void:
+	if stop_short and who == "c":
+		px += FOE_STOP_EXTRA
 	var a = actors[who]
 	var other := "c" if who == "p" else "p"
 	var to: Vector2 = _feet(other) - _feet(who)

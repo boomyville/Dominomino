@@ -55,6 +55,7 @@ const FOOTPRINT_COLORS := {"p": Color(0.25, 0.5, 1.0), "c": Color(0.95, 0.25, 0.
 const Recorder = preload("res://scripts/replay/recorder.gd")
 const Keyboard = preload("res://scripts/keyboard.gd")
 const Keybinds = preload("res://scripts/keybinds.gd")
+const Dominoes = preload("res://scripts/dominoes.gd")
 const BattleSandbox = preload("res://scripts/battle_sandbox.gd")
 const SandboxBar = preload("res://scripts/sandbox_bar.gd")
 const DominoBench = preload("res://scripts/domino_bench.gd")
@@ -488,7 +489,8 @@ func foe_act(it: Dictionary, act: Callable) -> void:
 	if zoom:
 		_focus_depth += 1
 		await _focus_to("p" if str(it.k) in ["atk", "lifeatk"] or (str(it.k).ends_with("E")) else "c", 1.0)     # its attack: on you; its skill: on itself
-	await chor.play_foe(it, act)
+	var idx: int = Dominoes.index_of(str(it.get("name", "")))
+	await chor.play_foe(it, act, game.data[idx] if idx >= 0 else null)
 	if zoom:
 		_focus_depth -= 1          # (before the wait: a value read after an await can be stale, see docs/architecture.md)
 		await _focus_to("c", 0.0)

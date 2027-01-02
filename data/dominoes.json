@@ -1493,7 +1493,7 @@
 			{"type": "damage", "scaling": "fixed", "amount": [7, 9, 11, 14, 18]},
 			{"type": [null, null, null, "apply_vulnerable_enemy", "apply_vulnerable_enemy"], "scaling": "fixed", "amount": [0, 0, 0, 1, 2]}
 		],
-		"animation": {"template": "melee", "hit": "Stab1", "sound": "damage"}
+		"animation": {"template": "melee", "pose": "stab", "hit": "Stab1", "sound": "damage"}
 	},
 	{
 		"name": "Last Resort",
@@ -1571,7 +1571,7 @@
 		"pips": ["?", 1],
 		"condition": "always",
 		"effects": [
-			{"type": "damage", "scaling": "linear", "per_pip": [1, 2, 3, 4], "plus": 0, "pips_used": "lowest"},
+			{"type": "damage", "scaling": "linear", "per_pip": [1, 2, 3, 4], "plus": 0},
 			{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral", "count": 1}
 		],
 		"categories": ["contact", "sword"],
