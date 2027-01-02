@@ -48,6 +48,8 @@ const ENTRIES := {
 		"text": "Cannot rotate dominoes. Decays per turn"},
 	"enhance": {"name": "Enhance", "icon": "uptick",
 		"text": "Increases effect of next domino."},
+	"overdrive": {"name": "Overdrive", "icon": "energy",
+			"text": "Gain that much extra energy at the start of every turn, for the rest of the battle."},
 	"vigour": {"name": "Vigour", "icon": "energy",
 		"text": "Extra energy per turn. Decays per turn"},
 	"chaotic": {"name": "Chaotic", "icon": "volatile",

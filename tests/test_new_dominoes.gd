@@ -37,6 +37,11 @@ func _initialize() -> void:
 	expect(g.discard.is_empty(), "Summon Blade takes the attack back")
 	await _play(g, "Robust Conviction", ["Strike"])
 	expect(g.pl.shield > 0, "Robust Conviction shields and downticks without a crash")
+	g.pl.add("overdrive", 2)
+	var before: int = g.energy
+	for s in [1, 2]:
+		g.pl.statuses["overdrive"].on_turn_start(g, {})
+	expect(g.energy == before + 4 and g.pl.value("overdrive") == 2, "Overdrive gives energy every turn and stays")
 	finish()
 
 

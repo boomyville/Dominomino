@@ -4,7 +4,7 @@ extends RefCounted
 
 const STATUS := {"invincibility": "gain_invincibility", "impair": "impair_enemy", "vulnerable": "apply_vulnerable_enemy",
 		"poison": "apply_poison_enemy", "burn": "apply_burn_enemy", "stun": "apply_stun_enemy", "fury": "fury", "power": "power",
-		"thorns": "gain_thorns", "fortitude": "gain_fortitude", "strikepower": "gain_strikepower", "regen": "gain_regen", "haste": "gain_haste", "echo": "gain_echo", "energy": "gain_energy"}
+		"thorns": "gain_thorns", "fortitude": "gain_fortitude", "strikepower": "gain_strikepower", "overdrive": "gain_overdrive", "vigour": "gain_vigour", "regen": "gain_regen", "haste": "gain_haste", "echo": "gain_echo", "energy": "gain_energy"}
 const N := "(\\d+(?:/\\d+)*)"
 const PIP := "(\\d\\s*-\\s*\\d|[0-6]|\\?|wild|x)"
 

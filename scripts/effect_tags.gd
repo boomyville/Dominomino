@@ -30,6 +30,7 @@ const TAGS := [
 	["double_damage", "Double damage", ["doubled"]],
 	["berserk", "Berserk", ["berserk"]],
 	["vigour", "Vigour", ["vigour"]],
+	["overdrive", "Overdrive", ["overdrive"]],
 	["haste", "Haste", ["haste"]],
 	["echo", "Echo", ["echo"]],
 	["induction", "Induction", ["induction"]],

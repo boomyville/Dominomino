@@ -26,6 +26,7 @@ const StatusHaste = preload("res://scripts/status/status_haste.gd")
 const StatusEncumbered = preload("res://scripts/status/status_encumbered.gd")
 const StatusStun = preload("res://scripts/status/status_stun.gd")
 const StatusEcho = preload("res://scripts/status/status_echo.gd")
+const StatusOverdrive = preload("res://scripts/status/status_overdrive.gd")
 const StatusVigour = preload("res://scripts/status/status_vigour.gd")
 const StatusDoubled = preload("res://scripts/status/status_doubled.gd")
 const StatusFortitude = preload("res://scripts/status/status_fortitude.gd")
@@ -36,7 +37,7 @@ const StatusFidgety = preload("res://scripts/status/status_fidgety.gd")
 const StatusRestraint = preload("res://scripts/status/status_restraint.gd")
 
 ## Order the statuses are listed in on a tag.
-const STATUS_ORDER := ["fury", "power", "boost", "enhance", "vigour", "berserk", "stalwart", "regenerative", "burn", "poison",
+const STATUS_ORDER := ["fury", "power", "boost", "enhance", "vigour", "overdrive", "berserk", "stalwart", "regenerative", "burn", "poison",
 		"paralysis", "frozen", "chaotic", "enfeeble", "vulnerable", "thorns", "regen", "invincibility", "haste", "encumbered",
 		"stun", "echo", "doubled", "fortitude", "induction", "equalisation", "endurance", "quiver", "fidgety", "restraint", "strikepower"]
 
@@ -104,6 +105,8 @@ static func _make_status(id: String):
 			return StatusStun.new()
 		"echo":
 			return StatusEcho.new()
+		"overdrive":
+			return StatusOverdrive.new()
 		"vigour":
 			return StatusVigour.new()
 		"doubled":

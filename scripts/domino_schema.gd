@@ -196,7 +196,7 @@ const EFFECT := {
 	"berserk": "berserk",
 	"gain_regen": "regen", "gain_thorns": "thorns", "gain_invincibility": "invincibility", "gain_haste": "haste", "gain_echo": "echo",
 	"apply_enfeeble_enemy": "enfeebleE", "apply_vulnerable_enemy": "vulnerableE", "apply_stun_enemy": "stunE",
-	"gain_enhance": "enhance", "gain_vigour": "vigour", "apply_burn_enemy": "burnE", "apply_poison_enemy": "poisonE",
+	"gain_enhance": "enhance", "gain_vigour": "vigour", "gain_overdrive": "overdrive", "apply_burn_enemy": "burnE", "apply_poison_enemy": "poisonE",
 	"apply_paralysis_enemy": "paralysisE", "apply_frozen_enemy": "frozenE",
 	"lose_fury": "loseFury",
 	"shield_if_first_play": "shieldFirst", "damage_less_per_hand": "handDmg", "gain_shield_percent": "shieldPct",

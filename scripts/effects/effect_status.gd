@@ -29,6 +29,7 @@ const KINDS := {
 	"doubled": {"status": "doubled", "sign": 1, "icon": "damage", "text": "Your next %d attack(s) deal Double Damage"},
 	"fortitude": {"status": "fortitude", "sign": 1, "icon": "shield", "text": "Gain %d Fortitude"},
 	"vulnerableS": {"status": "vulnerable", "sign": 1, "icon": "damage", "text": "Apply %d Vulnerable to yourself"},
+	"overdrive": {"status": "overdrive", "sign": 1, "icon": "energy", "text": "Gain %d Overdrive (that much extra energy every turn)"},
 	"vigour": {"status": "vigour", "sign": 1, "text": "Gain %d Vigour"},
 	"burn": {"status": "burn", "sign": 1, "text": "Gain %d Burn"},
 	"poison": {"status": "poison", "sign": 1, "text": "Gain %d Poison"},
