@@ -1574,7 +1574,7 @@
 			{"type": "damage", "scaling": "linear", "per_pip": [1, 2, 3, 4], "plus": 0, "pips_used": "lowest"},
 			{"type": "copy_self", "scaling": "fixed", "amount": 1, "pick": "hand_ephemeral", "count": 1}
 		],
-		"categories": ["contact"],
+		"categories": ["contact", "sword"],
 		"animation": {"template": "melee", "hit": "Slash1", "sound": "damage"}
 	},
 	{
