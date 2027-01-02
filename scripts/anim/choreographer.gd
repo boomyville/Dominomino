@@ -256,6 +256,9 @@ func start_fx(who: String, step) -> float:
 	var total := 0.0
 	if fx_name != "":
 		var fx = Fx.new(actor, fx_name, o, sc)
+		if who == "c":          # the art is drawn for your side: mirror it when the enemy attacks
+			fx.mirror = not fx.mirror
+			fx.offset.x = -fx.offset.x
 		fx_list.append(fx)
 		total = fx.length_real()
 	if (fx_name != "" or o.has("tint")) and repeats(step):
