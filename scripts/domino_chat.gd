@@ -3,6 +3,8 @@ extends CanvasLayer
 ## a dominoes.json row, and "Open in creator" shows it in "Create a domino", where Try it and Save already live.
 
 const UiThemes = preload("res://scripts/ui_themes.gd")
+const Phrases = preload("res://scripts/ai/domino_phrases.gd")
+const DominoSchema = preload("res://scripts/domino_schema.gd")
 const DominoAI = preload("res://scripts/ai/domino_ai.gd")
 const Dialog = preload("res://scripts/ai/domino_dialog.gd")
 const Count = preload("res://scripts/ai/domino_count.gd")
@@ -38,6 +40,7 @@ var _target_name := ""
 var _pending: Array = []      # requests that did not give a domino yet: they are sent along with the next one
 var _said := {}
 var _listed: Array = []       # the dominoes of the last counting answer
+var _special := {}          # what the model cannot say, for the row being built
 var _dialog = Dialog.new()
 
 
@@ -228,6 +231,7 @@ func submit() -> void:
 		return
 	input_e.clear()
 	say("You", text)
+	_special = {}
 	var counted := Count.answer(text, Dominoes.CATALOGUE, _listed)
 	if counted != "":
 		_history.append({"role": "user", "content": text})
@@ -319,6 +323,17 @@ func _read_talk() -> void:
 
 func _show(row: Dictionary, modified: bool) -> void:
 	_pending = []
+	if not modified:
+		if _special.get("ephemeral", false):
+			row["ephemeral"] = true
+		if _special.has("pips"):
+			row["pips"] = _special.pips
+		_special = {}
+		var wrong: Array = DominoSchema.validate(row)
+		if row.get("effects", []).size() > 5 or not wrong.is_empty():
+			say("Bot", "I got muddled and will not offer that one. Say what it does in short parts, e.g. deal 5 damage, draw 1."
+					+ ("" if wrong.is_empty() else " (%s)" % wrong[0]))
+			return
 	_draft = row
 	_replaces = _target_name if modified else ""
 	creator_b.disabled = false
@@ -334,6 +349,21 @@ func _build() -> void:
 	_target = {}
 	_target_name = ""
 	_said = _dialog.said.duplicate(true)
+	# wild and volatile pips are put on the finished row (_finish): the model's format only has numbers
+	_special = {"ephemeral": Phrases.is_ephemeral(_dialog.effect)}
+	if _said.get("pips", []).any(func(x): return not x is int):
+		_special["pips"] = _said.pips
+		_said.erase("pips")
+	var direct := Phrases.read(_dialog.effect)
+	if not direct.is_empty():
+		var hits: bool = direct.effects.any(func(e): return e.type == "damage")
+		var base := DominoAI.apply(DominoAI.corrected({"action": "create", "name": _said.name, "rarity": _said.rarity,
+				"effects": [{"type": "damage" if hits else "shield", "amount": 1}]}, {"pips": _said.get("pips", [1, 1])}, {}), {})
+		if base.has("row"):
+			base.row["effects"] = direct.effects
+			_show(base.row, false)
+			status_l.text = "Ready."
+			return
 	var reply: Dictionary = _dialog.simple_reply()
 	_tries = 0
 	if reply.is_empty():

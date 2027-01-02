@@ -5,6 +5,7 @@ extends RefCounted
 
 const DominoAI = preload("res://scripts/ai/domino_ai.gd")
 
+const Phrases = preload("res://scripts/ai/domino_phrases.gd")
 const DEFAULT_PIPS := {"common": [1, 2], "uncommon": [2, 3], "rare": [3, 4], "legendary": [5, 5]}
 const ASK := {
 	"effect": "What should it do? e.g. deal 30 damage, or: gain 6 shield and draw 2",
@@ -12,7 +13,7 @@ const ASK := {
 	"rarity": "What rarity: common, uncommon, rare or legendary? (or: any)",
 	"pips": "Which pips, e.g. 2 | 4? (or: any)",
 }
-const EFFECT_WORDS := "damage|dmg|shield|block|draw|heal|fury|power|energy|poison|burn|vulnerable|stun|thorns|discard|reroll|upgrade|invincibility|regen|haste|echo|loses? \\d"
+const EFFECT_WORDS := "damage|dmg|shield|block|draw|heal|fury|power|energy|poison|burn|vulnerable|stun|thorns|discard|reroll|upgrade|invincibility|regen|haste|echo|impair|uptick|copy|version|loses? \\d"
 
 var active := false
 var said := {}              # what is known so far (the keys DominoAI.stated() gives)
@@ -58,13 +59,15 @@ func feed(text: String, catalogue: Array) -> Dictionary:
 			if any:
 				said["rarity"] = "common"
 		"pips":
-			var m := RegEx.create_from_string("([0-6])\\D+([0-6])").search(low)
-			if m != null:
-				said["pips"] = [int(m.get_string(1)), int(m.get_string(2))]
+			var read := Phrases.pips(low, true)
+			if not read.is_empty():
+				said["pips"] = read
 			elif any:
 				said["pips"] = DEFAULT_PIPS.get(said.get("rarity"), [1, 2])
 		_:
 			pass
+	if not Phrases.pips(low).is_empty():
+		said["pips"] = Phrases.pips(low)       # also "? | 1" and "1-3|4-6"
 	# words about what it does count whenever they come, whatever was asked
 	if _is(low, "\\b(%s)" % EFFECT_WORDS) or (asking == "effect" and found.is_empty() and low != ""):
 		if _is(low, "(per|every|each) \\d+ ?%") and not _is(low, "missing"):

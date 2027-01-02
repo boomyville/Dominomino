@@ -44,6 +44,23 @@ func _run() -> void:
 	expect(DominoAI.apply(null, {}).has("error"), "bad JSON is an error")
 	expect(DominoAI.mentioned("make twin strike stronger", Dominoes.CATALOGUE).name == "Twin Strike", "finds the named domino")
 	expect(DominoAI.mentioned("a slashing idea", Dominoes.CATALOGUE).is_empty(), "whole words only")
+	var Phrases = preload("res://scripts/ai/domino_phrases.gd")
+	var Rules = preload("res://scripts/domino_schema.gd")
+	var asks := {
+		"make a domino called infernal blade. it is uncommon. user discard 3/2/1/1 dominoes from hand. deals 23/27/31/36 damage. ephemeral.": ["discard", "damage"],
+		"make a domino called disaster cycle. rare. pips are 1-3|4-6. volatile. applies lowest pip impair on target. applies highest pip vulnerable on target.": ["impair_enemy", "apply_vulnerable_enemy"],
+		"make a new domino called echo slash. pips ?|1. uncommon. deals 1/2/3/4 x lowest pip dmg. add an aphemeral temporary version in hand, then applies uptick +1 to it.": ["damage", "copy_self"],
+	}
+	for text in asks:
+		var got: Dictionary = Phrases.read(text)
+		expect(got.get("effects", []).map(func(e): return e.type) == asks[text], "read: %s" % text.left(45))
+		var row := {"name": "Test", "rarity": "uncommon", "pips": [1, 2], "effects": got.get("effects", [])}
+		var wrong: Array = Rules.validate(row)
+		expect(wrong.is_empty(), "the game accepts it %s" % [wrong])
+	expect(Phrases.read(asks.keys()[0]).ephemeral and not Phrases.read(asks.keys()[2]).ephemeral, "ephemeral domino, not ephemeral copy")
+	expect(Phrases.pips("? | 1") == ["?", 1] and Phrases.pips("wild then 1", true) == ["?", 1], "wild pips")
+	expect(Phrases.pips(asks.keys()[1]) == [{"volatile": [1, 3]}, {"volatile": [4, 6]}], "volatile pips")
+	expect(Phrases.read("deal 5 damage and make the enemy dance").is_empty(), "half understood is left to the model")
 	var shell := DominoAI.stated("It grants 1 invincibility and user loses 9/6/3 HP")
 	var fixed: Dictionary = DominoAI.corrected({"action": "create", "name": "Mortal Shell", "effects": [
 			{"type": "shield", "amount": 1}, {"type": "self_damage", "amount": 9}]}, shell, {})
