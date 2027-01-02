@@ -40,6 +40,13 @@ func _make(kind: String, seconds: float) -> AudioStreamWAV:
 			"Organ": x = (sin(a) + 0.5 * sin(2.0 * a) + 0.25 * sin(4.0 * a)) * 0.3
 			"Bass": x = (tri + sin(a)) * 0.45 * exp(-t * 1.2)
 			"Beep": x = (0.35 if fmod(turns, 1.0) < 0.5 else -0.35) * exp(-t * 1.5)
+			"Pulse 25": x = (0.3 if fmod(turns, 1.0) < 0.25 else -0.1) * exp(-t * 0.8)
+			"Pulse 12": x = (0.35 if fmod(turns, 1.0) < 0.125 else -0.05) * exp(-t * 0.8)
+			"Chip tri": x = roundf(tri * 7.0) / 7.0 * 0.5          # stepped, like an old console
+			"Saw": x = (2.0 * fmod(turns, 1.0) - 1.0) * 0.3 * exp(-t * 1.0)
+			"Strings": x = (sin(a) + 0.5 * sin(2.01 * a) + 0.3 * sin(3.0 * a)) * 0.27 * minf(1.0, t * 5.0)
+			"Marimba": x = (sin(a) + 0.35 * sin(4.0 * a) * exp(-t * 20.0)) * 0.55 * exp(-t * 7.0)
+			"Brass": x = sin(a + 1.8 * minf(1.0, t * 10.0) * sin(a)) * 0.35 * minf(1.0, t * 25.0)
 			"Kick": x = sin(TAU * (50.0 * t - 4.0 * exp(-t * 30.0))) * exp(-t * 14.0)
 			"Snare": x = randf_range(-0.7, 0.7) * exp(-t * 20.0)
 			"Hat": x = randf_range(-0.4, 0.4) * exp(-t * 70.0)
